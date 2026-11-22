@@ -189,7 +189,7 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
                 <?php if ($row['kind'] === 'post'): ?>
                     <strong>Post on <?= $h(ucfirst((string) $row['platform'])) ?></strong>
                     <div class="agent-meta"><?= $h($p['about'] ?? '') ?> &middot; link: <?= $h(($p['link'] ?? '') ?: 'none') ?> &middot; limit <?= (int) (AGENT_PLATFORM_LIMITS[$row['platform']] ?? 0) ?> characters</div>
-                    <textarea name="text" rows="<?= $rows($p['text'] ?? '') ?>"><?= $h($p['text'] ?? '') ?></textarea>
+                    <textarea name="text" class="agent-fit" rows="<?= $rows($p['text'] ?? '', 1) ?>"><?= $h($p['text'] ?? '') ?></textarea>
                 <?php elseif ($row['kind'] === 'reply'): $youtube = $row['platform'] === 'youtube'; ?>
                     <?php if ($youtube): ?>
                         <strong>YouTube reply on <?= $h($p['channel'] ?? '') ?>'s video</strong>
@@ -201,7 +201,7 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
                         <blockquote class="agent-quote"><strong><?= $h($p['comment_author'] ?? '') ?></strong> <span class="agent-meta"><?= $h(substr((string) ($p['comment_posted'] ?? ''), 0, 10)) ?></span><br><?= nl2br($h($p['comment_text'] ?? '')) ?></blockquote>
                     <?php endif; ?>
                     <div class="agent-meta">Why this <?= $youtube ? 'comment' : 'thread' ?>: <?= $h($p['why'] ?? '') ?></div>
-                    <textarea name="text" rows="<?= $rows($p['text'] ?? '') ?>"><?= $h($p['text'] ?? '') ?></textarea>
+                    <textarea name="text" class="agent-fit" rows="<?= $rows($p['text'] ?? '', 1) ?>"><?= $h($p['text'] ?? '') ?></textarea>
                     <div class="agent-row" style="margin-top:6px;">
                         <a class="btn btn-small btn-neutral" href="<?= $h($p['thread_url'] ?? '') ?>" target="_blank" rel="noopener noreferrer"><?= $youtube ? 'Open comment' : 'Open thread' ?></a>
                         <button type="button" class="btn btn-small btn-neutral" data-copy-reply>Copy reply</button>
@@ -424,22 +424,22 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
         });
     });
 
-    // The box grows to the text it holds, so a short email has no empty space under it.
-    function fitEmailBoxes() {
+    // Each draft's box is exactly as tall as its text, so a short draft has no empty space under it.
+    function fitDraftBoxes() {
         document.querySelectorAll('textarea.agent-fit').forEach(function (box) {
             if (box.offsetParent === null) return;
-            box.style.height = 'auto';
+            box.style.height = '0';
             box.style.height = (box.scrollHeight + box.offsetHeight - box.clientHeight) + 'px';
         });
     }
     document.querySelectorAll('textarea.agent-fit').forEach(function (box) {
-        box.addEventListener('input', fitEmailBoxes);
+        box.addEventListener('input', fitDraftBoxes);
     });
     document.querySelectorAll('.section-tab').forEach(function (tab) {
-        tab.addEventListener('click', function () { setTimeout(fitEmailBoxes, 0); });
+        tab.addEventListener('click', function () { setTimeout(fitDraftBoxes, 0); });
     });
-    window.addEventListener('resize', fitEmailBoxes);
-    fitEmailBoxes();
+    window.addEventListener('resize', fitDraftBoxes);
+    fitDraftBoxes();
 </script>
 
         </main>
