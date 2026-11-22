@@ -161,6 +161,7 @@ foreach ($ua_files as $name => $path) {
             case 'Session':
                 if (($ev['action'] ?? '') === 'SessionStart') {
                     $u['sessions']++;
+                    ua_set_language($u, $ev['language'] ?? null, $ts);
                 } elseif (array_key_exists('clean', $ev) && $ev['clean'] === false) {
                     $u['unclean']++;
                 }

@@ -191,6 +191,8 @@ function filter_telemetry_event(array $event): ?array
                 // High-water memory marks in MB, sampled once a minute while the app ran.
                 'peakManagedMemoryMb' => telemetry_clean_int($event['peakManagedMemoryMb'] ?? null, 262144),
                 'peakWorkingSetMb' => telemetry_clean_int($event['peakWorkingSetMb'] ?? null, 262144),
+                // The language the app is displayed in, sent on SessionStart so a device that never opens a company still has one.
+                'language' => telemetry_clean_string($event['language'] ?? null, 64),
             ];
 
         case 'FeatureUsage':
