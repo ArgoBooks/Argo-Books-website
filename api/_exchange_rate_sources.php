@@ -251,3 +251,41 @@ function exchange_rates_fetch_and_store(PDO $pdo, array $dates, string $today, ?
     }
     return $result;
 }
+
+/** Sorts the dates a batch asks for into ones to look up, ones a day ahead of the server, and later ones that have no rates yet. */
+function exchange_rates_sort_batch_dates(array $requested, string $today): array
+{
+    $tomorrow = (new DateTimeImmutable($today))->modify('+1 day')->format('Y-m-d');
+    $lookup = $ahead = $future = [];
+    foreach ($requested as $date) {
+        if (!is_string($date)) continue;
+        $parsed = DateTime::createFromFormat('!Y-m-d', $date);
+        if (!$parsed || $parsed->format('Y-m-d') !== $date) continue;
+        if ($date > $tomorrow) {
+            $future[] = $date;
+        } elseif ($date > $today) {
+            // A computer east of the server is already on the next day, and the newest rates are the ones that apply to it.
+            $ahead[] = $date;
+        } else {
+            $lookup[] = $date;
+        }
+    }
+    return [array_values(array_unique($lookup)), array_values(array_unique($ahead)), array_values(array_unique($future))];
+}
+
+/** Gives each date a day ahead today's rates under the date asked for, without storing them, so that day keeps its own rates once it arrives here. */
+function exchange_rates_answer_ahead(array $results, array $failed, array $ahead, array $future, string $today, bool $todayRequested): array
+{
+    foreach ($ahead as $date) {
+        if (isset($results[$today])) {
+            $results[$date] = $results[$today];
+        } else {
+            $failed[] = $date;
+        }
+    }
+    if ($ahead && !$todayRequested) {
+        unset($results[$today]);
+        $failed = array_values(array_diff($failed, [$today]));
+    }
+    return [$results, array_values(array_merge($failed, $future))];
+}

@@ -49,24 +49,21 @@ if (count($requestedDates) > 500) {
     send_error_response(400, 'Maximum 500 dates per request.', 'TOO_MANY_DATES');
 }
 
-// Validate all dates
+require_once __DIR__ . '/_exchange_rate_sources.php';
+
 $today = date('Y-m-d');
-$validDates = [];
-foreach ($requestedDates as $date) {
-    if (!is_string($date)) continue;
-    $parsed = DateTime::createFromFormat('Y-m-d', $date);
-    if (!$parsed || $parsed->format('Y-m-d') !== $date) continue;
-    if ($parsed > new DateTime()) continue; // skip future dates
-    $validDates[] = $date;
+[$validDates, $aheadDates, $futureDates] = exchange_rates_sort_batch_dates($requestedDates, $today);
+$todayRequested = in_array($today, $validDates, true);
+if ($aheadDates && !$todayRequested) {
+    $validDates[] = $today;
 }
-$validDates = array_values(array_unique($validDates));
 
 if (empty($validDates)) {
     send_json_response(200, [
         'success' => true,
         'base' => 'USD',
         'results' => new stdClass(),
-        'failed' => [],
+        'failed' => $futureDates,
         'timestamp' => date('c'),
     ]);
 }
@@ -76,8 +73,6 @@ require_once __DIR__ . '/../db_connect.php';
 if (!$pdo) {
     send_error_response(500, 'Database connection failed.', 'DB_ERROR');
 }
-
-require_once __DIR__ . '/_exchange_rate_sources.php';
 
 // Fetch all stored rates from MySQL in one query
 $placeholders = implode(',', array_fill(0, count($validDates), '?'));
@@ -98,6 +93,8 @@ $maxFetches = 150;
 $fetched = exchange_rates_fetch_and_store($pdo, array_slice($datesToFetch, 0, $maxFetches), $today);
 $results += $fetched;
 $failed = array_values(array_filter($datesToFetch, fn($d) => !isset($results[$d])));
+
+[$results, $failed] = exchange_rates_answer_ahead($results, $failed, $aheadDates, $futureDates, $today, $todayRequested);
 
 send_json_response(200, [
     'success' => true,
