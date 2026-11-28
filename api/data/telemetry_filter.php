@@ -186,6 +186,8 @@ function filter_telemetry_event(array $event): ?array
                 'activeSeconds' => telemetry_clean_int($event['activeSeconds'] ?? null),
                 // The screen they were on when they quit.
                 'lastPage' => telemetry_clean_string($event['lastPage'] ?? null, 64),
+                // On a force-quit end, how long the app had gone without input before it was last seen alive, which tells a crash mid-task from a computer that slept.
+                'idleSeconds' => telemetry_clean_int($event['idleSeconds'] ?? null),
                 // False marks an end the app rebuilt on its next launch after a force quit, and a missing value has to be read as clean.
                 'clean' => isset($event['clean']) ? (bool)$event['clean'] : null,
                 // High-water memory marks in MB, sampled once a minute while the app ran.

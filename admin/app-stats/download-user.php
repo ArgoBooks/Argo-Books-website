@@ -211,6 +211,7 @@ function ua_rows_for_user(array $files, string $authId, array &$seen, bool &$mat
                 'duration_ms'      => $ev['durationMs'] ?? '',
                 'duration_seconds' => $ev['durationSeconds'] ?? '',
                 'active_seconds'   => $ev['activeSeconds'] ?? '',
+                'idle_seconds'     => $ev['idleSeconds'] ?? '',
                 // Session ends carry the page quit from; page views carry the page visited.
                 'last_page'        => $ev['lastPage'] ?? $ev['pageName'] ?? '',
                 // CompanyScale counts. Flattened into one column rather than eleven, which
@@ -321,7 +322,7 @@ $columns = array_merge(
         'export_type',
         'api_name', 'error_category', 'error_code', 'message', 'source_file',
         'line_number', 'method_name', 'duration_ms', 'duration_seconds', 'active_seconds',
-        'last_page', 'clean', 'file_contents',
+        'idle_seconds', 'last_page', 'clean', 'file_contents',
         'file_size', 'success', 'telemetry_file',
     ]
 );

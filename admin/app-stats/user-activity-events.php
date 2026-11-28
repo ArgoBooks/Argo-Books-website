@@ -57,7 +57,14 @@ if (!function_exists('ua_describe_event')) {
                 $human = $dur >= 60 ? round($dur / 60, 1) . ' min' : $dur . 's';
                 // Only an explicit false is unclean. Ends uploaded before the flag existed have no value at all and must not be shown as if they'd been force-quit.
                 if (array_key_exists('clean', $ev) && $ev['clean'] === false) {
-                    return ['unclean', "Session ended unexpectedly ({$human})"];
+                    $bits = [$human];
+                    if (!empty($ev['lastPage'])) $bits[] = 'on ' . $ev['lastPage'];
+                    // Only builds from 2.0.25 send it, so an older end says nothing rather than "no input for 0s".
+                    if (isset($ev['idleSeconds'])) {
+                        $idle = (int)$ev['idleSeconds'];
+                        $bits[] = $idle < 60 ? 'in use when it stopped' : 'no input for ' . round($idle / 60, 1) . ' min before';
+                    }
+                    return ['unclean', 'Session ended unexpectedly (' . implode(', ', $bits) . ')'];
                 }
                 return ['session', "Session ended ({$human})"];
 
@@ -174,6 +181,8 @@ if (!function_exists('ua_describe_event')) {
                     if (!empty($ev['message'])) $parts[] = $ev['message'];
                     return ['warning', 'Warning: ' . ($parts ? implode(' · ', $parts) : 'unknown')];
                 }
+                // Errors carry no message, so the context the app wrote at the catch is the only line saying what was being attempted.
+                if (!empty($ev['context'])) $parts[] = $ev['context'];
                 return ['error', 'Error: ' . ($parts ? implode(' · ', $parts) : 'unknown')];
 
             default:
