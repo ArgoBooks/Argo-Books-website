@@ -51,6 +51,7 @@
     var emailInput = box.querySelector('[data-tec-email]');
     var subscribeInput = box.querySelector('[data-tec-subscribe]');
     var sendButton = box.querySelector('[data-tec-send]');
+    var botTrap = box.querySelector('[data-bot-trap]');
     if (!form || !emailInput || !sendButton) return;
 
     var optInOnly = box.dataset.mode === 'optin';
@@ -85,7 +86,8 @@
           email: email,
           source: box.dataset.source,
           summary: summary,
-          subscribe: subscribe
+          subscribe: subscribe,
+          website: botTrap ? botTrap.value : ''
         })
       })
         .then(function (response) {

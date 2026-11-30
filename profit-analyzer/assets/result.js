@@ -303,6 +303,7 @@
     var emSub=document.getElementById('emSubscribe');
     var emSend=document.getElementById('emSend');
     var emMsg=document.getElementById('emMsg');
+    var emTrap=modal.querySelector('[data-bot-trap]');
 
     function open(){
       var pre=(form.querySelector('input[type=email]').value||'').trim();
@@ -328,7 +329,7 @@
       }
       emSend.disabled=true; emSend.textContent='Sending…'; emMsg.textContent=''; emMsg.className='pa-modal-msg';
       fetch(TOOL+'email.php',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({email:email,normalized:norm,subscribe:emSub.checked})})
+        body:JSON.stringify({email:email,normalized:norm,subscribe:emSub.checked,website:emTrap?emTrap.value:''})})
         .then(function(r){return r.json();})
         .then(function(j){
           if(j&&j.ok){

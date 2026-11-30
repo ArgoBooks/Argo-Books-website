@@ -2,6 +2,7 @@
 session_start();
 require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/user_functions.php';
+require_once __DIR__ . '/../../partials/bot-trap.php';
 
 // Carry a return target through the signup flow (register -> verify_code),
 // e.g. register.php?redirect=/pricing/premium/. Validated as a local path.
@@ -33,6 +34,11 @@ $error = '';
 $success = false;
 
 // Process form submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && bot_trap_caught()) {
+    header('Location: verify_code.php');
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Get form data
     $username = isset($_POST['username']) ? trim($_POST['username']) : '';
@@ -144,6 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endif; ?>
 
             <form method="post" class="auth-form">
+                <?php bot_trap_field(); ?>
                 <div class="form-group" id="username-group">
                     <label for="username">Username</label>
                     <input type="text" id="username" name="username" value="<?php echo isset($_POST['username']) ? htmlspecialchars($_POST['username']) : ''; ?>" required>

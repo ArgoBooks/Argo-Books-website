@@ -172,11 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <form action="#contact" method="POST" id="contact-form" autocomplete="off">
           <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
-          <?php // People can't see this box, but bots can't resist filling in any box they find, so anything typed here is a bot turning itself in. ?>
-          <div class="hp-field" aria-hidden="true">
-            <label for="website">Leave this empty</label>
-            <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
-          </div>
+          <?php bot_trap_field(); ?>
           <div class="form-row">
             <div class="form-group">
               <label for="firstName">First Name</label>

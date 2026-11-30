@@ -11,6 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../rate_limit_helper.php';
 require_once __DIR__ . '/../smtp_mailer.php';
 require_once __DIR__ . '/../email_marketing.php'; // double opt-in subscriber list
+require_once __DIR__ . '/../partials/bot-trap.php';
 require_once __DIR__ . '/lib/analytics.php';
 require_once __DIR__ . '/lib/export.php';
 
@@ -30,9 +31,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
 $postedNormalized = null;
 $email = trim($_POST['email'] ?? '');
 $subscribe = !empty($_POST['subscribe']);
+$caught = bot_trap_caught();
 if (($raw = file_get_contents('php://input')) !== false && $raw !== '') {
     $json = json_decode($raw, true);
     if (is_array($json)) {
+        $caught = $caught || bot_trap_caught($json);
         if ($email === '') {
             $email = trim($json['email'] ?? '');
         }
@@ -46,6 +49,11 @@ if (($raw = file_get_contents('php://input')) !== false && $raw !== '') {
 }
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     pae_fail(400, 'Please enter a valid email address.');
+}
+
+if ($caught) {
+    echo json_encode(['ok' => true, 'message' => 'Sent. Check your inbox.', 'subscribe' => 'skipped']);
+    exit;
 }
 
 // Light anti-abuse: cap emails per IP.

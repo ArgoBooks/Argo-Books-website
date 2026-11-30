@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../email_sender.php';
 require_once __DIR__ . '/../rate_limit_helper.php';
+require_once __DIR__ . '/../partials/bot-trap.php';
 
 /**
  * Processes the contact form submission and sends an email
@@ -19,8 +20,7 @@ function process_contact_form()
         ];
     }
 
-    // A filled hidden field means a bot, which gets the normal success page so it has no reason to try again.
-    if (!empty($_POST['website'])) {
+    if (bot_trap_caught()) {
         return ['success' => true];
     }
 

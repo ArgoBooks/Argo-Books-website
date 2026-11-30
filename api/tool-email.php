@@ -24,6 +24,7 @@ require_once __DIR__ . '/../rate_limit_helper.php';
 require_once __DIR__ . '/../smtp_mailer.php';
 require_once __DIR__ . '/../email_marketing.php';
 require_once __DIR__ . '/../env_helper.php';
+require_once __DIR__ . '/../partials/bot-trap.php';
 
 /**
  * Sources allowed to use this endpoint. An allowlist rather than a free string,
@@ -63,6 +64,11 @@ $raw = file_get_contents('php://input');
 $body = $raw !== false && $raw !== '' ? json_decode($raw, true) : null;
 if (!is_array($body)) {
     tool_email_fail(400, 'Expected a JSON body.');
+}
+
+if (bot_trap_caught($body)) {
+    echo json_encode(['ok' => true, 'message' => 'Sent. Check your inbox.', 'subscribe' => 'skipped']);
+    exit;
 }
 
 $email = strtolower(trim((string) ($body['email'] ?? '')));

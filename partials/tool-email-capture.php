@@ -27,6 +27,8 @@
 // than its own markup can define window.toolEmailSummary() instead, returning
 // an array of { label, value }.
 
+require_once __DIR__ . '/bot-trap.php';
+
 if (!function_exists('tool_email_capture')) {
 
     /**
@@ -63,6 +65,7 @@ if (!function_exists('tool_email_capture')) {
                        autocomplete="email"
                        required>
                 <button type="submit" class="tec-send" data-tec-send><?= htmlspecialchars($cta) ?></button>
+                <?php bot_trap_field(); ?>
             </form>
             <?php if ($mode === 'optin'): ?>
                 <?php /* No checkbox: signing up is the whole action here, so a ticked box that

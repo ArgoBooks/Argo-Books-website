@@ -4,6 +4,7 @@
 // the real build feeds NormalizedData into the same markup + charts).
 
 require_once __DIR__ . '/../../shared/_base.php';
+require_once __DIR__ . '/../../partials/bot-trap.php';
 
 if (PHP_SAPI !== 'cli') {
     require_once __DIR__ . '/../../statistics.php';
@@ -260,6 +261,7 @@ $home = INVGEN_BASE . '/profit-analyzer/';
       <p class="pa-modal-sub">We'll send your summary plus the cleaned spreadsheet. Double-check your email below.</p>
       <label class="pa-modal-label" for="emEmail">Your email</label>
       <input type="email" id="emEmail" class="pa-modal-input" placeholder="you@business.com" autocomplete="email">
+      <?php bot_trap_field(); ?>
       <label class="pa-modal-check">
         <input type="checkbox" id="emSubscribe" checked>
         <span>Email me occasional tips and product updates from Argo Books. Unsubscribe anytime.</span>
