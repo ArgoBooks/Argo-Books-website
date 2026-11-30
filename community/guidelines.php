@@ -87,8 +87,7 @@
                 <li>Never share your license keys, passwords, or account credentials publicly. Admins will never ask you
                     for your key or personal information!</li>
                 <li>Avoid sharing detailed customer information or financial data.</li>
-                <li>Report security vulnerabilities privately to <a
-                        href="mailto:support@argorobots.com">support@argorobots.com</a>.</li>
+                <li>Report security vulnerabilities privately through the <a href="../contact-us/?subject=support#contact">contact form</a>.</li>
                 <li>Use discretion when sharing business processes or proprietary workflows.</li>
                 <li>Respect the privacy of other community members.</li>
             </ul>
@@ -113,7 +112,7 @@
                 <li><strong>First violation:</strong> Warning and content removal.</li>
                 <li><strong>Repeated violations:</strong> Temporary account suspension (1-7 days).</li>
                 <li><strong>Serious violations:</strong> Permanent account ban and content removal.</li>
-                <li>Appeals can be submitted to <a href="mailto:support@argorobots.com">support@argorobots.com</a>.</li>
+                <li>Appeals can be submitted through the <a href="../contact-us/?subject=support#contact">contact form</a>.</li>
                 <li>Moderators have final discretion in enforcement decisions.</li>
             </ul>
         </div>
@@ -123,8 +122,7 @@
             <h3>Reporting Issues</h3>
             <ul class="guidelines-list">
                 <li>Use the report button on posts or comments that violate guidelines.</li>
-                <li>For urgent issues, contact <a
-                        href="mailto:support@argorobots.com">support@argorobots.com</a> directly.</li>
+                <li>For urgent issues, send a message through the <a href="../contact-us/?subject=support#contact">contact form</a>.</li>
                 <li>Provide specific details about the violation when reporting.</li>
                 <li>Don't publicly call out violations - use the proper reporting channels.</li>
                 <li>False or malicious reports may result in penalties for the reporter.</li>

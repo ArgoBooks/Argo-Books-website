@@ -97,7 +97,7 @@ include __DIR__ . '/../../docs-header.php';
             <p>Activation is rate limited to slow down anyone guessing at keys. Wait a few minutes and try again, and paste the key rather than retyping it so you do not spend attempts on typos.</p>
 
             <h2>Getting help</h2>
-            <p>If your key still will not activate, email <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a> with the key and where you got it, and we will sort it out. Do not post your key publicly, on a review page or anywhere else, because anyone who has it can redeem it.</p>
+            <p>If your key still will not activate, send us a message through the <a class="link" href="../../../contact-us/?subject=support#contact">contact form</a> with the key and where you got it, and we will sort it out. Do not post your key publicly, on a review page or anywhere else, because anyone who has it can redeem it.</p>
 
             <div class="page-navigation">
                 <a href="version-comparison.php" class="nav-button prev">

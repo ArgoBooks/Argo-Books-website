@@ -28,7 +28,7 @@ include __DIR__ . '/../../docs-header.php';
             <ol class="steps-list">
                 <li><strong>Biometric login, if you enabled it.</strong> If biometric login (Windows Hello, Touch ID or your Linux login) is still set up for this file, on this computer, under the same user account, open the file with it. Then go straight to Settings &gt; Security and change the password to something you'll keep.</li>
                 <li><strong>A backup made before you set the password.</strong> A backup from before the password existed isn't encrypted and will open normally. Backups made afterwards use the same password as the file, so those won't help.</li>
-                <li><strong>Ask us to recover it.</strong> Email <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a> and we'll walk you through it.</li>
+                <li><strong>Ask us to recover it.</strong> Send us a message through the <a class="link" href="../../../contact-us/?subject=support#contact">contact form</a> and we'll walk you through it.</li>
             </ol>
 
             <h3>How recovery works</h3>

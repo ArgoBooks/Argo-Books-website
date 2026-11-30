@@ -226,6 +226,7 @@
             <ul>
                 <li>By email: <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a>.</li>
             </ul>
+            <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
             <p class="last-updated">Last updated: August 13, 2026</p>
         </div>

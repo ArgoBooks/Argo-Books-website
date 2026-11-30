@@ -12,6 +12,9 @@ if (empty($_SESSION['csrf_token'])) {
 
 $error_message = '';
 $form_data = ['firstName' => '', 'lastName' => '', 'email' => '', 'subject' => 'general', 'message' => ''];
+if (in_array($_GET['subject'] ?? '', ['general', 'support', 'billing', 'feature', 'bug', 'other'], true)) {
+    $form_data['subject'] = $_GET['subject'];
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   // Verify CSRF token
@@ -107,10 +110,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           <div class="option-icon">
             <?= svg_icon('mail', null, '', 1.5) ?>
           </div>
-          <h3>Email Support</h3>
+          <h3>Get Support</h3>
           <p>Get help with technical issues, account questions, or general inquiries.</p>
-          <a href="mailto:support@argorobots.com" class="option-link">
-            support@argorobots.com
+          <a href="?subject=support#contact" class="option-link">
+            Message support
             <?= svg_icon('arrow-right', 16) ?>
           </a>
           <span class="response-time">
@@ -125,8 +128,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           </div>
           <h3>Send Feedback</h3>
           <p>Share ideas, feature requests, or suggestions for Argo Books.</p>
-          <a href="mailto:feedback@argorobots.com" class="option-link">
-            feedback@argorobots.com
+          <a href="?subject=feature#contact" class="option-link">
+            Share an idea
             <?= svg_icon('arrow-right', 16) ?>
           </a>
           <span class="response-time">

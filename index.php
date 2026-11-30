@@ -716,8 +716,8 @@ if (is_array($velopack_release) && is_string($velopack_release['version'] ?? nul
         <div class="container">
             <div class="contact-block animate-on-scroll">
                 <h2>Questions?</h2>
-                <p>Email me at <a href="mailto:support@argorobots.com">support@argorobots.com</a> for help with the app or your account. Ideas and feature requests go to <a href="mailto:feedback@argorobots.com">feedback@argorobots.com</a>.</p>
-                <p>Guides and how-tos are in the <a href="documentation/">documentation</a>, other users share tips in the <a href="community/">community</a>, and there's also a <a href="contact-us/">contact form</a>.</p>
+                <p>Send me a message through the <a href="contact-us/?subject=support#contact">contact form</a> for help with the app or your account, or to share an idea for a feature.</p>
+                <p>Guides and how-tos are in the <a href="documentation/">documentation</a>, and other users share tips in the <a href="community/">community</a>.</p>
             </div>
         </div>
     </section>

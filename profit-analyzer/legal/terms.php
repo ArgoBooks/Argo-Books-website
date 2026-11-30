@@ -58,7 +58,7 @@ $description = 'Terms of use for the free Argo Books Profit Analyzer. The tool i
     <p>We may update these terms from time to time. Changes are effective when posted on this page, and we will update the "Last updated" date below.</p>
 
     <h2>Contact us</h2>
-    <p>Questions about these terms? Contact us by email: <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a></p>
+    <p>Questions about these terms? Contact us by email: <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a>. Please don't send unsolicited sales or marketing emails to this address.</p>
 
     <p class="last-updated">Last updated: <?= date('F j, Y') ?></p>
   </div>
