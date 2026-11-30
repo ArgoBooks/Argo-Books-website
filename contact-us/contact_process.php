@@ -19,6 +19,11 @@ function process_contact_form()
         ];
     }
 
+    // A filled hidden field means a bot, which gets the normal success page so it has no reason to try again.
+    if (!empty($_POST['website'])) {
+        return ['success' => true];
+    }
+
     // Get form data
     $firstName = isset($_POST['firstName']) ? trim($_POST['firstName']) : '';
     $lastName = isset($_POST['lastName']) ? trim($_POST['lastName']) : '';
