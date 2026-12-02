@@ -29,6 +29,28 @@ function marketing_subscriber_contexts(): array
     return ['newsletter'];
 }
 
+/** StackSocial buyers who gave an email when redeeming, leaving out refunded keys and the other environment's redemptions. */
+function stacksocial_buyer_keys(?string $email = null): array
+{
+    global $pdo;
+
+    $sql = "SELECT k.id, LOWER(TRIM(k.customer_email)) AS email
+              FROM premium_subscription_keys k
+              JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id
+             WHERE k.batch_label LIKE '%stack%social%'
+               AND k.customer_email IS NOT NULL AND k.customer_email <> ''
+               AND k.disabled_at IS NULL
+               AND s.environment = ?";
+    $params = [current_environment()];
+    if ($email !== null) {
+        $sql .= ' AND k.customer_email = ?';
+        $params[] = $email;
+    }
+    $stmt = $pdo->prepare($sql . ' ORDER BY k.id');
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
 /**
  * Decide whether a marketing email may be sent to $email for $context.
  *
@@ -37,6 +59,8 @@ function marketing_subscriber_contexts(): array
  * - For 'reviews' to a license-key holder: allow unless explicitly suppressed
  *   for 'reviews' or 'all_marketing'. Community-user prefs are NOT consulted;
  *   purchase establishes an existing business relationship for one ask.
+ * - For 'stacksocial': allow a StackSocial buyer who gave their email when
+ *   redeeming, unless suppressed for 'stacksocial' or 'all_marketing'.
  * - For all other community-driven contexts (and reviews to non-license
  *   holders): require an opted-in community_users row.
  */
@@ -51,7 +75,7 @@ function should_send_marketing_email(string $email, string $context): bool
 
     $contexts = marketing_contexts();
     $subscriberContexts = marketing_subscriber_contexts();
-    if (!isset($contexts[$context]) && !in_array($context, $subscriberContexts, true)) {
+    if (!isset($contexts[$context]) && !in_array($context, $subscriberContexts, true) && $context !== 'stacksocial') {
         return false;
     }
 
@@ -74,6 +98,10 @@ function should_send_marketing_email(string $email, string $context): bool
         $stmt = $pdo->prepare("SELECT 1 FROM marketing_subscribers WHERE email = ? AND context = ? AND status = 'confirmed' LIMIT 1");
         $stmt->execute([$email, $context]);
         return (bool) $stmt->fetchColumn();
+    }
+
+    if ($context === 'stacksocial') {
+        return stacksocial_buyer_keys($email) !== [];
     }
 
     // Reviews path: license-key holder gets the ask by default
@@ -156,6 +184,24 @@ function license_unsubscribe_url(int $licenseId): ?string
     }
 
     return site_url('/unsubscribe/marketing.php?l=' . urlencode($token));
+}
+
+/** Build the unsubscribe URL for an email to the StackSocial buyers list, creating the key's token the first time. */
+function stacksocial_unsubscribe_url(int $keyId): string
+{
+    global $pdo;
+
+    $stmt = $pdo->prepare('SELECT unsubscribe_token FROM premium_subscription_keys WHERE id = ?');
+    $stmt->execute([$keyId]);
+    $token = $stmt->fetchColumn();
+
+    if (!$token) {
+        $token = bin2hex(random_bytes(24));
+        $stmt = $pdo->prepare('UPDATE premium_subscription_keys SET unsubscribe_token = ? WHERE id = ?');
+        $stmt->execute([$token, $keyId]);
+    }
+
+    return site_url('/unsubscribe/marketing.php?k=' . urlencode($token));
 }
 
 /**
@@ -447,6 +493,11 @@ function marketing_unsubscribe_url_for(string $email, string $context): ?string
         $stmt->execute([$email, $context]);
         $token = $stmt->fetchColumn();
         return $token ? subscriber_unsubscribe_url($token) : null;
+    }
+
+    if ($context === 'stacksocial') {
+        $keys = stacksocial_buyer_keys($email);
+        return $keys ? stacksocial_unsubscribe_url((int) $keys[0]['id']) : null;
     }
 
     // Community-user contexts: reuse the existing per-user token flow.

@@ -98,7 +98,7 @@ try {
             $unsubUrl = marketing_unsubscribe_url_for($email, $b['audience']);
             $ok = false;
             try {
-                $ok = send_broadcast_email($email, $b['subject'], $b['html_body'], $unsubUrl);
+                $ok = send_broadcast_email($email, $b['subject'], $b['html_body'], $unsubUrl, $b['audience']);
             } catch (Throwable $e) {
                 error_log("marketing_broadcast send failed for $email: " . $e->getMessage());
                 $ok = false;

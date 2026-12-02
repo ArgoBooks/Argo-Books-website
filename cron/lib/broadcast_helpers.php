@@ -22,6 +22,7 @@ function broadcast_audiences(): array
         'product_updates' => 'Community members — product updates',
         'tips_onboarding' => 'Community members — tips & onboarding',
         'promotions'      => 'Community members — promotions & offers',
+        'stacksocial'     => 'StackSocial buyers (email given when redeeming)',
     ];
 }
 
@@ -51,6 +52,8 @@ function broadcast_audience_emails(PDO $pdo, string $audience): array
         $stmt = $pdo->prepare("SELECT DISTINCT email FROM marketing_subscribers WHERE context = 'newsletter' AND status = 'confirmed'");
         $stmt->execute();
         $emails = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    } elseif ($audience === 'stacksocial') {
+        $emails = array_column(stacksocial_buyer_keys(), 'email');
     } else {
         $cols = marketing_contexts();
         if (!isset($cols[$audience])) {
@@ -80,13 +83,17 @@ function broadcast_audience_emails(PDO $pdo, string $audience): array
 }
 
 /** Standard unsubscribe footer appended to every broadcast body. */
-function broadcast_footer_html(?string $unsubscribeUrl): string
+function broadcast_footer_html(?string $unsubscribeUrl, string $audience = ''): string
 {
     $url = $unsubscribeUrl ?: site_url('/community/users/email_preferences.php');
     $safe = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+    // StackSocial buyers never subscribed to anything, so their footer names the purchase instead.
+    $why = $audience === 'stacksocial'
+        ? "You're receiving this because you bought Argo Books Premium through StackSocial. "
+        : "You're receiving this because you subscribed to Argo Books emails. ";
     return '<hr style="border:none;border-top:1px solid #e5e7eb;margin:32px 0 16px;">'
         . '<p style="font-size:12px;color:#6b7280;">'
-        . "You're receiving this because you subscribed to Argo Books emails. "
+        . $why
         . '<a href="' . $safe . '">Unsubscribe</a>.'
         . '</p>';
 }
@@ -96,9 +103,9 @@ function broadcast_footer_html(?string $unsubscribeUrl): string
  * send_styled_email(), which also wraps the admin-composed body in the site's
  * branded template. The unsubscribe footer is appended to the body.
  */
-function send_broadcast_email(string $email, string $subject, string $bodyHtml, ?string $unsubscribeUrl): bool
+function send_broadcast_email(string $email, string $subject, string $bodyHtml, ?string $unsubscribeUrl, string $audience = ''): bool
 {
-    $html = $bodyHtml . broadcast_footer_html($unsubscribeUrl);
+    $html = $bodyHtml . broadcast_footer_html($unsubscribeUrl, $audience);
     return send_styled_email(
         $email,
         $subject,

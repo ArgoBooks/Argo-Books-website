@@ -11,6 +11,7 @@ $category_label = '';
 $tokenUser = isset($_GET['u']) ? trim($_GET['u']) : '';
 $tokenLicense = isset($_GET['l']) ? trim($_GET['l']) : '';
 $tokenSubscriber = isset($_GET['s']) ? trim($_GET['s']) : '';
+$tokenKey = isset($_GET['k']) ? trim($_GET['k']) : '';
 $rawContext = isset($_GET['c']) ? trim($_GET['c']) : 'all';
 $isUndo = isset($_GET['undo']) && $_GET['undo'] === '1';
 
@@ -102,6 +103,36 @@ try {
                         $alreadySuppressed = false;
                         $ins = $pdo->prepare('INSERT INTO email_suppressions (email, context, reason, source_id) VALUES (?, ?, ?, ?)');
                         $ins->execute([$email, $ctx, 'one-click unsubscribe (license holder)', $license['id']]);
+                    }
+                }
+                $state = $alreadySuppressed ? 'already_unsubscribed' : 'unsubscribed';
+            }
+        }
+    } elseif ($tokenKey !== '' && preg_match('/^[a-f0-9]{24,128}$/', $tokenKey)) {
+        // StackSocial buyers list (emails to buyers who gave their address when redeeming)
+        $category_label = 'all marketing emails';
+
+        $stmt = $pdo->prepare('SELECT id, customer_email FROM premium_subscription_keys WHERE unsubscribe_token = ? LIMIT 1');
+        $stmt->execute([$tokenKey]);
+        $key = $stmt->fetch();
+
+        if ($key && !empty($key['customer_email'])) {
+            $email = strtolower(trim($key['customer_email']));
+            $resubscribeUrl = '/unsubscribe/marketing.php?k=' . urlencode($tokenKey);
+
+            if ($isUndo) {
+                $stmt = $pdo->prepare("DELETE FROM email_suppressions WHERE email = ? AND context IN ('stacksocial','all_marketing')");
+                $stmt->execute([$email]);
+                $state = 'resubscribed';
+            } else {
+                $alreadySuppressed = true;
+                foreach (['stacksocial', 'all_marketing'] as $ctx) {
+                    $check = $pdo->prepare('SELECT 1 FROM email_suppressions WHERE email = ? AND context = ? LIMIT 1');
+                    $check->execute([$email, $ctx]);
+                    if (!$check->fetchColumn()) {
+                        $alreadySuppressed = false;
+                        $ins = $pdo->prepare('INSERT INTO email_suppressions (email, context, reason, source_id) VALUES (?, ?, ?, ?)');
+                        $ins->execute([$email, $ctx, 'one-click unsubscribe (StackSocial buyer)', $key['id']]);
                     }
                 }
                 $state = $alreadySuppressed ? 'already_unsubscribed' : 'unsubscribed';

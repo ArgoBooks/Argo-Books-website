@@ -394,12 +394,14 @@ CREATE TABLE IF NOT EXISTS premium_subscription_keys (
     batch_label VARCHAR(60) DEFAULT NULL COMMENT 'Reseller batch this key was minted for, e.g. StackSocial Aug 2026. NULL for a hand-issued promo key',
     disabled_at DATETIME DEFAULT NULL COMMENT 'Set when an admin turns the key off, e.g. after a reseller refund. A disabled key cannot be redeemed or validated',
     disabled_reason VARCHAR(255) DEFAULT NULL,
+    unsubscribe_token CHAR(48) DEFAULT NULL COMMENT 'One-click unsubscribe from emails sent to the StackSocial buyers list. Created the first time that buyer is emailed',
     INDEX idx_subscription_key (subscription_key),
     INDEX idx_email (email),
     INDEX idx_redeemed (redeemed_at),
     INDEX idx_psk_customer_email (customer_email),
     INDEX idx_psk_batch_label (batch_label),
-    UNIQUE KEY uk_psk_customer_email_token (customer_email_token)
+    UNIQUE KEY uk_psk_customer_email_token (customer_email_token),
+    UNIQUE KEY uk_psk_unsubscribe_token (unsubscribe_token)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Add indexes for license_keys table

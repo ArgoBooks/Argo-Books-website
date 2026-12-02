@@ -15,7 +15,7 @@ if (empty($_SESSION['csrf_token'])) {
 }
 
 $page_title = 'Email Customers';
-$page_description = 'Send broadcasts to your opt-in lists and review / feedback emails to license customers.';
+$page_description = 'Send broadcasts to your email lists and review / feedback emails to license customers.';
 
 $flash = null;
 $flash_type = null;
@@ -165,7 +165,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     // A test send bypasses the gate (it goes only to the admin's own
                     // address) and uses a placeholder unsubscribe link.
-                    $ok = send_broadcast_email($testEmail, '[TEST] ' . $subject, $body, site_url('/unsubscribe/marketing.php'));
+                    $ok = send_broadcast_email($testEmail, '[TEST] ' . $subject, $body, site_url('/unsubscribe/marketing.php'), $audience);
                     $flash = $ok ? "Test email sent to {$testEmail}." : 'Test email failed to send, check the error log.';
                     $flash_type = $ok ? 'success' : 'error';
                 }
