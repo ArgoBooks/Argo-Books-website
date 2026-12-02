@@ -34,7 +34,7 @@ function stacksocial_buyer_keys(?string $email = null): array
 {
     global $pdo;
 
-    $sql = "SELECT k.id, LOWER(TRIM(k.customer_email)) AS email
+    $sql = "SELECT k.id, k.subscription_id, LOWER(TRIM(k.customer_email)) AS email
               FROM premium_subscription_keys k
               JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id
              WHERE k.batch_label LIKE '%stack%social%'

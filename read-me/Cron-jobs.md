@@ -261,7 +261,7 @@ Drains queued broadcasts composed in the admin **Marketing** page (`marketing_br
 4. Appends the one-click unsubscribe footer (subscriber token for the `newsletter` audience, the redeemed key's token for `stacksocial`, community-user token for community contexts).
 5. Marks the broadcast `sent` once no `pending` recipients remain.
 
-Audience is one of: `newsletter` (no-account opt-in subscribers in `marketing_subscribers`), `stacksocial` (StackSocial buyers who gave an email when redeeming, from `premium_subscription_keys`), or a community context (`product_updates`, `tips_onboarding`, `promotions`) that maps to a `community_users.email_pref_*` column.
+Audience is one of: `newsletter` (no-account opt-in subscribers in `marketing_subscribers`), `stacksocial` (StackSocial buyers who gave an email when redeeming, from `premium_subscription_keys`; `stacksocial_active` and `stacksocial_inactive` split them by whether their app uploaded telemetry in the last 14 days, decided when the broadcast is queued), or a community context (`product_updates`, `tips_onboarding`, `promotions`) that maps to a `community_users.email_pref_*` column.
 
 ### Manual Execution
 

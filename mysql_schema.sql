@@ -1035,9 +1035,10 @@ CREATE TABLE IF NOT EXISTS marketing_subscribers (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Admin-composed one-off broadcasts (the "email my list" tool). One row per send.
--- audience names which list this went to: 'newsletter' (marketing_subscribers) or a
+-- audience names which list this went to: 'newsletter' (marketing_subscribers), a
 -- community context like 'product_updates' / 'promotions' / 'tips_onboarding'
--- (community_users.email_pref_*). Recipients are snapshotted into
+-- (community_users.email_pref_*), or 'stacksocial' / 'stacksocial_active' /
+-- 'stacksocial_inactive' (premium_subscription_keys). Recipients are snapshotted into
 -- marketing_broadcast_recipients at queue time; a cron drains them in batches.
 CREATE TABLE IF NOT EXISTS marketing_broadcasts (
     id INT PRIMARY KEY AUTO_INCREMENT,

@@ -88,14 +88,14 @@ try {
 
             // Gate re-check: respects suppressions and the confirmed/opted-in state
             // as of NOW, so a since-unsubscribed recipient is skipped.
-            if (!should_send_marketing_email($email, $b['audience'])) {
+            if (!should_send_marketing_email($email, broadcast_audience_context($b['audience']))) {
                 $mark = $pdo->prepare("UPDATE marketing_broadcast_recipients SET status = 'skipped', error = 'gate blocked at send time' WHERE id = ?");
                 $mark->execute([$recipientId]);
                 $pdo->prepare("UPDATE marketing_broadcasts SET skipped_count = skipped_count + 1 WHERE id = ?")->execute([$broadcastId]);
                 continue;
             }
 
-            $unsubUrl = marketing_unsubscribe_url_for($email, $b['audience']);
+            $unsubUrl = marketing_unsubscribe_url_for($email, broadcast_audience_context($b['audience']));
             $ok = false;
             try {
                 $ok = send_broadcast_email($email, $b['subject'], $b['html_body'], $unsubUrl, $b['audience']);
