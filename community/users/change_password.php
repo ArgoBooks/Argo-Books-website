@@ -56,7 +56,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $new_password_hash = password_hash($new_password, PASSWORD_DEFAULT);
             $stmt = $pdo->prepare('UPDATE community_users SET password_hash = ? WHERE id = ?');
             if ($stmt->execute([$new_password_hash, $user_id])) {
-                $_SESSION['change_password_success'] = 'Password changed successfully!';
+                // Other browsers are logged out on their next page because their password no longer matches, so only this one is bound to the new password.
+                session_regenerate_id(true);
+                community_session_bind_password($pdo, (int) $user_id, $_SESSION);
+                if (isset($_COOKIE['remember_me'])) {
+                    issue_remember_me_cookie((int) $user_id);
+                } else {
+                    clear_remember_token($user_id);
+                }
+                $_SESSION['change_password_success'] = 'Password changed successfully! Any other browsers signed in to your account have been signed out.';
             } else {
                 $_SESSION['change_password_error'] = 'Failed to change password. Please try again.';
             }

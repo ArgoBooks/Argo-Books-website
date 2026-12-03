@@ -186,6 +186,7 @@ namespace {
                 $_SESSION['role'] = $user['role'];
                 $_SESSION['email_verified'] = $user['email_verified'];
                 $_SESSION['avatar'] = $user['avatar'];
+                community_session_bind_password($pdo, (int) $user['id'], $_SESSION);
             }
         }
     }
@@ -218,6 +219,25 @@ namespace {
         }
 
         return false;
+    }
+
+    /** Gives this browser a fresh remember-me cookie, which also cancels the user's cookies on every other browser. */
+    function issue_remember_me_cookie(int $user_id): void
+    {
+        $token = generate_remember_token($user_id);
+        if (!$token) {
+            return;
+        }
+
+        $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                    || (!empty($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
+        setcookie('remember_me', $token, [
+            'expires' => time() + (30 * 24 * 60 * 60),
+            'path' => '/',
+            'secure' => $isSecure,
+            'httponly' => true,
+            'samesite' => 'Lax'
+        ]);
     }
 
     /**

@@ -24,6 +24,12 @@ try {
     $pdo = null;
 }
 
+// Every page loads this file after starting its session, which makes it the one place that ends a login from before a password change.
+require_once __DIR__ . '/community/users/session_guard.php';
+if ($pdo !== null && session_status() === PHP_SESSION_ACTIVE) {
+    community_session_enforce_password($pdo, $_SESSION);
+}
+
 /**
  * Returns the current runtime environment ('production' or 'sandbox') derived
  * from APP_ENV in .env. Used to tag rows on insert (premium_subscriptions,

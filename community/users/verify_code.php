@@ -104,6 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $_SESSION['email'] = $verified_user['email'];
                         $_SESSION['role'] = $verified_user['role'] ?? 'user';
                         $_SESSION['avatar'] = $verified_user['avatar'] ?? '';
+                        community_session_bind_password($pdo, (int) $verified_user['id'], $_SESSION);
 
                         // Add this line to set a flag for showing success message
                         $_SESSION['just_verified'] = true;

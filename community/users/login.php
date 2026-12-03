@@ -78,6 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['email'] = $user['email'];
             $_SESSION['role'] = $user['role'];
             $_SESSION['avatar'] = $user['avatar'];
+            community_session_bind_password($pdo, (int) $user['id'], $_SESSION);
 
             // Handle "Stay logged in" option
             if ($remember_me) {
@@ -98,21 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]
                 );
 
-                // Store remember me token in database and set cookie
-                $token = generate_remember_token($user['id']);
-                if ($token) {
-                    setcookie(
-                        'remember_me',
-                        $token,
-                        [
-                            'expires' => time() + (30 * 24 * 60 * 60), // 30 days
-                            'path' => '/',
-                            'secure' => $isSecure,
-                            'httponly' => true,
-                            'samesite' => 'Lax'
-                        ]
-                    );
-                }
+                issue_remember_me_cookie((int) $user['id']);
             }
 
             // Redirect after login (validate redirect is a local path to prevent open redirect)
