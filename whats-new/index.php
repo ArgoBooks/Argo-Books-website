@@ -89,6 +89,46 @@ $pricing = get_pricing_config();
     <div class="container">
         <div class="version-grid">
 
+            <!-- Version 2.0.25 -->
+            <div class="version-card">
+                <div class="version-header">
+                    <div class="version-info">
+                        <span class="version-tag">Version 2.0.25</span>
+                        <span class="date-tag">December 3 2026</span>
+                    </div>
+                    <?= svg_icon('chevron-down', 24, 'dropdown-arrow', null, 'stroke-linecap="round" stroke-linejoin="round"') ?>
+                </div>
+
+                <div class="version-content">
+                    <div class="changelog">
+                        <div class="changelog-section">
+                            <h4 class="section-label feature">New Features</h4>
+                            <ul class="changelog-list">
+                                <li><strong>Reminders to import your bank statements:</strong> If your imported bank statements are more than five weeks behind, Argo Books reminds you when you open your company, and one click takes you to the import. The Bank Matching page also shows the date your statements are imported up to.</li>
+                                <li><strong>Try it with sample files:</strong> In the sample company, you can try Bank Matching, bank statement imports and spreadsheet imports with sample files, and scan a sample receipt, so you can see how they work before you use your own.</li>
+                            </ul>
+                        </div>
+                        <div class="changelog-section">
+                            <h4 class="section-label enhancement">Enhancements</h4>
+                            <ul class="changelog-list">
+                                <li><strong>Clearer prices for products sold by weight or measure:</strong> When a product is counted in grams, kilograms or another unit, its price says so, like "Default cost per g", the price on each sale or purchase line shows "per g", and every stock count shows "g", on screen and in reports.</li>
+                                <li><strong>Clearer messages:</strong> When a full drive, a file open in another program, a folder Argo Books can't use or a dropped internet connection gets in the way, Argo Books says so in plain words and tells you what to do. If your drive fills up while saving, your work stays open.</li>
+                                <li><strong>Notifications take you straight there:</strong> Clicking a notification about new sales from Stripe or new data from your connected apps opens the import, ready to review. You can now click the pop-up notification too, not just the one in your notifications list.</li>
+                                <li><strong>Built on .NET 11:</strong> Argo Books now runs on .NET 11, which brings its latest speed and memory improvements.</li>
+                                <li><strong>Faster sample company:</strong> The sample company opens faster the first time you explore it.</li>
+                                <li><strong>A fuller sample company:</strong> The sample company now has a logo, receipts on its purchases, monthly rent and other recurring expenses, and its past sales tax returns filed.</li>
+                            </ul>
+                        </div>
+                        <div class="changelog-section">
+                            <h4 class="section-label fix">Fixes</h4>
+                            <ul class="changelog-list">
+                                <li>Smoother without an internet connection: Argo Books waits for your connection to come back instead of looking up exchange rates again and again, so the sample company opens quickly offline.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Version 2.0.24 -->
             <div class="version-card">
                 <div class="version-header">

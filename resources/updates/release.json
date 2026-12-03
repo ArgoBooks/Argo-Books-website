@@ -1,10 +1,10 @@
 {
-    "version":  "2.0.24",
-    "date":  "2026-11-20",
+    "version":  "2.0.25",
+    "date":  "2026-12-03",
     "downloads":  {
-                      "ArgoBooks-2.0.24-win-Setup.exe":  175881736,
-                      "ArgoBooks-2.0.24-osx-arm64.zip":  113424147,
-                      "ArgoBooks-2.0.24-osx-x64.zip":  141972302,
-                      "ArgoBooks-2.0.24-linux-x64.AppImage":  151824888
+                      "ArgoBooks-2.0.25-win-Setup.exe":  180055168,
+                      "ArgoBooks-2.0.25-osx-arm64.zip":  116097431,
+                      "ArgoBooks-2.0.25-osx-x64.zip":  145043600,
+                      "ArgoBooks-2.0.25-linux-x64.AppImage":  154434040
                   }
 }
