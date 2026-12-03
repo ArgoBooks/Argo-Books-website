@@ -281,6 +281,58 @@ a {
     opacity: 0.8;
 }
 
+/* The award stays small so it reads as a fact in the hero rather than a banner. */
+.hero-award {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 24px;
+    color: var(--white);
+    text-decoration: none;
+}
+
+.hero-award-laurel {
+    flex: none;
+    width: 30px;
+    height: 56px;
+    color: var(--gold-f0c040);
+}
+
+.hero-award-laurel-right {
+    transform: scaleX(-1);
+}
+
+.hero-award-stem {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+}
+
+.hero-award-leaves {
+    fill: currentColor;
+}
+
+.hero-award-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.25;
+}
+
+.hero-award-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.hero-award-event {
+    margin-top: 3px;
+    font-size: 12px;
+}
+
 /* The default button blue sits close to the dark hero background, so the hero
    CTA is a solid white button with dark text for maximum contrast. */
 .hero-cta .btn-primary {
