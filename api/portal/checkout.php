@@ -127,7 +127,7 @@ function handle_stripe_checkout(array $invoice, int $amountCents, string $curren
     \Stripe\Stripe::setApiKey($stripe_secret_key);
 
     $paymentIntentParams = [
-        'amount' => $amountCents,
+        'amount' => provider_amount_from_hundredths($amountCents, $currency),
         'currency' => $currency,
         'payment_method_types' => ['card'],
         'application_fee_amount' => 0, // Free feature - no platform fee
@@ -246,7 +246,7 @@ function process_square_payment(array $invoice, array $company, array $data, int
         'source_id' => $data['source_id'],
         'idempotency_key' => $idempotencyKey,
         'amount_money' => [
-            'amount' => $amountCents,
+            'amount' => provider_amount_from_hundredths($amountCents, $currency),
             'currency' => strtoupper($currency)
         ],
         'autocomplete' => true,

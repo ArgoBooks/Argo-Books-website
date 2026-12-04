@@ -13,6 +13,7 @@ require_once __DIR__ . '/../../rate_limit_helper.php';
 require_once __DIR__ . '/../../config/pricing.php';
 require_once __DIR__ . '/../../premium_entitlement.php';
 require_once __DIR__ . '/../../shared/currencies.php';
+require_once __DIR__ . '/_provider_amounts.php';
 
 /**
  * Generate a cryptographically secure token (48-character hex string = 192 bits of entropy)

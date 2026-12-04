@@ -149,10 +149,10 @@ function process_stripe_payment(array $invoice, array $data, float $amount, stri
         send_error_response(400, 'This payment does not belong to this invoice.', 'PAYMENT_MISMATCH');
     }
 
-    // Verify amount matches
-    $paidAmountCents = $paymentIntent->amount;
-    $expectedCents = (int) round($amount * 100);
-    if (abs($paidAmountCents - $expectedCents) > 1) { // 1 cent tolerance
+    // Compared in Stripe's own units, so the tolerance is one cent, or one yen where there are no cents.
+    $paidAmount = (int) $paymentIntent->amount;
+    $expectedAmount = provider_amount_from_hundredths((int) round($amount * 100), (string) $paymentIntent->currency);
+    if (abs($paidAmount - $expectedAmount) > 1) {
         error_log("Portal Stripe amount mismatch for invoice " . $invoice['invoice_id'] . " (PI: $paymentIntentId)");
         send_error_response(400, 'Payment amount mismatch.', 'AMOUNT_MISMATCH');
     }

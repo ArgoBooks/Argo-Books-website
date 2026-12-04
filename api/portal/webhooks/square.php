@@ -64,8 +64,8 @@ switch ($eventType) {
         $paymentId = $payment['id'] ?? 'unknown';
         error_log("Portal Square webhook: Payment completed - $paymentId");
 
-        $squareAmount = floatval($payment['amount_money']['amount'] ?? 0) / 100;
         $squareCurrency = strtoupper($payment['amount_money']['currency'] ?? 'USD');
+        $squareAmount = provider_amount_to_major((int) ($payment['amount_money']['amount'] ?? 0), $squareCurrency);
         $squareOrderId = $payment['order_id'] ?? '';
 
         if (!empty($paymentId) && $paymentId !== 'unknown' && $squareAmount > 0) {
@@ -117,7 +117,7 @@ switch ($eventType) {
             if ($original) {
                 // Keyed by Square's own refund id, because keying by the payment collides on a second partial refund and drops it.
                 $refundRow = 'refund_' . $refundId;
-                $refundAmount = $amount / 100.0;
+                $refundAmount = provider_amount_to_major($amount, $currency);
                 // The refund row and the restored balance are saved together, because a redelivery finds the row and would skip the balance.
                 $pdo->beginTransaction();
                 $recordResult = record_portal_payment([

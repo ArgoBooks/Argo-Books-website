@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../../vendor/autoload.php';
 require_once __DIR__ . '/../../../db_connect.php'; // for portal_decrypt
+require_once __DIR__ . '/../_provider_amounts.php';
 
 function refund_square_get_client(array $company)
 {
@@ -60,8 +61,9 @@ function refund_square_preflight(array $company, string $payment_id, int $reques
     }
     $totalMoney = method_exists($payment, 'getTotalMoney') ? $payment->getTotalMoney() : null;
     $refundedMoney = method_exists($payment, 'getRefundedMoney') ? $payment->getRefundedMoney() : null;
-    $totalCents = $totalMoney ? (int)$totalMoney->getAmount() : 0;
-    $refundedCents = $refundedMoney ? (int)$refundedMoney->getAmount() : 0;
+    $currency = $totalMoney ? (string)$totalMoney->getCurrency() : 'USD';
+    $totalCents = $totalMoney ? provider_amount_to_hundredths((int)$totalMoney->getAmount(), $currency) : 0;
+    $refundedCents = $refundedMoney ? provider_amount_to_hundredths((int)$refundedMoney->getAmount(), $currency) : 0;
     $refundable = max(0, $totalCents - $refundedCents);
     if ($requested_cents > $refundable) {
         http_response_code(422);
@@ -84,7 +86,7 @@ function refund_square_issue(array $company, array $request): array {
     $body = new \Square\Refunds\Requests\RefundPaymentRequest([
         'idempotencyKey' => $idempotency,
         'amountMoney' => new \Square\Types\Money([
-            'amount' => (int)$request['amount_cents'],
+            'amount' => provider_amount_from_hundredths((int)$request['amount_cents'], (string)$request['currency']),
             'currency' => (string)$request['currency'],
         ]),
         'paymentId' => (string)$request['provider_payment_id'],

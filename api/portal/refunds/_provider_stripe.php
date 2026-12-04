@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../../vendor/autoload.php';
+require_once __DIR__ . '/../_provider_amounts.php';
 
 /**
  * Initialize the Stripe SDK with the right key for this company's environment.
@@ -73,7 +74,7 @@ function refund_stripe_preflight(array $company, string $payment_intent_id, int 
         exit;
     }
 
-    $refundable = (int)$charge->amount - (int)$charge->amount_refunded;
+    $refundable = provider_amount_to_hundredths((int)$charge->amount - (int)$charge->amount_refunded, (string)$charge->currency);
     if ($requested_cents > $refundable) {
         http_response_code(422);
         echo json_encode([
@@ -99,7 +100,7 @@ function refund_stripe_issue(array $company, array $request): array {
 
     $refund = \Stripe\Refund::create([
         'payment_intent' => $request['provider_payment_id'],
-        'amount' => (int)$request['amount_cents'],
+        'amount' => provider_amount_from_hundredths((int)$request['amount_cents'], (string)$request['currency']),
         'reason' => 'requested_by_customer',
         'metadata' => [
             'argo_request_id' => (string)$request['id'],
