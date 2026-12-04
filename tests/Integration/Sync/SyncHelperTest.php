@@ -56,6 +56,16 @@ final class SyncHelperTest extends DatabaseTestCase
         $this->assertNull(consume_pairing_token($token));
     }
 
+    /** The desktop polls the pairing until the phone has used it, so a scanned QR code has to read as used rather than vanish. */
+    public function test_a_redeemed_pairing_reads_as_redeemed_to_the_desktop(): void
+    {
+        $token = create_pairing_token('owner-hash-1', 'company-uid-1', 'Acme Co')['token'];
+
+        consume_pairing_token($token);
+
+        $this->assertSame('redeemed', get_pairing_status($token, 'owner-hash-1')['status'] ?? null);
+    }
+
     public function test_expired_pairing_token_is_rejected(): void
     {
         $token = bin2hex(random_bytes(16));

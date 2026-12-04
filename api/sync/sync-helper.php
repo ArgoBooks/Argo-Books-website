@@ -197,11 +197,12 @@ function create_pairing_token(string $ownerHash, string $companyUid, string $com
 /**
  * Validate + consume (single use) a pairing token. Returns the binding or null.
  *
- * Mutually exclusive with the short-code claim path: the DELETE's
+ * Mutually exclusive with the short-code claim path: the UPDATE's
  * `status = 'pending'` guard means a pairing already claimed via
  * claim_pairing_code() (status='claimed') cannot be redeemed here, and
  * rowCount() === 1 is the single source of truth for "this call won the
- * redeem," mirroring claim_pairing_code()'s atomic UPDATE guard.
+ * redeem," mirroring claim_pairing_code()'s atomic UPDATE guard. The row is
+ * kept as 'redeemed' so the desktop polling it can see the phone has paired.
  */
 function consume_pairing_token(string $token): ?array
 {
@@ -215,11 +216,12 @@ function consume_pairing_token(string $token): ?array
     if (!$row) {
         return null;
     }
-    $del = $pdo->prepare(
-        "DELETE FROM mobile_sync_pairings WHERE pairing_token = ? AND status = 'pending' AND expires_at > NOW()"
+    $redeem = $pdo->prepare(
+        "UPDATE mobile_sync_pairings SET status = 'redeemed', claimed_at = NOW()
+         WHERE pairing_token = ? AND status = 'pending' AND expires_at > NOW()"
     );
-    $del->execute([$token]);
-    if ($del->rowCount() !== 1) {
+    $redeem->execute([$token]);
+    if ($redeem->rowCount() !== 1) {
         return null;
     }
     return $row;

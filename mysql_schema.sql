@@ -1461,7 +1461,7 @@ CREATE TABLE IF NOT EXISTS mobile_sync_pairings (
     encrypted_sync_key TEXT NULL COMMENT 'RSA-OAEP ciphertext of the sync key, opaque to the server',
     device_token_hash VARCHAR(64) NULL COMMENT 'sha256 of the device token minted on claim',
     device_label VARCHAR(255) NOT NULL DEFAULT '',
-    status VARCHAR(16) NOT NULL DEFAULT 'pending' COMMENT 'pending -> claimed -> delivered',
+    status VARCHAR(16) NOT NULL DEFAULT 'pending' COMMENT 'pending -> claimed -> delivered by short code, or pending -> redeemed by QR code',
     claimed_at DATETIME NULL,
     expires_at DATETIME NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
