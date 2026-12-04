@@ -2,7 +2,7 @@
 
 CRA's payroll deduction tables, one file per edition, served as plain static JSON.
 
-The desktop app fetches `{host}/resources/downloads/payroll/{edition}.json` the first time a pay run needs an edition it does not hold. Dropping a file in here is what makes a CRA changeover reach customers without an app release.
+The desktop app fetches `{host}/resources/downloads/payroll/{edition}.json` the first time a pay run needs an edition it does not hold, and checks the edition a pay run is using once per run of the app. Dropping a file in here is what makes a CRA changeover reach customers without an app release.
 
 ## Naming
 
@@ -15,6 +15,7 @@ The app validates whatever it downloads and ignores anything that fails, so a ba
 The file must:
 
 - carry the same `editionId` as its filename, or the app refuses it
+- when it corrects an edition already uploaded, carry a `revision` one higher than the copy it replaces, or apps that hold the edition keep their old copy (a file with no `revision` counts as 0)
 - have every derived maximum reproduce from its own rate (`CPP max = (YMPE − exemption) × rate`, and the same shape for CPP2, EI, QPP and QPIP)
 - have tax brackets that ascend, end open, and meet at every boundary
 
