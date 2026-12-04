@@ -477,19 +477,7 @@ function refund_record_ledger(PDO $pdo, array $req, string $refund_id, ?array $c
         }
     }
 
-    // Update invoice balance/status. SET-clause order matters: the status
-    // CASE must see the pre-update balance_due.
-    $pdo->prepare(
-        'UPDATE portal_invoices
-         SET status = CASE
-                 WHEN balance_due + ? >= total_amount THEN "sent"
-                 ELSE "partial"
-             END,
-             balance_due = LEAST(total_amount, balance_due + ?),
-             updated_at = NOW()
-         WHERE company_id = ? AND invoice_id = ?'
-    )->execute([$refundAmount, $refundAmount, $req['company_id'], $req['invoice_id']]);
-
+    // The invoice stays settled, since returning a customer's money doesn't make them owe it again.
     return true;
 }
 

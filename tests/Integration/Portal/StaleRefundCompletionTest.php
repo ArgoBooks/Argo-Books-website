@@ -66,8 +66,8 @@ final class StaleRefundCompletionTest extends DatabaseTestCase
         $stmt = $this->pdo->prepare('SELECT balance_due, status FROM portal_invoices WHERE company_id = ? AND invoice_id = ?');
         $stmt->execute([$this->companyId, 'INV-STALE-1']);
         $invoice = $stmt->fetch();
-        $this->assertSame(40.00, (float) $invoice['balance_due']);
-        $this->assertSame('partial', $invoice['status']);
+        $this->assertSame(0.00, (float) $invoice['balance_due']);
+        $this->assertSame('paid', $invoice['status']);
 
         $stmt = $this->pdo->prepare('SELECT state, provider_refund_id FROM refund_requests WHERE id = ?');
         $stmt->execute([$row['id']]);
@@ -89,6 +89,6 @@ final class StaleRefundCompletionTest extends DatabaseTestCase
 
         $stmt = $this->pdo->prepare('SELECT balance_due FROM portal_invoices WHERE company_id = ? AND invoice_id = ?');
         $stmt->execute([$this->companyId, 'INV-STALE-1']);
-        $this->assertSame(40.00, (float) $stmt->fetch()['balance_due']);
+        $this->assertSame(0.00, (float) $stmt->fetch()['balance_due']);
     }
 }

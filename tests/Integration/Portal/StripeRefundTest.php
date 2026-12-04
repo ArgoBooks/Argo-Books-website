@@ -45,7 +45,7 @@ final class StripeRefundTest extends DatabaseTestCase
         $this->assertSame('refunded', $stmt->fetch()['status']);
     }
 
-    public function test_refund_increases_invoice_balance_due_capped_at_total(): void
+    public function test_refund_leaves_a_paid_invoice_settled(): void
     {
         $companyId = $this->seedPortalCompany();
         $this->seedPortalInvoice($companyId, 'INV-REF-002', 100.00, balanceDue: 0.00, status: 'paid');
@@ -60,16 +60,15 @@ final class StripeRefundTest extends DatabaseTestCase
                      'USD', 'stripe', ?, 'ch_orig2', ?, 'completed', 'sandbox', NOW())"
         )->execute([$companyId, $providerPaymentId, 'PAY-' . date('Ymd') . '-BBBBBB']);
 
-        // Refund larger than total: should cap balance_due at total_amount
-        apply_stripe_refund_to_db($this->pdo, $providerPaymentId, 500.00, 'ch_refund_cap', false);
+        apply_stripe_refund_to_db($this->pdo, $providerPaymentId, 100.00, 'ch_refund_cap', false);
 
         $stmt = $this->pdo->prepare(
             'SELECT balance_due, status FROM portal_invoices WHERE company_id = ? AND invoice_id = ?'
         );
         $stmt->execute([$companyId, 'INV-REF-002']);
         $invoice = $stmt->fetch();
-        $this->assertSame(100.00, (float) $invoice['balance_due']);
-        $this->assertSame('sent', $invoice['status']);
+        $this->assertSame(0.00, (float) $invoice['balance_due']);
+        $this->assertSame('paid', $invoice['status']);
     }
 
     public function test_returns_false_when_no_matching_completed_payment(): void

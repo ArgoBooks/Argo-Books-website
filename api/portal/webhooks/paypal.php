@@ -233,18 +233,7 @@ switch ($eventType) {
                         $pdo->prepare("UPDATE portal_payments SET status = 'refunded' WHERE id = ?")
                             ->execute([$original['id']]);
                     }
-
-                    // Update invoice balance/status. SET-clause order matters: status CASE must see pre-update balance_due. Mirrors the Stripe path.
-                    $pdo->prepare(
-                        'UPDATE portal_invoices
-                         SET status = CASE
-                                 WHEN balance_due + ? >= total_amount THEN "sent"
-                                 ELSE "partial"
-                             END,
-                             balance_due = LEAST(total_amount, balance_due + ?),
-                             updated_at = NOW()
-                         WHERE company_id = ? AND invoice_id = ?'
-                    )->execute([$refundAmount, $refundAmount, $original['company_id'], $original['invoice_id']]);
+                    // The invoice stays settled, since returning a customer's money doesn't make them owe it again.
                 }
 
                 // Reconcile refund_requests if argo_request_id is in invoice_id

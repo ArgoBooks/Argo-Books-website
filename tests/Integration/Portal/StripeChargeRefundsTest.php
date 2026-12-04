@@ -64,7 +64,7 @@ final class StripeChargeRefundsTest extends DatabaseTestCase
         apply_stripe_charge_refunds($this->pdo, $this->chargeWithoutRefundList(5000), false, self::ACCOUNT);
 
         $this->assertSame(['refund_re_dashboard_B', 'refund_re_desktop_A'], $this->refundRowKeys());
-        $this->assertSame(50.00, $this->balanceDue());
+        $this->assertSame(0.00, $this->balanceDue());
         $this->assertContains('Stripe-Account: ' . self::ACCOUNT, $this->stripeHttp->requests[0]['headers']);
     }
 
@@ -80,7 +80,7 @@ final class StripeChargeRefundsTest extends DatabaseTestCase
         apply_stripe_charge_refunds($this->pdo, $this->chargeWithoutRefundList(5000), false, self::ACCOUNT);
 
         $this->assertSame(['refund_re_first', 'refund_re_second'], $this->refundRowKeys());
-        $this->assertSame(50.00, $this->balanceDue());
+        $this->assertSame(0.00, $this->balanceDue());
     }
 
     public function test_completes_the_refund_request_named_in_the_refund_metadata(): void

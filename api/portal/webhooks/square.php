@@ -118,7 +118,7 @@ switch ($eventType) {
                 // Keyed by Square's own refund id, because keying by the payment collides on a second partial refund and drops it.
                 $refundRow = 'refund_' . $refundId;
                 $refundAmount = provider_amount_to_major($amount, $currency);
-                // The refund row and the restored balance are saved together, because a redelivery finds the row and would skip the balance.
+                // The refund row and the original payment's refunded status are saved together, because a redelivery finds the row and would skip the status.
                 $pdo->beginTransaction();
                 $recordResult = record_portal_payment([
                     'company_id' => $original['company_id'],
@@ -151,18 +151,7 @@ switch ($eventType) {
                         $pdo->prepare("UPDATE portal_payments SET status='refunded' WHERE id = ?")
                             ->execute([$original['id']]);
                     }
-
-                    // Update invoice balance/status (mirrors Stripe path). SET-clause order matters: status CASE must see the pre-update balance_due.
-                    $pdo->prepare(
-                        'UPDATE portal_invoices
-                         SET status = CASE
-                                 WHEN balance_due + ? >= total_amount THEN "sent"
-                                 ELSE "partial"
-                             END,
-                             balance_due = LEAST(total_amount, balance_due + ?),
-                             updated_at = NOW()
-                         WHERE company_id = ? AND invoice_id = ?'
-                    )->execute([$refundAmount, $refundAmount, $original['company_id'], $original['invoice_id']]);
+                    // The invoice stays settled, since returning a customer's money doesn't make them owe it again.
                 }
                 if (empty($recordResult['success'])) {
                     throw new RuntimeException('Refund row not recorded: ' . ($recordResult['message'] ?? $recordResult['error'] ?? 'unknown'));

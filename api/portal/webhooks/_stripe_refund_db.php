@@ -114,22 +114,7 @@ function apply_stripe_refund_to_db(
         $stmt->execute([$originalPayment['id']]);
     }
 
-    // MySQL evaluates SET left to right, so status is computed before balance_due and the CASE reads the pre-refund balance.
-    $stmt = $pdo->prepare(
-        'UPDATE portal_invoices
-         SET status = CASE
-                 WHEN balance_due + ? >= total_amount THEN "sent"
-                 ELSE "partial"
-             END,
-             balance_due = LEAST(total_amount, balance_due + ?),
-             updated_at = NOW()
-         WHERE company_id = ? AND invoice_id = ?'
-    );
-    $stmt->execute([
-        $refundAmount, $refundAmount,
-        $originalPayment['company_id'], $originalPayment['invoice_id']
-    ]);
-
+    // The invoice stays settled, since returning a customer's money doesn't make them owe it again.
     return true;
 }
 
