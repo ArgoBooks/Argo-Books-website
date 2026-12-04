@@ -134,9 +134,7 @@ $uninstallWithComment = count(array_filter($uninstallRows, static fn($r) => !emp
                     datasets: [{
                         data: rows.map(function (r) { return r.count; }),
                         backgroundColor: rows.map(function (r) { return r.color[dark ? 1 : 0]; }),
-                        // The card's own colour, so the border reads as a gap between slices.
-                        borderColor: getComputedStyle(canvas.parentElement).backgroundColor,
-                        borderWidth: 2
+                        borderWidth: 1
                     }]
                 },
                 options: {
