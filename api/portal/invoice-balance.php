@@ -15,9 +15,9 @@
  * that endpoint rewrites status 'paid' back to 'pending' (see invoices.php),
  * clobbers the server-set 'viewed' status, replaces invoice_data (so a later
  * template change would silently alter invoices the customer already has a
- * link to), and writes an ABSOLUTE balance_due that races the atomic decrement
- * in record_portal_payment(). This endpoint touches two columns, sends no
- * email, and never assigns an absolute balance.
+ * link to), and takes the app's balance as given, which knows nothing of portal
+ * payments the app has not synced yet. This endpoint sends no email and works
+ * the balance out from the portal's own payments plus what was paid outside it.
  *
  * Expects JSON body:
  *   { "invoices": [ { "invoiceId": "...", "totalAmount": 1200.00,
@@ -26,6 +26,7 @@
  */
 
 require_once __DIR__ . '/portal-helper.php';
+require_once __DIR__ . '/_invoice_balance.php';
 
 set_portal_headers();
 require_method(['POST']);
@@ -69,25 +70,8 @@ $updated = 0;
 $notFound = 0;
 $rejected = 0;
 
-// MySQL evaluates SET left to right, so status is computed before balance_due and the CASE reads the pre-payment balance.
-$updateStmt = $pdo->prepare(
-    'UPDATE portal_invoices
-     SET status = CASE
-             WHEN status = "cancelled" THEN status
-             WHEN balance_due - ((? - external_paid) - (? - total_amount)) <= 0 THEN "paid"
-             WHEN balance_due - ((? - external_paid) - (? - total_amount)) < ? THEN "partial"
-             ELSE status
-         END,
-         balance_due = GREATEST(0, balance_due - ((? - external_paid) - (? - total_amount))),
-         external_paid = ?,
-         total_amount = ?,
-         due_date = COALESCE(?, due_date),
-         updated_at = NOW()
-     WHERE company_id = ? AND invoice_id = ?'
-);
-
 // Cancellation runs separately so it does not fight the "keep cancelled"
-// guard in the CASE above. A paid invoice is never retro-cancelled.
+// guard in portal_reconcile_invoice_balance(). A paid invoice is never retro-cancelled.
 $cancelStmt = $pdo->prepare(
     'UPDATE portal_invoices SET status = "cancelled", updated_at = NOW()
      WHERE company_id = ? AND invoice_id = ? AND status NOT IN ("cancelled", "paid")'
@@ -141,7 +125,6 @@ foreach ($items as $item) {
         continue;
     }
 
-    // The balance maths below is a relative delta, so a payment landing between this SELECT and the UPDATE cannot spoil it.
     $lookupStmt->execute([$companyId, $invoiceId]);
     $existing = $lookupStmt->fetch();
 
@@ -151,7 +134,7 @@ foreach ($items as $item) {
         continue;
     }
 
-    // A currency change after publish would apply a delta denominated in one currency against a balance denominated in another. Refuse rather than silently corrupt the balance.
+    // A currency change after publish would subtract payments in one currency from a total in another, so it is refused.
     $claimedCurrency = isset($item['currency']) && is_string($item['currency'])
         ? strtoupper(preg_replace('/[^A-Za-z]/', '', $item['currency']))
         : '';
@@ -170,16 +153,7 @@ foreach ($items as $item) {
     }
 
     try {
-        $updateStmt->execute([
-            $externalPaid, $totalAmount,   // 'paid' branch
-            $externalPaid, $totalAmount,   // 'partial' branch
-            $totalAmount,                  // compared against the NEW total, not the column
-            $externalPaid, $totalAmount,   // balance_due delta
-            $externalPaid,                 // external_paid, assigned last
-            $totalAmount,                  // total_amount, assigned last
-            $dueDate,
-            $companyId, $invoiceId,
-        ]);
+        portal_reconcile_invoice_balance($pdo, (int) $companyId, $invoiceId, $totalAmount, $externalPaid, $dueDate);
 
         if (array_key_exists('cancelled', $item)) {
             if (filter_var($item['cancelled'], FILTER_VALIDATE_BOOLEAN)) {
