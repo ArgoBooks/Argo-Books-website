@@ -42,4 +42,37 @@ final class QueueEndpointsTest extends DatabaseTestCase
         $other = $this->pdo->query("SELECT COUNT(*) c FROM mobile_sync_queue WHERE company_uid='company-2'")->fetch()['c'];
         $this->assertEquals(1, $other);
     }
+
+    /** Each queued receipt carries its photo, so one pull is kept to a size the server and the desktop's timeout can handle. */
+    public function test_pull_stops_at_the_byte_budget(): void
+    {
+        $this->push('company-1', 'owner-1', 1, str_repeat('A', 600));
+        $this->push('company-1', 'owner-1', 1, str_repeat('B', 600));
+        $this->push('company-1', 'owner-1', 1, str_repeat('C', 600));
+
+        $this->assertSame(['A', 'B'], $this->firstLetters(sync_pull_queue('company-1', 'owner-1', 1300)));
+    }
+
+    public function test_pull_returns_one_receipt_even_when_it_is_over_the_budget(): void
+    {
+        $this->push('company-1', 'owner-1', 1, str_repeat('A', 600));
+        $this->push('company-1', 'owner-1', 1, str_repeat('B', 600));
+
+        $this->assertSame(['A'], $this->firstLetters(sync_pull_queue('company-1', 'owner-1', 10)));
+    }
+
+    public function test_pull_only_returns_the_owners_receipts_for_that_company(): void
+    {
+        $this->push('company-1', 'owner-1', 1, 'A');
+        $this->push('company-2', 'owner-1', 1, 'B');
+        $this->push('company-1', 'owner-2', 1, 'C');
+
+        $this->assertSame(['A'], $this->firstLetters(sync_pull_queue('company-1', 'owner-1')));
+    }
+
+    /** @param array<int, array{id: int, ciphertext: string}> $items */
+    private function firstLetters(array $items): array
+    {
+        return array_map(fn(array $item) => $item['ciphertext'][0], $items);
+    }
 }

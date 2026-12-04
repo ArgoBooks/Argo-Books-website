@@ -15,6 +15,46 @@
 
 require_once __DIR__ . '/../portal/portal-helper.php';
 
+// Each queued receipt carries its photo, so a pull stops here to stay inside PHP's memory and the desktop's 30-second timeout.
+const SYNC_PULL_BYTE_BUDGET = 8388608;
+
+/**
+ * The oldest queued receipts for one company, as many as fit in the byte budget and always at least one.
+ *
+ * @return array<int, array{id: int, ciphertext: string}>
+ */
+function sync_pull_queue(string $companyUid, string $ownerHash, int $byteBudget = SYNC_PULL_BYTE_BUDGET): array
+{
+    global $pdo;
+
+    $sizes = $pdo->prepare(
+        'SELECT id, LENGTH(ciphertext) AS size FROM mobile_sync_queue
+         WHERE company_uid = ? AND owner_identity_hash = ? ORDER BY id ASC LIMIT 200'
+    );
+    $sizes->execute([$companyUid, $ownerHash]);
+
+    $ids = [];
+    $total = 0;
+    foreach ($sizes->fetchAll() as $row) {
+        if ($ids && $total + (int) $row['size'] > $byteBudget) {
+            break;
+        }
+        $ids[] = (int) $row['id'];
+        $total += (int) $row['size'];
+    }
+    if (!$ids) {
+        return [];
+    }
+
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $stmt = $pdo->prepare(
+        "SELECT id, ciphertext FROM mobile_sync_queue
+         WHERE company_uid = ? AND owner_identity_hash = ? AND id IN ($in) ORDER BY id ASC"
+    );
+    $stmt->execute(array_merge([$companyUid, $ownerHash], $ids));
+    return $stmt->fetchAll();
+}
+
 /**
  * Resolve the desktop "owner" identity hash from the request, or null.
  * Premium: sha256 license-key hash. Free: sha256 device-id hash.

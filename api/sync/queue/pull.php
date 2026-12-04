@@ -25,9 +25,4 @@ if ($companyUid === '' || strlen($companyUid) > 64) {
     send_error_response(400, 'company_uid (max 64 chars) is required.', 'INVALID_COMPANY');
 }
 
-global $pdo;
-$stmt = $pdo->prepare(
-    'SELECT id, ciphertext FROM mobile_sync_queue WHERE company_uid = ? AND owner_identity_hash = ? ORDER BY id ASC LIMIT 200'
-);
-$stmt->execute([$companyUid, $owner]);
-send_json_response(200, ['success' => true, 'items' => $stmt->fetchAll()]);
+send_json_response(200, ['success' => true, 'items' => sync_pull_queue($companyUid, $owner)]);
