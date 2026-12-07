@@ -1,0 +1,188 @@
+<?php
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/photos.php';
+require_once __DIR__ . '/orders.php';
+
+use Anthropic\Client;
+use GuzzleHttp\Client as GuzzleClient;
+
+/** Thrown when Claude could not be reached, which is not the same as rejecting the photo. */
+class PixelTwinCheckUnavailable extends RuntimeException
+{
+}
+
+const PIXELTWIN_VISION_PROMPT = 'Look at this photo of a pet and fill in the form. '
+    . 'Describe the pet\'s coat colours exactly as they look in the photo, in everyday colour words such as '
+    . '"medium grey with a faint warm tint". Never use breeder colour names like "blue", "lilac" or "red". '
+    . 'Cover markings with their positions, coat length, build, eye colour and anything distinctive. '
+    . 'Do not name a breed unless it is obvious.';
+
+const PIXELTWIN_VISION_MESSAGES = [
+    'unclear' => 'We couldn\'t see your pet clearly. Try a sharper photo where your pet fills most of the box.',
+    'not_animal' => 'This doesn\'t look like a photo of a real pet.',
+    'not_cat_or_dog' => 'Pixel Twin can make cats and dogs for now.',
+    'person' => 'Please crop the photo so only your pet is in the box.',
+    'several_pets' => 'Please crop the photo to just one pet.',
+    'bad_image' => 'That image couldn\'t be used. Please choose another photo.',
+];
+
+function pixeltwin_vision_schema(): array
+{
+    return [
+        'type' => 'object',
+        'properties' => [
+            'is_real_animal' => ['type' => 'boolean', 'description' => 'A photo of a real, living animal, not a drawing, toy or statue.'],
+            'species' => ['type' => 'string', 'enum' => ['cat', 'dog', 'other', 'none']],
+            'person_visible' => ['type' => 'boolean', 'description' => 'A person\'s face or most of a body is visible. A hand or arm is fine.'],
+            'pet_count' => ['type' => 'integer'],
+            'clear_enough' => ['type' => 'boolean'],
+            'short_name' => ['type' => 'string', 'description' => 'Under 6 words, like "grey and white cat".'],
+            'description' => ['type' => 'string', 'description' => 'Under 70 words.'],
+        ],
+        'required' => ['is_real_animal', 'species', 'person_visible', 'pet_count', 'clear_enough', 'short_name', 'description'],
+        'additionalProperties' => false,
+    ];
+}
+
+function pixeltwin_vision_valid(mixed $v): bool
+{
+    return is_array($v)
+        && is_bool($v['is_real_animal'] ?? null)
+        && in_array($v['species'] ?? null, ['cat', 'dog', 'other', 'none'], true)
+        && is_bool($v['person_visible'] ?? null)
+        && is_int($v['pet_count'] ?? null)
+        && is_bool($v['clear_enough'] ?? null)
+        && is_string($v['short_name'] ?? null)
+        && is_string($v['description'] ?? null);
+}
+
+/**
+ * Asks Claude about the photo. Returns the answer, or ['refused' => true] when the model declines.
+ *
+ * @throws PixelTwinCheckUnavailable when the API cannot be reached or answers with an error.
+ */
+function pixeltwin_vision_send(string $pngBytes): array
+{
+    $cfg = pixeltwin_config();
+    if ($cfg['anthropic_key'] === '') {
+        error_log('pixeltwin_vision_send: ANTHROPIC_API_KEY is not set');
+        throw new PixelTwinCheckUnavailable('No API key');
+    }
+
+    // Three attempts of up to 20 seconds each keep one check near a minute.
+    $client = new Client(apiKey: $cfg['anthropic_key'], requestOptions: [
+        'transporter' => new GuzzleClient(['timeout' => 20.0]),
+        'maxRetries' => 2,
+    ]);
+
+    try {
+        $message = $client->messages->create(
+            model: $cfg['vision_model'],
+            maxTokens: 4000,
+            outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => pixeltwin_vision_schema()]],
+            messages: [[
+                'role' => 'user',
+                'content' => [
+                    ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/png', 'data' => base64_encode($pngBytes)]],
+                    ['type' => 'text', 'text' => PIXELTWIN_VISION_PROMPT],
+                ],
+            ]],
+        );
+    } catch (\Throwable $e) {
+        error_log('pixeltwin_vision_send: ' . get_class($e));
+        throw new PixelTwinCheckUnavailable('Claude request failed', 0, $e);
+    }
+
+    if ($message->stopReason === 'refusal') {
+        return ['refused' => true];
+    }
+    if ($message->stopReason === 'max_tokens') {
+        error_log('pixeltwin_vision_send: answer cut off at max_tokens');
+        return ['refused' => true];
+    }
+
+    $text = '';
+    foreach ($message->content as $block) {
+        if ($block->type === 'text') {
+            $text .= $block->text;
+        }
+    }
+    $decoded = json_decode($text, true);
+    if (!pixeltwin_vision_valid($decoded)) {
+        error_log('pixeltwin_vision_send: answer did not match the schema');
+        return ['refused' => true];
+    }
+    return $decoded;
+}
+
+/**
+ * The first failing rule wins, in the order the player would most want to fix them.
+ *
+ * @return array{ok: bool, reason: ?string}
+ */
+function pixeltwin_judge(array $v): array
+{
+    if (!empty($v['refused']) || empty($v['clear_enough'])) {
+        $reason = 'unclear';
+    } elseif (empty($v['is_real_animal'])) {
+        $reason = 'not_animal';
+    } elseif (!in_array($v['species'] ?? '', ['cat', 'dog'], true)) {
+        $reason = 'not_cat_or_dog';
+    } elseif (!empty($v['person_visible'])) {
+        $reason = 'person';
+    } elseif (($v['pet_count'] ?? 0) !== 1) {
+        $reason = 'several_pets';
+    } else {
+        return ['ok' => true, 'reason' => null];
+    }
+    return ['ok' => false, 'reason' => $reason];
+}
+
+function pixeltwin_valid_png(string $bytes): bool
+{
+    if (strlen($bytes) > 1572864 || substr($bytes, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+        return false;
+    }
+    $info = @getimagesizefromstring($bytes);
+    if ($info === false || $info[2] !== IMAGETYPE_PNG) {
+        return false;
+    }
+    [$w, $h] = $info;
+    return $w >= 64 && $w <= 1024 && $h >= 64 && $h <= 1024 && abs($w - $h) <= 2;
+}
+
+/**
+ * Checks the photo and, when it passes, stores it and opens a "checked" order.
+ *
+ * @return array{ok: bool, order?: array, reason?: string, message?: string}
+ * @throws PixelTwinCheckUnavailable when Claude could not be reached.
+ */
+function pixeltwin_check_photo(PDO $pdo, string $steamId, string $pngBytes, ?callable $send = null): array
+{
+    $reject = static fn(string $reason): array => ['ok' => false, 'reason' => $reason, 'message' => PIXELTWIN_VISION_MESSAGES[$reason]];
+
+    if (!pixeltwin_valid_png($pngBytes)) {
+        return $reject('bad_image');
+    }
+
+    $answer = ($send ?? 'pixeltwin_vision_send')($pngBytes);
+    $verdict = pixeltwin_judge($answer);
+    if (!$verdict['ok']) {
+        return $reject($verdict['reason']);
+    }
+
+    $file = pixeltwin_photo_put($pngBytes);
+    try {
+        $stmt = $pdo->prepare(
+            "INSERT INTO pixeltwin_orders (environment, steam_id, status, species, short_name, description, photo_file, last_used_at)
+             VALUES (?, ?, 'checked', ?, ?, ?, ?, NOW())"
+        );
+        $stmt->execute([current_environment(), $steamId, $answer['species'], mb_substr($answer['short_name'], 0, 80), $answer['description'], $file]);
+    } catch (\Throwable $e) {
+        pixeltwin_photo_delete($file);
+        throw $e;
+    }
+
+    $order = pixeltwin_order_for($pdo, (int) $pdo->lastInsertId(), $steamId);
+    return ['ok' => true, 'order' => pixeltwin_order_public($order)];
+}
