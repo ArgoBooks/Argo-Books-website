@@ -123,6 +123,28 @@ final class CronTest extends DatabaseTestCase
         $this->assertSame(2, $r['photos_deleted']);
     }
 
+    public function test_expiring_an_order_clears_the_words_about_the_pet(): void
+    {
+        $old = $this->makeOrder('checked', 'NOW() - INTERVAL 25 HOUR');
+        $recent = $this->makeOrder('checked', 'NOW() - INTERVAL 23 HOUR');
+        $paid = $this->makeOrder('paid', 'NOW() - INTERVAL 25 HOUR');
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET note = 'darker grey' WHERE id IN (?, ?)")->execute([$old, $paid]);
+
+        pixeltwin_cron_run($this->pdo);
+
+        $expired = $this->order($old);
+        $this->assertSame('expired', $expired['status']);
+        $this->assertSame('', $expired['description']);
+        $this->assertSame('', $expired['short_name']);
+        $this->assertNull($expired['note']);
+        $this->assertSame('dog', $expired['species']);
+        foreach ([$recent, $paid] as $id) {
+            $this->assertSame('A brown dog.', $this->order($id)['description']);
+            $this->assertSame('brown dog', $this->order($id)['short_name']);
+        }
+        $this->assertSame('darker grey', $this->order($paid)['note']);
+    }
+
     public function test_keeps_recent_orders(): void
     {
         $id = $this->makeOrder('checked', 'NOW() - INTERVAL 23 HOUR');

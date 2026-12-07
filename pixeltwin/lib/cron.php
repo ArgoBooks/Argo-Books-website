@@ -43,14 +43,14 @@ function pixeltwin_time_out_stuck_jobs(PDO $pdo, array &$orderIds): int
 }
 
 /**
- * Expires unpaid orders left for a day and clears every photo left for a day; the order itself stays.
+ * Expires unpaid orders left for a day, wiping their pet text, and clears every photo left for a day; the order stays.
  *
  * @return array{expired:int, photos_deleted:int}
  */
 function pixeltwin_expire_idle_orders(PDO $pdo): array
 {
     $expire = $pdo->prepare(
-        "UPDATE pixeltwin_orders SET status = 'expired'
+        "UPDATE pixeltwin_orders SET status = 'expired', " . PIXELTWIN_CLEAR_PET_TEXT . "
          WHERE status IN ('checked','paying') AND last_used_at < NOW() - INTERVAL ? HOUR"
     );
     $expire->execute([PIXELTWIN_ORDER_IDLE_HOURS]);

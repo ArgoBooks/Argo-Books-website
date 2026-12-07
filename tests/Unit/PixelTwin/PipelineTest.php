@@ -442,6 +442,35 @@ final class PipelineTest extends DatabaseTestCase
         $this->assertSame(409, pixeltwin_deliver($this->pdo, $this->makeOrder('drawn'))['status']);
     }
 
+    public function test_done_clears_the_words_about_the_pet_and_keeps_the_order(): void
+    {
+        $id = (int) $this->makeOrder('ready')['id'];
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET note = 'darker grey' WHERE id = ?")->execute([$id]);
+
+        $this->assertSame(200, pixeltwin_deliver($this->pdo, $this->row($id))['status']);
+
+        $row = $this->row($id);
+        $this->assertSame('delivered', $row['status']);
+        $this->assertSame('', $row['description']);
+        $this->assertSame('', $row['short_name']);
+        $this->assertNull($row['note']);
+        $this->assertSame('dog', $row['species']);
+        $this->assertSame(self::STEAM_ID, $row['steam_id']);
+    }
+
+    public function test_a_refused_done_keeps_the_words_about_the_pet(): void
+    {
+        $id = (int) $this->makeOrder('drawn')['id'];
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET note = 'darker grey' WHERE id = ?")->execute([$id]);
+
+        pixeltwin_deliver($this->pdo, $this->row($id));
+
+        $row = $this->row($id);
+        $this->assertSame('A brown dog.', $row['description']);
+        $this->assertSame('brown dog', $row['short_name']);
+        $this->assertSame('darker grey', $row['note']);
+    }
+
     public function test_animate_failed_keep_requeues_failed_only(): void
     {
         $order = $this->drawnOrder();

@@ -492,6 +492,9 @@ function pixeltwin_result(array $order): array
     ]];
 }
 
+// The words about a pet are only needed to draw and animate it, and the privacy policy promises they are deleted after that.
+const PIXELTWIN_CLEAR_PET_TEXT = "description = '', short_name = '', note = NULL";
+
 /**
  * @return array{status:int, body:array}
  */
@@ -500,7 +503,7 @@ function pixeltwin_deliver(PDO $pdo, array $order): array
     $id = (int) $order['id'];
     pixeltwin_touch_order($pdo, $id);
     if ($order['status'] !== 'delivered') {
-        $stmt = $pdo->prepare("UPDATE pixeltwin_orders SET status = 'delivered' WHERE id = ? AND status = 'ready'");
+        $stmt = $pdo->prepare("UPDATE pixeltwin_orders SET status = 'delivered', " . PIXELTWIN_CLEAR_PET_TEXT . " WHERE id = ? AND status = 'ready'");
         $stmt->execute([$id]);
         if ($stmt->rowCount() !== 1) {
             return pixeltwin_pipeline_error(409, 'That pet is not ready yet', 'ORDER_STATE');
