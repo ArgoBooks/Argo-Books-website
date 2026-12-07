@@ -75,6 +75,16 @@ final class SessionTest extends TestCase
         $this->assertNull(pixeltwin_session_steam_id(self::STEAM_ID . ".$exp.$mac"));
     }
 
+    public function test_dev_session_refused_in_production(): void
+    {
+        $token = pixeltwin_issue_session('76561190000000001');
+        $this->assertSame('76561190000000001', pixeltwin_session_steam_id($token));
+        $_ENV['APP_ENV'] = 'production';
+        $this->assertNull(pixeltwin_session_steam_id($token));
+        $this->expectException(\RuntimeException::class);
+        pixeltwin_issue_session('76561190000000001');
+    }
+
     public function test_empty_or_short_secret_refuses(): void
     {
         $_ENV['PIXELTWIN_SESSION_SECRET'] = 'short';

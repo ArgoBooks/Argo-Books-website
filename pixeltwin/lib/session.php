@@ -23,7 +23,7 @@ function pixeltwin_verify_ticket(string $ticketHex): ?string
     if ($ticketHex === 'dev' && pixeltwin_dev_bypass_allowed()) {
         return PIXELTWIN_DEV_STEAM_ID;
     }
-    if (!preg_match('/^[0-9a-fA-F]{2,8192}$/', $ticketHex)) {
+    if (!preg_match('/^[0-9a-fA-F]{2,8192}\z/', $ticketHex)) {
         return null;
     }
 
@@ -45,11 +45,19 @@ function pixeltwin_verify_ticket(string $ticketHex): ?string
         || ($params['result'] ?? null) !== 'OK'
         || ($params['publisherbanned'] ?? true) !== false
         || !is_string($params['steamid'] ?? null)
-        || !preg_match('/^\d{17}$/', $params['steamid'])) {
+        || !preg_match('/^\d{17}\z/', $params['steamid'])) {
         return null;
     }
 
     return $params['steamid'];
+}
+
+/**
+ * The dev Steam ID is never a real session in production, even if both servers share a secret.
+ */
+function pixeltwin_is_blocked_dev_id(string $steamId): bool
+{
+    return $steamId === PIXELTWIN_DEV_STEAM_ID && current_environment() === 'production';
 }
 
 /**
@@ -64,7 +72,7 @@ function pixeltwin_session_secret(): ?string
 function pixeltwin_issue_session(string $steamId): string
 {
     $secret = pixeltwin_session_secret();
-    if ($secret === null || !preg_match('/^\d{17}$/', $steamId)) {
+    if ($secret === null || !preg_match('/^\d{17}\z/', $steamId) || pixeltwin_is_blocked_dev_id($steamId)) {
         throw new RuntimeException('Pixel Twin sessions are not configured');
     }
 
@@ -81,7 +89,7 @@ function pixeltwin_session_steam_id(string $token): ?string
     }
 
     [$steamId, $expires, $mac] = $parts;
-    if (!preg_match('/^\d{17}$/', $steamId) || !ctype_digit($expires)) {
+    if (!preg_match('/^\d{17}\z/', $steamId) || !ctype_digit($expires) || pixeltwin_is_blocked_dev_id($steamId)) {
         return null;
     }
     if (!hash_equals(hash_hmac('sha256', "$steamId.$expires", $secret), $mac)) {
@@ -97,7 +105,7 @@ function pixeltwin_session_steam_id(string $token): ?string
 function pixeltwin_require_session(): string
 {
     $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
-    if (preg_match('/^Bearer\s+(\S+)$/i', $header, $m)) {
+    if (preg_match('/^Bearer\s+(\S+)\z/i', $header, $m)) {
         $steamId = pixeltwin_session_steam_id($m[1]);
         if ($steamId !== null) {
             return $steamId;
