@@ -184,21 +184,56 @@ final class VisionTest extends TestCase
         $this->assertSame('unclear', pixeltwin_judge($answer)['reason']);
     }
 
+    public static function blockedResponses(): array
+    {
+        $finished = static fn(string $reason): array => [['candidates' => [['finishReason' => $reason, 'index' => 0]]]];
+        return [
+            'prompt blocked' => [['promptFeedback' => ['blockReason' => 'SAFETY']]],
+            'answer SAFETY' => $finished('SAFETY'),
+            'answer PROHIBITED_CONTENT' => $finished('PROHIBITED_CONTENT'),
+            'answer BLOCKLIST' => $finished('BLOCKLIST'),
+            'answer SPII' => $finished('SPII'),
+            'answer IMAGE_SAFETY' => $finished('IMAGE_SAFETY'),
+        ];
+    }
+
+    #[DataProvider('blockedResponses')]
+    public function test_blocked_photo_is_rejected_as_unclear_with_a_check_row(array $response): void
+    {
+        $this->fakeGemini(200, $response);
+        $pdo = $GLOBALS['pdo'];
+        $pdo->beginTransaction();
+        try {
+            $orders = (int) $pdo->query('SELECT COUNT(*) FROM pixeltwin_orders')->fetchColumn();
+            $lastCheck = (int) $pdo->query('SELECT COALESCE(MAX(id), 0) FROM pixeltwin_checks')->fetchColumn();
+            $r = pixeltwin_check_photo($pdo, '76561198000000042', self::png());
+            $newOrders = (int) $pdo->query('SELECT COUNT(*) FROM pixeltwin_orders')->fetchColumn() - $orders;
+            $stmt = $pdo->prepare('SELECT reason FROM pixeltwin_checks WHERE id > ? ORDER BY id');
+            $stmt->execute([$lastCheck]);
+            $newReasons = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+        } finally {
+            $pdo->rollBack();
+        }
+        $this->assertFalse($r['ok']);
+        $this->assertSame('unclear', $r['reason']);
+        $this->assertSame(0, $newOrders);
+        $this->assertSame(['unclear'], $newReasons);
+    }
+
     public static function unusableResponses(): array
     {
         return [
-            'prompt blocked' => [['promptFeedback' => ['blockReason' => 'SAFETY']]],
             'no candidates' => [['candidates' => []]],
             'empty body' => [[]],
-            'answer blocked' => [['candidates' => [['finishReason' => 'SAFETY', 'index' => 0]]]],
             'cut off' => [['candidates' => [['content' => ['parts' => [['text' => '{"is_real_animal": true, "spec']]], 'finishReason' => 'MAX_TOKENS']]]],
+            'no finish reason' => [['candidates' => [['content' => ['parts' => [['text' => '{}']]]]]]],
             'no text' => [['candidates' => [['content' => ['parts' => []], 'finishReason' => 'STOP']]]],
             'only thoughts' => [['candidates' => [['content' => ['parts' => [['text' => 'hmm', 'thought' => true]]], 'finishReason' => 'STOP']]]],
         ];
     }
 
     #[DataProvider('unusableResponses')]
-    public function test_blocked_or_empty_response_is_unavailable_and_never_passes(array $response): void
+    public function test_empty_or_unfinished_response_is_unavailable_and_never_passes(array $response): void
     {
         $this->fakeGemini(200, $response);
         $pdo = $GLOBALS['pdo'];

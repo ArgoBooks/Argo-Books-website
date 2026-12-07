@@ -5,7 +5,7 @@ require_once __DIR__ . '/orders.php';
 require_once __DIR__ . '/http.php';
 require_once __DIR__ . '/../../rate_limit_helper.php';
 
-/** Thrown when Gemini could not be reached or gave no answer, which is not the same as rejecting the photo. */
+/** Thrown when Gemini could not be reached or gave no finished answer, which is not the same as rejecting the photo. */
 class PixelTwinCheckUnavailable extends RuntimeException
 {
 }
@@ -15,6 +15,8 @@ const PIXELTWIN_VISION_PROMPT = 'Look at this photo of a pet and fill in the for
     . '"medium grey with a faint warm tint". Never use breeder colour names like "blue", "lilac" or "red". '
     . 'Cover markings with their positions, coat length, build, eye colour and anything distinctive. '
     . 'Do not name a breed unless it is obvious.';
+
+const PIXELTWIN_VISION_BLOCKED = ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'IMAGE_SAFETY'];
 
 const PIXELTWIN_VISION_MESSAGES = [
     'unclear' => 'We couldn\'t see your pet clearly. Try a sharper photo where your pet fills most of the box.',
@@ -81,20 +83,25 @@ function pixeltwin_vision_request(string $pngBytes): array
 }
 
 /**
- * Reads the answer out of a successful Gemini response. Returns ['refused' => true] when the JSON does not match the form.
+ * Reads the answer out of a successful Gemini response. Returns ['refused' => true] when Gemini blocks the photo or the JSON does not match the form.
  *
- * @throws PixelTwinCheckUnavailable when Gemini blocked the request or sent back no finished answer.
+ * @throws PixelTwinCheckUnavailable when Gemini sent back no finished answer.
  */
 function pixeltwin_vision_parse(array $response): array
 {
     $blocked = $response['promptFeedback']['blockReason'] ?? null;
     if ($blocked !== null) {
         error_log('pixeltwin_vision_parse: prompt blocked, ' . $blocked);
-        throw new PixelTwinCheckUnavailable('Gemini blocked the photo');
+        return ['refused' => true];
     }
 
     $candidate = $response['candidates'][0] ?? null;
     $finish = is_array($candidate) ? ($candidate['finishReason'] ?? null) : null;
+    // The same photo is blocked again on every retry, so a block rejects it instead of asking the player to try later.
+    if (in_array($finish, PIXELTWIN_VISION_BLOCKED, true)) {
+        error_log('pixeltwin_vision_parse: answer blocked, ' . $finish);
+        return ['refused' => true];
+    }
     if ($finish !== 'STOP') {
         error_log('pixeltwin_vision_parse: no finished answer, finishReason ' . ($finish ?? 'none'));
         throw new PixelTwinCheckUnavailable('Gemini gave no finished answer');
@@ -120,9 +127,9 @@ function pixeltwin_vision_parse(array $response): array
 }
 
 /**
- * Asks Gemini about the photo. Returns the answer, or ['refused' => true] when it does not fit the form.
+ * Asks Gemini about the photo. Returns the answer, or ['refused' => true] when Gemini blocks the photo or the answer does not fit the form.
  *
- * @throws PixelTwinCheckUnavailable when the API cannot be reached, answers with an error, or blocks the photo.
+ * @throws PixelTwinCheckUnavailable when the API cannot be reached, answers with an error, or gives no finished answer.
  */
 function pixeltwin_vision_send(string $pngBytes): array
 {
