@@ -1941,6 +1941,7 @@ CREATE TABLE IF NOT EXISTS pixeltwin_orders (
     currency CHAR(3) DEFAULT NULL,
     amount_cents INT DEFAULT NULL,
     steam_transid VARCHAR(32) DEFAULT NULL,
+    steam_order_id BIGINT UNSIGNED DEFAULT NULL COMMENT 'Fresh per InitTxn, because Steam rejects a reused orderid.',
     paid_at DATETIME DEFAULT NULL,
     character_id VARCHAR(64) DEFAULT NULL,
     note VARCHAR(200) DEFAULT NULL,
@@ -1949,6 +1950,7 @@ CREATE TABLE IF NOT EXISTS pixeltwin_orders (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_pto_env_steam (environment, steam_id),
+    UNIQUE KEY uq_pto_steam_order (steam_order_id),
     INDEX idx_pto_status_used (status, last_used_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -1,0 +1,225 @@
+<?php
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/http.php';
+require_once __DIR__ . '/orders.php';
+require_once __DIR__ . '/prices.php';
+require_once __DIR__ . '/session.php';
+
+const PIXELTWIN_ITEM_DESCRIPTION = 'Pixel Twin photo pet (3 tries)';
+const PIXELTWIN_TRIES_PER_PURCHASE = 3;
+
+/**
+ * Steam's own language names mapped to the ISO 639-1 code InitTxn wants.
+ */
+const PIXELTWIN_STEAM_LANGUAGES = [
+    'arabic' => 'ar', 'bulgarian' => 'bg', 'schinese' => 'zh', 'tchinese' => 'zh', 'czech' => 'cs',
+    'danish' => 'da', 'dutch' => 'nl', 'english' => 'en', 'finnish' => 'fi', 'french' => 'fr',
+    'german' => 'de', 'greek' => 'el', 'hungarian' => 'hu', 'indonesian' => 'id', 'italian' => 'it',
+    'japanese' => 'ja', 'koreana' => 'ko', 'norwegian' => 'no', 'polish' => 'pl', 'portuguese' => 'pt',
+    'brazilian' => 'pt', 'romanian' => 'ro', 'russian' => 'ru', 'latam' => 'es', 'spanish' => 'es',
+    'swedish' => 'sv', 'thai' => 'th', 'turkish' => 'tr', 'ukrainian' => 'uk', 'vietnamese' => 'vi',
+];
+
+function pixeltwin_language_code(string $steamLanguage): string
+{
+    return PIXELTWIN_STEAM_LANGUAGES[strtolower(trim($steamLanguage))] ?? 'en';
+}
+
+function pixeltwin_steam_url(string $method): string
+{
+    return 'https://partner.steam-api.com/' . pixeltwin_config()['microtxn_interface'] . '/' . $method . '/';
+}
+
+/**
+ * @return array{ok:bool, params:array, error:?string}
+ */
+function pixeltwin_steam_call(string $httpMethod, string $method, array $fields): array
+{
+    $url = pixeltwin_steam_url($method);
+    if ($httpMethod === 'GET') {
+        $res = pixeltwin_http('GET', $url . '?' . http_build_query($fields), [], null, 20);
+    } else {
+        $res = pixeltwin_http('POST', $url, ['Content-Type: application/x-www-form-urlencoded'], http_build_query($fields), 20);
+    }
+
+    if ($res['status'] !== 200) {
+        error_log("pixeltwin_steam_call: $method answered HTTP " . $res['status']);
+        return ['ok' => false, 'params' => [], 'error' => 'HTTP ' . $res['status']];
+    }
+    $response = json_decode($res['body'], true)['response'] ?? null;
+    if (!is_array($response)) {
+        return ['ok' => false, 'params' => [], 'error' => 'Unreadable answer'];
+    }
+    if (($response['result'] ?? null) !== 'OK') {
+        $desc = is_string($response['error']['errordesc'] ?? null) ? $response['error']['errordesc'] : 'Steam refused';
+        error_log("pixeltwin_steam_call: $method failed: $desc");
+        return ['ok' => false, 'params' => [], 'error' => $desc];
+    }
+    $params = $response['params'] ?? [];
+    return ['ok' => true, 'params' => is_array($params) ? $params : [], 'error' => null];
+}
+
+/**
+ * @return array{ok:bool, currency:?string, country:?string, status:?string}
+ */
+function pixeltwin_steam_user_info(string $steamId): array
+{
+    $cfg = pixeltwin_config();
+    $r = pixeltwin_steam_call('GET', 'GetUserInfo/v2', [
+        'key' => $cfg['steam_key'], 'appid' => $cfg['steam_app_id'], 'steamid' => $steamId,
+    ]);
+    $p = $r['params'];
+    $currency = is_string($p['currency'] ?? null) && preg_match('/^[A-Za-z]{3}\z/', $p['currency']) ? strtoupper($p['currency']) : null;
+    return [
+        'ok' => $r['ok'],
+        'currency' => $currency,
+        'country' => is_string($p['country'] ?? null) ? $p['country'] : null,
+        'status' => is_string($p['status'] ?? null) ? $p['status'] : null,
+    ];
+}
+
+/**
+ * @param int $steamOrderId the per-attempt id Steam sees as orderid
+ * @return array{ok:bool, transid:?string, error:?string}
+ */
+function pixeltwin_init_txn(int $steamOrderId, string $steamId, string $currency, int $cents, string $language): array
+{
+    $cfg = pixeltwin_config();
+    $r = pixeltwin_steam_call('POST', 'InitTxn/v3', [
+        'key' => $cfg['steam_key'],
+        'orderid' => $steamOrderId,
+        'steamid' => $steamId,
+        'appid' => $cfg['steam_app_id'],
+        'itemcount' => 1,
+        'language' => $language,
+        'currency' => $currency,
+        'usersession' => 'client',
+        'itemid[0]' => 1,
+        'qty[0]' => 1,
+        'amount[0]' => $cents,
+        'description[0]' => PIXELTWIN_ITEM_DESCRIPTION,
+    ]);
+    $transid = $r['params']['transid'] ?? null;
+    if ($r['ok'] && (is_string($transid) || is_int($transid))) {
+        return ['ok' => true, 'transid' => (string) $transid, 'error' => null];
+    }
+    return ['ok' => false, 'transid' => null, 'error' => $r['error'] ?? 'No transaction id'];
+}
+
+/**
+ * @return array{ok:bool, error:?string}
+ */
+function pixeltwin_finalize_txn(int $steamOrderId): array
+{
+    $cfg = pixeltwin_config();
+    $r = pixeltwin_steam_call('POST', 'FinalizeTxn/v2', [
+        'key' => $cfg['steam_key'], 'orderid' => $steamOrderId, 'appid' => $cfg['steam_app_id'],
+    ]);
+    return ['ok' => $r['ok'], 'error' => $r['error']];
+}
+
+function pixeltwin_purchase_error(int $status, string $message, string $code): array
+{
+    return ['status' => $status, 'body' => ['success' => false, 'message' => $message, 'errorCode' => $code]];
+}
+
+function pixeltwin_touch_order(PDO $pdo, int $id): void
+{
+    $pdo->prepare('UPDATE pixeltwin_orders SET last_used_at = NOW() WHERE id = ?')->execute([$id]);
+}
+
+/**
+ * Stores a fresh random Steam order id on the order, trying once more if the random value was already taken.
+ */
+function pixeltwin_assign_steam_order_id(PDO $pdo, int $id): int
+{
+    for ($attempt = 0;; $attempt++) {
+        $steamOrderId = random_int(1, PHP_INT_MAX);
+        try {
+            $pdo->prepare('UPDATE pixeltwin_orders SET steam_order_id = ? WHERE id = ?')->execute([$steamOrderId, $id]);
+            return $steamOrderId;
+        } catch (PDOException $e) {
+            if ($attempt >= 1 || ($e->errorInfo[1] ?? 0) !== 1062) {
+                throw $e;
+            }
+        }
+    }
+}
+
+/**
+ * @return array{status:int, body:array}
+ */
+function pixeltwin_buy(PDO $pdo, string $steamId, int $orderId, string $steamLanguage): array
+{
+    $order = pixeltwin_order_for($pdo, $orderId, $steamId);
+    if ($order === null) {
+        return pixeltwin_purchase_error(404, 'That order was not found', 'ORDER_NOT_FOUND');
+    }
+    pixeltwin_touch_order($pdo, $orderId);
+    if ($order['status'] !== 'checked') {
+        return pixeltwin_purchase_error(409, 'That order cannot be bought right now', 'ORDER_STATE');
+    }
+
+    if (pixeltwin_dev_bypass_allowed()) {
+        $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paid', tries_left = ?, paid_at = NOW() WHERE id = ?")
+            ->execute([PIXELTWIN_TRIES_PER_PURCHASE, $orderId]);
+        return ['status' => 200, 'body' => ['success' => true, 'status' => 'paid', 'steamOrderId' => null]];
+    }
+
+    $info = pixeltwin_steam_user_info($steamId);
+    if (!$info['ok']) {
+        return pixeltwin_purchase_error(502, "We couldn't reach Steam. Please try again in a minute.", 'STEAM_ERROR');
+    }
+    if ($info['status'] === 'Locked') {
+        return pixeltwin_purchase_error(403, "Your Steam account can't make purchases right now.", 'STEAM_ACCOUNT_LOCKED');
+    }
+    $cents = $info['currency'] === null ? null : pixeltwin_price($info['currency']);
+    if ($cents === null) {
+        return pixeltwin_purchase_error(409, "Purchases aren't available in your Steam currency yet.", 'CURRENCY_UNSUPPORTED');
+    }
+
+    $steamOrderId = pixeltwin_assign_steam_order_id($pdo, $orderId);
+    $init = pixeltwin_init_txn($steamOrderId, $steamId, $info['currency'], $cents, pixeltwin_language_code($steamLanguage));
+    if (!$init['ok']) {
+        return pixeltwin_purchase_error(502, "Steam couldn't start the purchase. Please try again in a minute.", 'STEAM_ERROR');
+    }
+
+    $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paying', currency = ?, amount_cents = ?, steam_transid = ? WHERE id = ?")
+        ->execute([$info['currency'], $cents, $init['transid'], $orderId]);
+    return ['status' => 200, 'body' => ['success' => true, 'status' => 'paying', 'steamOrderId' => (string) $steamOrderId]];
+}
+
+/**
+ * @return array{status:int, body:array}
+ */
+function pixeltwin_finalize(PDO $pdo, string $steamId, int $orderId, bool $authorized): array
+{
+    $order = pixeltwin_order_for($pdo, $orderId, $steamId);
+    if ($order === null) {
+        return pixeltwin_purchase_error(404, 'That order was not found', 'ORDER_NOT_FOUND');
+    }
+    pixeltwin_touch_order($pdo, $orderId);
+
+    $state = static fn(array $row): array => ['status' => 200, 'body' => [
+        'success' => true, 'status' => $row['status'], 'order' => pixeltwin_order_public($row),
+    ]];
+
+    if ($order['status'] === 'paid' || ($order['status'] === 'checked' && !$authorized)) {
+        return $state($order);
+    }
+    if ($order['status'] !== 'paying') {
+        return pixeltwin_purchase_error(409, 'That order cannot be finished right now', 'ORDER_STATE');
+    }
+
+    if (!$authorized) {
+        $pdo->prepare("UPDATE pixeltwin_orders SET status = 'checked' WHERE id = ?")->execute([$orderId]);
+    } else {
+        $fin = pixeltwin_finalize_txn((int) $order['steam_order_id']);
+        if (!$fin['ok']) {
+            return pixeltwin_purchase_error(502, "Steam couldn't finish the purchase. Please try again in a minute.", 'STEAM_ERROR');
+        }
+        $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paid', tries_left = ?, paid_at = NOW() WHERE id = ?")
+            ->execute([PIXELTWIN_TRIES_PER_PURCHASE, $orderId]);
+    }
+    return $state(pixeltwin_order_for($pdo, $orderId, $steamId));
+}
