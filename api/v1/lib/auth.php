@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../../premium_entitlement.php';
+require_once __DIR__ . '/../../../premium_trial.php';
 
 /**
  * Authentication for /v1.
@@ -76,14 +77,16 @@ function api_authenticate(): array
                 a.id AS account_id, a.public_id AS account_public_id,
                 a.company_uid, a.is_active,
                 s.status AS subscription_status, ' . premium_entitlement_columns('s.') . ',
-                s.environment AS subscription_environment, s.payment_method
+                s.environment AS subscription_environment, s.payment_method,
+                t.id AS trial_id
            FROM api_keys k
            JOIN api_accounts a ON a.id = k.account_id
            LEFT JOIN premium_subscriptions s ON s.subscription_id = a.subscription_id
+           LEFT JOIN premium_trials t ON t.device_hash = a.owner_identity_hash AND t.environment = ? AND t.ends_at > NOW()
           WHERE k.key_hash = ?
           LIMIT 1'
     );
-    $stmt->execute([hash('sha256', $secret)]);
+    $stmt->execute([current_environment(), hash('sha256', $secret)]);
     $row = $stmt->fetch();
 
     if (!$row) {
@@ -101,7 +104,7 @@ function api_authenticate(): array
     $premium = $row['subscription_status'] !== null
         && premium_subscription_entitled($row)
         && ($row['subscription_environment'] === current_environment() || $row['payment_method'] === 'free_key');
-    if (!$premium) {
+    if (!$premium && $row['trial_id'] === null) {
         api_error(403, 'invalid_request_error', 'premium_required', 'The API is part of Argo Books Premium, and the account behind this key does not have it. The merchant needs to upgrade or renew.');
     }
 

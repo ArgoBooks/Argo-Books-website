@@ -163,6 +163,9 @@ function rate_limits(): array
         'api_v1_creates_per_day' => [_rl_env('RL_API_V1_CREATES_PER_DAY_MAX', 5000), _rl_env('RL_API_V1_CREATES_PER_DAY_WINDOW', 86400)],
         'api_account_create_ip' => [_rl_env('RL_API_ACCOUNT_CREATE_IP_MAX', 10), _rl_env('RL_API_ACCOUNT_CREATE_IP_WINDOW', 86400)],
         'api_key_create_ip' => [_rl_env('RL_API_KEY_CREATE_IP_MAX', 30), _rl_env('RL_API_KEY_CREATE_IP_WINDOW', 86400)],
+
+        // The desktop reads its trial once per launch, so this only stops a script hammering it.
+        'premium_trial_status_ip' => [_rl_env('RL_PREMIUM_TRIAL_STATUS_IP_MAX', 60), _rl_env('RL_PREMIUM_TRIAL_STATUS_IP_WINDOW', 3600)],
     ];
 
     $limits = [];

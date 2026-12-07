@@ -404,6 +404,16 @@ CREATE TABLE IF NOT EXISTS premium_subscription_keys (
     UNIQUE KEY uk_psk_unsubscribe_token (unsubscribe_token)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- One Premium trial per computer, started by its first run; it unlocks Insights, payroll, biometric sign-in and the API, not the AI limits.
+CREATE TABLE IF NOT EXISTS premium_trials (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    device_hash CHAR(64) NOT NULL COMMENT 'sha256 of the desktop device id, the identity a free desktop has in api/sync and api_accounts',
+    started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ends_at DATETIME NOT NULL,
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'Which environment created this row (APP_ENV at insert time).',
+    UNIQUE KEY uk_premium_trials_device (device_hash, environment)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Add indexes for license_keys table
 CREATE INDEX idx_license_keys_transaction_id ON license_keys(transaction_id);
 CREATE INDEX idx_license_keys_email ON license_keys(email);

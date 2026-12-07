@@ -17,6 +17,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../sync/sync-helper.php';
 require_once __DIR__ . '/../v1/lib/ids.php';
+require_once __DIR__ . '/../../premium_trial.php';
 
 set_portal_headers();
 require_method(['GET', 'POST']);
@@ -27,6 +28,12 @@ if (!$owner) {
 }
 
 global $pdo;
+
+$license = authenticate_license_request();
+$deviceHash = authenticate_device_request();
+if ($license && $deviceHash) {
+    premium_trial_adopt_api_accounts($pdo, $deviceHash, $license['license_key_hash'], $license['subscription_id']);
+}
 
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 $body = [];
@@ -77,7 +84,7 @@ if (!$isPost) {
 
 // --- create -----------------------------------------------------------------
 
-if (!authenticate_license_request()) {
+if (!$license && !premium_trial_active($pdo, $owner)) {
     send_error_response(403, 'The Argo Books API is part of Premium.', 'PREMIUM_REQUIRED');
 }
 

@@ -19,12 +19,14 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../sync/sync-helper.php';
 require_once __DIR__ . '/../v1/lib/ids.php';
+require_once __DIR__ . '/../../premium_trial.php';
 
 set_portal_headers();
 require_method(['GET', 'POST']);
 
 $license = authenticate_license_request();
-$owner = $license['license_key_hash'] ?? resolve_owner_identity();
+$deviceHash = authenticate_device_request();
+$owner = $license['license_key_hash'] ?? $deviceHash;
 if (!$owner) {
     send_error_response(401, 'Unauthorized.', 'UNAUTHORIZED');
 }
@@ -45,6 +47,10 @@ if ($companyUid === '' || strlen($companyUid) > 64) {
 
 global $pdo;
 
+if ($license && $deviceHash) {
+    premium_trial_adopt_api_accounts($pdo, $deviceHash, $license['license_key_hash'], $license['subscription_id']);
+}
+
 $stmt = $pdo->prepare(
     'SELECT * FROM api_accounts WHERE owner_identity_hash = ? AND company_uid = ? LIMIT 1'
 );
@@ -56,7 +62,7 @@ if (!$account && !$isPost) {
 }
 
 if (!$account) {
-    if (!$license) {
+    if (!$license && !premium_trial_active($pdo, $owner)) {
         send_error_response(403, 'The Argo Books API is part of Premium.', 'PREMIUM_REQUIRED');
     }
     if (rate_limit_hit('api_account_create_ip', get_client_ip())) {
@@ -69,7 +75,7 @@ if (!$account) {
     $pdo->prepare(
         'INSERT INTO api_accounts (public_id, owner_identity_hash, company_uid, subscription_id, display_name)
          VALUES (?, ?, ?, ?, ?)'
-    )->execute([$publicId, $owner, $companyUid, $license['subscription_id'], substr($displayName, 0, 255)]);
+    )->execute([$publicId, $owner, $companyUid, $license['subscription_id'] ?? null, substr($displayName, 0, 255)]);
 
     $stmt->execute([$owner, $companyUid]);
     $account = $stmt->fetch();

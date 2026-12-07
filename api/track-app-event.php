@@ -32,6 +32,7 @@ $dotenv->load();
 
 require_once __DIR__ . '/../db_connect.php';
 require_once __DIR__ . '/../track_referral_event.php';
+require_once __DIR__ . '/../premium_trial.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -319,8 +320,27 @@ $event_data = [
 // Same hash api/data/upload.php files a free install's telemetry under, so the
 // admin user cards can show where that install came from.
 $device_id = (string)($_SERVER['HTTP_X_DEVICE_ID'] ?? '');
-if ($device_id !== '') {
-    $event_data['device_hash'] = hash('sha256', $device_id);
+$device_hash = $device_id !== '' ? hash('sha256', $device_id) : null;
+if ($device_hash !== null) {
+    $event_data['device_hash'] = $device_hash;
+}
+
+// A computer that ran the app before under another machine_uuid, after a reinstall that lost it, is not new and gets no trial.
+$is_new_computer = false;
+if ($device_hash !== null) {
+    try {
+        $seen = $pdo->prepare(
+            "SELECT 1 FROM referral_events
+              WHERE event_type = 'app_first_run'
+                AND environment = ?
+                AND JSON_UNQUOTE(JSON_EXTRACT(event_data, '$.device_hash')) = ?
+              LIMIT 1"
+        );
+        $seen->execute([current_environment(), $device_hash]);
+        $is_new_computer = $seen->fetch() === false;
+    } catch (PDOException $e) {
+        error_log('track-app-event earlier first run check failed: ' . $e->getMessage());
+    }
 }
 
 $ok = track_referral_event('app_first_run', [
@@ -329,5 +349,13 @@ $ok = track_referral_event('app_first_run', [
     'event_data'  => $event_data,
     'allow_bot' => true,  // desktop app HTTP client has no browser UA
 ]);
+
+if ($ok && $is_new_computer) {
+    try {
+        premium_trial_start($pdo, $device_hash);
+    } catch (PDOException $e) {
+        error_log('track-app-event trial start failed: ' . $e->getMessage());
+    }
+}
 
 echo json_encode(['success' => (bool)$ok]);
