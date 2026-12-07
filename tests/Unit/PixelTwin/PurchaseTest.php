@@ -19,6 +19,8 @@ final class PurchaseTest extends DatabaseTestCase
     private array $userInfo = ['currency' => 'CAD', 'country' => 'CA', 'status' => 'Active'];
     private bool $initOk = true;
     private bool $finalizeOk = true;
+    private ?\Closure $duringSteamCall = null;
+    private string $rawBody = '';
 
     protected function setUp(): void
     {
@@ -35,6 +37,12 @@ final class PurchaseTest extends DatabaseTestCase
 
         pixeltwin_http_fake(function (string $method, string $url, array $headers, ?string $body): array {
             $this->calls[] = ['method' => $method, 'url' => $url, 'body' => $body];
+            if ($this->rawBody !== '') {
+                return ['status' => 200, 'body' => $this->rawBody];
+            }
+            if ($this->duringSteamCall !== null && !str_contains($url, '/GetUserInfo/')) {
+                ($this->duringSteamCall)();
+            }
             if (str_contains($url, '/GetUserInfo/')) {
                 return $this->ok(['params' => $this->userInfo]);
             }
@@ -299,6 +307,73 @@ final class PurchaseTest extends DatabaseTestCase
         $id = $this->makeOrder();
         $this->assertSame(404, pixeltwin_buy($this->pdo, '76561198000000099', $id, 'english')['status']);
         $this->assertSame(404, pixeltwin_finalize($this->pdo, '76561198000000099', $id, true)['status']);
+    }
+
+    public function test_second_buy_while_first_is_in_flight_is_refused(): void
+    {
+        $id = $this->makeOrder();
+        $inner = null;
+        $this->duringSteamCall = function () use ($id, &$inner): void {
+            $this->duringSteamCall = null;
+            $inner = pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        };
+        $outer = pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->assertSame(409, $inner['status']);
+        $this->assertSame('ORDER_STATE', $inner['body']['errorCode']);
+        $this->assertSame(200, $outer['status']);
+        $this->assertCount(1, $this->callsTo('/InitTxn/'));
+        $row = $this->row($id);
+        $this->assertSame($outer['body']['steamOrderId'], (string) $row['steam_order_id']);
+        $this->assertSame('987654321', $row['steam_transid']);
+    }
+
+    public function test_failed_buy_reverts_only_its_own_claim(): void
+    {
+        $this->initOk = false;
+        $id = $this->makeOrder();
+        $r = pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->assertSame(502, $r['status']);
+        $this->assertSame('checked', $this->row($id)['status']);
+
+        $this->duringSteamCall = function () use ($id): void {
+            $this->pdo->exec("UPDATE pixeltwin_orders SET status = 'paid' WHERE id = $id");
+        };
+        pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->assertSame('paid', $this->row($id)['status']);
+    }
+
+    public function test_finalize_refused_by_steam_but_paid_meanwhile_returns_paid(): void
+    {
+        $id = $this->makeOrder();
+        pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->finalizeOk = false;
+        $this->duringSteamCall = function () use ($id): void {
+            $this->pdo->exec("UPDATE pixeltwin_orders SET status = 'paid', tries_left = 3, paid_at = NOW() WHERE id = $id");
+        };
+        $r = pixeltwin_finalize($this->pdo, self::STEAM_ID, $id, true);
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('paid', $r['body']['status']);
+    }
+
+    public function test_decline_does_not_undo_a_payment_that_landed_first(): void
+    {
+        $id = $this->makeOrder();
+        pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->pdo->exec("UPDATE pixeltwin_orders SET status = 'paid', tries_left = 3 WHERE id = $id");
+        $r = pixeltwin_finalize($this->pdo, self::STEAM_ID, $id, false);
+        $this->assertSame('paid', $r['body']['status']);
+        $this->assertSame('paid', $this->row($id)['status']);
+    }
+
+    public function test_non_object_steam_answer_is_a_clean_failure(): void
+    {
+        foreach (['42', '"text"', 'null', '[]'] as $raw) {
+            $this->rawBody = $raw;
+            $id = $this->makeOrder();
+            $r = pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+            $this->assertSame(502, $r['status'], $raw);
+            $this->assertSame('checked', $this->row($id)['status']);
+        }
     }
 
     public function test_dev_bypass_buy_pays_immediately(): void

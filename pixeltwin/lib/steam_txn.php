@@ -46,7 +46,8 @@ function pixeltwin_steam_call(string $httpMethod, string $method, array $fields)
         error_log("pixeltwin_steam_call: $method answered HTTP " . $res['status']);
         return ['ok' => false, 'params' => [], 'error' => 'HTTP ' . $res['status']];
     }
-    $response = json_decode($res['body'], true)['response'] ?? null;
+    $decoded = json_decode($res['body'], true);
+    $response = is_array($decoded) ? ($decoded['response'] ?? null) : null;
     if (!is_array($response)) {
         return ['ok' => false, 'params' => [], 'error' => 'Unreadable answer'];
     }
@@ -129,15 +130,17 @@ function pixeltwin_touch_order(PDO $pdo, int $id): void
 }
 
 /**
- * Stores a fresh random Steam order id on the order, trying once more if the random value was already taken.
+ * Moves a checked order to paying with a fresh random Steam order id, so only one of several simultaneous calls wins.
+ * Returns the id, or null when another call already took the order.
  */
-function pixeltwin_assign_steam_order_id(PDO $pdo, int $id): int
+function pixeltwin_claim_for_payment(PDO $pdo, int $id): ?int
 {
     for ($attempt = 0;; $attempt++) {
         $steamOrderId = random_int(1, PHP_INT_MAX);
         try {
-            $pdo->prepare('UPDATE pixeltwin_orders SET steam_order_id = ? WHERE id = ?')->execute([$steamOrderId, $id]);
-            return $steamOrderId;
+            $stmt = $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paying', steam_order_id = ? WHERE id = ? AND status = 'checked'");
+            $stmt->execute([$steamOrderId, $id]);
+            return $stmt->rowCount() === 1 ? $steamOrderId : null;
         } catch (PDOException $e) {
             if ($attempt >= 1 || ($e->errorInfo[1] ?? 0) !== 1062) {
                 throw $e;
@@ -178,14 +181,19 @@ function pixeltwin_buy(PDO $pdo, string $steamId, int $orderId, string $steamLan
         return pixeltwin_purchase_error(409, "Purchases aren't available in your Steam currency yet.", 'CURRENCY_UNSUPPORTED');
     }
 
-    $steamOrderId = pixeltwin_assign_steam_order_id($pdo, $orderId);
+    $steamOrderId = pixeltwin_claim_for_payment($pdo, $orderId);
+    if ($steamOrderId === null) {
+        return pixeltwin_purchase_error(409, 'That order cannot be bought right now', 'ORDER_STATE');
+    }
     $init = pixeltwin_init_txn($steamOrderId, $steamId, $info['currency'], $cents, pixeltwin_language_code($steamLanguage));
     if (!$init['ok']) {
+        $pdo->prepare("UPDATE pixeltwin_orders SET status = 'checked' WHERE id = ? AND status = 'paying' AND steam_order_id = ?")
+            ->execute([$orderId, $steamOrderId]);
         return pixeltwin_purchase_error(502, "Steam couldn't start the purchase. Please try again in a minute.", 'STEAM_ERROR');
     }
 
-    $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paying', currency = ?, amount_cents = ?, steam_transid = ? WHERE id = ?")
-        ->execute([$info['currency'], $cents, $init['transid'], $orderId]);
+    $pdo->prepare("UPDATE pixeltwin_orders SET currency = ?, amount_cents = ?, steam_transid = ? WHERE id = ? AND status = 'paying' AND steam_order_id = ?")
+        ->execute([$info['currency'], $cents, $init['transid'], $orderId, $steamOrderId]);
     return ['status' => 200, 'body' => ['success' => true, 'status' => 'paying', 'steamOrderId' => (string) $steamOrderId]];
 }
 
@@ -212,14 +220,19 @@ function pixeltwin_finalize(PDO $pdo, string $steamId, int $orderId, bool $autho
     }
 
     if (!$authorized) {
-        $pdo->prepare("UPDATE pixeltwin_orders SET status = 'checked' WHERE id = ?")->execute([$orderId]);
+        $pdo->prepare("UPDATE pixeltwin_orders SET status = 'checked' WHERE id = ? AND status = 'paying'")->execute([$orderId]);
     } else {
         $fin = pixeltwin_finalize_txn((int) $order['steam_order_id']);
-        if (!$fin['ok']) {
-            return pixeltwin_purchase_error(502, "Steam couldn't finish the purchase. Please try again in a minute.", 'STEAM_ERROR');
+        if ($fin['ok']) {
+            $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paid', tries_left = ?, paid_at = NOW() WHERE id = ? AND status = 'paying'")
+                ->execute([PIXELTWIN_TRIES_PER_PURCHASE, $orderId]);
+        } else {
+            // A simultaneous call may have finished the payment, in which case Steam's refusal is not a real failure.
+            $current = pixeltwin_order_for($pdo, $orderId, $steamId);
+            if ($current === null || $current['status'] !== 'paid') {
+                return pixeltwin_purchase_error(502, "Steam couldn't finish the purchase. Please try again in a minute.", 'STEAM_ERROR');
+            }
         }
-        $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paid', tries_left = ?, paid_at = NOW() WHERE id = ?")
-            ->execute([PIXELTWIN_TRIES_PER_PURCHASE, $orderId]);
     }
     return $state(pixeltwin_order_for($pdo, $orderId, $steamId));
 }
