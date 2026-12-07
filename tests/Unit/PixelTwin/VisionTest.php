@@ -89,11 +89,13 @@ final class VisionTest extends TestCase
             return $this->good();
         };
         $pdo = $GLOBALS['pdo'];
+        $pdo->beginTransaction();
         foreach (['not a png', self::png(32, 32), self::png(128, 90), self::png(2000, 2000)] as $bytes) {
             $r = pixeltwin_check_photo($pdo, '76561198000000042', $bytes, $send);
             $this->assertFalse($r['ok']);
             $this->assertSame('bad_image', $r['reason']);
         }
+        $pdo->rollBack();
         $this->assertFalse($called);
     }
 }

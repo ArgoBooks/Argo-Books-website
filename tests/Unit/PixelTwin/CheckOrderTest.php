@@ -73,6 +73,35 @@ final class CheckOrderTest extends DatabaseTestCase
         $this->assertSame($before, $this->orderCount());
     }
 
+    private function checkRows(): array
+    {
+        return $this->pdo->query('SELECT environment, reason FROM pixeltwin_checks ORDER BY id')->fetchAll();
+    }
+
+    public function test_a_pass_and_a_rejection_each_write_a_check_row(): void
+    {
+        $before = count($this->checkRows());
+        $pass = pixeltwin_check_photo($this->pdo, self::STEAM_ID, VisionTest::png(), $this->send());
+        $this->files[] = $this->pdo->query('SELECT photo_file FROM pixeltwin_orders WHERE id = ' . (int) $pass['order']['id'])->fetchColumn();
+        pixeltwin_check_photo($this->pdo, self::STEAM_ID, VisionTest::png(), $this->send(['person_visible' => true]));
+
+        $rows = array_slice($this->checkRows(), $before);
+        $this->assertSame([['environment' => 'sandbox', 'reason' => null], ['environment' => 'sandbox', 'reason' => 'person']], $rows);
+    }
+
+    public function test_an_unreachable_claude_writes_no_check_row(): void
+    {
+        $before = count($this->checkRows());
+        try {
+            pixeltwin_check_photo($this->pdo, self::STEAM_ID, VisionTest::png(), static function (): array {
+                throw new \PixelTwinCheckUnavailable('down');
+            });
+            $this->fail('Expected PixelTwinCheckUnavailable');
+        } catch (\PixelTwinCheckUnavailable) {
+        }
+        $this->assertCount($before, $this->checkRows());
+    }
+
     private function makeOrder(): int
     {
         $r = pixeltwin_check_photo($this->pdo, self::STEAM_ID, VisionTest::png(), $this->send());

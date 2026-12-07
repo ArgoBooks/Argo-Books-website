@@ -57,7 +57,19 @@ Searches the web for the marketing agent through `/api/agent/?action=research`, 
 
 ## Anthropic (Claude)
 
-Runs the scheduled marketing agent in Anthropic's cloud, billed on the Anthropic account rather than by the website. Nothing in the website code calls Claude.
+Two things use it, both billed on the Anthropic account.
+
+- **Marketing agent:** runs on a schedule in Anthropic's cloud, not from the website.
+- **Pixel Twin photo check:** the website calls Claude with `ANTHROPIC_API_KEY` for every photo a player submits at `/api/pixeltwin/check.php`. It sends the photo and gets back a short structured answer (real animal, cat or dog, person visible, number of pets, clear enough, and a description). The model comes from `PIXELTWIN_VISION_MODEL` and defaults to `claude-opus-5-5`, at low effort. Rejected photos cost the same as passed ones, so the check is limited per Steam ID and per IP each day.
+
+## PixelLab
+
+Draws and animates the Pixel Twin pets, with `PIXELLAB_TOKEN`, from `cron/pixeltwin.php` and the order polling endpoint. It is one shared account across production and dev, and `PIXELTWIN_MAX_PIXELLAB_JOBS` caps how many jobs run at once.
+
+- **Drawing:** about \$0.22 of PixelLab credit per photo pet, and about \$0.45 if the player uses all three tries.
+- **Animations:** only made for the pet the player keeps, so redraws never pay for clips.
+
+The game sells for \$2.99 CAD. See `read-me/Pixel-twin.md`.
 
 ## Azure Trusted Signing
 

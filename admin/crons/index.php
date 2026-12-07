@@ -240,6 +240,20 @@ $cronConfig = [
         ],
         'expected_interval_hours' => 2,
     ],
+    'pixeltwin' => [
+        'label'     => 'Pixel Twin',
+        'frequency' => 'every 5 minutes',
+        'description' => "Keeps Pixel Twin orders moving and cleans up after them. It polls PixelLab for orders no player is watching, times out jobs that stopped answering, expires unpaid orders left for a day, and deletes the photos and clip folders that are due. The photo deletion is a promise made to players, so a run that stops happening is a privacy problem. 'Timed out' counts jobs that went quiet and were failed or sent back to the queue; a steady number there means PixelLab is dropping work. 'Advance failed' counts orders the run could not move along and should stay at zero.",
+        'metrics'   => [
+            'advanced'        => 'Advanced',
+            'jobs_timed_out'  => 'Timed out',
+            'expired'         => 'Expired',
+            'photos_deleted'  => 'Photos deleted',
+            'folders_deleted' => 'Folders deleted',
+            'advance_failed'  => 'Advance failed',
+        ],
+        'expected_interval_hours' => 1,
+    ],
 ];
 
 // ─── Aggregate runs in the time range ───────────────────────────────────────

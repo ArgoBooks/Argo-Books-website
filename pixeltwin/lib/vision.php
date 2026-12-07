@@ -152,6 +152,18 @@ function pixeltwin_valid_png(string $bytes): bool
 }
 
 /**
+ * Records one verdict for the admin page. A failure here must never stop a player's check.
+ */
+function pixeltwin_log_check(PDO $pdo, ?string $reason): void
+{
+    try {
+        $pdo->prepare('INSERT INTO pixeltwin_checks (environment, reason) VALUES (?, ?)')->execute([current_environment(), $reason]);
+    } catch (\Throwable $e) {
+        error_log('pixeltwin_log_check: ' . $e->getMessage());
+    }
+}
+
+/**
  * Checks the photo and, when it passes, stores it and opens a "checked" order.
  *
  * @return array{ok: bool, order?: array, reason?: string, message?: string}
@@ -159,7 +171,10 @@ function pixeltwin_valid_png(string $bytes): bool
  */
 function pixeltwin_check_photo(PDO $pdo, string $steamId, string $pngBytes, ?callable $send = null): array
 {
-    $reject = static fn(string $reason): array => ['ok' => false, 'reason' => $reason, 'message' => PIXELTWIN_VISION_MESSAGES[$reason]];
+    $reject = static function (string $reason) use ($pdo): array {
+        pixeltwin_log_check($pdo, $reason);
+        return ['ok' => false, 'reason' => $reason, 'message' => PIXELTWIN_VISION_MESSAGES[$reason]];
+    };
 
     if (!pixeltwin_valid_png($pngBytes)) {
         return $reject('bad_image');
@@ -170,6 +185,7 @@ function pixeltwin_check_photo(PDO $pdo, string $steamId, string $pngBytes, ?cal
     if (!$verdict['ok']) {
         return $reject($verdict['reason']);
     }
+    pixeltwin_log_check($pdo, null);
 
     $file = pixeltwin_photo_put($pngBytes);
     try {

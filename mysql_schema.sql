@@ -1970,3 +1970,11 @@ CREATE TABLE IF NOT EXISTS pixeltwin_jobs (
     INDEX idx_ptj_status (status),
     INDEX idx_ptj_order (order_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pixeltwin_checks (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    reason VARCHAR(30) DEFAULT NULL COMMENT 'Why the photo was rejected. NULL means it passed.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ptc_env_created (environment, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

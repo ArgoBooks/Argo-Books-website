@@ -622,3 +622,40 @@ Sends **once per window**: it checks `cron_runs` for a successful send naming th
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
 
 Full instructions are in `docs/AssetRateUpdates.md` in the desktop repository.
+
+---
+
+## 19. Pixel Twin
+
+**Script:** `cron/pixeltwin.php`
+**Frequency:** every 5 minutes
+
+```
+*/5 * * * * /usr/bin/php /home/argorobots/public_html/cron/pixeltwin.php
+```
+
+### What It Does
+
+Keeps Pixel Twin orders moving and cleans up after them. The game normally polls its own order, so this covers a player who closed the game.
+
+1. Advances orders in `drawing` or `animating` that were not polled in the last 60 seconds: collects finished PixelLab jobs, starts queued ones and settles the order.
+2. Times out stuck jobs. A running job with no PixelLab id that has not changed for 10 minutes, or any running job that has not changed for 30 minutes, counts as one failed attempt: back to the queue while it has attempts left, failed after that. The affected orders are advanced again so a failed drawing gives the try back and a failed clip fails the order.
+3. Expires `checked` and `paying` orders unused for 24 hours.
+4. Deletes the photo of any order unused for 24 hours. The order itself stays.
+5. Deletes the clip folders under `storage/pixeltwin/` of `delivered` orders unused for 24 hours and of `expired` orders.
+
+### Behaviour Worth Knowing
+
+Steps 2 to 5 do not filter on `environment`. Only production runs crons, so filtering would leave dev photos and folders on the disk for good, and the photo deletion is a promise made to players. Only step 1 is limited to the orders of the current environment, because the pipeline only works on those.
+
+Polling runs before the timeouts, so a job that finished late is collected rather than failed.
+
+Overlap protection: an exclusive lock on `cron/logs/pixeltwin.lock`. A run that cannot take it is recorded in `cron_runs` as skipped.
+
+### Metrics
+
+`jobs_timed_out` is the one to watch: a steady number means PixelLab is dropping work. `advance_failed` counts orders the run could not move along and should stay at zero.
+
+### Logs
+
+No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.

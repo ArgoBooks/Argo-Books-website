@@ -1,0 +1,56 @@
+/* Pixel Twin page. Only the order status pills, the reason list inside a stat card and the code spans;
+   the stat cards and table come from common-style.css. */
+
+.pt-status {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--gray-100);
+  color: var(--admin-text);
+}
+
+.pt-status-failed  { background: var(--red-100);   color: var(--red-800); }
+.pt-status-expired { background: var(--amber-100); color: var(--amber-800); }
+
+.pt-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  background: var(--gray-100);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.pt-reasons {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.pt-reasons li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.pt-footnote {
+  color: var(--gray-500);
+  font-size: 0.82rem;
+  margin: 14px 2px 0;
+}
+
+[data-theme="dark"] .pt-status { background: var(--gray-700); }
+
+[data-theme="dark"] .pt-status-failed {
+  background: var(--red-alpha-20);
+  color: var(--red-400);
+}
+
+[data-theme="dark"] .pt-status-expired {
+  background: var(--amber-alpha-20);
+  color: var(--amber-400);
+}
+
+[data-theme="dark"] .pt-code { background: var(--gray-700); }

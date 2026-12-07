@@ -77,6 +77,7 @@ $base_path = $in_subdir ? '../' : '';
                     'Sales' => [
                         'license'  => 'Licenses',
                         'payments' => 'Payment Portal',
+                        'pixel-twin' => 'Pixel Twin',
                     ],
                     'Growth' => [
                         'marketing-funnel' => 'Funnel',
