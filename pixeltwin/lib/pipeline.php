@@ -97,7 +97,7 @@ function pixeltwin_order_row(PDO $pdo, int $id): array
 
 /**
  * @param string|null $photoPng a re-sent photo, checked and stored only when the order's own photo is gone
- * @param callable|null $send stands in for the call to Claude in tests
+ * @param callable|null $send stands in for the call to Gemini in tests
  * @return array{status:int, body:array}
  * @throws PixelTwinCheckUnavailable when a re-sent photo cannot be checked
  */

@@ -1,14 +1,16 @@
 <?php
-// Calls the real Claude API once per photo. Costs a few cents. Run: php tests/manual/pixeltwin_vision_try.php
+// Calls the real Gemini API once per photo, about a cent each. Run: php tests/manual/pixeltwin_vision_try.php [photo ...]
 if (php_sapi_name() !== 'cli') {
     exit(1);
 }
 require_once __DIR__ . '/../../vendor/autoload.php';
 require_once __DIR__ . '/../../pixeltwin/lib/vision.php';
 
-foreach (['A', 'B'] as $name) {
-    $path = 'C:\\Users\\evand\\Desktop\\Pixel Twin\\photos\\' . $name . '_crop.png';
-    $src = imagecreatefrompng($path);
+$dir = 'C:\\Users\\evand\\Desktop\\Pixel Twin\\photos\\';
+$paths = array_slice($argv, 1) ?: [$dir . 'A_crop.png', $dir . 'B_crop.png'];
+foreach ($paths as $path) {
+    $name = basename($path);
+    $src = imagecreatefromstring((string) file_get_contents($path));
     $dst = imagecreatetruecolor(512, 512);
     imagecopyresampled($dst, $src, 0, 0, 0, 0, 512, 512, imagesx($src), imagesy($src));
     ob_start();

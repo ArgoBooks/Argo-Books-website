@@ -5,7 +5,7 @@ The website side of Pixel Twin, the desktop-pet game where a player pays \$2.99 
 ## How an order moves
 
 1. The game signs in with a Steam ticket and gets a session token (`session`).
-2. The player chooses a photo. The photo check (`check`) asks Claude whether it is one real cat or dog, and on a pass opens a `checked` order.
+2. The player chooses a photo. The photo check (`check`) asks Gemini whether it is one real cat or dog, and on a pass opens a `checked` order.
 3. The player pays through Steam (`buy`, then `finalize`). The order becomes `paid` with three tries.
 4. Each try draws the character (`draw`). A failed drawing gives the try back. A drawn character is previewed and either redrawn or kept (`keep`).
 5. Keeping the character queues nine animation clips. When all nine are done the order is `ready`, the game downloads it (`result`) and confirms (`done`), and the order is `delivered`.
@@ -19,7 +19,7 @@ Every endpoint is a JSON `POST`. All but `session` need the session token as `Au
 | Endpoint | What it does |
 |---|---|
 | `session` | Checks a Steam auth ticket with Steam's publisher Web API and returns a signed session token and the Steam ID. |
-| `check` | Takes a base64 PNG, runs the free photo check and, when it passes, stores the photo encrypted and opens a `checked` order. A rejected photo returns the reason and a message and creates nothing. Returns 503 `CHECK_UNAVAILABLE` when Claude cannot be reached. |
+| `check` | Takes a base64 PNG, runs the free photo check and, when it passes, stores the photo encrypted and opens a `checked` order. A rejected photo returns the reason and a message and creates nothing. Returns 503 `CHECK_UNAVAILABLE` when Gemini cannot be reached or gives no answer. |
 | `buy` | Starts the Steam purchase for an order (`InitTxn`) in the player's currency. The price table is in `pixeltwin/lib/prices.php`. |
 | `finalize` | Completes the purchase after the player approves it in the Steam overlay, or cancels it when `authorized` is false. Marks the order `paid` and sets three tries. When `FinalizeTxn` fails, and before a cancel, it asks Steam (`QueryTxn`) whether the money was taken: an approved purchase is finished and a charged one is marked `paid`, so a lost answer never leads to a second charge. If Steam cannot be asked, a cancel answers `STEAM_ERROR` and the order stays `paying`. |
 | `draw` | Spends a try and queues the character drawing, with an optional correction note. If the photo was cleared after a day away, the game can send it again with this call; a photo sent again goes through the same animal check, counts against the check limits, and on a rejection answers `PHOTO_REJECTED` without spending a try. |
@@ -38,12 +38,12 @@ Set in `.env`. `APP_ENV` decides the Steam interface and which rows the code tou
 | `PIXELTWIN_STEAM_APP_ID` | The game's Steam App ID. |
 | `PIXELTWIN_STEAM_WEB_API_KEY` | The publisher Web API key (see Steam setup). |
 | `PIXELLAB_TOKEN` | PixelLab API token. |
-| `ANTHROPIC_API_KEY` | Used for the photo check. |
+| `GEMINI_API_KEY` | Used for the photo check. The same key the rest of the site uses for Gemini. |
 | `PIXELTWIN_SESSION_SECRET` | Signs session tokens. Must be at least 32 characters; shorter or empty means sessions are refused. |
-| `PIXELTWIN_VISION_MODEL` | Optional. The Claude model for the photo check. Default `claude-opus-5-5`. |
+| `PIXELTWIN_VISION_MODEL` | Optional. The Gemini model for the photo check. Default `gemini-3.5-flash`. |
 | `PIXELTWIN_MAX_PIXELLAB_JOBS` | Optional. How many PixelLab jobs may run at once across the whole account. Default 6. |
 | `PIXELTWIN_DEV_BYPASS` | Local testing only, see below. |
-| `PIXELTWIN_SANDBOX_STEAM_IDS` | Comma-separated Steam IDs allowed to sign in when `APP_ENV` is not `production`. Nobody else gets a session there, since a sandbox purchase moves no money but the work still costs Claude and PixelLab credit. The dev bypass ID needs no listing. |
+| `PIXELTWIN_SANDBOX_STEAM_IDS` | Comma-separated Steam IDs allowed to sign in when `APP_ENV` is not `production`. Nobody else gets a session there, since a sandbox purchase moves no money but the work still costs Gemini and PixelLab credit. The dev bypass ID needs no listing. |
 
 ### Rate limits
 
@@ -82,7 +82,7 @@ The admin page is at `/admin/pixel-twin/`. It shows checks and rejections by rea
 
 ## Costs
 
-- **Photo check:** one Claude call per check, with the photo, at low effort. Rejected photos cost the same as passed ones, which is why `check` is rate limited. See `read-me/Api-costs.md`.
+- **Photo check:** one Gemini call per check, with the photo, at low thinking, about \$0.01 CAD. Rejected photos cost the same as passed ones, which is why `check` is rate limited. See `read-me/Api-costs.md`.
 - **PixelLab:** about \$0.22 of PixelLab credit per photo pet, and about \$0.45 if all three tries are used. Animations are only made for the pet the player keeps.
 
 ## HeidiSQL block

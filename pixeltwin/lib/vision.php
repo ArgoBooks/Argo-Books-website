@@ -2,12 +2,10 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/photos.php';
 require_once __DIR__ . '/orders.php';
+require_once __DIR__ . '/http.php';
 require_once __DIR__ . '/../../rate_limit_helper.php';
 
-use Anthropic\Client;
-use GuzzleHttp\Client as GuzzleClient;
-
-/** Thrown when Claude could not be reached, which is not the same as rejecting the photo. */
+/** Thrown when Gemini could not be reached or gave no answer, which is not the same as rejecting the photo. */
 class PixelTwinCheckUnavailable extends RuntimeException
 {
 }
@@ -27,6 +25,9 @@ const PIXELTWIN_VISION_MESSAGES = [
     'bad_image' => 'That image couldn\'t be used. Please choose another photo.',
 ];
 
+/**
+ * The answer form in the shape of Gemini's responseSchema.
+ */
 function pixeltwin_vision_schema(): array
 {
     return [
@@ -41,7 +42,7 @@ function pixeltwin_vision_schema(): array
             'description' => ['type' => 'string', 'description' => 'Under 70 words.'],
         ],
         'required' => ['is_real_animal', 'species', 'person_visible', 'pet_count', 'clear_enough', 'short_name', 'description'],
-        'additionalProperties' => false,
+        'propertyOrdering' => ['is_real_animal', 'species', 'person_visible', 'pet_count', 'clear_enough', 'short_name', 'description'],
     ];
 }
 
@@ -58,62 +59,103 @@ function pixeltwin_vision_valid(mixed $v): bool
 }
 
 /**
- * Asks Claude about the photo. Returns the answer, or ['refused' => true] when the model declines.
+ * The Gemini request body for one photo.
+ */
+function pixeltwin_vision_request(string $pngBytes): array
+{
+    return [
+        'contents' => [[
+            'role' => 'user',
+            'parts' => [
+                ['inline_data' => ['mime_type' => 'image/png', 'data' => base64_encode($pngBytes)]],
+                ['text' => PIXELTWIN_VISION_PROMPT],
+            ],
+        ]],
+        'generationConfig' => [
+            'maxOutputTokens' => 4000,
+            'responseMimeType' => 'application/json',
+            'responseSchema' => pixeltwin_vision_schema(),
+            'thinkingConfig' => ['thinkingLevel' => 'low'],
+        ],
+    ];
+}
+
+/**
+ * Reads the answer out of a successful Gemini response. Returns ['refused' => true] when the JSON does not match the form.
  *
- * @throws PixelTwinCheckUnavailable when the API cannot be reached or answers with an error.
+ * @throws PixelTwinCheckUnavailable when Gemini blocked the request or sent back no finished answer.
+ */
+function pixeltwin_vision_parse(array $response): array
+{
+    $blocked = $response['promptFeedback']['blockReason'] ?? null;
+    if ($blocked !== null) {
+        error_log('pixeltwin_vision_parse: prompt blocked, ' . $blocked);
+        throw new PixelTwinCheckUnavailable('Gemini blocked the photo');
+    }
+
+    $candidate = $response['candidates'][0] ?? null;
+    $finish = is_array($candidate) ? ($candidate['finishReason'] ?? null) : null;
+    if ($finish !== 'STOP') {
+        error_log('pixeltwin_vision_parse: no finished answer, finishReason ' . ($finish ?? 'none'));
+        throw new PixelTwinCheckUnavailable('Gemini gave no finished answer');
+    }
+
+    $text = '';
+    foreach ($candidate['content']['parts'] ?? [] as $part) {
+        if (empty($part['thought']) && isset($part['text']) && is_string($part['text'])) {
+            $text .= $part['text'];
+        }
+    }
+    if (trim($text) === '') {
+        error_log('pixeltwin_vision_parse: answer was empty');
+        throw new PixelTwinCheckUnavailable('Gemini gave an empty answer');
+    }
+
+    $decoded = json_decode($text, true);
+    if (!pixeltwin_vision_valid($decoded)) {
+        error_log('pixeltwin_vision_parse: answer did not match the schema');
+        return ['refused' => true];
+    }
+    return $decoded;
+}
+
+/**
+ * Asks Gemini about the photo. Returns the answer, or ['refused' => true] when it does not fit the form.
+ *
+ * @throws PixelTwinCheckUnavailable when the API cannot be reached, answers with an error, or blocks the photo.
  */
 function pixeltwin_vision_send(string $pngBytes): array
 {
     $cfg = pixeltwin_config();
-    if ($cfg['anthropic_key'] === '') {
-        error_log('pixeltwin_vision_send: ANTHROPIC_API_KEY is not set');
+    if ($cfg['gemini_key'] === '') {
+        error_log('pixeltwin_vision_send: GEMINI_API_KEY is not set');
         throw new PixelTwinCheckUnavailable('No API key');
     }
 
+    $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($cfg['vision_model']) . ':generateContent';
+    $headers = ['x-goog-api-key: ' . $cfg['gemini_key'], 'Content-Type: application/json'];
+    $body = json_encode(pixeltwin_vision_request($pngBytes));
+
     // Three attempts of up to 20 seconds each keep one check near a minute.
-    $client = new Client(apiKey: $cfg['anthropic_key'], requestOptions: [
-        'transporter' => new GuzzleClient(['timeout' => 20.0]),
-        'maxRetries' => 2,
-    ]);
+    for ($attempt = 1; $attempt <= 3; $attempt++) {
+        $res = pixeltwin_http('POST', $url, $headers, $body, 20);
+        $status = $res['status'];
+        if ($status === 200) {
+            $decoded = json_decode($res['body'], true);
+            if (!is_array($decoded)) {
+                error_log('pixeltwin_vision_send: response was not JSON');
+                throw new PixelTwinCheckUnavailable('Gemini response was not JSON');
+            }
+            return pixeltwin_vision_parse($decoded);
+        }
 
-    try {
-        $message = $client->messages->create(
-            model: $cfg['vision_model'],
-            maxTokens: 4000,
-            outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => pixeltwin_vision_schema()]],
-            messages: [[
-                'role' => 'user',
-                'content' => [
-                    ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/png', 'data' => base64_encode($pngBytes)]],
-                    ['type' => 'text', 'text' => PIXELTWIN_VISION_PROMPT],
-                ],
-            ]],
-        );
-    } catch (\Throwable $e) {
-        error_log('pixeltwin_vision_send: ' . get_class($e));
-        throw new PixelTwinCheckUnavailable('Claude request failed', 0, $e);
-    }
-
-    if ($message->stopReason === 'refusal') {
-        return ['refused' => true];
-    }
-    if ($message->stopReason === 'max_tokens') {
-        error_log('pixeltwin_vision_send: answer cut off at max_tokens');
-        return ['refused' => true];
-    }
-
-    $text = '';
-    foreach ($message->content as $block) {
-        if ($block->type === 'text') {
-            $text .= $block->text;
+        $message = json_decode($res['body'], true)['error']['message'] ?? '';
+        error_log("pixeltwin_vision_send: attempt {$attempt} got HTTP {$status} " . mb_substr((string) $message, 0, 200));
+        if ($status !== 0 && $status !== 408 && $status !== 429 && $status < 500) {
+            break;
         }
     }
-    $decoded = json_decode($text, true);
-    if (!pixeltwin_vision_valid($decoded)) {
-        error_log('pixeltwin_vision_send: answer did not match the schema');
-        return ['refused' => true];
-    }
-    return $decoded;
+    throw new PixelTwinCheckUnavailable('Gemini request failed');
 }
 
 /**
@@ -168,7 +210,7 @@ function pixeltwin_check_limit_hit(string $steamId, string $ip): ?string
 /**
  * The verdict on a photo, recorded for the admin page; null when it passes, else the rejection to send the player.
  *
- * @throws PixelTwinCheckUnavailable when Claude could not be reached.
+ * @throws PixelTwinCheckUnavailable when Gemini could not be reached.
  */
 function pixeltwin_photo_rejection(PDO $pdo, string $pngBytes, ?callable $send = null): ?array
 {
@@ -196,7 +238,7 @@ function pixeltwin_log_check(PDO $pdo, ?string $reason): void
  * Checks the photo and, when it passes, stores it and opens a "checked" order.
  *
  * @return array{ok: bool, order?: array, reason?: string, message?: string}
- * @throws PixelTwinCheckUnavailable when Claude could not be reached.
+ * @throws PixelTwinCheckUnavailable when Gemini could not be reached.
  */
 function pixeltwin_check_photo(PDO $pdo, string $steamId, string $pngBytes, ?callable $send = null): array
 {

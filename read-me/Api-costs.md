@@ -55,12 +55,13 @@ Writes cold emails to small businesses, from the daily `cron/outreach_pipeline.p
 
 Searches the web for the marketing agent through `/api/agent/?action=research`, using Google Search grounding, which is billed per request on top of tokens. Limited to 40 a day.
 
+### Pixel Twin photo check
+
+Calls Gemini once for every photo a player submits at `/api/pixeltwin/check.php`, and for a photo sent again with `draw`. It sends the photo and gets back a short structured answer (real animal, cat or dog, person visible, number of pets, clear enough, and a description). The model comes from `PIXELTWIN_VISION_MODEL` and defaults to `gemini-3.5-flash`, at low thinking. About \$0.01 CAD a check. Rejected photos cost the same as passed ones, so the check is limited per Steam ID, per IP and site-wide each day.
+
 ## Anthropic (Claude)
 
-Two things use it, both billed on the Anthropic account.
-
-- **Marketing agent:** runs on a schedule in Anthropic's cloud, not from the website.
-- **Pixel Twin photo check:** the website calls Claude with `ANTHROPIC_API_KEY` for every photo a player submits at `/api/pixeltwin/check.php`. It sends the photo and gets back a short structured answer (real animal, cat or dog, person visible, number of pets, clear enough, and a description). The model comes from `PIXELTWIN_VISION_MODEL` and defaults to `claude-opus-5-5`, at low effort. Rejected photos cost the same as passed ones, so the check is limited per Steam ID and per IP each day.
+- **Marketing agent:** runs on a schedule in Anthropic's cloud, not from the website. Billed on the Anthropic account.
 
 ## PixelLab
 

@@ -53,7 +53,7 @@ function pixeltwin_verify_ticket(string $ticketHex): ?string
 }
 
 /**
- * Production refuses the dev Steam ID, and a sandbox server, which moves no money but still pays for Claude and PixelLab, takes only listed testers.
+ * Production refuses the dev Steam ID, and a sandbox server, which moves no money but still pays for Gemini and PixelLab, takes only listed testers.
  */
 function pixeltwin_steam_id_refused(string $steamId): bool
 {

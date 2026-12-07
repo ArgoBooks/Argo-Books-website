@@ -89,7 +89,7 @@ final class CheckOrderTest extends DatabaseTestCase
         $this->assertSame([['environment' => 'sandbox', 'reason' => null], ['environment' => 'sandbox', 'reason' => 'person']], $rows);
     }
 
-    public function test_an_unreachable_claude_writes_no_check_row(): void
+    public function test_an_unreachable_gemini_writes_no_check_row(): void
     {
         $before = count($this->checkRows());
         try {
