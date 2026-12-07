@@ -403,15 +403,12 @@ if ($ua_deviceHashes && isset($pdo)) {
                     $ua_ref['goal'] .= ': ' . $ua_row['survey_goal_other_text'];
                 }
             }
-            if (empty($ua_ref['exit']) && ($ua_row['exit_survey_answer'] !== null || $ua_row['exit_survey_text'] !== null)) {
-                $ua_parts = [];
-                if (!empty($ua_row['exit_survey_answer'])) {
-                    $ua_parts[] = $ua_goalLabels[$ua_row['exit_survey_answer']] ?? $ua_row['exit_survey_answer'];
-                }
-                if (!empty($ua_row['exit_survey_text'])) {
-                    $ua_parts[] = '"' . $ua_row['exit_survey_text'] . '"';
-                }
-                $ua_ref['exit'] = implode(' ', $ua_parts);
+            // The closing question asks what they were hoping to do from the same goals list, and only of people who skipped the first one.
+            if (empty($ua_ref['goal']) && !empty($ua_row['exit_survey_answer'])) {
+                $ua_ref['goal'] = $ua_goalLabels[$ua_row['exit_survey_answer']] ?? $ua_row['exit_survey_answer'];
+            }
+            if (empty($ua_ref['blocker']) && !empty($ua_row['exit_survey_text'])) {
+                $ua_ref['blocker'] = $ua_row['exit_survey_text'];
             }
             unset($ua_ref);
         }
@@ -593,7 +590,7 @@ if (!function_exists('ua_fmt')) {
             ' ' . ($u['licenseKey'] ?? '') .
             // So "youtube" pulls up everyone a video brought in.
             ' ' . ($ua_ref['link'] ?? '') . ' ' . ($ua_ref['linkCode'] ?? '') . ' ' . ($ua_ref['survey'] ?? '')
-            . ' ' . ($ua_ref['goal'] ?? '') . ' ' . ($ua_ref['exit'] ?? '')
+            . ' ' . ($ua_ref['goal'] ?? '') . ' ' . ($ua_ref['blocker'] ?? '')
         ));
     ?>
     <tr class="ua-user"<?= $u['isFounder'] ? ' data-founder="1"' : '' ?> data-search="<?= htmlspecialchars($ua_haystack) ?>">
@@ -649,8 +646,8 @@ if (!function_exists('ua_fmt')) {
         <?php if ($ua_ref !== null && !empty($ua_ref['goal'])): ?>
             <div class="ua-row"><b>Came to:</b> <span><?= htmlspecialchars($ua_ref['goal']) ?></span></div>
         <?php endif; ?>
-        <?php if ($ua_ref !== null && !empty($ua_ref['exit'])): ?>
-            <div class="ua-row"><b>Said on leaving:</b> <span><?= htmlspecialchars($ua_ref['exit']) ?></span></div>
+        <?php if ($ua_ref !== null && !empty($ua_ref['blocker'])): ?>
+            <div class="ua-row"><b>Got in the way:</b> <span>"<?= htmlspecialchars($ua_ref['blocker']) ?>"</span></div>
         <?php endif; ?>
         <?php if ($ua_ref !== null && !empty($ua_ref['premium'])):
             $ua_prem = $ua_ref['premium'];
