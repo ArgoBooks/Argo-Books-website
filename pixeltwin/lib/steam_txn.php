@@ -119,6 +119,47 @@ function pixeltwin_finalize_txn(int $steamOrderId): array
     return ['ok' => $r['ok'], 'error' => $r['error']];
 }
 
+/**
+ * Steam's word on a purchase (Init, Approved, Succeeded, Failed and so on), or null when Steam could not be asked.
+ */
+function pixeltwin_query_txn(int $steamOrderId): ?string
+{
+    $cfg = pixeltwin_config();
+    $r = pixeltwin_steam_call('GET', 'QueryTxn/v3', [
+        'key' => $cfg['steam_key'], 'appid' => $cfg['steam_app_id'], 'orderid' => $steamOrderId,
+    ]);
+    $status = $r['params']['status'] ?? null;
+    return $r['ok'] && is_string($status) && $status !== '' ? $status : null;
+}
+
+function pixeltwin_mark_paid(PDO $pdo, int $id, int $steamOrderId): void
+{
+    $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paid', tries_left = ?, paid_at = NOW() WHERE id = ? AND status = 'paying' AND steam_order_id = ?")
+        ->execute([PIXELTWIN_TRIES_PER_PURCHASE, $id, $steamOrderId]);
+}
+
+/**
+ * Asks Steam whether a paying order's money was taken, finishing an approved purchase and marking a charged one paid.
+ *
+ * @return string|null 'paid', 'unpaid' when Steam took nothing, or null when Steam could not tell
+ */
+function pixeltwin_settle_with_steam(PDO $pdo, array $order): ?string
+{
+    if ($order['steam_order_id'] === null) {
+        return 'unpaid';
+    }
+    $steamOrderId = (int) $order['steam_order_id'];
+    $status = pixeltwin_query_txn($steamOrderId);
+    if ($status === 'Approved') {
+        $status = pixeltwin_finalize_txn($steamOrderId)['ok'] ? 'Succeeded' : null;
+    }
+    if ($status === 'Succeeded') {
+        pixeltwin_mark_paid($pdo, (int) $order['id'], $steamOrderId);
+        return 'paid';
+    }
+    return $status === null ? null : 'unpaid';
+}
+
 function pixeltwin_purchase_error(int $status, string $message, string $code): array
 {
     return ['status' => $status, 'body' => ['success' => false, 'message' => $message, 'errorCode' => $code]];
@@ -219,18 +260,28 @@ function pixeltwin_finalize(PDO $pdo, string $steamId, int $orderId, bool $autho
         return pixeltwin_purchase_error(409, 'That order cannot be finished right now', 'ORDER_STATE');
     }
 
+    $steamError = pixeltwin_purchase_error(502, "Steam couldn't finish the purchase. Please try again in a minute.", 'STEAM_ERROR');
     if (!$authorized) {
-        $pdo->prepare("UPDATE pixeltwin_orders SET status = 'checked' WHERE id = ? AND status = 'paying'")->execute([$orderId]);
+        // A decline can follow a payment whose answer was lost, so Steam decides whether the order goes back to checked.
+        $settled = pixeltwin_settle_with_steam($pdo, $order);
+        if ($settled === null) {
+            return $steamError;
+        }
+        if ($settled === 'unpaid') {
+            $pdo->prepare("UPDATE pixeltwin_orders SET status = 'checked' WHERE id = ? AND status = 'paying' AND steam_order_id <=> ?")
+                ->execute([$orderId, $order['steam_order_id']]);
+        }
     } else {
         $fin = pixeltwin_finalize_txn((int) $order['steam_order_id']);
         if ($fin['ok']) {
-            $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paid', tries_left = ?, paid_at = NOW() WHERE id = ? AND status = 'paying'")
-                ->execute([PIXELTWIN_TRIES_PER_PURCHASE, $orderId]);
+            pixeltwin_mark_paid($pdo, $orderId, (int) $order['steam_order_id']);
         } else {
-            // A simultaneous call may have finished the payment, in which case Steam's refusal is not a real failure.
+            // Steam may have taken the money even though its answer did not arrive, or a simultaneous call may have finished it.
             $current = pixeltwin_order_for($pdo, $orderId, $steamId);
-            if ($current === null || $current['status'] !== 'paid') {
-                return pixeltwin_purchase_error(502, "Steam couldn't finish the purchase. Please try again in a minute.", 'STEAM_ERROR');
+            $paid = $current !== null
+                && ($current['status'] === 'paid' || ($current['status'] === 'paying' && pixeltwin_settle_with_steam($pdo, $current) === 'paid'));
+            if (!$paid) {
+                return $steamError;
             }
         }
     }

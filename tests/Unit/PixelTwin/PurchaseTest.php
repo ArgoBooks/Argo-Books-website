@@ -19,6 +19,9 @@ final class PurchaseTest extends DatabaseTestCase
     private array $userInfo = ['currency' => 'CAD', 'country' => 'CA', 'status' => 'Active'];
     private bool $initOk = true;
     private bool $finalizeOk = true;
+    private int $finalizeFailures = 0;
+    /** What QueryTxn answers about a purchase; null when Steam cannot be asked. */
+    private ?string $queryStatus = 'Init';
     private ?\Closure $duringSteamCall = null;
     private string $rawBody = '';
 
@@ -50,7 +53,14 @@ final class PurchaseTest extends DatabaseTestCase
                 return $this->initOk ? $this->ok(['params' => ['orderid' => '1', 'transid' => '987654321']]) : $this->steamFailure();
             }
             if (str_contains($url, '/FinalizeTxn/')) {
+                if ($this->finalizeFailures > 0) {
+                    $this->finalizeFailures--;
+                    return ['status' => 0, 'body' => ''];
+                }
                 return $this->finalizeOk ? $this->ok(['params' => ['orderid' => '1', 'transid' => '987654321']]) : $this->steamFailure();
+            }
+            if (str_contains($url, '/QueryTxn/')) {
+                return $this->queryStatus === null ? ['status' => 0, 'body' => ''] : $this->ok(['params' => ['orderid' => '1', 'transid' => '987654321', 'status' => $this->queryStatus]]);
             }
             return ['status' => 404, 'body' => ''];
         });
@@ -374,6 +384,85 @@ final class PurchaseTest extends DatabaseTestCase
             $this->assertSame(502, $r['status'], $raw);
             $this->assertSame('checked', $this->row($id)['status']);
         }
+    }
+
+    public function test_finalize_that_times_out_after_steam_took_the_money_marks_the_order_paid(): void
+    {
+        $id = $this->makeOrder();
+        $steamOrderId = pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english')['body']['steamOrderId'];
+        $this->finalizeFailures = 1;
+        $this->queryStatus = 'Succeeded';
+        $r = pixeltwin_finalize($this->pdo, self::STEAM_ID, $id, true);
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('paid', $r['body']['status']);
+        $row = $this->row($id);
+        $this->assertSame('paid', $row['status']);
+        $this->assertSame(3, (int) $row['tries_left']);
+        $query = $this->callsTo('/QueryTxn/v3/');
+        $this->assertCount(1, $query);
+        $this->assertSame('GET', $query[0]['method']);
+        $this->assertStringContainsString('orderid=' . $steamOrderId, $query[0]['url']);
+        $this->assertCount(1, $this->callsTo('/FinalizeTxn/'));
+    }
+
+    public function test_finalize_that_fails_on_an_approved_purchase_finalizes_once_more(): void
+    {
+        $id = $this->makeOrder();
+        pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->finalizeFailures = 1;
+        $this->queryStatus = 'Approved';
+        $r = pixeltwin_finalize($this->pdo, self::STEAM_ID, $id, true);
+        $this->assertSame('paid', $r['body']['status']);
+        $this->assertSame('paid', $this->row($id)['status']);
+        $this->assertCount(2, $this->callsTo('/FinalizeTxn/'));
+    }
+
+    public function test_decline_after_a_landed_payment_marks_the_order_paid(): void
+    {
+        $id = $this->makeOrder();
+        pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->queryStatus = 'Succeeded';
+        $r = pixeltwin_finalize($this->pdo, self::STEAM_ID, $id, false);
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('paid', $r['body']['status']);
+        $this->assertSame('paid', $this->row($id)['status']);
+        $this->assertSame(3, (int) $this->row($id)['tries_left']);
+        $again = pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->assertSame(409, $again['status']);
+        $this->assertCount(1, $this->callsTo('/InitTxn/'));
+    }
+
+    public function test_decline_of_an_approved_purchase_finalizes_it(): void
+    {
+        $id = $this->makeOrder();
+        pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->queryStatus = 'Approved';
+        $r = pixeltwin_finalize($this->pdo, self::STEAM_ID, $id, false);
+        $this->assertSame('paid', $r['body']['status']);
+        $this->assertSame('paid', $this->row($id)['status']);
+        $this->assertCount(1, $this->callsTo('/FinalizeTxn/'));
+    }
+
+    public function test_decline_when_steam_cannot_be_asked_keeps_the_order_paying(): void
+    {
+        $id = $this->makeOrder();
+        pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->queryStatus = null;
+        $r = pixeltwin_finalize($this->pdo, self::STEAM_ID, $id, false);
+        $this->assertSame(502, $r['status']);
+        $this->assertSame('STEAM_ERROR', $r['body']['errorCode']);
+        $this->assertSame('paying', $this->row($id)['status']);
+    }
+
+    public function test_decline_reverts_when_steam_took_nothing(): void
+    {
+        $id = $this->makeOrder();
+        pixeltwin_buy($this->pdo, self::STEAM_ID, $id, 'english');
+        $this->queryStatus = 'Failed';
+        $r = pixeltwin_finalize($this->pdo, self::STEAM_ID, $id, false);
+        $this->assertSame('checked', $r['body']['status']);
+        $this->assertSame('checked', $this->row($id)['status']);
+        $this->assertCount(1, $this->callsTo('/QueryTxn/'));
     }
 
     public function test_dev_bypass_buy_pays_immediately(): void
