@@ -1,0 +1,107 @@
+<?php
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/http.php';
+
+const PIXELTWIN_SESSION_SECONDS = 12 * 3600;
+const PIXELTWIN_DEV_STEAM_ID = '76561190000000001';
+
+/**
+ * The dev ticket works only on a sandbox server reached from the same machine, with the flag set to exactly "1".
+ */
+function pixeltwin_dev_bypass_allowed(): bool
+{
+    return current_environment() === 'sandbox'
+        && env('PIXELTWIN_DEV_BYPASS') === '1'
+        && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
+}
+
+/**
+ * The Steam ID the ticket belongs to, or null when Steam does not vouch for it.
+ */
+function pixeltwin_verify_ticket(string $ticketHex): ?string
+{
+    if ($ticketHex === 'dev' && pixeltwin_dev_bypass_allowed()) {
+        return PIXELTWIN_DEV_STEAM_ID;
+    }
+    if (!preg_match('/^[0-9a-fA-F]{2,8192}$/', $ticketHex)) {
+        return null;
+    }
+
+    $cfg = pixeltwin_config();
+    $url = 'https://partner.steam-api.com/ISteamUserAuth/AuthenticateUserTicket/v1/'
+        . '?key=' . rawurlencode($cfg['steam_key'])
+        . '&appid=' . $cfg['steam_app_id']
+        . '&ticket=' . rawurlencode($ticketHex)
+        . '&identity=pixeltwin';
+
+    $res = pixeltwin_http('GET', $url, [], null, 15);
+    if ($res['status'] !== 200) {
+        error_log('pixeltwin_verify_ticket: Steam answered HTTP ' . $res['status']);
+        return null;
+    }
+
+    $params = json_decode($res['body'], true)['response']['params'] ?? null;
+    if (!is_array($params)
+        || ($params['result'] ?? null) !== 'OK'
+        || ($params['publisherbanned'] ?? true) !== false
+        || !is_string($params['steamid'] ?? null)
+        || !preg_match('/^\d{17}$/', $params['steamid'])) {
+        return null;
+    }
+
+    return $params['steamid'];
+}
+
+/**
+ * The secret must be long enough that an unset value cannot produce tokens anyone could forge.
+ */
+function pixeltwin_session_secret(): ?string
+{
+    $secret = pixeltwin_config()['session_secret'];
+    return strlen($secret) >= 32 ? $secret : null;
+}
+
+function pixeltwin_issue_session(string $steamId): string
+{
+    $secret = pixeltwin_session_secret();
+    if ($secret === null || !preg_match('/^\d{17}$/', $steamId)) {
+        throw new RuntimeException('Pixel Twin sessions are not configured');
+    }
+
+    $payload = $steamId . '.' . (time() + PIXELTWIN_SESSION_SECONDS);
+    return $payload . '.' . hash_hmac('sha256', $payload, $secret);
+}
+
+function pixeltwin_session_steam_id(string $token): ?string
+{
+    $secret = pixeltwin_session_secret();
+    $parts = explode('.', $token);
+    if ($secret === null || count($parts) !== 3) {
+        return null;
+    }
+
+    [$steamId, $expires, $mac] = $parts;
+    if (!preg_match('/^\d{17}$/', $steamId) || !ctype_digit($expires)) {
+        return null;
+    }
+    if (!hash_equals(hash_hmac('sha256', "$steamId.$expires", $secret), $mac)) {
+        return null;
+    }
+
+    return (int) $expires > time() ? $steamId : null;
+}
+
+/**
+ * The signed-in Steam ID from the Bearer header; ends the request with 401 otherwise.
+ */
+function pixeltwin_require_session(): string
+{
+    $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    if (preg_match('/^Bearer\s+(\S+)$/i', $header, $m)) {
+        $steamId = pixeltwin_session_steam_id($m[1]);
+        if ($steamId !== null) {
+            return $steamId;
+        }
+    }
+    send_error_response(401, 'Sign in again', 'UNAUTHORIZED');
+}

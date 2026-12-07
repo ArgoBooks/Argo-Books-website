@@ -1,0 +1,6 @@
+# Customer pet photos and generated art. Nothing here should ever be served over HTTP.
+# The endpoints read these files from disk in PHP.
+Deny from all
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>

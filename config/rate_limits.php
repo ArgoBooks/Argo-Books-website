@@ -100,6 +100,12 @@ function rate_limits(): array
         'uninstall_feedback' => [_rl_env('RL_UNINSTALL_FEEDBACK_MAX', 5), _rl_env('RL_UNINSTALL_FEEDBACK_WINDOW', 3600)],
         'payment' => [_rl_env('RL_PAYMENT_MAX', 20), _rl_env('RL_PAYMENT_WINDOW', 900)],
 
+        // Pixel Twin pet photos. Each photo check costs a vision call, so the per-Steam-account ceiling is tight.
+        'pixeltwin_session_ip' => [_rl_env('RL_PIXELTWIN_SESSION_IP_MAX', 30), _rl_env('RL_PIXELTWIN_SESSION_IP_WINDOW', 900)],
+        'pixeltwin_check_steam' => [_rl_env('RL_PIXELTWIN_CHECK_STEAM_MAX', 12), _rl_env('RL_PIXELTWIN_CHECK_STEAM_WINDOW', 86400)],
+        'pixeltwin_check_ip' => [_rl_env('RL_PIXELTWIN_CHECK_IP_MAX', 40), _rl_env('RL_PIXELTWIN_CHECK_IP_WINDOW', 86400)],
+        'pixeltwin_poll_steam' => [_rl_env('RL_PIXELTWIN_POLL_STEAM_MAX', 900), _rl_env('RL_PIXELTWIN_POLL_STEAM_WINDOW', 900)],
+
         // Mobile sync pairing.
         'sync_push' => [_rl_env('RL_SYNC_PUSH_MAX', 120), _rl_env('RL_SYNC_PUSH_WINDOW', 900)],
         'sync_redeem' => [_rl_env('RL_SYNC_REDEEM_MAX', 30), _rl_env('RL_SYNC_REDEEM_WINDOW', 900)],

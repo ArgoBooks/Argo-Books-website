@@ -1926,3 +1926,45 @@ CREATE TABLE IF NOT EXISTS argo_books_sync_map (
     UNIQUE KEY uk_abs_source (source_type, source_key),
     INDEX idx_abs_api_object (api_object_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pixeltwin_orders (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    steam_id VARCHAR(20) NOT NULL,
+    status ENUM('checked','paying','paid','drawing','drawn','animating','ready','delivered','failed','expired') NOT NULL DEFAULT 'checked',
+    species ENUM('cat','dog') NOT NULL,
+    short_name VARCHAR(80) NOT NULL,
+    description TEXT NOT NULL,
+    photo_file CHAR(64) DEFAULT NULL COMMENT 'Random name of the photo under storage/pixeltwin.',
+    tries_left TINYINT NOT NULL DEFAULT 0,
+    tries_used TINYINT NOT NULL DEFAULT 0,
+    currency CHAR(3) DEFAULT NULL,
+    amount_cents INT DEFAULT NULL,
+    steam_transid VARCHAR(32) DEFAULT NULL,
+    paid_at DATETIME DEFAULT NULL,
+    character_id VARCHAR(64) DEFAULT NULL,
+    note VARCHAR(200) DEFAULT NULL,
+    error_code VARCHAR(40) DEFAULT NULL,
+    last_used_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_pto_env_steam (environment, steam_id),
+    INDEX idx_pto_status_used (status, last_used_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pixeltwin_jobs (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    order_id BIGINT NOT NULL,
+    kind VARCHAR(20) NOT NULL COMMENT 'character, or the name of an animation clip.',
+    depends_on VARCHAR(20) DEFAULT NULL,
+    pixellab_job_id VARCHAR(64) DEFAULT NULL,
+    character_id VARCHAR(64) DEFAULT NULL,
+    status ENUM('queued','running','done','failed') NOT NULL DEFAULT 'queued',
+    attempts TINYINT NOT NULL DEFAULT 0,
+    frames TINYINT DEFAULT NULL,
+    error VARCHAR(400) DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_ptj_status (status),
+    INDEX idx_ptj_order (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
