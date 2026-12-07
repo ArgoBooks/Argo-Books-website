@@ -369,6 +369,22 @@ final class CronTest extends DatabaseTestCase
         $this->assertSame(0, $r['expired']);
     }
 
+    public function test_a_recovered_payment_keeps_its_photo_for_another_day(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $this->steamStatus = 'Succeeded';
+        $id = $this->makeOrder('paying', 'NOW() - INTERVAL 25 HOUR', true, 'production');
+        $this->pdo->prepare('UPDATE pixeltwin_orders SET steam_order_id = ? WHERE id = ?')->execute([random_int(1, PHP_INT_MAX), $id]);
+        $photo = $this->order($id)['photo_file'];
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('paid', $this->order($id)['status']);
+        $this->assertSame($photo, $this->order($id)['photo_file']);
+        $this->assertFileExists(pixeltwin_photo_path($photo));
+        $this->assertSame(0, $r['photos_deleted']);
+    }
+
     public function test_an_approved_paying_order_is_finalized_by_the_cron(): void
     {
         $_ENV['APP_ENV'] = 'production';

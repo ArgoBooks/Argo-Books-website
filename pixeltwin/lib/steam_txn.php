@@ -132,9 +132,12 @@ function pixeltwin_query_txn(int $steamOrderId): ?string
     return $r['ok'] && is_string($status) && $status !== '' ? $status : null;
 }
 
+/**
+ * Counts as a use of the order, so a payment the cron recovers keeps its photo for another day.
+ */
 function pixeltwin_mark_paid(PDO $pdo, int $id, int $steamOrderId): void
 {
-    $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paid', tries_left = ?, paid_at = NOW() WHERE id = ? AND status = 'paying' AND steam_order_id = ?")
+    $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paid', tries_left = ?, paid_at = NOW(), last_used_at = NOW() WHERE id = ? AND status = 'paying' AND steam_order_id = ?")
         ->execute([PIXELTWIN_TRIES_PER_PURCHASE, $id, $steamOrderId]);
 }
 
