@@ -638,15 +638,16 @@ Full instructions are in `docs/AssetRateUpdates.md` in the desktop repository.
 
 Keeps Pixel Twin orders moving and cleans up after them. The game normally polls its own order, so this covers a player who closed the game.
 
-1. Advances orders in `drawing` or `animating` that were not polled in the last 60 seconds: collects finished PixelLab jobs, starts queued ones and settles the order.
+1. Advances this environment's orders in `drawing` or `animating` that were not polled in the last 60 seconds: collects finished PixelLab jobs, starts queued ones and settles the order. A `failed` order whose other clips are still running is advanced too, so those clips are collected and not paid for twice.
 2. Times out stuck jobs. A running job with no PixelLab id that has not changed for 10 minutes, or any running job that has not changed for 30 minutes, counts as one failed attempt: back to the queue while it has attempts left, failed after that. The affected orders are advanced again so a failed drawing gives the try back and a failed clip fails the order.
-3. Expires `checked` and `paying` orders unused for 24 hours.
-4. Deletes the photo of any order unused for 24 hours. The order itself stays.
-5. Deletes the clip folders under `storage/pixeltwin/` of `delivered` orders unused for 24 hours and of `expired` orders.
+3. Asks Steam (`QueryTxn`) about this environment's `paying` orders unused for 24 hours. An approved purchase is finalized and a charged one becomes `paid` with three tries. One Steam took nothing for expires. One Steam cannot answer for stays `paying` and is asked again next run; after 7 days without an answer it expires.
+4. Expires `checked` orders unused for 24 hours, in every environment, and `paying` sandbox orders when run in production, since no money moves in the sandbox.
+5. Deletes the photo of any of this environment's orders unused for 24 hours. The order itself stays.
+6. Deletes the clip folders under `storage/pixeltwin/` of this environment's `delivered` orders unused for 24 hours and of its `expired` orders.
 
 ### Behaviour Worth Knowing
 
-Steps 2 to 5 do not filter on `environment`. Only production runs crons, so filtering would leave dev photos and folders on the disk for good, and the photo deletion is a promise made to players. Only step 1 is limited to the orders of the current environment, because the pipeline only works on those.
+Production and dev share the database but each has its own `storage/pixeltwin/` folder, so photos and folders are deleted only by the cron of their own environment. Only production has this cron entry today; if dev is ever used for Pixel Twin, add the same line for the dev folder, or dev photos stay on its disk. Job time-outs and the expiry of `checked` orders touch only the database and cover every environment. A production `paying` order is only ever settled by the production cron, because only production can ask Steam's live interface about it.
 
 Polling runs before the timeouts, so a job that finished late is collected rather than failed.
 
@@ -654,7 +655,7 @@ Overlap protection: an exclusive lock on `cron/logs/pixeltwin.lock`. A run that 
 
 ### Metrics
 
-`jobs_timed_out` is the one to watch: a steady number means PixelLab is dropping work. `advance_failed` counts orders the run could not move along and should stay at zero.
+`jobs_timed_out` is the one to watch: a steady number means PixelLab is dropping work. `advance_failed` counts orders the run could not move along and should stay at zero. `payments_recovered` counts purchases the game never finished that Steam says were charged, now paid. `payments_unconfirmed` counts purchases Steam could not answer for this run; it should stay at zero, and a number that stays there means the Steam key or Steam itself is failing.
 
 ### Logs
 

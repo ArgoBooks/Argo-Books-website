@@ -18,6 +18,10 @@ final class CronTest extends DatabaseTestCase
     private array $photos = [];
     /** @var array<int, string> the PixelLab paths the cron asked about */
     private array $polled = [];
+    /** What Steam's QueryTxn answers; null when Steam cannot be reached. */
+    private ?string $steamStatus = null;
+    /** @var array<int, string> the Steam methods the cron called */
+    private array $steamCalls = [];
 
     protected function setUp(): void
     {
@@ -30,6 +34,13 @@ final class CronTest extends DatabaseTestCase
         $_ENV['PIXELTWIN_MAX_PIXELLAB_JOBS'] = '20';
 
         pixeltwin_http_fake(function (string $method, string $url): array {
+            if (str_contains($url, 'partner.steam-api.com')) {
+                $this->steamCalls[] = preg_replace('#^.*/(ISteamMicroTxn\w*/\w+)/.*$#', '$1', $url);
+                if ($this->steamStatus === null) {
+                    return ['status' => 0, 'body' => ''];
+                }
+                return ['status' => 200, 'body' => json_encode(['response' => ['result' => 'OK', 'params' => ['status' => $this->steamStatus]]])];
+            }
             $this->polled[] = $method . ' ' . substr($url, strlen(PIXELLAB_BASE));
             $body = $method === 'POST' ? ['background_job_id' => 'pl-new'] : ['status' => 'processing'];
             return ['status' => 200, 'body' => json_encode($body)];
@@ -328,8 +339,145 @@ final class CronTest extends DatabaseTestCase
     public function test_the_cron_reports_every_count(): void
     {
         $this->assertSame(
-            ['advanced' => 0, 'photos_deleted' => 0, 'expired' => 0, 'folders_deleted' => 0, 'jobs_timed_out' => 0, 'advance_failed' => 0],
+            ['advanced' => 0, 'photos_deleted' => 0, 'expired' => 0, 'folders_deleted' => 0, 'jobs_timed_out' => 0, 'advance_failed' => 0,
+             'payments_recovered' => 0, 'payments_unconfirmed' => 0],
             pixeltwin_cron_run($this->pdo)
         );
+    }
+
+    private function makePaying(string $env = 'production'): int
+    {
+        $id = $this->makeOrder('paying', 'NOW() - INTERVAL 25 HOUR', false, $env);
+        $this->pdo->prepare('UPDATE pixeltwin_orders SET steam_order_id = ?, tries_left = 0 WHERE id = ?')->execute([random_int(1, PHP_INT_MAX), $id]);
+        return $id;
+    }
+
+    public function test_a_paying_order_steam_charged_for_becomes_paid_instead_of_expiring(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $this->steamStatus = 'Succeeded';
+        $id = $this->makePaying();
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $row = $this->order($id);
+        $this->assertSame('paid', $row['status']);
+        $this->assertSame(3, (int) $row['tries_left']);
+        $this->assertSame('A brown dog.', $row['description']);
+        $this->assertSame(['ISteamMicroTxn/QueryTxn'], $this->steamCalls);
+        $this->assertSame(1, $r['payments_recovered']);
+        $this->assertSame(0, $r['expired']);
+    }
+
+    public function test_an_approved_paying_order_is_finalized_by_the_cron(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $this->steamStatus = 'Approved';
+        $id = $this->makePaying();
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('paid', $this->order($id)['status']);
+        $this->assertSame(['ISteamMicroTxn/QueryTxn', 'ISteamMicroTxn/FinalizeTxn'], $this->steamCalls);
+        $this->assertSame(1, $r['payments_recovered']);
+    }
+
+    public function test_a_paying_order_steam_cannot_answer_for_stays_paying(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $id = $this->makePaying();
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('paying', $this->order($id)['status']);
+        $this->assertSame('A brown dog.', $this->order($id)['description']);
+        $this->assertSame(1, $r['payments_unconfirmed']);
+        $this->assertSame(0, $r['expired']);
+    }
+
+    public function test_a_paying_order_steam_took_nothing_for_expires(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $this->steamStatus = 'Failed';
+        $id = $this->makePaying();
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('expired', $this->order($id)['status']);
+        $this->assertSame(1, $r['expired']);
+        $this->assertSame(0, $r['payments_recovered']);
+    }
+
+    public function test_a_sandbox_cron_leaves_production_paying_orders_to_production(): void
+    {
+        $this->steamStatus = 'Failed';
+        $id = $this->makePaying('production');
+
+        pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('paying', $this->order($id)['status']);
+        $this->assertSame([], $this->steamCalls);
+    }
+
+    public function test_a_paying_order_steam_cannot_confirm_for_a_week_expires(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $id = $this->makePaying();
+        $this->pdo->exec("UPDATE pixeltwin_orders SET last_used_at = NOW() - INTERVAL 8 DAY WHERE id = $id");
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('expired', $this->order($id)['status']);
+        $this->assertSame(0, $r['payments_unconfirmed']);
+    }
+
+    public function test_the_production_cron_expires_sandbox_purchases_without_asking_steam(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $id = $this->makePaying('sandbox');
+
+        pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('expired', $this->order($id)['status']);
+        $this->assertSame([], $this->steamCalls);
+    }
+
+    public function test_photos_of_another_environment_are_left_for_its_own_cron(): void
+    {
+        $other = $this->makeOrder('paid', 'NOW() - INTERVAL 25 HOUR', true, 'production');
+        $photo = $this->order($other)['photo_file'];
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame($photo, $this->order($other)['photo_file']);
+        $this->assertFileExists(pixeltwin_photo_path($photo));
+        $this->assertSame(0, $r['photos_deleted']);
+    }
+
+    public function test_folders_of_another_environment_are_left_for_its_own_cron(): void
+    {
+        $other = $this->makeOrder('expired', 'NOW()', false, 'production');
+        $dir = $this->folder($other);
+
+        pixeltwin_cron_run($this->pdo);
+
+        $this->assertDirectoryExists($dir);
+    }
+
+    public function test_running_clips_of_a_failed_order_are_still_collected(): void
+    {
+        $order = $this->makeOrder('failed', 'NOW() - INTERVAL 2 MINUTE', false);
+        $this->pdo->exec("UPDATE pixeltwin_orders SET error_code = 'animate_failed' WHERE id = $order");
+        $this->makeJob($order, 'walk', 'failed', 2, 'pl-dead', 'NOW()');
+        $this->makeJob($order, 'run', 'running', 1, 'pl-sibling', 'NOW()');
+        $quiet = $this->makeOrder('failed', 'NOW() - INTERVAL 2 MINUTE', false);
+        $this->makeJob($quiet, 'walk', 'failed', 2, 'pl-quiet', 'NOW()');
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertContains('GET /background-jobs/pl-sibling', $this->polled);
+        $this->assertNotContains('GET /background-jobs/pl-quiet', $this->polled);
+        $this->assertSame(1, $r['advanced']);
+        $this->assertSame('failed', $this->order($order)['status']);
     }
 }

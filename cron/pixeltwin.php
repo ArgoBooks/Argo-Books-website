@@ -5,7 +5,8 @@ declare(strict_types=1);
  * Keeps Pixel Twin orders moving and cleans up after them.
  *
  * Polls PixelLab for orders no player is watching, times out jobs that have gone quiet,
- * expires unpaid orders left for a day and deletes the photos and clip folders that are due.
+ * asks Steam about purchases left unfinished, expires unpaid orders left for a day
+ * and deletes the photos and clip folders that are due.
  * The photo deletion is a promise made to players, so a run that cannot happen is reported
  * through cron_runs like any other failure.
  *
@@ -47,8 +48,8 @@ try {
         $runId,
         'ok',
         sprintf(
-            '%d advanced, %d timed out, %d expired, %d photos and %d folders deleted',
-            $counts['advanced'], $counts['jobs_timed_out'], $counts['expired'], $counts['photos_deleted'], $counts['folders_deleted']
+            '%d advanced, %d timed out, %d payments recovered, %d expired, %d photos and %d folders deleted',
+            $counts['advanced'], $counts['jobs_timed_out'], $counts['payments_recovered'], $counts['expired'], $counts['photos_deleted'], $counts['folders_deleted']
         )
     );
 } catch (Throwable $e) {
