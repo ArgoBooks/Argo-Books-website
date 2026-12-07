@@ -207,53 +207,97 @@ function pixeltwin_jobs_of(PDO $pdo, int $orderId): array
 
 /**
  * A running job goes back to the queue while it has attempts left, and is failed for good after that.
+ * It changes only the attempt that started the polled PixelLab job, so a stale caller cannot touch a restarted job.
  */
-function pixeltwin_job_failed(PDO $pdo, int $jobId, int $attempts, string $error): void
+function pixeltwin_job_failed(PDO $pdo, int $jobId, ?string $pixellabJobId, string $error): void
 {
-    $next = $attempts < PIXELTWIN_MAX_ATTEMPTS ? 'queued' : 'failed';
-    $pdo->prepare("UPDATE pixeltwin_jobs SET status = ?, error = ? WHERE id = ? AND status = 'running'")
-        ->execute([$next, substr($error, 0, 400), $jobId]);
+    $pdo->prepare("UPDATE pixeltwin_jobs SET status = IF(attempts < ?, 'queued', 'failed'), error = ? WHERE id = ? AND status = 'running' AND pixellab_job_id <=> ?")
+        ->execute([PIXELTWIN_MAX_ATTEMPTS, mb_strcut($error, 0, 400), $jobId, $pixellabJobId]);
+}
+
+function pixeltwin_job_is_current(PDO $pdo, int $jobId, string $pixellabJobId): bool
+{
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM pixeltwin_jobs WHERE id = ? AND status = 'running' AND pixellab_job_id = ?");
+    $stmt->execute([$jobId, $pixellabJobId]);
+    return (int) $stmt->fetchColumn() === 1;
+}
+
+/**
+ * Marks the polled attempt done; false when another run already settled it or the job was restarted.
+ */
+function pixeltwin_job_done(PDO $pdo, int $jobId, string $pixellabJobId, ?string $characterId, ?int $frames): bool
+{
+    $stmt = $pdo->prepare("UPDATE pixeltwin_jobs SET status = 'done', character_id = COALESCE(?, character_id), frames = ? WHERE id = ? AND status = 'running' AND pixellab_job_id = ?");
+    $stmt->execute([$characterId, $frames, $jobId, $pixellabJobId]);
+    return $stmt->rowCount() === 1;
 }
 
 function pixeltwin_poll_job(PDO $pdo, array $job): void
 {
-    if ($job['pixellab_job_id'] === null) {
+    $pid = $job['pixellab_job_id'];
+    if ($pid === null) {
         return;
     }
     $id = (int) $job['id'];
+    $orderDir = pixeltwin_order_dir((int) $job['order_id']);
     try {
-        $result = pixellab_job($job['pixellab_job_id']);
+        $result = pixellab_job($pid);
         if ($result['status'] === 'running') {
             return;
         }
         if ($result['status'] === 'failed') {
-            pixeltwin_job_failed($pdo, $id, (int) $job['attempts'], (string) $result['error']);
+            pixeltwin_job_failed($pdo, $id, $pid, (string) $result['error']);
             return;
         }
 
         if ($job['kind'] === 'character') {
             $characterId = $result['character_id'] ?? $job['character_id'];
             if ($characterId === null) {
-                pixeltwin_job_failed($pdo, $id, (int) $job['attempts'], 'PixelLab returned no character');
+                pixeltwin_job_failed($pdo, $id, $pid, 'PixelLab returned no character');
                 return;
             }
-            pixeltwin_write_file(pixeltwin_order_dir((int) $job['order_id']) . '/east.png', pixellab_east_png($characterId));
-            $pdo->prepare("UPDATE pixeltwin_jobs SET status = 'done', character_id = ? WHERE id = ? AND status = 'running'")->execute([$characterId, $id]);
+            $east = pixellab_east_png($characterId);
+            if (pixeltwin_job_is_current($pdo, $id, $pid)) {
+                $temp = $orderDir . '/east.tmp-' . bin2hex(random_bytes(4));
+                pixeltwin_write_file($temp, $east);
+                rename($temp, $orderDir . '/east.png');
+                pixeltwin_job_done($pdo, $id, $pid, $characterId, null);
+            }
             return;
         }
 
         if ($result['frames'] === []) {
-            pixeltwin_job_failed($pdo, $id, (int) $job['attempts'], 'PixelLab returned no frames');
+            pixeltwin_job_failed($pdo, $id, $pid, 'PixelLab returned no frames');
             return;
         }
-        $dir = pixeltwin_order_dir((int) $job['order_id']) . '/' . $job['kind'];
-        pixeltwin_delete_dir($dir);
-        foreach ($result['frames'] as $i => $b64) {
-            pixeltwin_write_file(sprintf('%s/frame_%02d.png', $dir, $i), (string) base64_decode($b64));
-        }
-        $pdo->prepare("UPDATE pixeltwin_jobs SET status = 'done', frames = ? WHERE id = ? AND status = 'running'")->execute([count($result['frames']), $id]);
+        pixeltwin_store_frames($pdo, $job, $result['frames']);
     } catch (RuntimeException $e) {
         error_log('pixeltwin_poll_job: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Writes the frames into a scratch folder and moves it into place whole, so a reader never sees half a clip.
+ */
+function pixeltwin_store_frames(PDO $pdo, array $job, array $frames): void
+{
+    $id = (int) $job['id'];
+    $pid = $job['pixellab_job_id'];
+    $dir = pixeltwin_order_dir((int) $job['order_id']) . '/' . $job['kind'];
+    $scratch = $dir . '.tmp-' . bin2hex(random_bytes(4));
+    foreach ($frames as $i => $b64) {
+        pixeltwin_write_file(sprintf('%s/frame_%02d.png', $scratch, $i), (string) base64_decode($b64));
+    }
+
+    $placed = false;
+    if (pixeltwin_job_is_current($pdo, $id, $pid) && !is_dir($dir)) {
+        $placed = rename($scratch, $dir);
+    }
+    pixeltwin_delete_dir($scratch);
+    if (is_dir($dir) && !pixeltwin_job_done($pdo, $id, $pid, null, count($frames)) && $placed) {
+        $stmt = $pdo->prepare("SELECT status FROM pixeltwin_jobs WHERE id = ?");
+        $stmt->execute([$id]);
+        $stmt->fetchColumn() === 'done' || pixeltwin_delete_dir($dir);
     }
 }
 
@@ -303,7 +347,6 @@ function pixeltwin_start_job(PDO $pdo, array $c): bool
     if ($claim->rowCount() !== 1) {
         return false;
     }
-    $attempts = (int) $c['attempts'] + 1;
 
     try {
         [$path, $body] = pixeltwin_start_request($c);
@@ -312,17 +355,30 @@ function pixeltwin_start_job(PDO $pdo, array $c): bool
         if (!is_string($jobId) || $jobId === '') {
             throw new RuntimeException('PixelLab returned no job id');
         }
+        $characterId = is_string($r['character_id'] ?? null) ? $r['character_id'] : null;
+        $pdo->prepare("UPDATE pixeltwin_jobs SET pixellab_job_id = ?, character_id = ? WHERE id = ? AND status = 'running'")->execute([$jobId, $characterId, $id]);
     } catch (RuntimeException $e) {
         error_log('pixeltwin_start_job: ' . $e->getMessage());
-        pixeltwin_job_failed($pdo, $id, $attempts, $e->getMessage());
+        pixeltwin_job_failed($pdo, $id, null, $e->getMessage());
         return false;
     }
-    $characterId = is_string($r['character_id'] ?? null) ? $r['character_id'] : null;
-    $pdo->prepare("UPDATE pixeltwin_jobs SET pixellab_job_id = ?, character_id = ? WHERE id = ? AND status = 'running'")->execute([$jobId, $characterId, $id]);
     return true;
 }
 
 function pixeltwin_start_queued(PDO $pdo): void
+{
+    // One lock for every environment, since they share the database and the PixelLab account; a run that cannot get it starts nothing.
+    if ((int) $pdo->query("SELECT GET_LOCK('pixeltwin_start', 0)")->fetchColumn() !== 1) {
+        return;
+    }
+    try {
+        pixeltwin_start_within_cap($pdo);
+    } finally {
+        $pdo->query("SELECT RELEASE_LOCK('pixeltwin_start')")->fetchColumn();
+    }
+}
+
+function pixeltwin_start_within_cap(PDO $pdo): void
 {
     $cap = pixeltwin_config()['max_jobs'];
     $running = (int) $pdo->query("SELECT COUNT(*) FROM pixeltwin_jobs WHERE status = 'running'")->fetchColumn();

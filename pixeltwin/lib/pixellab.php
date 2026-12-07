@@ -16,7 +16,7 @@ function pixellab_call(string $method, string $path, ?array $body = null): array
     $headers = ['Authorization: Bearer ' . $token, 'Content-Type: application/json'];
     $res = pixeltwin_http($method, PIXELLAB_BASE . $path, $headers, $body === null ? null : json_encode($body), 120);
     if ($res['status'] === 0 || $res['status'] >= 400) {
-        throw new RuntimeException("PixelLab $method $path answered HTTP " . $res['status'] . ': ' . substr($res['body'], 0, 200));
+        throw new RuntimeException("PixelLab $method $path answered HTTP " . $res['status'] . ': ' . mb_strcut($res['body'], 0, 200));
     }
     $decoded = json_decode($res['body'], true);
     return is_array($decoded) ? $decoded : [];
@@ -43,12 +43,18 @@ function pixellab_job(string $jobId): array
         return ['status' => 'running', 'frames' => [], 'character_id' => null, 'error' => null];
     }
     $characterId = is_string($last['character_id'] ?? null) ? $last['character_id'] : null;
+    if (in_array($state, ['failed', 'error', 'cancelled', 'canceled'], true)) {
+        $detail = $job['error'] ?? $last['error'] ?? null;
+        $text = is_string($detail) && $detail !== '' ? $detail : (is_array($detail) ? (string) json_encode($detail) : '');
+        return ['status' => 'failed', 'frames' => [], 'character_id' => $characterId, 'error' => mb_strcut('PixelLab job ended as ' . $state . ($text === '' ? '' : ': ' . $text), 0, 400)];
+    }
     if ($state !== 'completed') {
-        return ['status' => 'failed', 'frames' => [], 'character_id' => $characterId, 'error' => 'PixelLab job ended as ' . (is_string($state) ? $state : 'unknown')];
+        // A state we do not know yet may still be working, and starting it again would be paid twice.
+        return ['status' => 'running', 'frames' => [], 'character_id' => null, 'error' => null];
     }
 
     $frames = [];
-    $images = $last['images'] ?? $last['frames'] ?? [];
+    $images = ($last['images'] ?? null) ?: ($last['frames'] ?? null) ?: [];
     foreach (is_array($images) ? $images : [] as $img) {
         if (is_array($img) && is_string($img['base64'] ?? null) && $img['base64'] !== '') {
             $frames[] = $img['base64'];

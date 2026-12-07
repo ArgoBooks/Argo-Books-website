@@ -56,7 +56,13 @@ final class PipelineTest extends DatabaseTestCase
                     return $this->json(['status' => 'processing']);
                 }
                 if ($r['state'] === 'failed') {
-                    return $this->json(['status' => 'failed']);
+                    return $this->json(['status' => 'failed', 'error' => 'bad prompt']);
+                }
+                if ($r['state'] !== 'completed') {
+                    return $this->json(['status' => $r['state']]);
+                }
+                if (isset($r['last'])) {
+                    return $this->json(['status' => 'completed', 'last_response' => $r['last']]);
                 }
                 return $this->json(['status' => 'completed', 'last_response' => ['images' => $r['frames'], 'character_id' => $r['character']]]);
             }
@@ -254,6 +260,7 @@ final class PipelineTest extends DatabaseTestCase
         $this->assertSame(3, (int) $row['tries_left']);
         $this->assertSame('draw_failed', $row['error_code']);
         $this->assertSame('failed', $this->job($id, 'character')['status']);
+        $this->assertSame('PixelLab job ended as failed: bad prompt', $this->job($id, 'character')['error']);
     }
 
     public function test_redraw_from_drawn_replaces_character_and_clears_error(): void
@@ -565,5 +572,81 @@ final class PipelineTest extends DatabaseTestCase
         $this->makeOrder('paid', 3, true, 'production');
         $ids = array_column(pixeltwin_orders_for($this->pdo, self::STEAM_ID), 'id');
         $this->assertEqualsCanonicalizing(array_map(static fn($o) => (int) $o['id'], $expected), $ids);
+    }
+
+    public function test_a_stale_poll_after_a_restart_leaves_the_running_job_alone(): void
+    {
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        pixeltwin_keep($this->pdo, $order);
+        pixeltwin_advance($this->pdo, $id);
+        $stale = $this->job($id, 'idle');
+        $this->remote[$stale['pixellab_job_id']]['state'] = 'failed';
+        pixeltwin_advance($this->pdo, $id);
+        $restarted = $this->job($id, 'idle');
+        $this->assertSame('running', $restarted['status']);
+        $this->assertNotSame($stale['pixellab_job_id'], $restarted['pixellab_job_id']);
+        $posts = count($this->postsTo('/animate-character'));
+
+        pixeltwin_poll_job($this->pdo, $stale);
+        $this->assertSame($restarted, $this->job($id, 'idle'), 'a failure seen by an old poll changes nothing');
+
+        $this->remote[$stale['pixellab_job_id']]['state'] = 'completed';
+        $this->remote[$stale['pixellab_job_id']]['frames'] = [['base64' => base64_encode('old')]];
+        pixeltwin_poll_job($this->pdo, $stale);
+        $this->assertSame($restarted, $this->job($id, 'idle'), 'a completion seen by an old poll changes nothing');
+        $this->assertDirectoryDoesNotExist(pixeltwin_order_dir($id) . '/idle');
+        $this->assertSame($posts, count($this->postsTo('/animate-character')));
+    }
+
+    public function test_frames_come_from_frames_when_images_is_empty(): void
+    {
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        pixeltwin_keep($this->pdo, $order);
+        pixeltwin_advance($this->pdo, $id);
+        $pid = $this->job($id, 'idle')['pixellab_job_id'];
+        $this->remote[$pid]['state'] = 'completed';
+        $this->remote[$pid]['last'] = ['images' => [], 'frames' => [['base64' => base64_encode('f0')]]];
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame('done', $this->job($id, 'idle')['status']);
+        $this->assertSame('f0', file_get_contents(pixeltwin_order_dir($id) . '/idle/frame_00.png'));
+    }
+
+    public function test_an_unknown_job_status_keeps_the_job_running(): void
+    {
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        pixeltwin_keep($this->pdo, $order);
+        pixeltwin_advance($this->pdo, $id);
+        $this->remote[$this->job($id, 'idle')['pixellab_job_id']]['state'] = 'pending';
+        $posts = count($this->postsTo('/animate-character'));
+        pixeltwin_advance($this->pdo, $id);
+        $job = $this->job($id, 'idle');
+        $this->assertSame('running', $job['status']);
+        $this->assertSame(1, (int) $job['attempts']);
+        $this->assertSame($posts, count($this->postsTo('/animate-character')));
+    }
+
+    public function test_a_run_that_cannot_take_the_start_lock_starts_nothing(): void
+    {
+        $other = new \PDO(
+            "mysql:host={$_ENV['DB_HOST']};dbname={$_ENV['DB_NAME']};charset=utf8mb4",
+            $_ENV['DB_USERNAME'],
+            $_ENV['DB_PASSWORD'],
+            [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
+        );
+        $this->assertSame('1', (string) $other->query("SELECT GET_LOCK('pixeltwin_start', 0)")->fetchColumn());
+        try {
+            $order = $this->makeOrder();
+            pixeltwin_draw($this->pdo, $order, null);
+            pixeltwin_advance($this->pdo, (int) $order['id']);
+            $this->assertSame('queued', $this->job((int) $order['id'], 'character')['status']);
+            $this->assertSame([], $this->postsTo('/create-character-pro'));
+        } finally {
+            $other->query("SELECT RELEASE_LOCK('pixeltwin_start')")->fetchColumn();
+        }
+        pixeltwin_advance($this->pdo, (int) $order['id']);
+        $this->assertSame('running', $this->job((int) $order['id'], 'character')['status']);
     }
 }
