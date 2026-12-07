@@ -7,7 +7,7 @@ use PDO;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A new computer gets Premium's features for 14 days after its first run, once, and the API it
+ * A free computer gets Premium's features for 14 days from the first time it asks, once, and the API it
  * sets up in that time works only while the trial lasts, or after it pays.
  */
 final class PremiumTrialTest extends TestCase

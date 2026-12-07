@@ -404,7 +404,7 @@ CREATE TABLE IF NOT EXISTS premium_subscription_keys (
     UNIQUE KEY uk_psk_unsubscribe_token (unsubscribe_token)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One Premium trial per computer, started by its first run; it unlocks Insights, payroll, biometric sign-in and the API, not the AI limits.
+-- One Premium trial per computer, started the first time a free copy of the app asks for it; it unlocks Insights, payroll, biometric sign-in and the API, not the AI limits.
 CREATE TABLE IF NOT EXISTS premium_trials (
     id INT PRIMARY KEY AUTO_INCREMENT,
     device_hash CHAR(64) NOT NULL COMMENT 'sha256 of the desktop device id, the identity a free desktop has in api/sync and api_accounts',

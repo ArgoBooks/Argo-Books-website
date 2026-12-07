@@ -1,7 +1,7 @@
 <?php
 // The trial is read and ended on the database's clock, the same as a subscription in premium_entitlement.php.
 
-/** How long a new computer has Premium's features after its first run. */
+/** How long a computer has Premium's features from the first time a free copy of the app asks for its trial. */
 const PREMIUM_TRIAL_DAYS = 14;
 
 /** Starts a computer's trial. A computer that already had one keeps the dates it had, so reinstalling does not start another. */
