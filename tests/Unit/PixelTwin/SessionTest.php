@@ -12,7 +12,7 @@ require_once PROJECT_ROOT . '/pixeltwin/lib/session.php';
 final class SessionTest extends TestCase
 {
     private const STEAM_ID = '76561198000000042';
-    private const KEYS = ['APP_ENV', 'PIXELTWIN_SESSION_SECRET', 'PIXELTWIN_DEV_BYPASS', 'PIXELTWIN_STEAM_WEB_API_KEY', 'PIXELTWIN_STEAM_APP_ID'];
+    private const KEYS = ['APP_ENV', 'PIXELTWIN_SESSION_SECRET', 'PIXELTWIN_DEV_BYPASS', 'PIXELTWIN_STEAM_WEB_API_KEY', 'PIXELTWIN_STEAM_APP_ID', 'PIXELTWIN_SANDBOX_STEAM_IDS'];
 
     private array $savedEnv = [];
     private mixed $savedAddr;
@@ -27,6 +27,7 @@ final class SessionTest extends TestCase
         $_ENV['PIXELTWIN_STEAM_WEB_API_KEY'] = 'test-key';
         $_ENV['PIXELTWIN_STEAM_APP_ID'] = '480';
         $_ENV['APP_ENV'] = 'sandbox';
+        $_ENV['PIXELTWIN_SANDBOX_STEAM_IDS'] = self::STEAM_ID;
         unset($_ENV['PIXELTWIN_DEV_BYPASS']);
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
     }
@@ -156,5 +157,42 @@ final class SessionTest extends TestCase
 
         $this->fakeSteam(['response' => ['error' => ['errorcode' => 101]]]);
         $this->assertNull(pixeltwin_verify_ticket('dev'));
+    }
+
+    private function steamVouchesFor(string $steamId): void
+    {
+        $this->fakeSteam(['response' => ['params' => ['result' => 'OK', 'steamid' => $steamId, 'publisherbanned' => false]]]);
+    }
+
+    public function test_sandbox_accepts_only_listed_steam_ids(): void
+    {
+        $stranger = '76561198000000077';
+        $this->steamVouchesFor($stranger);
+        $this->assertNull(pixeltwin_verify_ticket('0A1b2C'));
+
+        $_ENV['PIXELTWIN_SANDBOX_STEAM_IDS'] = ' 76561198000000099 , ' . $stranger . ' ';
+        $this->assertSame($stranger, pixeltwin_verify_ticket('0A1b2C'));
+        $token = pixeltwin_issue_session($stranger);
+
+        unset($_ENV['PIXELTWIN_SANDBOX_STEAM_IDS']);
+        $this->assertNull(pixeltwin_verify_ticket('0A1b2C'));
+        $this->assertNull(pixeltwin_session_steam_id($token));
+
+        $_ENV['APP_ENV'] = 'production';
+        $this->assertSame($stranger, pixeltwin_verify_ticket('0A1b2C'));
+        $this->assertSame($stranger, pixeltwin_session_steam_id($token));
+
+        $_ENV['APP_ENV'] = 'sandbox';
+        $this->expectException(\RuntimeException::class);
+        pixeltwin_issue_session($stranger);
+    }
+
+    public function test_dev_id_needs_no_listing_in_sandbox(): void
+    {
+        unset($_ENV['PIXELTWIN_SANDBOX_STEAM_IDS']);
+        $_ENV['PIXELTWIN_DEV_BYPASS'] = '1';
+        $this->assertSame('76561190000000001', pixeltwin_verify_ticket('dev'));
+        $token = pixeltwin_issue_session('76561190000000001');
+        $this->assertSame('76561190000000001', pixeltwin_session_steam_id($token));
     }
 }

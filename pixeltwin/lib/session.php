@@ -49,15 +49,19 @@ function pixeltwin_verify_ticket(string $ticketHex): ?string
         return null;
     }
 
-    return $params['steamid'];
+    return pixeltwin_steam_id_refused($params['steamid']) ? null : $params['steamid'];
 }
 
 /**
- * The dev Steam ID is never a real session in production, even if both servers share a secret.
+ * Production refuses the dev Steam ID, and a sandbox server, which moves no money but still pays for Claude and PixelLab, takes only listed testers.
  */
-function pixeltwin_is_blocked_dev_id(string $steamId): bool
+function pixeltwin_steam_id_refused(string $steamId): bool
 {
-    return $steamId === PIXELTWIN_DEV_STEAM_ID && current_environment() === 'production';
+    if (current_environment() === 'production') {
+        return $steamId === PIXELTWIN_DEV_STEAM_ID;
+    }
+    $listed = array_map('trim', explode(',', (string) env('PIXELTWIN_SANDBOX_STEAM_IDS', '')));
+    return $steamId !== PIXELTWIN_DEV_STEAM_ID && !in_array($steamId, $listed, true);
 }
 
 /**
@@ -72,7 +76,7 @@ function pixeltwin_session_secret(): ?string
 function pixeltwin_issue_session(string $steamId): string
 {
     $secret = pixeltwin_session_secret();
-    if ($secret === null || !preg_match('/^\d{17}\z/', $steamId) || pixeltwin_is_blocked_dev_id($steamId)) {
+    if ($secret === null || !preg_match('/^\d{17}\z/', $steamId) || pixeltwin_steam_id_refused($steamId)) {
         throw new RuntimeException('Pixel Twin sessions are not configured');
     }
 
@@ -89,7 +93,7 @@ function pixeltwin_session_steam_id(string $token): ?string
     }
 
     [$steamId, $expires, $mac] = $parts;
-    if (!preg_match('/^\d{17}\z/', $steamId) || !ctype_digit($expires) || pixeltwin_is_blocked_dev_id($steamId)) {
+    if (!preg_match('/^\d{17}\z/', $steamId) || !ctype_digit($expires) || pixeltwin_steam_id_refused($steamId)) {
         return null;
     }
     if (!hash_equals(hash_hmac('sha256', "$steamId.$expires", $secret), $mac)) {
