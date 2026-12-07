@@ -96,10 +96,12 @@ function pixeltwin_order_row(PDO $pdo, int $id): array
 }
 
 /**
- * @param string|null $photoPng a re-sent photo, stored only when the order's own photo is gone
+ * @param string|null $photoPng a re-sent photo, checked and stored only when the order's own photo is gone
+ * @param callable|null $send stands in for the call to Claude in tests
  * @return array{status:int, body:array}
+ * @throws PixelTwinCheckUnavailable when a re-sent photo cannot be checked
  */
-function pixeltwin_draw(PDO $pdo, array $order, ?string $note, ?string $photoPng = null): array
+function pixeltwin_draw(PDO $pdo, array $order, ?string $note, ?string $photoPng = null, ?callable $send = null): array
 {
     pixeltwin_touch_order($pdo, (int) $order['id']);
     if (!in_array($order['status'], ['paid', 'drawn'], true)) {
@@ -116,6 +118,13 @@ function pixeltwin_draw(PDO $pdo, array $order, ?string $note, ?string $photoPng
         }
         if (!pixeltwin_valid_png($photoPng)) {
             return pixeltwin_pipeline_error(400, 'That photo could not be read', 'BAD_IMAGE');
+        }
+        // The animal check is the safeguard Steam's AI disclosure relies on, so a photo sent again passes it too.
+        $rejection = pixeltwin_photo_rejection($pdo, $photoPng, $send);
+        if ($rejection !== null) {
+            return ['status' => 200, 'body' => [
+                'success' => false, 'errorCode' => 'PHOTO_REJECTED', 'reason' => $rejection['reason'], 'message' => $rejection['message'],
+            ]];
         }
         $newPhoto = pixeltwin_photo_put($photoPng);
     }
@@ -382,11 +391,12 @@ function pixeltwin_start_within_cap(PDO $pdo): void
 {
     $cap = pixeltwin_config()['max_jobs'];
     $running = (int) $pdo->query("SELECT COUNT(*) FROM pixeltwin_jobs WHERE status = 'running'")->fetchColumn();
+    // A player usually watches a drawing being made, so drawings start ahead of older orders' clips.
     $stmt = $pdo->prepare(
         "SELECT j.*, o.species, o.short_name, o.description, o.note, o.photo_file, o.character_id AS order_character_id
          FROM pixeltwin_jobs j JOIN pixeltwin_orders o ON o.id = j.order_id
          WHERE j.status = 'queued' AND o.environment = ? AND o.status IN ('drawing','animating')
-         ORDER BY o.id, j.id"
+         ORDER BY j.kind = 'character' DESC, o.id, j.id"
     );
     $stmt->execute([current_environment()]);
     $source = $pdo->prepare("SELECT status FROM pixeltwin_jobs WHERE order_id = ? AND kind = ?");
@@ -520,7 +530,7 @@ function pixeltwin_orders_for(PDO $pdo, string $steamId): array
 {
     $stmt = $pdo->prepare(
         "SELECT * FROM pixeltwin_orders WHERE steam_id = ? AND environment = ?
-           AND (status IN ('paid','drawing','drawn','animating','ready') OR (status = 'failed' AND error_code = 'animate_failed'))
+           AND (status IN ('checked','paid','drawing','drawn','animating','ready') OR (status = 'failed' AND error_code = 'animate_failed'))
          ORDER BY id"
     );
     $stmt->execute([$steamId, current_environment()]);

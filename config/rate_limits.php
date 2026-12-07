@@ -104,6 +104,8 @@ function rate_limits(): array
         'pixeltwin_session_ip' => [_rl_env('RL_PIXELTWIN_SESSION_IP_MAX', 30), _rl_env('RL_PIXELTWIN_SESSION_IP_WINDOW', 900)],
         'pixeltwin_check_steam' => [_rl_env('RL_PIXELTWIN_CHECK_STEAM_MAX', 12), _rl_env('RL_PIXELTWIN_CHECK_STEAM_WINDOW', 86400)],
         'pixeltwin_check_ip' => [_rl_env('RL_PIXELTWIN_CHECK_IP_MAX', 40), _rl_env('RL_PIXELTWIN_CHECK_IP_WINDOW', 86400)],
+        // A ceiling on every photo check together, so free accounts run by a script show up as refusals and not as a bill.
+        'pixeltwin_check_global' => [_rl_env('RL_PIXELTWIN_CHECK_GLOBAL_MAX', 3000), _rl_env('RL_PIXELTWIN_CHECK_GLOBAL_WINDOW', 86400)],
         'pixeltwin_buy_steam' => [_rl_env('RL_PIXELTWIN_BUY_STEAM_MAX', 30), _rl_env('RL_PIXELTWIN_BUY_STEAM_WINDOW', 86400)],
         'pixeltwin_buy_ip' => [_rl_env('RL_PIXELTWIN_BUY_IP_MAX', 80), _rl_env('RL_PIXELTWIN_BUY_IP_WINDOW', 86400)],
         'pixeltwin_poll_steam' => [_rl_env('RL_PIXELTWIN_POLL_STEAM_MAX', 900), _rl_env('RL_PIXELTWIN_POLL_STEAM_WINDOW', 900)],

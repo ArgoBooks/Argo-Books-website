@@ -2,6 +2,7 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/photos.php';
 require_once __DIR__ . '/orders.php';
+require_once __DIR__ . '/../../rate_limit_helper.php';
 
 use Anthropic\Client;
 use GuzzleHttp\Client as GuzzleClient;
@@ -149,6 +150,34 @@ function pixeltwin_valid_png(string $bytes): bool
     }
     [$w, $h] = $info;
     return $w >= 64 && $w <= 1024 && $h >= 64 && $h <= 1024 && abs($w - $h) <= 2;
+}
+
+/**
+ * The first photo-check limit this request goes over, or null; the site-wide cap comes last so a refused caller does not use it up.
+ */
+function pixeltwin_check_limit_hit(string $steamId, string $ip): ?string
+{
+    foreach (['pixeltwin_check_steam' => $steamId, 'pixeltwin_check_ip' => $ip, 'pixeltwin_check_global' => 'GLOBAL'] as $name => $who) {
+        if (rate_limit_hit($name, $who)) {
+            return $name;
+        }
+    }
+    return null;
+}
+
+/**
+ * The verdict on a photo, recorded for the admin page; null when it passes, else the rejection to send the player.
+ *
+ * @throws PixelTwinCheckUnavailable when Claude could not be reached.
+ */
+function pixeltwin_photo_rejection(PDO $pdo, string $pngBytes, ?callable $send = null): ?array
+{
+    $verdict = pixeltwin_judge(($send ?? 'pixeltwin_vision_send')($pngBytes));
+    pixeltwin_log_check($pdo, $verdict['reason']);
+    if ($verdict['ok']) {
+        return null;
+    }
+    return ['ok' => false, 'reason' => $verdict['reason'], 'message' => PIXELTWIN_VISION_MESSAGES[$verdict['reason']]];
 }
 
 /**

@@ -303,10 +303,23 @@ final class PipelineTest extends DatabaseTestCase
         $this->assertSame(3, (int) $row['tries_left']);
     }
 
+    private function vision(array $over = [], int &$asked = 0): callable
+    {
+        return static function (string $png) use ($over, &$asked): array {
+            $asked++;
+            return $over + [
+                'is_real_animal' => true, 'species' => 'dog', 'person_visible' => false, 'pet_count' => 1,
+                'clear_enough' => true, 'short_name' => 'brown dog', 'description' => 'A brown dog.',
+            ];
+        };
+    }
+
     public function test_draw_with_photo_on_photoless_order_stores_it_and_draws(): void
     {
         $order = $this->makeOrder('paid', 3, false);
-        $r = pixeltwin_draw($this->pdo, $order, null, $this->png());
+        $asked = 0;
+        $r = pixeltwin_draw($this->pdo, $order, null, $this->png(), $this->vision([], $asked));
+        $this->assertSame(1, $asked);
         $this->assertSame(200, $r['status']);
         $row = $this->row((int) $order['id']);
         $this->photos[] = $row['photo_file'];
@@ -321,8 +334,27 @@ final class PipelineTest extends DatabaseTestCase
         $this->assertSame('BAD_IMAGE', $bad['body']['errorCode']);
 
         $order = $this->makeOrder();
-        pixeltwin_draw($this->pdo, $order, null, $this->png());
+        $asked = 0;
+        pixeltwin_draw($this->pdo, $order, null, $this->png(), $this->vision([], $asked));
         $this->assertSame($order['photo_file'], $this->row((int) $order['id'])['photo_file']);
+        $this->assertSame(0, $asked);
+    }
+
+    public function test_a_resent_photo_that_fails_the_animal_check_spends_no_try(): void
+    {
+        $order = $this->makeOrder('paid', 3, false);
+        $r = pixeltwin_draw($this->pdo, $order, 'darker', $this->png(), $this->vision(['person_visible' => true]));
+        $this->assertSame(200, $r['status']);
+        $this->assertFalse($r['body']['success']);
+        $this->assertSame('PHOTO_REJECTED', $r['body']['errorCode']);
+        $this->assertSame('person', $r['body']['reason']);
+        $this->assertSame(PIXELTWIN_VISION_MESSAGES['person'], $r['body']['message']);
+        $row = $this->row((int) $order['id']);
+        $this->assertSame('paid', $row['status']);
+        $this->assertSame(3, (int) $row['tries_left']);
+        $this->assertNull($row['photo_file']);
+        $jobs = $this->pdo->query("SELECT COUNT(*) FROM pixeltwin_jobs WHERE order_id = {$order['id']}")->fetchColumn();
+        $this->assertSame(0, (int) $jobs);
     }
 
     public function test_keep_deletes_photo_and_queues_nine_clips(): void
@@ -384,6 +416,20 @@ final class PipelineTest extends DatabaseTestCase
         $this->assertSame('running', $this->statuses($id)['pounce_land']);
         $this->assertSame('queued', $this->statuses($id)['sleep_loop']);
         $this->assertFileExists(pixeltwin_order_dir($id) . '/pounce/frame_02.png');
+    }
+
+    public function test_a_drawing_starts_before_older_orders_queued_clips(): void
+    {
+        $older = $this->drawnOrder();
+        pixeltwin_keep($this->pdo, $older);
+        $newer = $this->makeOrder();
+        pixeltwin_draw($this->pdo, $newer, null);
+        $_ENV['PIXELTWIN_MAX_PIXELLAB_JOBS'] = '3';
+
+        pixeltwin_advance($this->pdo, (int) $newer['id']);
+
+        $this->assertSame('running', $this->statuses((int) $newer['id'])['character']);
+        $this->assertSame(2, array_count_values($this->statuses((int) $older['id']))['running'] ?? 0);
     }
 
     public function test_global_cap_leaves_extra_jobs_queued(): void
@@ -589,15 +635,17 @@ final class PipelineTest extends DatabaseTestCase
         $this->assertSame('bytes:b.png', file_get_contents("$dir/frame_01.png"));
     }
 
-    public function test_orders_list_includes_animate_failed_only(): void
+    public function test_orders_list_includes_checked_and_animate_failed_only(): void
     {
         $expected = [$this->makeOrder('paid'), $this->makeOrder('ready'), $this->makeOrder('drawn')];
         $retry = $this->makeOrder('failed');
         $this->pdo->prepare("UPDATE pixeltwin_orders SET error_code = 'animate_failed' WHERE id = ?")->execute([$retry['id']]);
         $expected[] = $retry;
+        $expected[] = $this->makeOrder('checked');
         $this->makeOrder('failed');
         $this->makeOrder('delivered');
-        $this->makeOrder('checked');
+        $this->makeOrder('paying');
+        $this->makeOrder('expired');
         $this->makeOrder('paid', 3, true, 'production');
         $ids = array_column(pixeltwin_orders_for($this->pdo, self::STEAM_ID), 'id');
         $this->assertEqualsCanonicalizing(array_map(static fn($o) => (int) $o['id'], $expected), $ids);

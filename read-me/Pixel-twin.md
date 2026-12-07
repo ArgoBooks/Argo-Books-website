@@ -21,13 +21,13 @@ Every endpoint is a JSON `POST`. All but `session` need the session token as `Au
 | `session` | Checks a Steam auth ticket with Steam's publisher Web API and returns a signed session token and the Steam ID. |
 | `check` | Takes a base64 PNG, runs the free photo check and, when it passes, stores the photo encrypted and opens a `checked` order. A rejected photo returns the reason and a message and creates nothing. Returns 503 `CHECK_UNAVAILABLE` when Claude cannot be reached. |
 | `buy` | Starts the Steam purchase for an order (`InitTxn`) in the player's currency. The price table is in `pixeltwin/lib/prices.php`. |
-| `finalize` | Completes the purchase after the player approves it in the Steam overlay, or cancels it when `authorized` is false. Marks the order `paid` and sets three tries. |
-| `draw` | Spends a try and queues the character drawing, with an optional correction note. If the photo was cleared after a day away, the game can send it again with this call. |
+| `finalize` | Completes the purchase after the player approves it in the Steam overlay, or cancels it when `authorized` is false. Marks the order `paid` and sets three tries. When `FinalizeTxn` fails, and before a cancel, it asks Steam (`QueryTxn`) whether the money was taken: an approved purchase is finished and a charged one is marked `paid`, so a lost answer never leads to a second charge. If Steam cannot be asked, a cancel answers `STEAM_ERROR` and the order stays `paying`. |
+| `draw` | Spends a try and queues the character drawing, with an optional correction note. If the photo was cleared after a day away, the game can send it again with this call; a photo sent again goes through the same animal check, counts against the check limits, and on a rejection answers `PHOTO_REJECTED` without spending a try. |
 | `order` | The polling call. Polls PixelLab for the order's running jobs, starts queued ones and returns the order, its progress (clips done of nine) and, while drawn, a preview of the character. |
 | `keep` | Keeps the drawn character and queues the nine clips, deleting the photo. On a failed order it re-queues only the failed clips. |
 | `result` | Returns the character and every clip frame as base64, for a `ready` order. |
 | `done` | The game confirms it saved the pet. Marks the order `delivered` and deletes its stored clips. |
-| `orders` | Lists the signed-in player's orders worth showing in the game (paid, in progress, ready, or failed and retryable). |
+| `orders` | Lists the signed-in player's orders worth showing in the game (checked and not yet bought, paid, in progress, ready, or failed and retryable). |
 
 ## Environment variables
 
@@ -43,6 +43,7 @@ Set in `.env`. `APP_ENV` decides the Steam interface and which rows the code tou
 | `PIXELTWIN_VISION_MODEL` | Optional. The Claude model for the photo check. Default `claude-opus-5-5`. |
 | `PIXELTWIN_MAX_PIXELLAB_JOBS` | Optional. How many PixelLab jobs may run at once across the whole account. Default 6. |
 | `PIXELTWIN_DEV_BYPASS` | Local testing only, see below. |
+| `PIXELTWIN_SANDBOX_STEAM_IDS` | Comma-separated Steam IDs allowed to sign in when `APP_ENV` is not `production`. Nobody else gets a session there, since a sandbox purchase moves no money but the work still costs Claude and PixelLab credit. The dev bypass ID needs no listing. |
 
 ### Rate limits
 
@@ -53,6 +54,7 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_PIXELTWIN_SESSION_IP_*` | 30 per 15 minutes | `session`, per IP |
 | `RL_PIXELTWIN_CHECK_STEAM_*` | 12 per day | `check`, per Steam ID |
 | `RL_PIXELTWIN_CHECK_IP_*` | 40 per day | `check`, per IP |
+| `RL_PIXELTWIN_CHECK_GLOBAL_*` | 3000 per day | `check`, every player together, so a script over many free accounts shows up as refusals and not as a bill |
 | `RL_PIXELTWIN_BUY_STEAM_*` | 30 per day | `buy` and `finalize`, per Steam ID |
 | `RL_PIXELTWIN_BUY_IP_*` | 80 per day | `buy` and `finalize`, per IP |
 | `RL_PIXELTWIN_POLL_STEAM_*` | 900 per 15 minutes | `orders`, `order`, `draw`, `keep`, `result`, `done`, per Steam ID |
@@ -72,7 +74,9 @@ The bypass only works when all of these are true: `APP_ENV` is `sandbox`, the fl
 
 ## Cleanup
 
-`cron/pixeltwin.php` runs every 5 minutes (see `read-me/Cron-jobs.md`). It advances orders nobody is polling, times out stuck jobs, expires unpaid orders after a day, and deletes photos a day after their last use and clip folders once an order is delivered or expired. A photo is also deleted as soon as the character is kept. Delivering an order, or expiring it, also clears its description, short name and correction note, as the privacy policy promises; the order keeps its Steam ID, species and payment.
+`cron/pixeltwin.php` runs every 5 minutes (see `read-me/Cron-jobs.md`). It advances orders nobody is polling, times out stuck jobs, asks Steam about purchases left unfinished for a day (a charged one becomes `paid`), expires unpaid orders after a day, and deletes photos a day after their last use and clip folders once an order is delivered or expired. A photo is also deleted as soon as the character is kept. Delivering an order, or expiring it, also clears its description, short name and correction note, as the privacy policy promises; the order keeps its Steam ID, species and payment.
+
+Production and dev share the database but each has its own `storage/pixeltwin/` folder, so each server's cron deletes only its own environment's photos and folders. If dev is ever used for Pixel Twin, give it its own cron entry, or its photos stay on its disk.
 
 The admin page is at `/admin/pixel-twin/`. It shows checks and rejections by reason (from `pixeltwin_checks`), paid and delivered orders, failures and the PixelLab jobs running now. It shows only the last four digits of a Steam ID and never the photo or description.
 

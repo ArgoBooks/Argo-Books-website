@@ -7,11 +7,9 @@ set_time_limit(120);
 
 $steamId = pixeltwin_require_session();
 
-if (rate_limit_hit('pixeltwin_check_steam', $steamId)) {
-    send_rate_limited_response('pixeltwin_check_steam');
-}
-if (rate_limit_hit('pixeltwin_check_ip', get_client_ip())) {
-    send_rate_limited_response('pixeltwin_check_ip');
+$limit = pixeltwin_check_limit_hit($steamId, get_client_ip());
+if ($limit !== null) {
+    send_rate_limited_response($limit, $limit === 'pixeltwin_check_global' ? 'Pixel Twin is very busy right now. Please try again later.' : null);
 }
 
 $photo = pixeltwin_body()['photo'] ?? '';

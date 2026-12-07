@@ -26,6 +26,9 @@ function pixeltwin_http(string $method, string $url, array $headers = [], ?strin
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_USERAGENT => 'SlowSundayGames-PixelTwin/1.0',
         CURLOPT_HTTPHEADER => $headers,
+        // Image URLs come from PixelLab's answers, so a file:// or other scheme must never reach a local file or service.
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
     ]);
     if ($body !== null) {
         curl_setopt($ch, CURLOPT_POSTFIELDS, $body);

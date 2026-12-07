@@ -123,4 +123,28 @@ final class CheckOrderTest extends DatabaseTestCase
         $_ENV['APP_ENV'] = 'production';
         $this->assertNull(pixeltwin_order_for($this->pdo, $id, self::STEAM_ID));
     }
+
+    public function test_the_site_wide_check_cap_refuses_once_full(): void
+    {
+        $ip = '192.0.2.' . random_int(1, 254);
+        $this->pdo->exec("DELETE FROM rate_limit_counters WHERE bucket_key = '" . rate_limit_bucket_key('GLOBAL', 'pixeltwin_check_global') . "'");
+        $this->assertNull(pixeltwin_check_limit_hit(self::STEAM_ID, $ip));
+
+        $this->pdo->prepare('UPDATE rate_limit_counters SET attempt_count = ? WHERE bucket_key = ?')
+            ->execute([rate_limit('pixeltwin_check_global')['max'], rate_limit_bucket_key('GLOBAL', 'pixeltwin_check_global')]);
+        $this->assertSame('pixeltwin_check_global', pixeltwin_check_limit_hit('76561198000000077', '192.0.2.' . random_int(1, 254)));
+    }
+
+    public function test_a_player_over_their_own_limit_does_not_use_up_the_site_wide_cap(): void
+    {
+        $steamId = '76561198000000078';
+        $key = rate_limit_bucket_key('GLOBAL', 'pixeltwin_check_global');
+        $this->pdo->prepare('DELETE FROM rate_limit_counters WHERE bucket_key = ?')->execute([$key]);
+        $this->pdo->prepare('REPLACE INTO rate_limit_counters (bucket_key, attempt_count, first_attempt_at) VALUES (?, ?, UTC_TIMESTAMP())')
+            ->execute([rate_limit_bucket_key($steamId, 'pixeltwin_check_steam'), rate_limit('pixeltwin_check_steam')['max']]);
+        $this->assertSame('pixeltwin_check_steam', pixeltwin_check_limit_hit($steamId, '192.0.2.9'));
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM rate_limit_counters WHERE bucket_key = ?');
+        $stmt->execute([$key]);
+        $this->assertSame(0, (int) $stmt->fetchColumn());
+    }
 }
