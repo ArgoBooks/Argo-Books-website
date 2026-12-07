@@ -1,0 +1,469 @@
+<?php
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/orders.php';
+require_once __DIR__ . '/photos.php';
+require_once __DIR__ . '/pixellab.php';
+require_once __DIR__ . '/steam_txn.php';
+require_once __DIR__ . '/vision.php';
+
+const PIXELTWIN_CLIP_COUNT = 9;
+const PIXELTWIN_MAX_ATTEMPTS = 2;
+const PIXELTWIN_DRAW_SUFFIX = ' standing on all four legs, full body seen from the side, filling the frame, clean readable pixel art for a desktop pet, soft shading, light from the upper left, 1-pixel outline in a darker shade of each colour';
+
+/**
+ * @return array<int, array{kind:string, endpoint:string, depends_on:?string, body:array}> the nine clips in start order
+ */
+function pixeltwin_clip_plan(string $species, string $shortName): array
+{
+    $animate = static function (string $kind, array $motion): array {
+        return [
+            'kind' => $kind, 'endpoint' => '/animate-character', 'depends_on' => null,
+            'body' => ['directions' => ['east'], 'mode' => 'pixminimax', 'keep_first_frame' => true, 'animation_name' => $kind] + $motion,
+        ];
+    };
+    $described = static fn(string $kind, string $action): array => $animate($kind, ['action_description' => $action, 'frame_count' => 8]);
+    $liedown = $species === 'dog'
+        ? 'lies down on the ground, curls up with its head resting on its front paws and its tail wrapped around its body, and closes its eyes to sleep'
+        : 'lies down on the ground, curls up into a ball with its tail wrapped around its body and its head tucked in, and closes its eyes to sleep';
+    $followUp = static fn(string $kind, string $from, string $description, string $pose): array => [
+        'kind' => $kind, 'endpoint' => '/animate-pixminimax', 'depends_on' => $from,
+        'body' => [
+            'description' => $description, 'frame_count' => 4, 'no_background' => true, 'direction' => 'east',
+            'view' => 'side', 'subject_description' => $shortName, 'initial_pose' => $pose,
+        ],
+    ];
+
+    return [
+        $animate('idle', ['template_action' => 'idle breathing']),
+        $animate('walk', ['template_action' => 'walking']),
+        $animate('run', ['template_action' => 'running']),
+        $described('sit', 'sits down on its haunches: lowers its hips to the ground while the front legs stay straight, then holds the sitting pose still'),
+        $described('pounce', 'crouches low with its front end down and hips up, wiggles, then leaps forward in a playful pounce and lands on its front paws'),
+        $described('happy', 'wiggles with excitement, wagging its tail hard from side to side and bouncing up and down on its front paws'),
+        $described('liedown', $liedown),
+        $followUp('sleep_loop', 'liedown', 'sleeping peacefully, breathing slowly: the body gently rises and falls with each breath, otherwise completely still', 'lying curled up asleep with its eyes closed'),
+        $followUp('pounce_land', 'pounce', 'comes down from the leap, lands on its front paws, then its back paws, and settles back into a relaxed standing pose', 'mid-air, leaping forward with legs stretched out'),
+    ];
+}
+
+function pixeltwin_order_dir(int $orderId): string
+{
+    return pixeltwin_config()['storage_dir'] . '/' . $orderId;
+}
+
+function pixeltwin_clip_files(int $orderId, string $kind): array
+{
+    $files = glob(pixeltwin_order_dir($orderId) . '/' . $kind . '/frame_*.png') ?: [];
+    sort($files);
+    return $files;
+}
+
+function pixeltwin_write_file(string $path, string $bytes): void
+{
+    if (!is_dir(dirname($path)) && !mkdir(dirname($path), 0755, true) && !is_dir(dirname($path))) {
+        throw new RuntimeException('Could not create the storage folder');
+    }
+    if (file_put_contents($path, $bytes) === false) {
+        throw new RuntimeException('Could not store an image');
+    }
+}
+
+function pixeltwin_delete_dir(string $dir): void
+{
+    if (!is_dir($dir)) {
+        return;
+    }
+    foreach (scandir($dir) as $entry) {
+        if ($entry === '.' || $entry === '..') {
+            continue;
+        }
+        $path = $dir . '/' . $entry;
+        is_dir($path) ? pixeltwin_delete_dir($path) : unlink($path);
+    }
+    rmdir($dir);
+}
+
+function pixeltwin_pipeline_error(int $status, string $message, string $code): array
+{
+    return pixeltwin_purchase_error($status, $message, $code);
+}
+
+function pixeltwin_order_row(PDO $pdo, int $id): array
+{
+    $stmt = $pdo->prepare('SELECT * FROM pixeltwin_orders WHERE id = ?');
+    $stmt->execute([$id]);
+    return $stmt->fetch();
+}
+
+/**
+ * @param string|null $photoPng a re-sent photo, stored only when the order's own photo is gone
+ * @return array{status:int, body:array}
+ */
+function pixeltwin_draw(PDO $pdo, array $order, ?string $note, ?string $photoPng = null): array
+{
+    pixeltwin_touch_order($pdo, (int) $order['id']);
+    if (!in_array($order['status'], ['paid', 'drawn'], true)) {
+        return pixeltwin_pipeline_error(409, 'That order cannot be drawn right now', 'ORDER_STATE');
+    }
+    if ((int) $order['tries_left'] < 1) {
+        return pixeltwin_pipeline_error(409, 'There are no tries left on this order', 'NO_TRIES');
+    }
+
+    $newPhoto = null;
+    if ($order['photo_file'] === null || pixeltwin_photo_get($order['photo_file']) === null) {
+        if ($photoPng === null) {
+            return pixeltwin_pipeline_error(409, 'Your photo was cleared after a day away. Choose it again to keep drawing.', 'PHOTO_EXPIRED');
+        }
+        if (!pixeltwin_valid_png($photoPng)) {
+            return pixeltwin_pipeline_error(400, 'That photo could not be read', 'BAD_IMAGE');
+        }
+        $newPhoto = pixeltwin_photo_put($photoPng);
+    }
+
+    $note = $note === null ? '' : mb_substr(trim($note), 0, 200);
+    $own = !$pdo->inTransaction();
+    $own && $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare(
+            "UPDATE pixeltwin_orders SET tries_left = tries_left - 1, tries_used = tries_used + 1, note = ?, status = 'drawing',
+                    character_id = NULL, error_code = NULL, photo_file = COALESCE(?, photo_file)
+             WHERE id = ? AND status IN ('paid','drawn') AND tries_left > 0"
+        );
+        $stmt->execute([$note === '' ? null : $note, $newPhoto, $order['id']]);
+        $claimed = $stmt->rowCount() === 1;
+        if ($claimed) {
+            $pdo->prepare("DELETE FROM pixeltwin_jobs WHERE order_id = ? AND kind = 'character'")->execute([$order['id']]);
+            $pdo->prepare("INSERT INTO pixeltwin_jobs (order_id, kind) VALUES (?, 'character')")->execute([$order['id']]);
+        }
+        $own && $pdo->commit();
+    } catch (Throwable $e) {
+        $own && $pdo->inTransaction() && $pdo->rollBack();
+        pixeltwin_photo_delete($newPhoto);
+        throw $e;
+    }
+    if (!$claimed) {
+        pixeltwin_photo_delete($newPhoto);
+        return pixeltwin_pipeline_error(409, 'That order cannot be drawn right now', 'ORDER_STATE');
+    }
+
+    return ['status' => 200, 'body' => ['success' => true, 'status' => 'drawing', 'order' => pixeltwin_order_public(pixeltwin_order_row($pdo, (int) $order['id']))]];
+}
+
+/**
+ * Keeps the drawn character and queues the clips; on a failed order only the clips that failed run again.
+ *
+ * @return array{status:int, body:array}
+ */
+function pixeltwin_keep(PDO $pdo, array $order): array
+{
+    $id = (int) $order['id'];
+    pixeltwin_touch_order($pdo, $id);
+    $retry = $order['status'] === 'failed' && $order['error_code'] === 'animate_failed';
+    if ($order['status'] !== 'drawn' && !$retry) {
+        return pixeltwin_pipeline_error(409, 'That order cannot be kept right now', 'ORDER_STATE');
+    }
+
+    $own = !$pdo->inTransaction();
+    $own && $pdo->beginTransaction();
+    try {
+        if ($retry) {
+            $stmt = $pdo->prepare("UPDATE pixeltwin_orders SET status = 'animating', error_code = NULL WHERE id = ? AND status = 'failed' AND error_code = 'animate_failed'");
+            $stmt->execute([$id]);
+            $claimed = $stmt->rowCount() === 1;
+            if ($claimed) {
+                $pdo->prepare("UPDATE pixeltwin_jobs SET status = 'queued', attempts = 0, error = NULL, pixellab_job_id = NULL WHERE order_id = ? AND status = 'failed'")->execute([$id]);
+            }
+        } else {
+            $stmt = $pdo->prepare("UPDATE pixeltwin_orders SET status = 'animating', photo_file = NULL, error_code = NULL WHERE id = ? AND status = 'drawn'");
+            $stmt->execute([$id]);
+            $claimed = $stmt->rowCount() === 1;
+            if ($claimed) {
+                $insert = $pdo->prepare('INSERT INTO pixeltwin_jobs (order_id, kind, depends_on) VALUES (?, ?, ?)');
+                foreach (pixeltwin_clip_plan($order['species'], $order['short_name']) as $clip) {
+                    $insert->execute([$id, $clip['kind'], $clip['depends_on']]);
+                }
+            }
+        }
+        $own && $pdo->commit();
+    } catch (Throwable $e) {
+        $own && $pdo->inTransaction() && $pdo->rollBack();
+        throw $e;
+    }
+    if (!$claimed) {
+        return pixeltwin_pipeline_error(409, 'That order cannot be kept right now', 'ORDER_STATE');
+    }
+    if (!$retry) {
+        pixeltwin_photo_delete($order['photo_file']);
+    }
+    return ['status' => 200, 'body' => ['success' => true, 'status' => 'animating', 'order' => pixeltwin_order_public(pixeltwin_order_row($pdo, $id))]];
+}
+
+function pixeltwin_jobs_of(PDO $pdo, int $orderId): array
+{
+    $stmt = $pdo->prepare('SELECT * FROM pixeltwin_jobs WHERE order_id = ? ORDER BY id');
+    $stmt->execute([$orderId]);
+    return $stmt->fetchAll();
+}
+
+/**
+ * A running job goes back to the queue while it has attempts left, and is failed for good after that.
+ */
+function pixeltwin_job_failed(PDO $pdo, int $jobId, int $attempts, string $error): void
+{
+    $next = $attempts < PIXELTWIN_MAX_ATTEMPTS ? 'queued' : 'failed';
+    $pdo->prepare("UPDATE pixeltwin_jobs SET status = ?, error = ? WHERE id = ? AND status = 'running'")
+        ->execute([$next, substr($error, 0, 400), $jobId]);
+}
+
+function pixeltwin_poll_job(PDO $pdo, array $job): void
+{
+    if ($job['pixellab_job_id'] === null) {
+        return;
+    }
+    $id = (int) $job['id'];
+    try {
+        $result = pixellab_job($job['pixellab_job_id']);
+        if ($result['status'] === 'running') {
+            return;
+        }
+        if ($result['status'] === 'failed') {
+            pixeltwin_job_failed($pdo, $id, (int) $job['attempts'], (string) $result['error']);
+            return;
+        }
+
+        if ($job['kind'] === 'character') {
+            $characterId = $result['character_id'] ?? $job['character_id'];
+            if ($characterId === null) {
+                pixeltwin_job_failed($pdo, $id, (int) $job['attempts'], 'PixelLab returned no character');
+                return;
+            }
+            pixeltwin_write_file(pixeltwin_order_dir((int) $job['order_id']) . '/east.png', pixellab_east_png($characterId));
+            $pdo->prepare("UPDATE pixeltwin_jobs SET status = 'done', character_id = ? WHERE id = ? AND status = 'running'")->execute([$characterId, $id]);
+            return;
+        }
+
+        if ($result['frames'] === []) {
+            pixeltwin_job_failed($pdo, $id, (int) $job['attempts'], 'PixelLab returned no frames');
+            return;
+        }
+        $dir = pixeltwin_order_dir((int) $job['order_id']) . '/' . $job['kind'];
+        pixeltwin_delete_dir($dir);
+        foreach ($result['frames'] as $i => $b64) {
+            pixeltwin_write_file(sprintf('%s/frame_%02d.png', $dir, $i), (string) base64_decode($b64));
+        }
+        $pdo->prepare("UPDATE pixeltwin_jobs SET status = 'done', frames = ? WHERE id = ? AND status = 'running'")->execute([count($result['frames']), $id]);
+    } catch (RuntimeException $e) {
+        error_log('pixeltwin_poll_job: ' . $e->getMessage());
+    }
+}
+
+/**
+ * @return array{0:string, 1:array} the PixelLab path and request body for a claimed job
+ */
+function pixeltwin_start_request(array $c): array
+{
+    if ($c['kind'] === 'character') {
+        $photo = $c['photo_file'] === null ? null : pixeltwin_photo_get($c['photo_file']);
+        if ($photo === null) {
+            throw new RuntimeException('The order photo is missing');
+        }
+        $description = $c['description'] . ($c['note'] !== null ? " Owner's correction: " . $c['note'] : '') . PIXELTWIN_DRAW_SUFFIX;
+        return ['/create-character-pro', [
+            'method' => 'create_from_concept', 'template_id' => $c['species'], 'view' => 'side',
+            'image_size' => ['width' => 64, 'height' => 64], 'description' => $description,
+            'concept_image' => ['type' => 'base64', 'base64' => base64_encode($photo)],
+        ]];
+    }
+
+    foreach (pixeltwin_clip_plan($c['species'], $c['short_name']) as $clip) {
+        if ($clip['kind'] !== $c['kind']) {
+            continue;
+        }
+        if ($clip['depends_on'] === null) {
+            if ($c['order_character_id'] === null) {
+                throw new RuntimeException('The order has no character');
+            }
+            return [$clip['endpoint'], ['character_id' => $c['order_character_id']] + $clip['body']];
+        }
+        $files = pixeltwin_clip_files((int) $c['order_id'], $clip['depends_on']);
+        if ($files === []) {
+            throw new RuntimeException('The source clip has no frames');
+        }
+        $last = (string) file_get_contents(end($files));
+        return [$clip['endpoint'], ['first_frame' => ['type' => 'base64', 'base64' => base64_encode($last)]] + $clip['body']];
+    }
+    throw new RuntimeException('Unknown clip ' . $c['kind']);
+}
+
+function pixeltwin_start_job(PDO $pdo, array $c): bool
+{
+    $id = (int) $c['id'];
+    $claim = $pdo->prepare("UPDATE pixeltwin_jobs SET status = 'running', attempts = attempts + 1, error = NULL, pixellab_job_id = NULL WHERE id = ? AND status = 'queued'");
+    $claim->execute([$id]);
+    if ($claim->rowCount() !== 1) {
+        return false;
+    }
+    $attempts = (int) $c['attempts'] + 1;
+
+    try {
+        [$path, $body] = pixeltwin_start_request($c);
+        $r = pixellab_call('POST', $path, $body);
+        $jobId = $r['background_job_id'] ?? ($r['background_job_ids'][0] ?? null);
+        if (!is_string($jobId) || $jobId === '') {
+            throw new RuntimeException('PixelLab returned no job id');
+        }
+    } catch (RuntimeException $e) {
+        error_log('pixeltwin_start_job: ' . $e->getMessage());
+        pixeltwin_job_failed($pdo, $id, $attempts, $e->getMessage());
+        return false;
+    }
+    $characterId = is_string($r['character_id'] ?? null) ? $r['character_id'] : null;
+    $pdo->prepare("UPDATE pixeltwin_jobs SET pixellab_job_id = ?, character_id = ? WHERE id = ? AND status = 'running'")->execute([$jobId, $characterId, $id]);
+    return true;
+}
+
+function pixeltwin_start_queued(PDO $pdo): void
+{
+    $cap = pixeltwin_config()['max_jobs'];
+    $running = (int) $pdo->query("SELECT COUNT(*) FROM pixeltwin_jobs WHERE status = 'running'")->fetchColumn();
+    $stmt = $pdo->prepare(
+        "SELECT j.*, o.species, o.short_name, o.description, o.note, o.photo_file, o.character_id AS order_character_id
+         FROM pixeltwin_jobs j JOIN pixeltwin_orders o ON o.id = j.order_id
+         WHERE j.status = 'queued' AND o.environment = ? AND o.status IN ('drawing','animating')
+         ORDER BY o.id, j.id"
+    );
+    $stmt->execute([current_environment()]);
+    $source = $pdo->prepare("SELECT status FROM pixeltwin_jobs WHERE order_id = ? AND kind = ?");
+
+    foreach ($stmt->fetchAll() as $candidate) {
+        if ($running >= $cap) {
+            return;
+        }
+        if ($candidate['depends_on'] !== null) {
+            $source->execute([$candidate['order_id'], $candidate['depends_on']]);
+            if ($source->fetchColumn() !== 'done') {
+                continue;
+            }
+        }
+        if (pixeltwin_start_job($pdo, $candidate)) {
+            $running++;
+        }
+    }
+}
+
+function pixeltwin_settle_order(PDO $pdo, int $orderId): void
+{
+    $order = pixeltwin_order_row($pdo, $orderId);
+    $jobs = [];
+    foreach (pixeltwin_jobs_of($pdo, $orderId) as $job) {
+        $jobs[$job['kind']] = $job;
+    }
+
+    if ($order['status'] === 'drawing' && isset($jobs['character'])) {
+        $character = $jobs['character'];
+        if ($character['status'] === 'done') {
+            $pdo->prepare("UPDATE pixeltwin_orders SET status = 'drawn', character_id = ? WHERE id = ? AND status = 'drawing'")->execute([$character['character_id'], $orderId]);
+        } elseif ($character['status'] === 'failed') {
+            $pdo->prepare("UPDATE pixeltwin_orders SET status = 'paid', tries_left = tries_left + 1, error_code = 'draw_failed' WHERE id = ? AND status = 'drawing'")->execute([$orderId]);
+        }
+    } elseif ($order['status'] === 'animating') {
+        unset($jobs['character']);
+        $statuses = array_column($jobs, 'status');
+        if (in_array('failed', $statuses, true)) {
+            $pdo->prepare("UPDATE pixeltwin_orders SET status = 'failed', error_code = 'animate_failed' WHERE id = ? AND status = 'animating'")->execute([$orderId]);
+        } elseif (count(array_filter($statuses, static fn($s) => $s === 'done')) === PIXELTWIN_CLIP_COUNT) {
+            $pdo->prepare("UPDATE pixeltwin_orders SET status = 'ready' WHERE id = ? AND status = 'animating'")->execute([$orderId]);
+        }
+    }
+}
+
+/**
+ * Polls the order's running jobs, starts queued ones (this environment, oldest order first), and moves the order along.
+ *
+ * @return array{order:array, progress:array{done:int, total:int}}
+ */
+function pixeltwin_advance(PDO $pdo, int $orderId): array
+{
+    $order = pixeltwin_order_row($pdo, $orderId);
+    if ($order['environment'] === current_environment()) {
+        foreach (pixeltwin_jobs_of($pdo, $orderId) as $job) {
+            if ($job['status'] === 'running') {
+                pixeltwin_poll_job($pdo, $job);
+            }
+        }
+        pixeltwin_settle_order($pdo, $orderId);
+        pixeltwin_start_queued($pdo);
+        pixeltwin_settle_order($pdo, $orderId);
+        pixeltwin_touch_order($pdo, $orderId);
+    }
+
+    $done = 0;
+    foreach (pixeltwin_jobs_of($pdo, $orderId) as $job) {
+        $done += $job['kind'] !== 'character' && $job['status'] === 'done' ? 1 : 0;
+    }
+    return ['order' => pixeltwin_order_row($pdo, $orderId), 'progress' => ['done' => $done, 'total' => PIXELTWIN_CLIP_COUNT]];
+}
+
+function pixeltwin_order_view(array $advanced): array
+{
+    $view = ['order' => pixeltwin_order_public($advanced['order']), 'progress' => $advanced['progress']];
+    if ($advanced['order']['status'] === 'drawn') {
+        $east = pixeltwin_order_dir((int) $advanced['order']['id']) . '/east.png';
+        if (is_file($east)) {
+            $view['preview'] = base64_encode((string) file_get_contents($east));
+        }
+    }
+    return $view;
+}
+
+/**
+ * @return array{status:int, body:array}
+ */
+function pixeltwin_result(array $order): array
+{
+    if ($order['status'] !== 'ready') {
+        return pixeltwin_pipeline_error(409, 'That pet is not ready yet', 'ORDER_STATE');
+    }
+    $id = (int) $order['id'];
+    $clips = [];
+    foreach (pixeltwin_clip_plan($order['species'], $order['short_name']) as $clip) {
+        $clips[$clip['kind']] = array_map(static fn($f) => base64_encode((string) file_get_contents($f)), pixeltwin_clip_files($id, $clip['kind']));
+    }
+    $east = pixeltwin_order_dir($id) . '/east.png';
+    return ['status' => 200, 'body' => [
+        'success' => true, 'species' => $order['species'], 'shortName' => $order['short_name'],
+        'character' => base64_encode((string) file_get_contents($east)), 'clips' => $clips,
+    ]];
+}
+
+/**
+ * @return array{status:int, body:array}
+ */
+function pixeltwin_deliver(PDO $pdo, array $order): array
+{
+    $id = (int) $order['id'];
+    pixeltwin_touch_order($pdo, $id);
+    if ($order['status'] !== 'delivered') {
+        $stmt = $pdo->prepare("UPDATE pixeltwin_orders SET status = 'delivered' WHERE id = ? AND status = 'ready'");
+        $stmt->execute([$id]);
+        if ($stmt->rowCount() !== 1) {
+            return pixeltwin_pipeline_error(409, 'That pet is not ready yet', 'ORDER_STATE');
+        }
+    }
+    pixeltwin_delete_dir(pixeltwin_order_dir($id));
+    return ['status' => 200, 'body' => ['success' => true, 'status' => 'delivered']];
+}
+
+/**
+ * @return array<int, array> the player's orders still worth showing in the game
+ */
+function pixeltwin_orders_for(PDO $pdo, string $steamId): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT * FROM pixeltwin_orders WHERE steam_id = ? AND environment = ?
+           AND (status IN ('paid','drawing','drawn','animating','ready') OR (status = 'failed' AND error_code = 'animate_failed'))
+         ORDER BY id"
+    );
+    $stmt->execute([$steamId, current_environment()]);
+    return array_map('pixeltwin_order_public', $stmt->fetchAll());
+}

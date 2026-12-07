@@ -1,0 +1,569 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit\PixelTwin;
+
+use Tests\Helpers\DatabaseTestCase;
+
+require_once PROJECT_ROOT . '/pixeltwin/lib/pipeline.php';
+
+final class PipelineTest extends DatabaseTestCase
+{
+    private const STEAM_ID = '76561198000000042';
+    private const KEYS = ['APP_ENV', 'PIXELLAB_TOKEN', 'PIXELTWIN_MAX_PIXELLAB_JOBS'];
+
+    private array $savedEnv = [];
+    /** @var array<int, array{method:string, path:string, body:?array, headers:array}> */
+    private array $calls = [];
+    /** @var array<string, array{state:string, frames:array, character:?string}> */
+    private array $remote = [];
+    private int $nextJob = 0;
+    private ?\Closure $duringStart = null;
+    private array $orderIds = [];
+    private array $photos = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach (self::KEYS as $k) {
+            $this->savedEnv[$k] = $_ENV[$k] ?? null;
+        }
+        $_ENV['APP_ENV'] = 'sandbox';
+        $_ENV['PIXELLAB_TOKEN'] = 'test-token';
+        $_ENV['PIXELTWIN_MAX_PIXELLAB_JOBS'] = '20';
+
+        pixeltwin_http_fake(function (string $method, string $url, array $headers, ?string $body): array {
+            if (str_starts_with($url, 'https://files.test/')) {
+                return ['status' => 200, 'body' => 'bytes:' . basename($url)];
+            }
+            $path = substr($url, strlen(PIXELLAB_BASE));
+            $this->calls[] = ['method' => $method, 'path' => $path, 'body' => $body === null ? null : json_decode($body, true), 'headers' => $headers];
+            if ($method === 'POST') {
+                if ($this->duringStart !== null) {
+                    ($this->duringStart)();
+                }
+                $id = 'pl-' . (++$this->nextJob);
+                $this->remote[$id] = ['state' => 'processing', 'frames' => [], 'character' => null];
+                if ($path === '/create-character-pro') {
+                    $this->remote[$id]['character'] = 'char-' . $this->nextJob;
+                    return $this->json(['background_job_id' => $id, 'character_id' => 'char-' . $this->nextJob]);
+                }
+                return $this->json($path === '/animate-character' ? ['background_job_ids' => [$id]] : ['background_job_id' => $id]);
+            }
+            if (preg_match('#^/background-jobs/(.+)$#', $path, $m)) {
+                $r = $this->remote[$m[1]];
+                if ($r['state'] === 'processing') {
+                    return $this->json(['status' => 'processing']);
+                }
+                if ($r['state'] === 'failed') {
+                    return $this->json(['status' => 'failed']);
+                }
+                return $this->json(['status' => 'completed', 'last_response' => ['images' => $r['frames'], 'character_id' => $r['character']]]);
+            }
+            if (str_starts_with($path, '/characters/')) {
+                return $this->json(['rotation_urls' => ['east' => 'https://files.test/east.png']]);
+            }
+            return ['status' => 404, 'body' => ''];
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        pixeltwin_http_fake(null);
+        foreach ($this->savedEnv as $k => $v) {
+            if ($v === null) {
+                unset($_ENV[$k]);
+            } else {
+                $_ENV[$k] = $v;
+            }
+        }
+        foreach ($this->orderIds as $id) {
+            pixeltwin_delete_dir(pixeltwin_order_dir($id));
+        }
+        foreach ($this->photos as $p) {
+            pixeltwin_photo_delete($p);
+        }
+        parent::tearDown();
+    }
+
+    private function json(array $data): array
+    {
+        return ['status' => 200, 'body' => json_encode($data)];
+    }
+
+    private function png(): string
+    {
+        $im = imagecreatetruecolor(64, 64);
+        ob_start();
+        imagepng($im);
+        return (string) ob_get_clean();
+    }
+
+    private function makeOrder(string $status = 'paid', int $tries = 3, bool $photo = true, string $env = 'sandbox'): array
+    {
+        $file = $photo ? pixeltwin_photo_put($this->png()) : null;
+        $this->photos[] = $file;
+        $this->pdo->prepare(
+            "INSERT INTO pixeltwin_orders (environment, steam_id, status, species, short_name, description, photo_file, tries_left, last_used_at)
+             VALUES (?, ?, ?, 'dog', 'brown dog', 'A brown dog.', ?, ?, '2020-01-01 00:00:00')"
+        )->execute([$env, self::STEAM_ID, $status, $file, $tries]);
+        $id = (int) $this->pdo->lastInsertId();
+        $this->orderIds[] = $id;
+        return $this->row($id);
+    }
+
+    private function row(int $id): array
+    {
+        return pixeltwin_order_row($this->pdo, $id);
+    }
+
+    private function job(int $orderId, string $kind): array|false
+    {
+        $s = $this->pdo->prepare('SELECT * FROM pixeltwin_jobs WHERE order_id = ? AND kind = ?');
+        $s->execute([$orderId, $kind]);
+        return $s->fetch();
+    }
+
+    private function statuses(int $orderId): array
+    {
+        $out = [];
+        foreach (pixeltwin_jobs_of($this->pdo, $orderId) as $j) {
+            $out[$j['kind']] = $j['status'];
+        }
+        return $out;
+    }
+
+    private function postsTo(string $path): array
+    {
+        return array_values(array_filter($this->calls, static fn($c) => $c['method'] === 'POST' && $c['path'] === $path));
+    }
+
+    private function finishJob(string $kind, int $orderId, int $frames = 2): string
+    {
+        $id = $this->job($orderId, $kind)['pixellab_job_id'];
+        $this->remote[$id]['state'] = 'completed';
+        $this->remote[$id]['frames'] = array_map(static fn($i) => ['base64' => base64_encode("frame-$id-$i")], range(0, $frames - 1));
+        return $id;
+    }
+
+    private function failJob(string $kind, int $orderId): void
+    {
+        $this->remote[$this->job($orderId, $kind)['pixellab_job_id']]['state'] = 'failed';
+    }
+
+    private function drawnOrder(): array
+    {
+        $order = $this->makeOrder();
+        $id = (int) $order['id'];
+        pixeltwin_draw($this->pdo, $order, null);
+        pixeltwin_advance($this->pdo, $id);
+        $this->finishJob('character', $id);
+        pixeltwin_advance($this->pdo, $id);
+        return $this->row($id);
+    }
+
+    private function finishRunning(int $orderId): void
+    {
+        foreach (pixeltwin_jobs_of($this->pdo, $orderId) as $j) {
+            if ($j['status'] === 'running') {
+                $this->finishJob($j['kind'], $orderId);
+            }
+        }
+    }
+
+    public function test_draw_uses_a_try_and_queues_character(): void
+    {
+        $order = $this->makeOrder();
+        $r = pixeltwin_draw($this->pdo, $order, null);
+        $this->assertSame(200, $r['status']);
+        $row = $this->row((int) $order['id']);
+        $this->assertSame('drawing', $row['status']);
+        $this->assertSame(2, (int) $row['tries_left']);
+        $this->assertSame(1, (int) $row['tries_used']);
+        $this->assertSame('queued', $this->job((int) $order['id'], 'character')['status']);
+        $this->assertNotSame('2020-01-01 00:00:00', $row['last_used_at']);
+    }
+
+    public function test_draw_refused_without_tries(): void
+    {
+        $order = $this->makeOrder('paid', 0);
+        $r = pixeltwin_draw($this->pdo, $order, null);
+        $this->assertSame(409, $r['status']);
+        $this->assertSame('paid', $this->row((int) $order['id'])['status']);
+        $this->assertFalse($this->job((int) $order['id'], 'character'));
+    }
+
+    public function test_draw_refused_in_wrong_status(): void
+    {
+        $r = pixeltwin_draw($this->pdo, $this->makeOrder('animating'), null);
+        $this->assertSame('ORDER_STATE', $r['body']['errorCode']);
+    }
+
+    public function test_note_is_added_to_description(): void
+    {
+        $order = $this->makeOrder();
+        pixeltwin_draw($this->pdo, $order, '  make the ears bigger  ');
+        $this->assertSame('make the ears bigger', $this->row((int) $order['id'])['note']);
+        pixeltwin_advance($this->pdo, (int) $order['id']);
+        $call = $this->postsTo('/create-character-pro')[0];
+        $body = $call['body'];
+        $this->assertSame("A brown dog. Owner's correction: make the ears bigger" . PIXELTWIN_DRAW_SUFFIX, $body['description']);
+        $this->assertSame('create_from_concept', $body['method']);
+        $this->assertSame('dog', $body['template_id']);
+        $this->assertSame('side', $body['view']);
+        $this->assertSame(['width' => 64, 'height' => 64], $body['image_size']);
+        $this->assertSame(base64_encode($this->png()), $body['concept_image']['base64']);
+        $this->assertContains('Authorization: Bearer test-token', $call['headers']);
+    }
+
+    public function test_note_is_cut_to_200_characters_and_omitted_when_blank(): void
+    {
+        $order = $this->makeOrder();
+        pixeltwin_draw($this->pdo, $order, str_repeat('x', 300));
+        $this->assertSame(200, mb_strlen($this->row((int) $order['id'])['note']));
+        $order = $this->makeOrder();
+        pixeltwin_draw($this->pdo, $order, '   ');
+        pixeltwin_advance($this->pdo, (int) $order['id']);
+        $this->assertSame('A brown dog.' . PIXELTWIN_DRAW_SUFFIX, $this->postsTo('/create-character-pro')[1]['body']['description']);
+    }
+
+    public function test_character_done_makes_order_drawn_with_preview(): void
+    {
+        $order = $this->drawnOrder();
+        $this->assertSame('drawn', $order['status']);
+        $this->assertSame('char-1', $order['character_id']);
+        $view = pixeltwin_order_view(pixeltwin_advance($this->pdo, (int) $order['id']));
+        $this->assertSame(base64_encode('bytes:east.png'), $view['preview']);
+        $this->assertSame('drawn', $view['order']['status']);
+    }
+
+    public function test_failed_character_job_refunds_the_try(): void
+    {
+        $order = $this->makeOrder();
+        $id = (int) $order['id'];
+        pixeltwin_draw($this->pdo, $order, null);
+        pixeltwin_advance($this->pdo, $id);
+        $this->failJob('character', $id);
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame(2, (int) $this->job($id, 'character')['attempts'], 'the first failure is retried');
+        $this->assertSame('drawing', $this->row($id)['status']);
+        $this->failJob('character', $id);
+        pixeltwin_advance($this->pdo, $id);
+        $row = $this->row($id);
+        $this->assertSame('paid', $row['status']);
+        $this->assertSame(3, (int) $row['tries_left']);
+        $this->assertSame('draw_failed', $row['error_code']);
+        $this->assertSame('failed', $this->job($id, 'character')['status']);
+    }
+
+    public function test_redraw_from_drawn_replaces_character_and_clears_error(): void
+    {
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        $this->assertSame(200, pixeltwin_draw($this->pdo, $order, null)['status']);
+        $row = $this->row($id);
+        $this->assertNull($row['character_id']);
+        $this->assertNull($row['error_code']);
+        $this->assertSame('queued', $this->job($id, 'character')['status']);
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame('drawing', $this->row($id)['status']);
+        $this->finishJob('character', $id);
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame('drawn', $this->row($id)['status']);
+        $this->assertSame('char-2', $this->row($id)['character_id']);
+    }
+
+    public function test_double_draw_spends_only_one_try(): void
+    {
+        $order = $this->makeOrder();
+        $first = pixeltwin_draw($this->pdo, $order, null);
+        $second = pixeltwin_draw($this->pdo, $order, null);
+        $this->assertSame(200, $first['status']);
+        $this->assertSame(409, $second['status']);
+        $this->assertSame(2, (int) $this->row((int) $order['id'])['tries_left']);
+        $count = $this->pdo->query("SELECT COUNT(*) FROM pixeltwin_jobs WHERE order_id = {$order['id']}")->fetchColumn();
+        $this->assertSame(1, (int) $count);
+    }
+
+    public function test_draw_without_photo_gives_photo_expired_and_keeps_tries(): void
+    {
+        $order = $this->makeOrder('paid', 3, false);
+        $r = pixeltwin_draw($this->pdo, $order, null);
+        $this->assertSame(409, $r['status']);
+        $this->assertSame('PHOTO_EXPIRED', $r['body']['errorCode']);
+        $row = $this->row((int) $order['id']);
+        $this->assertSame('paid', $row['status']);
+        $this->assertSame(3, (int) $row['tries_left']);
+    }
+
+    public function test_draw_with_photo_on_photoless_order_stores_it_and_draws(): void
+    {
+        $order = $this->makeOrder('paid', 3, false);
+        $r = pixeltwin_draw($this->pdo, $order, null, $this->png());
+        $this->assertSame(200, $r['status']);
+        $row = $this->row((int) $order['id']);
+        $this->photos[] = $row['photo_file'];
+        $this->assertNotNull($row['photo_file']);
+        $this->assertSame($this->png(), pixeltwin_photo_get($row['photo_file']));
+        $this->assertSame(2, (int) $row['tries_left']);
+    }
+
+    public function test_draw_rejects_a_bad_photo_and_ignores_one_when_the_order_has_its_own(): void
+    {
+        $bad = pixeltwin_draw($this->pdo, $this->makeOrder('paid', 3, false), null, 'not a png');
+        $this->assertSame('BAD_IMAGE', $bad['body']['errorCode']);
+
+        $order = $this->makeOrder();
+        pixeltwin_draw($this->pdo, $order, null, $this->png());
+        $this->assertSame($order['photo_file'], $this->row((int) $order['id'])['photo_file']);
+    }
+
+    public function test_keep_deletes_photo_and_queues_nine_clips(): void
+    {
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        $path = pixeltwin_photo_path($order['photo_file']);
+        $this->assertFileExists($path);
+        $this->assertSame(200, pixeltwin_keep($this->pdo, $order)['status']);
+        $this->assertFileDoesNotExist($path);
+        $row = $this->row($id);
+        $this->assertSame('animating', $row['status']);
+        $this->assertNull($row['photo_file']);
+        $jobs = $this->statuses($id);
+        unset($jobs['character']);
+        $this->assertSame(['idle', 'walk', 'run', 'sit', 'pounce', 'happy', 'liedown', 'sleep_loop', 'pounce_land'], array_keys($jobs));
+        $this->assertSame(['queued'], array_values(array_unique($jobs)));
+        $this->assertSame('liedown', $this->job($id, 'sleep_loop')['depends_on']);
+        $this->assertSame('pounce', $this->job($id, 'pounce_land')['depends_on']);
+    }
+
+    public function test_keep_refused_unless_drawn(): void
+    {
+        $this->assertSame(409, pixeltwin_keep($this->pdo, $this->makeOrder('paid'))['status']);
+    }
+
+    public function test_clip_plan_has_the_clip_settings(): void
+    {
+        $plan = pixeltwin_clip_plan('cat', 'tabby cat');
+        $this->assertCount(9, $plan);
+        $byKind = array_column($plan, null, 'kind');
+        $this->assertSame('idle breathing', $byKind['idle']['body']['template_action']);
+        $this->assertArrayNotHasKey('frame_count', $byKind['idle']['body']);
+        $this->assertSame(8, $byKind['sit']['body']['frame_count']);
+        $this->assertStringContainsString('curls up into a ball', $byKind['liedown']['body']['action_description']);
+        $dogLiedown = array_column(pixeltwin_clip_plan('dog', 'x'), null, 'kind')['liedown'];
+        $this->assertStringContainsString('head resting on its front paws', $dogLiedown['body']['action_description']);
+        $this->assertSame('tabby cat', $byKind['sleep_loop']['body']['subject_description']);
+        $this->assertSame(4, $byKind['pounce_land']['body']['frame_count']);
+    }
+
+    public function test_dependent_clip_waits_for_its_source_and_gets_last_frame(): void
+    {
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        pixeltwin_keep($this->pdo, $order);
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame('queued', $this->statuses($id)['pounce_land']);
+        $this->assertSame('queued', $this->statuses($id)['sleep_loop']);
+        $this->assertSame([], $this->postsTo('/animate-pixminimax'));
+        $this->assertSame('char-1', $this->postsTo('/animate-character')[0]['body']['character_id']);
+
+        $pl = $this->finishJob('pounce', $id, 3);
+        pixeltwin_advance($this->pdo, $id);
+        $calls = $this->postsTo('/animate-pixminimax');
+        $this->assertCount(1, $calls);
+        $this->assertSame(['type' => 'base64', 'base64' => base64_encode("frame-$pl-2")], $calls[0]['body']['first_frame']);
+        $this->assertTrue($calls[0]['body']['no_background']);
+        $this->assertSame('running', $this->statuses($id)['pounce_land']);
+        $this->assertSame('queued', $this->statuses($id)['sleep_loop']);
+        $this->assertFileExists(pixeltwin_order_dir($id) . '/pounce/frame_02.png');
+    }
+
+    public function test_global_cap_leaves_extra_jobs_queued(): void
+    {
+        $_ENV['PIXELTWIN_MAX_PIXELLAB_JOBS'] = '3';
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        pixeltwin_keep($this->pdo, $order);
+        pixeltwin_advance($this->pdo, $id);
+        $counts = array_count_values($this->statuses($id));
+        $this->assertSame(3, $counts['running']);
+        $this->assertSame(6, $counts['queued']);
+    }
+
+    public function test_all_clips_done_makes_ready_and_result_has_nine_clips(): void
+    {
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        pixeltwin_keep($this->pdo, $order);
+        $advanced = null;
+        for ($i = 0; $i < 6 && $this->row($id)['status'] === 'animating'; $i++) {
+            pixeltwin_advance($this->pdo, $id);
+            $this->finishRunning($id);
+            $advanced = pixeltwin_advance($this->pdo, $id);
+        }
+        $this->assertSame('ready', $this->row($id)['status']);
+        $this->assertSame(['done' => 9, 'total' => 9], $advanced['progress']);
+        $r = pixeltwin_result($this->row($id));
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('dog', $r['body']['species']);
+        $this->assertSame('brown dog', $r['body']['shortName']);
+        $this->assertSame(base64_encode('bytes:east.png'), $r['body']['character']);
+        $this->assertCount(9, $r['body']['clips']);
+        $this->assertCount(2, $r['body']['clips']['idle']);
+    }
+
+    public function test_result_refused_until_ready(): void
+    {
+        $this->assertSame(409, pixeltwin_result($this->makeOrder('animating'))['status']);
+    }
+
+    public function test_done_deletes_storage(): void
+    {
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        $this->assertDirectoryExists(pixeltwin_order_dir($id));
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET status = 'ready' WHERE id = ?")->execute([$id]);
+        $this->assertSame(200, pixeltwin_deliver($this->pdo, $this->row($id))['status']);
+        $this->assertSame('delivered', $this->row($id)['status']);
+        $this->assertDirectoryDoesNotExist(pixeltwin_order_dir($id));
+        $this->assertSame(200, pixeltwin_deliver($this->pdo, $this->row($id))['status']);
+    }
+
+    public function test_done_refused_unless_ready(): void
+    {
+        $this->assertSame(409, pixeltwin_deliver($this->pdo, $this->makeOrder('drawn'))['status']);
+    }
+
+    public function test_animate_failed_keep_requeues_failed_only(): void
+    {
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        pixeltwin_keep($this->pdo, $order);
+        pixeltwin_advance($this->pdo, $id);
+        $this->finishJob('walk', $id);
+        $this->failJob('idle', $id);
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame(2, (int) $this->job($id, 'idle')['attempts']);
+        $this->failJob('idle', $id);
+        pixeltwin_advance($this->pdo, $id);
+        $row = $this->row($id);
+        $this->assertSame('failed', $row['status']);
+        $this->assertSame('animate_failed', $row['error_code']);
+        $this->assertSame('failed', $this->job($id, 'idle')['status']);
+
+        $callCount = count($this->calls);
+        pixeltwin_advance($this->pdo, $id);
+        $newPosts = array_filter(array_slice($this->calls, $callCount), static fn($c) => $c['method'] === 'POST');
+        $this->assertSame([], $newPosts, 'a failed order starts nothing new');
+
+        $this->assertSame(200, pixeltwin_keep($this->pdo, $row)['status']);
+        $row = $this->row($id);
+        $this->assertSame('animating', $row['status']);
+        $this->assertNull($row['error_code']);
+        $idle = $this->job($id, 'idle');
+        $this->assertSame('queued', $idle['status']);
+        $this->assertSame(0, (int) $idle['attempts']);
+        $this->assertNull($idle['error']);
+        $this->assertSame('done', $this->job($id, 'walk')['status']);
+    }
+
+    public function test_two_concurrent_advances_start_a_job_once(): void
+    {
+        $order = $this->makeOrder();
+        $id = (int) $order['id'];
+        pixeltwin_draw($this->pdo, $order, null);
+        $nested = false;
+        $this->duringStart = function () use ($id, &$nested): void {
+            if (!$nested) {
+                $nested = true;
+                pixeltwin_advance($this->pdo, $id);
+            }
+        };
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertCount(1, $this->postsTo('/create-character-pro'));
+        $this->assertSame(1, (int) $this->job($id, 'character')['attempts']);
+    }
+
+    public function test_a_stale_claim_does_not_start_a_job_already_taken(): void
+    {
+        $order = $this->makeOrder();
+        $id = (int) $order['id'];
+        pixeltwin_draw($this->pdo, $order, null);
+        $stale = $this->job($id, 'character') + $order + ['order_character_id' => null];
+        $this->pdo->prepare("UPDATE pixeltwin_jobs SET status = 'running', attempts = 1 WHERE order_id = ?")->execute([$id]);
+        $this->assertFalse(pixeltwin_start_job($this->pdo, $stale));
+        $this->assertSame([], $this->postsTo('/create-character-pro'));
+        $this->assertSame(1, (int) $this->job($id, 'character')['attempts']);
+    }
+
+    public function test_a_failed_start_call_counts_the_attempt_then_fails(): void
+    {
+        $posts = 0;
+        pixeltwin_http_fake(function (string $method) use (&$posts): array {
+            $posts += $method === 'POST' ? 1 : 0;
+            return ['status' => 500, 'body' => 'boom'];
+        });
+        $order = $this->makeOrder();
+        $id = (int) $order['id'];
+        pixeltwin_draw($this->pdo, $order, null);
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame('queued', $this->job($id, 'character')['status'], 'the first failed start is retried');
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame(2, $posts);
+        $job = $this->job($id, 'character');
+        $this->assertSame('failed', $job['status']);
+        $this->assertSame(2, (int) $job['attempts']);
+        $this->assertStringNotContainsString('test-token', (string) $job['error']);
+        $this->assertSame('paid', $this->row($id)['status']);
+        $this->assertSame(3, (int) $this->row($id)['tries_left']);
+    }
+
+    public function test_environment_isolation_but_shared_cap(): void
+    {
+        $_ENV['PIXELTWIN_MAX_PIXELLAB_JOBS'] = '2';
+        $mine = $this->makeOrder();
+        $other = $this->makeOrder('drawing', 3, true, 'production');
+        $this->pdo->prepare("INSERT INTO pixeltwin_jobs (order_id, kind) VALUES (?, 'character')")->execute([$other['id']]);
+        $this->pdo->prepare("INSERT INTO pixeltwin_jobs (order_id, kind, status, pixellab_job_id) VALUES (?, 'idle', 'running', 'x')")->execute([$other['id']]);
+        pixeltwin_draw($this->pdo, $mine, null);
+        pixeltwin_advance($this->pdo, (int) $mine['id']);
+        $this->assertSame('running', $this->job((int) $mine['id'], 'character')['status']);
+        $this->assertSame('queued', $this->job((int) $other['id'], 'character')['status'], 'the other environment is left alone');
+
+        $second = $this->makeOrder();
+        pixeltwin_draw($this->pdo, $second, null);
+        pixeltwin_advance($this->pdo, (int) $second['id']);
+        $this->assertSame('queued', $this->job((int) $second['id'], 'character')['status'], 'the production running job counts toward the cap');
+    }
+
+    public function test_url_frames_are_downloaded(): void
+    {
+        $order = $this->drawnOrder();
+        $id = (int) $order['id'];
+        pixeltwin_keep($this->pdo, $order);
+        pixeltwin_advance($this->pdo, $id);
+        $pid = $this->job($id, 'idle')['pixellab_job_id'];
+        $this->remote[$pid]['state'] = 'completed';
+        $this->remote[$pid]['frames'] = [['url' => 'https://files.test/a.png'], 'https://files.test/b.png'];
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame('done', $this->job($id, 'idle')['status']);
+        $dir = pixeltwin_order_dir($id) . '/idle';
+        $this->assertSame('bytes:a.png', file_get_contents("$dir/frame_00.png"));
+        $this->assertSame('bytes:b.png', file_get_contents("$dir/frame_01.png"));
+    }
+
+    public function test_orders_list_includes_animate_failed_only(): void
+    {
+        $expected = [$this->makeOrder('paid'), $this->makeOrder('ready'), $this->makeOrder('drawn')];
+        $retry = $this->makeOrder('failed');
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET error_code = 'animate_failed' WHERE id = ?")->execute([$retry['id']]);
+        $expected[] = $retry;
+        $this->makeOrder('failed');
+        $this->makeOrder('delivered');
+        $this->makeOrder('checked');
+        $this->makeOrder('paid', 3, true, 'production');
+        $ids = array_column(pixeltwin_orders_for($this->pdo, self::STEAM_ID), 'id');
+        $this->assertEqualsCanonicalizing(array_map(static fn($o) => (int) $o['id'], $expected), $ids);
+    }
+}
