@@ -8,9 +8,9 @@ return [
 
   'h1' => 'Accounting software for Mac: a buyer\'s guide',
 
-  'meta_title' => 'Accounting Software for Mac: a Buyer\'s Guide | Argo Books',
+  'meta_title' => 'Accounting Software for Mac (2026): QuickBooks Alternatives Compared',
 
-  'meta_description' => 'Accounting software for Mac users: your real options now that QuickBooks dropped its Mac desktop app, what to look for, and how offline and cloud tools compare.',
+  'meta_description' => 'Accounting software for Mac now that QuickBooks Desktop for Mac is gone: native apps and browser tools compared on price in CAD, offline use and where your data lives.',
 
   'schema_type' => 'Article',
 
@@ -20,7 +20,7 @@ return [
 
   'published' => '2026-07-21',
 
-  'updated' => '2026-07-21',
+  'updated' => '2026-12-07',
 
   'reading_time_min' => 13,
 
@@ -40,6 +40,29 @@ HTML,
 <p>For a long time, the most popular small-business accounting programs were built first for Windows. There were Mac versions of some of them, but they often lagged behind the Windows editions or got quietly retired. The big turning point was when QuickBooks discontinued its dedicated Mac desktop product, which we cover in our guide on <a href="/quickbooks-desktop-discontinued/">what to do now that QuickBooks Desktop is going away</a>. Once the most recognizable desktop option stopped supporting Mac, the default advice for Mac owners became "just use a cloud tool in your browser."</p>
 <p>That advice isn't wrong, and for a lot of people the cloud is genuinely fine. Cloud accounting runs in Safari or Chrome, so it doesn't care whether you're on a Mac, a Windows laptop, or a Chromebook. But being told the cloud is your <em>only</em> option is a different thing. Plenty of Mac users want a proper app that opens from the Dock, keeps working when the internet drops, and stores their books on their own machine rather than on someone else's server. Getting pushed to the browser by default, instead of choosing it, is what leaves Mac owners feeling like an afterthought.</p>
 <p>So the real question isn't "which cloud tool," it's "do I want a browser tool or a native app," and then "which one respects that I'm on a Mac." Let's break down both paths.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'QuickBooks for Mac alternatives',
+      'anchor' => 'quickbooks-for-mac-alternatives',
+      'html' => <<<'HTML'
+<p>QuickBooks Desktop for Mac 2024 was the last version. Intuit stopped selling it in September 2024, and it stops getting updates and support on September 30, 2027. Intuit now points Mac users to QuickBooks Online, which runs in a browser or in Intuit's Mac app, and needs an internet connection either way. If you're looking for a replacement, these are the real options, with prices in Canadian dollars at the time of writing.</p>
+<table>
+<thead>
+<tr><th>Tool</th><th>On a Mac</th><th>Works offline</th><th>Free plan</th><th>Paid from (CAD/mo)</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>QuickBooks Online</strong></td><td>Browser or Intuit's Mac app</td><td>No</td><td>No, trial only</td><td>${quickbooks_lite} Lite, ${quickbooks_easystart} EasyStart</td></tr>
+<tr><td><strong>Xero</strong></td><td>Browser</td><td>No</td><td>No, trial only</td><td>${xero_starter} Starter</td></tr>
+<tr><td><strong>FreshBooks</strong></td><td>Browser</td><td>No</td><td>No, trial only</td><td>${freshbooks_lite} Lite</td></tr>
+<tr><td><strong>Wave</strong></td><td>Browser</td><td>No</td><td>Yes</td><td>${wave_pro} Pro</td></tr>
+<tr><td><strong>Zoho Books</strong></td><td>Mac App Store app or browser</td><td>No</td><td>Yes, under $50K revenue a year</td><td>${zoho-books_standard} Standard (billed yearly)</td></tr>
+<tr><td><strong>GnuCash</strong></td><td>Native app</td><td>Yes</td><td>Free, open source</td><td>Free</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>Native app, Apple Silicon and Intel</td><td>Yes</td><td>Yes, no time limit</td><td>${argo_premium_monthly} Premium</td></tr>
+</tbody>
+</table>
+<p>If what you liked about QuickBooks Desktop for Mac was having your books in a file on your own Mac that works without internet, only the last two keep that. GnuCash is free and thorough but expects you to know double-entry bookkeeping. Argo Books is built for owners doing their own books. If you're happy to move to the cloud, QuickBooks Online is the shortest step, since it's the same company and Intuit offers a way to bring your Desktop data across.</p>
 HTML,
     ],
 

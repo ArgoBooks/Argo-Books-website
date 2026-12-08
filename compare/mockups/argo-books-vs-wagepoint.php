@@ -37,7 +37,7 @@ $scale = 205 / max($max, 1);  // Tallest bar lands ~205px above the baseline.
                                 <rect x="40" y="98" width="11" height="11" rx="3" fill="#3f63e8"/>
                                 <text x="58" y="108" font-size="12" fill="#334155">Argo Books Premium</text>
                                 <rect x="196" y="98" width="11" height="11" rx="3" fill="#ef4444"/>
-                                <text x="214" y="108" font-size="12" fill="#334155">Wagepoint Unlimited</text>
+                                <text x="214" y="108" font-size="12" fill="#334155">Wagepoint Core</text>
 
                                 <!-- Baseline -->
                                 <line x1="40" y1="<?= $baseY ?>" x2="600" y2="<?= $baseY ?>" stroke="#e2e8f0" stroke-width="1"/>
@@ -62,7 +62,7 @@ endforeach;
 ?>
 
                                 <!-- Footnote -->
-                                <text x="40" y="416" font-size="12" fill="#64748b">Wagepoint Unlimited: $<?= $wp_unl_base ?> base + $<?= $wp_unl_per ?> per employee. Argo Books: flat.</text>
+                                <text x="40" y="416" font-size="12" fill="#64748b">Wagepoint Core: $<?= $wp_unl_base ?> base + $<?= $wp_unl_per ?> per employee. Argo Books: flat.</text>
                             </g>
                             <rect x="1" y="1" width="638" height="458" rx="18" fill="none" stroke="#e2e8f0" stroke-width="1"/>
                         </svg>

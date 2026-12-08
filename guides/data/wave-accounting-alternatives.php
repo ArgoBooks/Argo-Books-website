@@ -6,11 +6,11 @@ return [
 
   'slug' => 'wave-accounting-alternatives',
 
-  'h1' => 'Wave accounting alternatives: how to pick the right one',
+  'h1' => 'Best Wave accounting alternatives, free and paid',
 
-  'meta_title' => 'Wave Accounting Alternatives: Picking One | Argo Books',
+  'meta_title' => 'Best Wave Accounting Alternatives (2026), Free and Paid',
 
-  'meta_description' => 'A fair guide to Wave accounting alternatives: what Wave does well, why people switch, what to look for, and the free, desktop, and big-name options.',
+  'meta_description' => 'Wave accounting alternatives compared, including in Canada: Zoho Books, GnuCash, Argo Books, QuickBooks, FreshBooks and Xero, with prices in CAD, free plans and bank feeds.',
 
   'schema_type' => 'Article',
 
@@ -20,7 +20,7 @@ return [
 
   'published' => '2026-07-21',
 
-  'updated' => '2026-07-21',
+  'updated' => '2026-12-07',
 
   'reading_time_min' => 10,
 
@@ -32,6 +32,32 @@ return [
 HTML,
 
   'sections' => [
+
+    [
+      'h2' => 'Wave alternatives at a glance',
+      'anchor' => 'at-a-glance',
+      'html' => <<<'HTML'
+<p>Here are the main alternatives side by side, with Wave at the top for reference. Prices are each vendor's regular monthly price in Canadian dollars at the time of writing, before any introductory discount.</p>
+<table>
+<thead>
+<tr><th>Tool</th><th>Free plan</th><th>Paid from (CAD/mo)</th><th>Live bank feeds</th><th>Works offline</th><th>Runs on</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Wave</strong></td><td>Yes</td><td>${wave_pro} Pro</td><td>Pro only</td><td>No</td><td>Browser, phone app</td></tr>
+<tr><td><strong>Zoho Books</strong></td><td>Yes, under $50K revenue a year</td><td>${zoho-books_standard} Standard (billed yearly)</td><td>Paid plans only</td><td>No</td><td>Browser, Mac app, phone apps</td></tr>
+<tr><td><strong>GnuCash</strong></td><td>Free, open source</td><td>Free</td><td>No, imports files</td><td>Yes</td><td>Windows, Mac, Linux</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>Yes, no time limit</td><td>${argo_premium_monthly} Premium</td><td>No, imports statements</td><td>Yes</td><td>Windows, Mac, Linux</td></tr>
+<tr><td><strong>QuickBooks Online</strong></td><td>No, trial only</td><td>${quickbooks_lite} Lite (two bank connections), ${quickbooks_easystart} EasyStart</td><td>Yes</td><td>No</td><td>Browser, phone apps</td></tr>
+<tr><td><strong>FreshBooks</strong></td><td>No, trial only</td><td>${freshbooks_lite} Lite (5 clients)</td><td>Yes</td><td>No</td><td>Browser, phone apps</td></tr>
+<tr><td><strong>Xero</strong></td><td>No, trial only</td><td>${xero_starter} Starter (20 invoices a month)</td><td>Yes</td><td>No</td><td>Browser, phone apps</td></tr>
+</tbody>
+</table>
+<h3>The best free alternatives to Wave</h3>
+<p>If free is the reason you chose Wave, three tools in the table stay free. Zoho Books is the closest match: a full cloud tool with a free plan, as long as your revenue stays under $50K a year. GnuCash is free for good, runs on your own computer and expects you to know double-entry bookkeeping. Argo Books is also free to start, runs on your own computer and is built for owners who aren't bookkeepers, with {argo_free_invoice_limit} invoices and {argo_free_receipt_scan_limit} receipt scans a month on the free plan. None of the three gives you live bank feeds for free, and in Canada neither does Wave: its free Starter plan has had no bank connections since the Canadian plans changed in 2024.</p>
+<h3>Wave alternatives in Canada</h3>
+<p>Every tool in the table is sold in Canada, and the prices above are the Canadian ones. Where they differ most for a Canadian business is payroll. Argo Books is made in Canada and includes Canadian payroll (CPP, EI and T4s) in Premium. With the others, payroll is a paid add-on, a separate service, or not offered at all. Our <a href="/payroll/">payroll page</a> compares the Canadian payroll services by headcount.</p>
+HTML,
+    ],
 
     [
       'h2' => 'What Wave does well',
@@ -81,7 +107,7 @@ HTML,
       'h2' => 'The main types of alternatives',
       'anchor' => 'types-of-alternatives',
       'html' => <<<'HTML'
-<p>Alternatives to Wave fall into three broad groups, and understanding the group helps more than memorizing product names, because names and prices change while the categories stay steady.</p>
+<p>The tools in the table fall into three broad groups, and knowing which group you want narrows the list faster than comparing every product.</p>
 {{illustration:compare-scale}}
 <p><strong>Other free or freemium tools.</strong> There are other apps that, like Wave, let you start without paying. This is the natural first stop if your main reason for leaving is a specific Wave change rather than a missing capability. The catch is that free tools tend to move the same way over time: features shift between free and paid tiers as the company looks for revenue. So compare not just what's free today but what you'd realistically pay once you're using it properly, and check that the free tool is actually available and full-featured in your country.</p>
 <p><strong>Low-cost desktop apps.</strong> These are programs you install on your own computer, usually free to start or a low flat price, with your data stored locally. They suit people who want to keep their books on their own machine, work offline, or avoid an ongoing subscription. They often include things browser-only free tools skimp on, like inventory and cost of goods. The trade-off is that they lean on importing data rather than always-on live bank feeds, so there can be a bit more manual work in exchange for lower cost and local control.</p>

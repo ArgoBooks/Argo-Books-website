@@ -30,7 +30,7 @@ $providers = get_payroll_competitors();
 // The headcount on first paint, chosen because the per-employee fee has clearly overtaken the base fee at that size.
 $default_headcount = 5;
 
-// Each provider's cheapest plan that allows unlimited pay runs, since a Solo tier capped at one run a month is no comparison.
+// Each provider's cheapest plan that allows unlimited pay runs, since a tier capped at one run a month is no comparison.
 $rows = [];
 foreach ($providers as $slug => $brand) {
     $pick = null;

@@ -19,8 +19,8 @@ return [
     'competitor' => 'Manager.io',
 
     'breadcrumb' => 'Manager.io alternatives',
-    'title' => 'Manager.io Alternatives: Desktop Accounting Compared | Argo Books',
-    'meta_description' => 'Manager.io alternatives for local, offline bookkeeping. Compare desktop accounting apps on ease of use, AI features and invoicing, with your data staying on your machine.',
+    'title' => 'Manager.io Alternatives (2026): Easier Desktop Accounting',
+    'meta_description' => 'Like Manager.io\'s offline, local books but not the double-entry learning curve? Argo Books is a free desktop app for Windows, Mac and Linux with AI receipt scanning. Compared side by side.',
     'meta_keywords' => 'Manager.io alternatives, Manager.io alternative, free desktop accounting software, local accounting software, offline bookkeeping, desktop accounting app',
     'og_title' => 'Manager.io Alternatives: Local Books Without the Learning Curve',
     'og_description' => 'Manager.io keeps your data on your machine and expects you to know double-entry. Here is the alternative that keeps the local data and drops the prerequisite.',

@@ -6,11 +6,11 @@ return [
 
   'slug' => 'xero-alternatives',
 
-  'h1' => 'Xero alternatives: an honest look at your options',
+  'h1' => 'Xero alternatives: cheaper and free options compared',
 
-  'meta_title' => 'Xero Alternatives: An Honest Guide to Options | Argo Books',
+  'meta_title' => 'Cheaper Xero Alternatives (2026): Free and Paid Compared',
 
-  'meta_description' => 'A fair guide to Xero alternatives: what Xero does well, why people move on, what to compare, and the cloud, free, and desktop options worth a look.',
+  'meta_description' => 'Xero alternatives compared side by side: QuickBooks, FreshBooks, Zoho Books, Wave, GnuCash and Argo Books, with prices in CAD, free plans, bank feeds and offline use.',
 
   'schema_type' => 'Article',
 
@@ -20,7 +20,7 @@ return [
 
   'published' => '2026-07-22',
 
-  'updated' => '2026-07-22',
+  'updated' => '2026-12-07',
 
   'reading_time_min' => 13,
 
@@ -32,6 +32,32 @@ return [
 HTML,
 
   'sections' => [
+
+    [
+      'h2' => 'Xero alternatives at a glance',
+      'anchor' => 'at-a-glance',
+      'html' => <<<'HTML'
+<p>Here are the main alternatives side by side, with Xero at the top for reference. Prices are each vendor's regular monthly price in Canadian dollars at the time of writing, before any introductory discount.</p>
+<table>
+<thead>
+<tr><th>Tool</th><th>Free plan</th><th>Paid from (CAD/mo)</th><th>Live bank feeds</th><th>Works offline</th><th>Runs on</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Xero</strong></td><td>No, trial only</td><td>${xero_starter} Starter (20 invoices a month), ${xero_standard} Standard</td><td>Yes</td><td>No</td><td>Browser, phone apps</td></tr>
+<tr><td><strong>QuickBooks Online</strong></td><td>No, trial only</td><td>${quickbooks_lite} Lite (two bank connections), ${quickbooks_easystart} EasyStart</td><td>Yes</td><td>No</td><td>Browser, phone apps</td></tr>
+<tr><td><strong>FreshBooks</strong></td><td>No, trial only</td><td>${freshbooks_lite} Lite (5 clients)</td><td>Yes</td><td>No</td><td>Browser, phone apps</td></tr>
+<tr><td><strong>Zoho Books</strong></td><td>Yes, under $50K revenue a year</td><td>${zoho-books_standard} Standard (billed yearly)</td><td>Paid plans only</td><td>No</td><td>Browser, Mac app, phone apps</td></tr>
+<tr><td><strong>Wave</strong></td><td>Yes</td><td>${wave_pro} Pro</td><td>Pro only</td><td>No</td><td>Browser, phone app</td></tr>
+<tr><td><strong>GnuCash</strong></td><td>Free, open source</td><td>Free</td><td>No, imports files</td><td>Yes</td><td>Windows, Mac, Linux</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>Yes, no time limit</td><td>${argo_premium_monthly} Premium</td><td>No, imports statements</td><td>Yes</td><td>Windows, Mac, Linux</td></tr>
+</tbody>
+</table>
+<h3>Which Xero alternatives are cheaper?</h3>
+<p>Compare against Xero Standard at ${xero_standard} a month, not Starter. Starter caps you at 20 invoices and 5 bills a month, so most businesses that invoice regularly end up on Standard. Against that, every tool in the table starts cheaper. Wave, Zoho Books, GnuCash and Argo Books all have a free plan, and their first paid plans cost a fraction of Xero Standard. QuickBooks and FreshBooks start lower too, but their entry plans have limits of their own, so check whether your business would push you up a tier.</p>
+<h3>Is anything better than Xero?</h3>
+<p>It depends on what you need it to be better at. For live bank feeds, an accountant working in your file and a big app marketplace, QuickBooks Online is the only real rival, and neither clearly beats the other. For a lower bill, Wave and Zoho Books cover most of what a small business uses Xero for. For books that stay on your own computer and work without internet, GnuCash and Argo Books do something Xero doesn't do at all. GnuCash is free but expects you to know double-entry bookkeeping. Argo Books is built for owners who don't.</p>
+HTML,
+    ],
 
     [
       'h2' => 'What Xero does well',
@@ -81,7 +107,7 @@ HTML,
       'h2' => 'The main types of alternatives',
       'anchor' => 'types-of-alternatives',
       'html' => <<<'HTML'
-<p>Alternatives to Xero fall into three broad groups. Thinking in groups beats memorizing product names, because names and prices change while the categories stay steady.</p>
+<p>The tools in the table fall into three broad groups, and knowing which group you want narrows the list faster than comparing every product.</p>
 {{illustration:compare-scale}}
 <p><strong>Other cloud suites.</strong> Tools like QuickBooks and FreshBooks compete with Xero directly: subscription pricing, live bank connections, app marketplaces, accountant access. Moving between them makes sense when you like the cloud-suite model but want a different interface, different regional strengths, or a plan that fits your size better. Just go in clear-eyed: these companies also raise prices periodically, so you may be trading one rising subscription for another. Our guide to the <a href="/best-quickbooks-alternatives/">best QuickBooks alternatives</a> looks at this same landscape from the other direction.</p>
 <p><strong>Free and freemium tools.</strong> Some apps let you run real books without paying, at least to start. If your reason for leaving Xero is purely cost and your books are simple, this is the natural first stop. The honest caveats: free tools tend to move features behind paid tiers over time as the company looks for revenue, availability and depth vary a lot by country, and live bank feeds are often limited or missing. Compare what you'd actually pay once you're using one properly, not just the headline. We cover this category in our guide to <a href="/wave-accounting-alternatives/">Wave accounting alternatives</a>.</p>

@@ -4,6 +4,11 @@
     "name": "QuickBooks",
     "currency": "CAD",
     "plans": {
+      "lite": {
+        "label": "Lite",
+        "monthly": 20,
+        "_limit": "two bank connections"
+      },
       "easystart": {
         "label": "EasyStart",
         "monthly": 30
@@ -64,7 +69,8 @@
       "starter": {
         "label": "Starter",
         "monthly": 25,
-        "invoice_limit": 20
+        "invoice_limit": 20,
+        "bill_limit": 5
       },
       "standard": {
         "label": "Standard",
@@ -162,7 +168,7 @@
   "zoho-books": {
     "name": "Zoho Books",
     "currency": "CAD",
-    "_note": "Zoho Books official Canadian pricing (billed-annually rate): Free $0 / Standard $15 / Professional $30 / Premium $40 / Elite $165 / Ultimate $290 CAD. Cloud-only. Free plan is capped to micro-businesses (low annual-revenue limit, 1 user).",
+    "_note": "Zoho Books official Canadian pricing (billed-annually rate): Free $0 / Standard $15 / Professional $30 / Premium $40 / Elite $165 / Ultimate $290 CAD. Cloud-only. Free plan is capped at C$50K revenue per financial year, 1 user, and has no bank feeds; feeds start at Standard. Checked 2026-12-07.",
     "plans": {
       "free": {
         "label": "Free",
@@ -303,16 +309,16 @@
     "name": "Wagepoint",
     "currency": "CAD",
     "category": "payroll",
-    "_note": "Checked against wagepoint.com/pricing on 2026-09-07. CAD: Wagepoint serves Canada only, in their own words, so there is no other currency it could be. Cloud only, priced as a monthly base fee plus a per-employee fee. Solo is capped at one pay run a month.",
+    "_note": "Checked against wagepoint.com/pricing on 2026-12-07. Wagepoint renamed Solo to Lite and Unlimited to Core at the same prices; the plan keys keep their old names so existing pages still resolve. CAD: Wagepoint serves Canada only, in their own words, so there is no other currency it could be. Cloud only, priced as a monthly base fee plus a per-employee fee. Solo is capped at one pay run a month.",
     "plans": {
       "solo": {
-        "label": "Solo",
+        "label": "Lite",
         "monthly": 20,
         "per_employee": 4,
         "_limit": "one pay run a month"
       },
       "unlimited": {
-        "label": "Unlimited",
+        "label": "Core",
         "monthly": 40,
         "per_employee": 6
       }

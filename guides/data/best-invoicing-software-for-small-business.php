@@ -8,9 +8,9 @@ return [
 
   'h1' => 'Best invoicing software for small business',
 
-  'meta_title' => 'Best Invoicing Software for Small Business (2026) | Argo Books',
+  'meta_title' => 'Best Invoicing Software for Small Business (2026), Compared',
 
-  'meta_description' => 'The best invoicing software for small businesses, what each option does well, where it falls short, and how to pick the right one for how you bill.',
+  'meta_description' => 'Invoicing software for small business compared: free and paid options side by side on price, what each does well, where it falls short, and how to pick one.',
 
   'schema_type' => 'Article',
 

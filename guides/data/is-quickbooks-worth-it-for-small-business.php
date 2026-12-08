@@ -8,9 +8,9 @@ return [
 
   'h1' => 'Is QuickBooks worth it for a small business in 2026?',
 
-  'meta_title' => 'Is QuickBooks Worth It for Small Business in 2026? | Argo Books',
+  'meta_title' => 'Is QuickBooks Worth It in 2026? An Honest Small Business Review',
 
-  'meta_description' => 'An honest answer to whether QuickBooks is worth it for a small business: where it earns its price, where it\'s overkill, and a clear worth-it-if verdict.',
+  'meta_description' => 'An honest 2026 review of QuickBooks for small business: what it really costs, where it earns its price, where it\'s overkill, and cheaper options if it isn\'t worth it.',
 
   'schema_type' => 'Article',
 

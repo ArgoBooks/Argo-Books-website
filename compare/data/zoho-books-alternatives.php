@@ -25,8 +25,8 @@ return [
     'competitor' => 'Zoho Books',
 
     'breadcrumb' => 'Zoho Books alternatives',
-    'title' => 'Zoho Books Alternatives: Standalone and Offline | Argo Books',
-    'meta_description' => 'Zoho Books alternatives that work on their own, without being pulled into a wider cloud suite. Compare offline-capable desktop accounting for small business.',
+    'title' => 'Zoho Books Alternatives (2026): Free, Offline, No Revenue Cap',
+    'meta_description' => 'Looking for a Zoho Books alternative? Argo Books has a free plan with no revenue cap, works offline on Windows, Mac and Linux, and Premium is $' . $argo_monthly . ' CAD a month. Compared feature by feature.',
     'meta_keywords' => 'Zoho Books alternatives, Zoho Books alternative, offline accounting software, desktop accounting software, standalone accounting software',
     'og_title' => 'Zoho Books Alternatives: Standalone, Offline, Yours',
     'og_description' => 'Zoho Books pulls you into a wider suite and needs a connection. Here are the alternatives that stay standalone and work offline.',
