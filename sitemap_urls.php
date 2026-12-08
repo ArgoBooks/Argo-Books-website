@@ -24,12 +24,16 @@ require_once __DIR__ . '/env_helper.php';
  * when the file exists; entries whose source file is missing are skipped so we
  * never advertise a dead URL.
  */
-function sitemap_add_url(array &$urls, string $loc, ?string $file, string $priority, ?string $changefreq = null): void
+function sitemap_add_url(array &$urls, string $loc, ?string $file, string $priority, ?string $changefreq = null, ?string $contentFile = null): void
 {
     if ($file !== null && !file_exists($file)) {
         return;
     }
     $mtime = ($file !== null) ? filemtime($file) : null;
+    // A stub page never changes, so the date comes from the data file that holds its words when that is newer.
+    if ($contentFile !== null && file_exists($contentFile)) {
+        $mtime = max((int) $mtime, filemtime($contentFile));
+    }
     $urls[] = [
         'loc'        => $loc,
         'file'       => $file,
@@ -75,21 +79,22 @@ function sitemap_build_urls(): array
     // --- Auto-discovered page clusters --- Each child directory with an index.php becomes one URL,
     // so adding a new feature / comparison page needs no sitemap edit.
     $clusters = [
-        ['glob' => 'features/*/index.php', 'prefix' => '/features/',  'priority' => '0.8'],
-        ['glob' => 'compare/*/index.php',  'prefix' => '/compare/',   'priority' => '0.8'],
-        ['glob' => 'integrations/*/index.php', 'prefix' => '/integrations/', 'priority' => '0.8'],
+        ['glob' => 'features/*/index.php', 'prefix' => '/features/',  'priority' => '0.8', 'data' => null],
+        ['glob' => 'compare/*/index.php',  'prefix' => '/compare/',   'priority' => '0.8', 'data' => 'compare/data'],
+        ['glob' => 'integrations/*/index.php', 'prefix' => '/integrations/', 'priority' => '0.8', 'data' => null],
     ];
     foreach ($clusters as $cluster) {
         foreach (glob($root . '/' . $cluster['glob']) as $file) {
             $slug = basename(dirname($file));
-            sitemap_add_url($urls, site_url($cluster['prefix'] . $slug . '/'), $file, $cluster['priority'], 'monthly');
+            $dataFile = $cluster['data'] !== null ? $root . '/' . $cluster['data'] . '/' . $slug . '.php' : null;
+            sitemap_add_url($urls, site_url($cluster['prefix'] . $slug . '/'), $file, $cluster['priority'], 'monthly', $dataFile);
         }
     }
 
     // Industry pages live at the root as /for-<industry>/.
     foreach (glob($root . '/for-*/index.php') as $file) {
         $slug = basename(dirname($file));
-        sitemap_add_url($urls, site_url('/' . $slug . '/'), $file, '0.8', 'monthly');
+        sitemap_add_url($urls, site_url('/' . $slug . '/'), $file, '0.8', 'monthly', $root . '/for-pages/data/' . $slug . '.php');
     }
 
     // --- Documentation sub-pages --- Served directly as .php under their category folder.
