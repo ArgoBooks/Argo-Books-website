@@ -123,21 +123,27 @@
   "honeybook": {
     "name": "HoneyBook",
     "currency": "CAD",
-    "_note": "VERIFY: converted from USD list prices (Starter $29 / Essentials $49 / Premium $109, billed-yearly rate) at ~1.37 USD->CAD. No free plan (7-day trial).",
+    "_note": "Checked against honeybook.com/pricing on 2026-12-07: USD billed-yearly rates Starter $29 / Essentials $49 / Premium $109, converted to CAD and rounded. No free plan; 30-day trial.",
     "plans": {
       "starter": {
         "label": "Starter",
-        "monthly": 40
+        "monthly": 41,
+        "usd_monthly": 29
       },
       "essentials": {
         "label": "Essentials",
-        "monthly": 67
+        "monthly": 70,
+        "usd_monthly": 49
       },
       "premium": {
         "label": "Premium",
-        "monthly": 149
+        "monthly": 155,
+        "usd_monthly": 109
       }
-    }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
   },
   "sage": {
     "name": "Sage",
@@ -199,13 +205,13 @@
   "invoice2go": {
     "name": "Invoice2Go",
     "currency": "CAD",
-    "_note": "Prices converted from USD at 2026-08-01 (1 USD = 1.40315 CAD, checked 2026-08-01) and rounded to the nearest dollar, so a Canadian reader compares like for like. The vendor publishes in USD; keep the usd_ fields as the source of truth and re-derive if the rate moves materially. USD: invoice.2go.com prices in USD, not CAD. Starter and Professional cap invoices, so Premium is the only like-for-like tier.",
+    "_note": "Prices converted from USD at 2026-08-01 (1 USD = 1.40315 CAD, checked 2026-08-01) and rounded to the nearest dollar, so a Canadian reader compares like for like. The vendor publishes in USD; keep the usd_ fields as the source of truth and re-derive if the rate moves materially. USD: invoice.2go.com prices in USD, not CAD. Starter and Professional cap invoices (30 and 100 a year, per invoice.2go.com/pricing on 2026-12-07), so Premium is the only like-for-like tier.",
     "plans": {
       "starter": {
         "label": "Starter",
         "monthly": 11,
         "yearly": 79.99,
-        "invoice_limit": 2,
+        "invoice_limit_yearly": 30,
         "card_fee": "3.5%",
         "usd_monthly": 7.99
       },
@@ -213,7 +219,7 @@
         "label": "Professional",
         "monthly": 17,
         "yearly": 119.99,
-        "invoice_limit": 5,
+        "invoice_limit_yearly": 100,
         "card_fee": "3%",
         "usd_monthly": 11.99
       },
@@ -399,5 +405,79 @@
         "monthly": 0
       }
     }
+  },
+  "zoho-invoice": {
+    "name": "Zoho Invoice",
+    "currency": "CAD",
+    "_note": "Checked against zoho.com/ca/invoice/pricing/ on 2026-12-07. Free for all businesses in Canada with no paid tier: up to 500 invoices a year, two users, three projects, recurring invoices and online payments, with Powered by Zoho Invoice branding on invoices. Growing businesses are pointed at Zoho Books or Zoho Billing instead.",
+    "plans": {
+      "free": {
+        "label": "Free",
+        "monthly": 0,
+        "invoice_limit_yearly": 500
+      }
+    }
+  },
+  "dubsado": {
+    "name": "Dubsado",
+    "currency": "CAD",
+    "_note": "Checked against dubsado.com/pricing on 2026-12-07. The page says \"All prices are in USD\" and shows yearly prices only: Starter US$335 a year, Premier US$525 a year. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded; monthly is the yearly price divided by 12. No free plan, 21-day free trial. Client-management tool (contracts with e-sign, invoices and payment plans, scheduling on Premier, a bookkeeping integration on Premier), not accounting software.",
+    "plans": {
+      "starter": {
+        "label": "Starter",
+        "monthly": 40,
+        "yearly": 477,
+        "usd_yearly": 335
+      },
+      "premier": {
+        "label": "Premier",
+        "monthly": 62,
+        "yearly": 747,
+        "usd_yearly": 525
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
+  },
+  "a2x": {
+    "name": "A2X",
+    "currency": "CAD",
+    "_note": "Checked against a2xaccounting.com/etsy/pricing on 2026-12-07. The page says \"Pricing shown in USD\", billed per month. A2X is a connector that posts Etsy payouts and fees into QuickBooks Online or Xero, not accounting software on its own, so its price sits on top of the accounting subscription. Etsy Mini: 200 orders a month, one shop, no COGS. Etsy Basic: 500 orders a month, COGS included. Free trial. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "etsy_mini": {
+        "label": "Etsy Mini",
+        "monthly": 41,
+        "usd_monthly": 29,
+        "order_limit": 200
+      },
+      "etsy_basic": {
+        "label": "Etsy Basic",
+        "monthly": 70,
+        "usd_monthly": 49,
+        "order_limit": 500
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
+  },
+  "stocksmith": {
+    "name": "Stocksmith",
+    "currency": "CAD",
+    "_note": "Checked against stocksmith.io/pricing and stocksmith.io/integrations on 2026-12-07. Stocksmith is Craftybase under a new name. Prices in USD. Inventory and cost-of-goods tool for makers, not accounting software: pulls Etsy orders in and pushes stock levels back, and sends COGS and inventory values to QuickBooks (Xero marked coming soon). Studio: US$49 billed monthly or US$490 a year, 250 order lines a month, unlimited sales channels, automatic COGS. A cheaper one-channel Pro plan shows US$20 and US$24 a month without saying which is which, so it is not recorded. 14-day free trial. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "studio": {
+        "label": "Studio",
+        "monthly": 70,
+        "yearly": 698,
+        "usd_monthly": 49,
+        "usd_yearly": 490,
+        "order_limit": 250
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
   }
 }

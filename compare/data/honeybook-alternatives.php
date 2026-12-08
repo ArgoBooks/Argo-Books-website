@@ -36,7 +36,7 @@ return [
     'why_h3' => 'What changes when you move from HoneyBook to Argo Books',
     'why_list' => [
         '<strong>It actually keeps your books.</strong> Invoicing, expenses, receipts, inventory, and reports in one clean app. HoneyBook isn\'t accounting software, so with it you\'d still need a separate tool for your books.',
-        '<strong>A genuinely free plan.</strong> All the core features forever, no trial and no credit card. HoneyBook has no free plan, just a 7-day trial.',
+        '<strong>A genuinely free plan.</strong> All the core features forever, no trial and no credit card. HoneyBook has no free plan, just a 30-day trial.',
         '<strong>Yours, and offline.</strong> A native desktop app for Windows, macOS, and Linux. Your books open instantly and keep working with no internet, while HoneyBook is cloud-only.',
         '<strong>AI built into your books.</strong> Receipt scanning, spreadsheet import, and predictive analytics come included, aimed at your bookkeeping rather than your client pipeline.',
         '<strong>One predictable price.</strong> Everything in Premium for $' . $argo_monthly . ' CAD/month. No per-client fees, and no HoneyBook-style $' . $hb_starter . '+ CAD/month floor.',
@@ -111,7 +111,7 @@ return [
 
     'faqs' => [
         ['q_html' => 'Is Argo Books really free?', 'a_html' => '<p>Yes. Argo Books has a free tier you can use forever, with no credit card, no trial period, and no strings attached. The Free plan includes all core features, ' . (int) $pricing['free_invoice_monthly_limit'] . ' invoices per month, and AI receipt scanning.</p>
-                            <p>HoneyBook has no free plan, only a 7-day trial, and paid plans start at $' . $hb_starter . ' CAD/month.</p>'],
+                            <p>HoneyBook has no free plan, only a 30-day trial, and paid plans start at $' . $hb_starter . ' CAD/month.</p>'],
         ['q_html' => 'Is HoneyBook accounting software?', 'a_html' => '<p>Not really. HoneyBook is a client-flow and CRM platform for service solopreneurs: proposals, contracts, scheduling, a client portal, lead forms, invoicing, and payments. It doesn\'t do real bookkeeping, no expense tracking, no financial statements, no inventory.</p>
                             <p>In fact, HoneyBook integrates with QuickBooks Online to handle the actual accounting. Argo Books is your actual books, with expense and revenue tracking, financial reports, and invoicing in one app.</p>'],
         ['q_html' => 'Does Argo Books work offline?', 'a_html' => '<p>Yes. Argo Books is a desktop application that runs natively on your computer, so it works even without an internet connection. Your data is stored locally with AES-256 encryption, giving you full control and privacy.</p>

@@ -6,11 +6,11 @@ return [
 
   'slug' => 'excel-vs-accounting-software-for-small-business',
 
-  'h1' => 'Excel vs accounting software for small business',
+  'h1' => 'Excel vs accounting software for small business, side by side',
 
-  'meta_title' => 'Excel vs Accounting Software for Small Business | Argo Books',
+  'meta_title' => 'Excel vs Accounting Software for Small Business (2026)',
 
-  'meta_description' => 'Excel vs accounting software for small business: an honest comparison of cost, learning curve, automation, error risk, and when each one is the right call.',
+  'meta_description' => 'Excel vs accounting software compared: cost, time per month, error risk, invoicing, receipts, tax reports, inventory, backups, and when Excel is enough.',
 
   'schema_type' => 'Article',
 
@@ -20,9 +20,9 @@ return [
 
   'published' => '2026-06-15',
 
-  'updated' => '2026-06-26',
+  'updated' => '2026-12-07',
 
-  'reading_time_min' => 9,
+  'reading_time_min' => 11,
 
   'total_time_iso8601' => null,
 
@@ -34,24 +34,37 @@ HTML,
   'sections' => [
 
     [
-      'h2' => 'The short version',
-      'anchor' => 'short-version',
+      'h2' => 'Excel vs accounting software at a glance',
+      'anchor' => 'at-a-glance',
       'html' => <<<'HTML'
 <p>If you want the answer before the detail: Excel is the right call when your business is small, simple, and low-volume, and you're disciplined enough to keep the sheet current. Accounting software earns its keep when the volume climbs, when manual typing starts eating real time, or when a wrong number would cost you, at tax time or with a customer.</p>
-<p>Here's the comparison at a glance. The rest of the guide explains each row.</p>
+<p>Here's the side-by-side. Software prices are regular monthly prices in Canadian dollars at the time of writing. The rest of the guide explains the rows that matter most.</p>
 <table>
+<thead>
 <tr><th>What matters</th><th>Excel</th><th>Accounting software</th></tr>
-<tr><td>Up-front cost</td><td>Free or already owned</td><td>Free tiers exist; paid plans monthly</td></tr>
-<tr><td>Learning curve</td><td>Familiar, but you build it yourself</td><td>Some setup, then it guides you</td></tr>
-<tr><td>Bank import</td><td>Manual, copy and paste</td><td>Bank feeds or statement import</td></tr>
-<tr><td>Receipts</td><td>Filed separately by hand</td><td>Scanned and attached to the record</td></tr>
-<tr><td>Error risk</td><td>High: formulas, typos, no checks</td><td>Lower: built-in validation</td></tr>
-<tr><td>Reporting</td><td>You build every report</td><td>One click, standard reports</td></tr>
-<tr><td>Sales tax</td><td>Manual formulas you maintain</td><td>Handled and totalled for you</td></tr>
-<tr><td>Multiple users</td><td>Awkward, version clashes</td><td>Built for shared access</td></tr>
-<tr><td>Scaling</td><td>Slows and strains over time</td><td>Holds up as volume grows</td></tr>
+</thead>
+<tbody>
+<tr><td>Cost</td><td>Nothing extra if you already own it</td><td>Free plans from Wave, Zoho Books and Argo Books; paid plans run from ${zoho-books_standard} (Zoho Books Standard, billed yearly) to ${quickbooks_plus} (QuickBooks Plus) a month</td></tr>
+<tr><td>Time per month</td><td>Every line typed by hand, so it grows with every sale and expense</td><td>Bank imports and receipt scans do most of the typing; you mostly review</td></tr>
+<tr><td>Error risk</td><td>High and silent: formulas that miss new rows, typos, overwritten cells</td><td>Lower: totals can't be pasted over and every entry needs a category</td></tr>
+<tr><td>Invoicing</td><td>A template you copy, number and track by hand</td><td>Numbered for you, emailed from the app, paid and overdue tracked</td></tr>
+<tr><td>Receipts</td><td>In a drawer or folder, typed in by hand</td><td>Photographed or scanned and attached to the expense</td></tr>
+<tr><td>Tax reports</td><td>Formulas you write and maintain for each rate</td><td>Sales tax collected and paid totalled per period; profit and loss in one click</td></tr>
+<tr><td>Inventory</td><td>A separate sheet you update after every sale</td><td>Stock counts fall as you sell, in tools that include inventory</td></tr>
+<tr><td>Bank transactions</td><td>Copied and pasted from the statement</td><td>Live bank feeds or statement import, depending on the tool</td></tr>
+<tr><td>Multiple users</td><td>One editor at a time, or emailed copies</td><td>Shared access with separate logins, on plans that include more than one user</td></tr>
+<tr><td>Backups</td><td>Your job: one file that's easy to overwrite or misplace</td><td>Cloud tools back up for you; desktop tools keep a file you back up yourself</td></tr>
+<tr><td>Learning curve</td><td>Familiar, but you design the bookkeeping yourself</td><td>Some setup, then it guides you</td></tr>
+<tr><td>Scaling</td><td>Slows and strains as rows pile up</td><td>Holds up as volume grows</td></tr>
+</tbody>
 </table>
 <p>None of this makes Excel wrong. It makes Excel a general tool doing a specialized job, which is fine until the job gets big.</p>
+<h3>Is a spreadsheet the same as accounting software?</h3>
+<p>No. A spreadsheet is a blank grid that calculates whatever you put in it, so the accounting rules live in your head and your formulas. Accounting software has those rules built in: it knows an invoice from an expense, keeps a running total you can't break, and produces standard reports. A spreadsheet can do bookkeeping well; it just doesn't know it's doing bookkeeping.</p>
+<h3>Can Excel be your small business accounting software?</h3>
+<p>For a small, simple business, yes. With a separate bank account, a good template, and a monthly check against your bank statement, Excel holds complete books and you can file your taxes from it. If you're planning to stay in Excel, our guide to <a href="/excel-bookkeeping-template-vs-accounting-software/">doing your bookkeeping in Excel with a template</a> covers Excel's own accounting templates and what a bookkeeping template should contain.</p>
+<h3>Which is better, Excel or accounting software?</h3>
+<p>Whichever costs you less once your time is counted. At a few dozen transactions a month, Excel is usually the better deal. Once entry takes hours, receipts go missing, or more than one person needs the books, software wins, and since several tools have free plans, switching doesn't have to cost anything.</p>
 HTML,
     ],
 
@@ -155,7 +168,7 @@ HTML,
     ],
     [
       'q' => 'Is this article just trying to sell me Argo Books?',
-      'a' => 'This is the Argo Books site, so read it with that in mind, but the comparison is meant to be fair both ways. The guide says plainly that Excel is the right choice for plenty of small businesses and that you should keep using it when it still serves you, which is not what a pure sales pitch would say. Argo Books is mentioned once, in a callout you can skip, and free competitors like Wave are named alongside it. If the honest answer for your situation is to stay in Excel, that is the answer we want you to leave with. We would rather you keep clean books in a free spreadsheet than buy software you don\'t need.',
+      'a' => 'This is the Argo Books site, so read it with that in mind, but the comparison is meant to be fair both ways. The guide says plainly that Excel is the right choice for plenty of small businesses and that you should keep using it when it still serves you, which is not what a pure sales pitch would say. Argo Books appears in the comparison table next to free competitors like Wave and Zoho Books, and in a callout you can skip. If the honest answer for your situation is to stay in Excel, that is the answer we want you to leave with. We would rather you keep clean books in a free spreadsheet than buy software you don\'t need.',
     ],
   ],
 

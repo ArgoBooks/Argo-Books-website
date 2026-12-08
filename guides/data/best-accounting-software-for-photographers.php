@@ -6,11 +6,11 @@ return [
 
   'slug' => 'best-accounting-software-for-photographers',
 
-  'h1' => 'Best accounting software for photographers',
+  'h1' => 'Best accounting software for photographers, compared',
 
-  'meta_title' => 'Best Accounting Software for Photographers | Argo Books',
+  'meta_title' => 'Accounting Software for Photographers (2026): Best Picks',
 
-  'meta_description' => 'How photographers should pick accounting software: deposits and retainers, gear expenses, travel, seasonal income, and tax-ready reports, compared honestly.',
+  'meta_description' => 'Photography accounting software compared: QuickBooks, Xero, Wave, Zoho Books, HoneyBook, Dubsado and Argo Books, with prices, free plans and booking tools.',
 
   'schema_type' => 'Article',
 
@@ -20,9 +20,9 @@ return [
 
   'published' => '2026-07-21',
 
-  'updated' => '2026-07-21',
+  'updated' => '2026-12-07',
 
-  'reading_time_min' => 10,
+  'reading_time_min' => 13,
 
   'total_time_iso8601' => null,
 
@@ -32,6 +32,38 @@ return [
 HTML,
 
   'sections' => [
+
+    [
+      'h2' => 'Photography accounting software at a glance',
+      'anchor' => 'at-a-glance',
+      'html' => <<<'HTML'
+<p>Photographers usually shortlist two kinds of tool: general accounting software that keeps the books, and studio-management software that books clients and sends contracts. Here they are side by side. Prices are each vendor's regular monthly price in Canadian dollars at the time of writing, before any introductory discount. HoneyBook and Dubsado price in US dollars, so their figures are converted and are the rate when you pay for a year up front.</p>
+<table>
+<thead>
+<tr><th>Tool</th><th>Free plan</th><th>Paid from (CAD/mo)</th><th>Booking and contracts</th><th>Keeps full books</th><th>Works offline</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>QuickBooks Online</strong></td><td>No, trial only</td><td>${quickbooks_lite} Lite (two bank connections), ${quickbooks_easystart} EasyStart</td><td>No</td><td>Yes, with live bank feeds</td><td>No</td></tr>
+<tr><td><strong>Xero</strong></td><td>No, trial only</td><td>${xero_starter} Starter (20 invoices and 5 bills a month), ${xero_standard} Standard</td><td>No</td><td>Yes, with live bank feeds</td><td>No</td></tr>
+<tr><td><strong>FreshBooks</strong></td><td>No, trial only</td><td>${freshbooks_lite} Lite (5 clients)</td><td>No</td><td>Yes, with bank connections</td><td>No</td></tr>
+<tr><td><strong>Wave</strong></td><td>Yes, but no bank connections in Canada</td><td>${wave_pro} Pro</td><td>No</td><td>Yes</td><td>No</td></tr>
+<tr><td><strong>Zoho Books</strong></td><td>Yes, under $50K revenue a year, no bank feeds</td><td>${zoho-books_standard} Standard (billed yearly)</td><td>No</td><td>Yes</td><td>No</td></tr>
+<tr><td><strong>HoneyBook</strong></td><td>No, trial only</td><td>${honeybook_starter} Starter (billed yearly)</td><td>Yes</td><td>No, invoices and payments</td><td>No</td></tr>
+<tr><td><strong>Dubsado</strong></td><td>No, 21-day trial</td><td>${dubsado_starter} Starter (billed yearly)</td><td>Contracts, plus scheduling on Premier (${dubsado_premier})</td><td>No, invoices and payments</td><td>No</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>Yes, no time limit</td><td>${argo_premium_monthly} Premium</td><td>No</td><td>Yes, imports bank statements</td><td>Yes</td></tr>
+</tbody>
+</table>
+<p>One more name you may already have: Pixieset, the gallery service, includes Studio Manager with a free plan that covers unlimited invoices, three contracts and basic booking. Like HoneyBook and Dubsado, it runs the client side of the business rather than the books.</p>
+<h3>What is the best accounting software for photographers?</h3>
+<p>For most photographers the honest answer is a pair, not one tool: something that books clients and holds contracts, and something that keeps the books. If you only want one, pick by your biggest headache. If it's tax time and knowing what you really made, choose real accounting software: QuickBooks Online or Xero if you want live bank feeds and an accountant working in your file, Wave or Zoho Books if you want a free cloud start, and Argo Books if you want a free desktop app that works offline and keeps your data on your own computer. If your headache is contracts and bookings, HoneyBook, Dubsado or Pixieset Studio Manager do that far better than any accounting tool, but you'll still want proper books by year end.</p>
+<h3>Is invoicing software for photographers the same as accounting software?</h3>
+<p>No, and this is where a lot of photographers get caught out. HoneyBook, Dubsado and Pixieset Studio Manager are excellent at the booking side: proposals, signed contracts, deposits, payment plans and reminders that chase the balance. They aren't built to keep your books. Your gear purchases, editing subscriptions, mileage and a profit and loss statement your accountant can work from live in a separate accounting tool, which is why HoneyBook connects to QuickBooks and Dubsado's Premier plan includes a bookkeeping integration. If you already pay for a studio tool, add an accounting tool for the money side. If you don't, an accounting tool with good invoicing and deposits covers both jobs for one price.</p>
+<h3>Do photographers need accounting software or an accountant?</h3>
+<p>Usually both, for different jobs. Software does the weekly work: invoices, deposits, gear receipts and a running profit figure. An accountant does the once-a-year work: your tax return, how to write off a camera body over several years, and whether you need to register for sales tax. Paying an accountant or a bookkeeping service to do the weekly part as well is the expensive way round. If you keep your own books in software through the year, your accountant's bill at tax time tends to shrink, because they're checking tidy records rather than sorting a shoebox. If you'd rather not touch the books at all, hiring photographer accounting services is a fair choice once your income can carry the cost; ask which software they work in before you pick yours. For the monthly routine itself, our guide to <a href="/bookkeeping-for-photographers/">bookkeeping for photographers</a> walks through it step by step.</p>
+<h3>What is the cheapest photography accounting software?</h3>
+<p>Three tools in the table have a free plan. Wave's free Starter plan has no bank connections in Canada, so you add transactions yourself. Zoho Books is free until your revenue passes $50K a year, without bank feeds. Argo Books is free with no time limit, capped at {argo_free_invoice_limit} invoices and {argo_free_receipt_scan_limit} receipt scans a month, which covers a lot of part-time and starting photographers. Among paid plans, the cheapest regular prices are Zoho Books Standard at ${zoho-books_standard} billed yearly, QuickBooks Lite at ${quickbooks_lite} and Argo Books Premium at ${argo_premium_monthly}.</p>
+HTML,
+    ],
 
     [
       'h2' => 'What photographers actually need from accounting software',
@@ -126,7 +158,7 @@ HTML,
 
   ],
 
-  'callout_after_section_index' => 2,
+  'callout_after_section_index' => 3,
 
   'tool_callout_text' => 'Argo Books sends professional invoices with deposits and retainers, tracks the balance owed on every booking, and takes card payments, all without any accounting know-how.',
   'tool_callout_cta' => 'See invoicing in Argo Books',
@@ -147,7 +179,7 @@ HTML,
     ],
     [
       'q' => 'How do I handle expensive camera gear in my accounting software?',
-      'a' => 'Record every purchase and keep the receipt, so nothing slips through. Software that scans receipts into expenses makes this quick; Argo Books does that, with {argo_free_receipt_scan_limit} scans a month on the free tier and 500 on Premium. One nuance: big-ticket gear like a camera body may be treated as a capital asset that you write off over several years rather than deduct all at once, depending on your country\'s tax rules and the amount involved. That specific treatment is a question for your accountant. Smaller items like memory cards, filters, and consumables are usually straightforward expenses. Either way, the habit is the same: log the purchase, hold the receipt, and let the software keep the record.',
+      'a' => 'Record every purchase and keep the receipt, so nothing slips through. Software that scans receipts into expenses makes this quick; Argo Books does that, with {argo_free_receipt_scan_limit} scans a month on the free tier and {argo_receipt_scan_limit} on Premium. One nuance: big-ticket gear like a camera body may be treated as a capital asset that you write off over several years rather than deduct all at once, depending on your country\'s tax rules and the amount involved. That specific treatment is a question for your accountant. Smaller items like memory cards, filters, and consumables are usually straightforward expenses. Either way, the habit is the same: log the purchase, hold the receipt, and let the software keep the record.',
     ],
     [
       'q' => 'Do photographers need special software, or is general accounting software fine?',

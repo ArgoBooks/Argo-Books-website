@@ -10,7 +10,7 @@ return [
 
   'meta_title' => 'Best Invoicing Software for Small Business (2026), Compared',
 
-  'meta_description' => 'Invoicing software for small business compared: free and paid options side by side on price, what each does well, where it falls short, and how to pick one.',
+  'meta_description' => 'Invoicing software for small business compared: free and paid options side by side on price, what each does well, where it falls short and how to pick one.',
 
   'schema_type' => 'Article',
 
@@ -20,18 +20,50 @@ return [
 
   'published' => '2026-06-02',
 
-  'updated' => '2026-06-26',
+  'updated' => '2026-12-07',
 
-  'reading_time_min' => 10,
+  'reading_time_min' => 14,
 
   'total_time_iso8601' => null,
 
   'intro_html' => <<<'HTML'
 <p>Invoicing software promises to get you paid faster, and the good ones genuinely do. But "best" depends entirely on how you actually bill. A freelancer sending two invoices a month needs something very different from a service business billing thirty clients on a recurring schedule and taking card payments. The wrong tool is either more than you need or missing the one feature that mattered.</p>
-<p>This guide covers what to look for, the honest difference between free and paid, the options worth considering with their real trade-offs, and how to match one to your situation. Several of these are free, and for a lot of small businesses free is the right answer.</p>
+<p>This guide starts with a side-by-side comparison of the main invoicing tools: whether there's a free plan, what the paid plans cost, the invoice or client limits, card payment fees, recurring invoices, and whether it works offline. Then it covers what to look for, the honest difference between free and paid, each option's real trade-offs, and how to match one to your situation. Several of these are free, and for a lot of small businesses free is the right answer.</p>
 HTML,
 
   'sections' => [
+
+    [
+      'h2' => 'Invoicing software compared',
+      'anchor' => 'comparison',
+      'html' => <<<'HTML'
+<p>Here are the invoicing tools small businesses most often choose between. Prices are each vendor's regular monthly price in Canadian dollars at the time of writing, before any introductory discount. Card fees are what the vendor publishes for a domestic card payment on an invoice; where a vendor doesn't publish one on its pricing page, the table says so rather than guess.</p>
+<table>
+<thead>
+<tr><th>Tool</th><th>Free plan</th><th>Paid from (CAD/mo)</th><th>Invoice or client limits</th><th>Online card payments</th><th>Recurring invoices</th><th>Works offline</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Wave</strong></td><td>Yes</td><td>${wave_pro} Pro</td><td>Unlimited invoices</td><td>Yes, 2.9% + $0.60 per card payment</td><td>With Pro, or with Wave's online payments turned on</td><td>No</td></tr>
+<tr><td><strong>Zoho Invoice</strong></td><td>Yes, and no paid plan</td><td>Free</td><td>500 invoices a year, 2 users</td><td>Yes, through a payment gateway you connect, at its rate</td><td>Yes</td><td>No</td></tr>
+<tr><td><strong>Square Invoices</strong></td><td>Yes</td><td>${square-invoices_plus} Plus</td><td>Unlimited invoices</td><td>Yes, 2.8% + 30¢ per paid invoice</td><td>Yes, on the free plan</td><td>No</td></tr>
+<tr><td><strong>FreshBooks</strong></td><td>No, trial only</td><td>${freshbooks_lite} Lite, ${freshbooks_plus} Plus</td><td>5 clients on Lite, 50 on Plus</td><td>Yes, rate not listed on the pricing page</td><td>Yes, every plan</td><td>No</td></tr>
+<tr><td><strong>Invoice2go</strong></td><td>No, trial only</td><td>${invoice2go_starter} Starter, ${invoice2go_premium} Premium</td><td>30 invoices a year on Starter, 100 on Professional, unlimited on Premium</td><td>Yes, 3.5% on Starter down to 2.9% on Premium</td><td>Premium only</td><td>Not stated</td></tr>
+<tr><td><strong>QuickBooks Online</strong></td><td>No, trial only</td><td>${quickbooks_lite} Lite, ${quickbooks_easystart} EasyStart</td><td>1 user</td><td>Yes, through QuickBooks Payments</td><td>Not on Lite or EasyStart</td><td>No</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>Yes, no time limit</td><td>${argo_premium_monthly} Premium</td><td>{argo_free_invoice_limit} invoices a month free, unlimited on Premium</td><td>Yes, through your own Stripe account, at Stripe's rate</td><td>Yes</td><td>Yes</td></tr>
+<tr><td><strong>Free invoice generator</strong></td><td>Yes</td><td>Free</td><td>None, but nothing is saved</td><td>No</td><td>No</td><td>No</td></tr>
+</tbody>
+</table>
+<p>Xero is missing from the table because it's an accounting suite first, but if you're weighing it, its ${xero_starter} Starter plan caps you at 20 invoices a month, so most businesses that invoice regularly need Standard at ${xero_standard}. PayPal also lets you send invoices with no monthly fee and charges a fee on each payment instead.</p>
+<h3>What is the best invoicing software for a small business?</h3>
+<p>For most small businesses it comes down to three questions: how many clients you bill, whether you bill the same ones every month, and whether you want your books in the same place. If you want free and unlimited, Square Invoices and Wave both send as many invoices as you like, and Square includes recurring invoices on its free plan. If you have a short client list and want the most polished tool, FreshBooks is the easiest to learn, but Lite stops at 5 clients. If you want invoicing that flows into full bookkeeping on your own computer, with no internet needed, Argo Books is free up to {argo_free_invoice_limit} invoices a month. And if you only need a clean PDF a few times a year, a free generator is genuinely enough.</p>
+<h3>What is the best free invoicing software?</h3>
+<p>Square Invoices and Wave are the two free options with no invoice cap. Square is the better pick if you want recurring invoices free and a slightly lower card fee; Wave is the better pick if you also want free bookkeeping attached. Zoho Invoice is completely free with no paid tier at all, and its 500 invoices a year is more than most sole operators send. All three are browser-based, so they need an internet connection.</p>
+<h3>What is the best online invoice software?</h3>
+<p>If by online you mean clients can pay by card from the invoice, every tool in the table except a plain generator does that. The differences are the fee per payment and the monthly price. Among the free plans, Square's published 2.8% + 30¢ is lower than Wave's 2.9% + $0.60, and the gap matters most on small invoices. Invoice2go's fee falls as you move up its plans. Card fees often cost more than the software itself once you invoice real money, so compare them on your own average invoice size.</p>
+<h3>Is invoicing software the same as billing software?</h3>
+<p>For a small business, yes. "Billing software" and "invoicing software" usually mean the same tools: they create invoices, send them, take payment and track who has paid. The term "billing" sometimes points to subscription billing, where the client's card is charged automatically every cycle. If that's what you need, look for recurring invoices with automatic card charging, which Invoice2go Premium and Wave's online payments both offer.</p>
+HTML,
+    ],
 
     [
       'h2' => 'What to look for in invoicing software',
@@ -64,29 +96,18 @@ HTML,
       'h2' => 'The options worth considering',
       'anchor' => 'the-options',
       'html' => <<<'HTML'
-<p>Order roughly follows breadth of appeal, not preference. Match these to the feature list you wrote, and confirm current pricing yourself, since plans change.</p>
-<table>
-<thead>
-<tr><th>Tool</th><th>Pricing</th><th>Best for</th></tr>
-</thead>
-<tbody>
-<tr><td>Wave</td><td>Free tier; Pro around ${wave_pro} CAD/mo</td><td>Free invoicing tied to free books</td></tr>
-<tr><td>FreshBooks</td><td>From ${freshbooks_lite} CAD/mo (Lite)</td><td>Service businesses, time and project billing</td></tr>
-<tr><td>Zoho Invoice</td><td>Free (customer cap)</td><td>Existing Zoho users</td></tr>
-<tr><td>Square / PayPal</td><td>Processing fee per paid invoice</td><td>When payments are the main thing</td></tr>
-<tr><td>Argo Books</td><td>Free tier; Premium ${argo_premium_monthly} CAD/mo</td><td>Free invoicing with books, data on your machine</td></tr>
-<tr><td>Free invoice generator</td><td>Free</td><td>Very low volume, a quick PDF</td></tr>
-</tbody>
-</table>
+<p>Order roughly follows breadth of appeal, not preference. The comparison table at the top has the hard numbers; this is what each one is like to use. Match them to the feature list you wrote.</p>
 <ul>
-<li><strong>Wave.</strong> The strongest free pick. Invoicing, recurring invoices, and basic accounting are free with no time limit, and you pay only for card payments, payroll, or the Pro tier (around ${wave_pro} CAD a month). Best for sole operators and small service businesses that want free invoicing tied to free books. The trade-offs: thinner support, slower development than it once had, and some features have moved to Pro.</li>
-<li><strong>FreshBooks.</strong> Built for service businesses and freelancers, and the friendliest to learn. Strong on time tracking, project billing, a clean client portal, and automatic reminders. Plans start around ${freshbooks_lite} CAD a month for Lite, with Plus nearer ${freshbooks_plus} CAD. The trade-off: lower tiers cap your number of billable clients, and a long client list pushes you up the price tiers.</li>
-<li><strong>Zoho Invoice.</strong> A genuinely free, capable invoicing product, especially strong if you already use other Zoho tools. Recurring invoices, payment tracking, and a client portal, at no cost. The trade-off: it caps customers on the free plan, and it works best inside the wider Zoho world, which has its own learning curve.</li>
-<li><strong>Square and PayPal invoicing.</strong> If you already use Square or PayPal for payments, both let you send invoices with a pay button and no separate subscription. Best when payment processing is the main thing you want. The trade-offs: the invoice layout is fixed, there's little bookkeeping around it, and you pay the processing fee on every paid invoice.</li>
-<li><strong>Argo Books.</strong> Freemium, with a no-cost tier covering up to {argo_free_invoice_limit} invoices a month plus basic bookkeeping and receipt scanning, no time limit. It's a desktop app you download (Windows, macOS, and Linux), so there's no account to create and your data stays on your machine, and the invoicing connects to expense tracking and inventory in one place. Premium runs ${argo_premium_monthly} CAD a month or ${argo_premium_yearly} a year for higher volumes and advanced features. The trade-offs: a smaller ecosystem and fewer integrations than the older names, and built-in payroll that covers Canada only.</li>
+<li><strong>Wave.</strong> The strongest free pick if you want books attached. Invoicing and basic accounting are free with no time limit and no invoice cap. You pay when clients pay by card (2.9% + $0.60 on the free plan), for payroll, or for Pro at ${wave_pro} a month, which adds automatic payment reminders and bank import. Recurring invoices need Pro or Wave's online payments turned on. Best for sole operators and small service businesses that want free invoicing tied to free books. The trade-offs: thinner support, and features have moved from free to Pro over time.</li>
+<li><strong>Square Invoices.</strong> Free with unlimited invoices, estimates and recurring invoices, and a 2.8% + 30¢ fee only when a client pays online. Plus, at ${square-invoices_plus} a month, adds custom layouts, batch invoicing and payment schedules. Best when getting paid by card is the main job and you may already use Square in person. The trade-off: it's an invoicing and payments tool, not bookkeeping, so expenses and tax reports live somewhere else.</li>
+<li><strong>FreshBooks.</strong> Built for service businesses and freelancers, and the friendliest to learn. Strong on time tracking, project billing, a clean client portal, and automatic reminders and recurring invoices on every plan. Lite is ${freshbooks_lite} a month for 5 clients and Plus is ${freshbooks_plus} for 50. The trade-off: the client caps, so a growing client list pushes you up the price tiers quickly.</li>
+<li><strong>Zoho Invoice.</strong> A genuinely free, capable invoicing product with no paid tier at all: 500 invoices a year, two users, recurring invoices and online payments. Especially strong if you already use other Zoho tools. The trade-offs: invoices carry Zoho Invoice branding, and once you outgrow it Zoho points you at Zoho Books, a separate paid product.</li>
+<li><strong>Invoice2go.</strong> A phone-first invoicing app popular with trades. Starter is ${invoice2go_starter} a month for 30 invoices a year, and only Premium at ${invoice2go_premium} a month removes the cap and adds recurring invoices. Its card fee falls from 3.5% on Starter to 2.9% on Premium. The trade-off: the caps on the cheaper plans are tight, so Premium is the plan to compare.</li>
+<li><strong>QuickBooks Online and PayPal.</strong> QuickBooks invoices well inside full accounting, from ${quickbooks_lite} a month, but Lite and EasyStart don't include recurring invoices. PayPal lets you send an invoice with a pay button and no monthly fee, charging per payment instead; the invoice layout is fixed and there's no bookkeeping around it.</li>
+<li><strong>Argo Books.</strong> Freemium, with a no-cost tier covering up to {argo_free_invoice_limit} invoices a month plus recurring invoices, card payments through your own Stripe account, bookkeeping and receipt scanning, no time limit. It's a desktop app you download (Windows, macOS, and Linux), so it works offline and your data stays on your machine, and the invoicing connects to expense tracking and inventory in one place. Premium runs ${argo_premium_monthly} a month or ${argo_premium_yearly} a year in Canadian dollars for unlimited invoices and predictive cash-flow analytics. The trade-offs: a smaller ecosystem, Stripe as the only live integration, and built-in payroll that covers Canada only.</li>
 <li><strong>A free invoice generator.</strong> Worth naming honestly. If you just need a clean PDF now and then, a no-signup generator like the <a href="/free-invoice-generator/">free invoice generator on this site</a> makes one in a minute with nothing to learn and nothing to pay. The trade-off: it doesn't save your invoices or track payments, so you keep the files yourself. Fine for very low volume.</li>
 </ul>
-<p>For most people the real shortlist is two or three. If you want free invoicing with books attached, Wave or Argo Books. If you're a service business that values ease and project billing, FreshBooks. If payments are the priority and you already use one, Square or PayPal. Try one for a month and switch if it's wrong, because invoices are portable.</p>
+<p>For most people the real shortlist is two or three. If you want free invoicing with books attached, Wave or Argo Books. If you're a service business that values ease and project billing, FreshBooks. If card payments are the priority, Square Invoices. Try one for a month and switch if it's wrong, because invoices are portable.</p>
 HTML,
     ],
 
@@ -98,8 +119,8 @@ HTML,
 <ul>
 <li><strong>Freelancer, low volume, cost-driven.</strong> A free tool or generator. Wave, Zoho Invoice, or Argo Books all have real free tiers.</li>
 <li><strong>Service business billing time and projects.</strong> FreshBooks for the time tracking and project billing, or Argo Books if you want a free tier and your data on your machine.</li>
-<li><strong>You bill the same clients every cycle.</strong> Recurring billing is the deciding feature. Wave, Zoho, FreshBooks, and Argo Books all do it; a one-off generator does not.</li>
-<li><strong>Getting paid fast is everything.</strong> A tool with online card payments built in, or Square/PayPal if you already process through them.</li>
+<li><strong>You bill the same clients every cycle.</strong> Recurring billing is the deciding feature. Square Invoices, Zoho Invoice, FreshBooks, and Argo Books all include it, Wave does with Pro or online payments turned on, and QuickBooks Lite and EasyStart and a one-off generator do not.</li>
+<li><strong>Getting paid fast is everything.</strong> A tool with online card payments built in, such as Square Invoices, or PayPal if your clients already use it.</li>
 <li><strong>You want invoicing plus real bookkeeping.</strong> Wave or Argo Books, where the invoice flows into your expenses and reports instead of living in a separate tool.</li>
 </ul>
 <p>If two of these describe you and point at different tools, let the rarest feature decide, usually recurring billing or built-in payments, since those are the hardest to work around without the right tool.</p>
@@ -118,7 +139,7 @@ HTML,
 
   ],
 
-  'callout_after_section_index' => 1,
+  'callout_after_section_index' => 2,
 
   'tool_callout_text' => 'Argo Books invoices for free and connects it to your expenses and books, so you bill, get paid, and stay ready for tax in one place.',
   'tool_callout_cta' => 'See invoicing in Argo Books',
@@ -127,7 +148,7 @@ HTML,
   'faqs' => [
     [
       'q' => 'What is the best free invoicing software for a small business?',
-      'a' => 'Wave is the best-known free option, with invoicing, recurring invoices, and basic accounting free and no time limit, paying only for card payments or extras. Zoho Invoice is a strong free product too, especially inside the Zoho world, though it caps customers on the free plan. Argo Books has a free tier that invoices and connects to bookkeeping and receipt scanning, with your data on your own machine. For very low volume, a free invoice generator makes a clean PDF with no signup. The right free pick depends on whether you want invoicing tied to full books, which points to Wave or Argo Books, or just quick standalone invoices, which a generator handles.',
+      'a' => 'Wave and Square Invoices are the two free options with no invoice cap. Wave adds free bookkeeping, and Square includes recurring invoices on its free plan with a slightly lower card fee. Zoho Invoice is free with no paid tier at all, up to 500 invoices a year. Argo Books has a free tier of {argo_free_invoice_limit} invoices a month that connects to bookkeeping and receipt scanning, with your data on your own machine. For very low volume, a free invoice generator makes a clean PDF with no signup. The right free pick depends on whether you want invoicing tied to full books, which points to Wave or Argo Books, or just quick standalone invoices, which a generator handles.',
     ],
     [
       'q' => 'Do I need invoicing software, or is a free generator enough?',

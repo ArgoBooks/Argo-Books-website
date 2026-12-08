@@ -6,11 +6,11 @@ return [
 
   'slug' => 'cheapest-accounting-software-for-self-employed',
 
-  'h1' => 'Cheapest accounting software for the self-employed (2026)',
+  'h1' => 'Cheapest accounting software for the self-employed, ranked by price',
 
-  'meta_title' => 'Cheapest Accounting Software for Self-Employed (2026) | Argo Books',
+  'meta_title' => 'Inexpensive Small Business Accounting Software (2026)',
 
-  'meta_description' => 'The cheapest accounting software for self-employed people and sole proprietors, free tiers first, with honest trade-offs and how to pick what actually fits.',
+  'meta_description' => 'Cheap and inexpensive accounting software for self-employed people and small businesses, ranked by monthly price in CAD, with the catch on each cheap plan.',
 
   'schema_type' => 'Article',
 
@@ -20,18 +20,56 @@ return [
 
   'published' => '2026-06-15',
 
-  'updated' => '2026-06-26',
+  'updated' => '2026-12-07',
 
-  'reading_time_min' => 9,
+  'reading_time_min' => 11,
 
   'total_time_iso8601' => null,
 
   'intro_html' => <<<'HTML'
 <p>When you're self-employed, every monthly subscription comes out of your own pocket, so "cheapest" is a fair thing to search for. The good news is that for a sole proprietor who invoices a few clients and tracks a handful of expenses, you can spend nothing at all and still run real books. The catch is that the cheapest tool isn't always the cheapest answer: a free tool you fight every week can cost you more in lost time than a few dollars a month would.</p>
-<p>This guide goes through the genuinely cheap options for one-person businesses, free tiers first, then the lowest-cost paid plans. It's honest about what you give up at each price, because cheap software always trades something away, usually support, advanced features, or limits on how much you can do. The goal is to help you find the cheapest tool that actually fits your work, not just the one with the lowest sticker.</p>
+<p>This guide starts with every cheap option ranked by price in one table, then goes through the free tiers and the lowest-cost paid plans in more detail. It's honest about what you give up at each price, because cheap software always trades something away, usually support, bank feeds, or limits on how much you can do. The goal is to help you find the cheapest tool that actually fits your work, not just the one with the lowest sticker.</p>
 HTML,
 
   'sections' => [
+
+    [
+      'h2' => 'Cheapest accounting software, ranked by price',
+      'anchor' => 'ranked-by-price',
+      'html' => <<<'HTML'
+<p>Every plan below is a real, usable accounting plan, listed cheapest first. Prices are each vendor's regular monthly price in Canadian dollars at the time of writing, before any introductory discount. The free tools come first, ordered by how little their free plan holds back.</p>
+<table>
+<thead>
+<tr><th>#</th><th>Tool and plan</th><th>Price (CAD/mo)</th><th>Live bank feeds</th><th>The catch at this price</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><strong>GnuCash</strong></td><td>Free</td><td>No, imports files</td><td>Expects you to know double-entry bookkeeping; no support line; desktop only</td></tr>
+<tr><td>2</td><td><strong>Manager.io</strong> Desktop</td><td>Free</td><td>Imports statement files</td><td>Assumes some accounting knowledge; one computer unless you pay for the cloud edition</td></tr>
+<tr><td>3</td><td><strong>Wave</strong> Starter</td><td>Free</td><td>No bank connections in Canada since 2024</td><td>Receipt scanning costs ${wave_receipt_addon} a month extra, and card payments and payroll cost extra too</td></tr>
+<tr><td>4</td><td><strong>Zoho Books</strong> Free</td><td>Free</td><td>No</td><td>Only for businesses under $50K revenue a year; one user</td></tr>
+<tr><td>5</td><td><strong>ZipBooks</strong> Starter</td><td>Free</td><td>One bank account</td><td>Fewer advanced features; recurring invoices need a paid plan</td></tr>
+<tr><td>6</td><td><strong>Argo Books</strong> Free</td><td>Free</td><td>No, imports statements and CSV files</td><td>{argo_free_invoice_limit} invoices and {argo_free_receipt_scan_limit} receipt scans a month</td></tr>
+<tr><td>7</td><td><strong>Zoho Books</strong> Standard</td><td>${zoho-books_standard}, billed yearly</td><td>Yes</td><td>You pay for the year up front to get this rate</td></tr>
+<tr><td>8</td><td><strong>Argo Books</strong> Premium</td><td>${argo_premium_monthly}, or ${argo_premium_yearly} a year</td><td>No, imports statements and CSV files</td><td>No live bank feed; payroll covers Canada only</td></tr>
+<tr><td>9</td><td><strong>QuickBooks Online</strong> Lite</td><td>${quickbooks_lite}</td><td>Yes, two accounts</td><td>Only two bank connections</td></tr>
+<tr><td>10</td><td><strong>ZipBooks</strong> Smarter</td><td>${zipbooks_smarter}</td><td>Yes, several accounts</td><td>Smaller ecosystem than the big names</td></tr>
+<tr><td>11</td><td><strong>Xero</strong> Starter</td><td>${xero_starter}</td><td>Yes</td><td>20 invoices and 5 bills a month; Standard is ${xero_standard}</td></tr>
+<tr><td>12</td><td><strong>Wave</strong> Pro</td><td>${wave_pro}</td><td>Yes</td><td>Cloud only; you're paying mainly for automatic bank import, and receipt scanning is still an add-on</td></tr>
+<tr><td>13</td><td><strong>FreshBooks</strong> Lite</td><td>${freshbooks_lite}</td><td>Yes</td><td>Only 5 billable clients; Plus is ${freshbooks_plus}</td></tr>
+<tr><td>14</td><td><strong>QuickBooks Online</strong> EasyStart</td><td>${quickbooks_easystart}</td><td>Yes</td><td>Inventory needs Plus at ${quickbooks_plus}</td></tr>
+</tbody>
+</table>
+<p>Six of the fourteen are free, and that's the real story of cheap accounting software: for a one-person business, the cheapest option usually costs nothing. The paid plans start around ${zoho-books_standard} a month, and the cheapest of them each come with a cap worth checking against your own numbers before you sign up.</p>
+<h3>What is the cheapest accounting software?</h3>
+<p>The cheapest accounting software is free, and there are two kinds. GnuCash and the Manager.io desktop edition are free forever with no limits, but both assume you know double-entry bookkeeping. Wave, Zoho Books, ZipBooks and Argo Books have free plans built for owners who don't, each with its own limit. If you need to pay, the cheapest paid plans are Zoho Books Standard at ${zoho-books_standard} a month billed yearly and Argo Books Premium at ${argo_premium_monthly} a month, which works out to ${argo_premium_yearly_per_month} a month if you pay ${argo_premium_yearly} for the year.</p>
+<h3>What is the cheapest bookkeeping software?</h3>
+<p>The same list. For a small business, bookkeeping software and accounting software are the same tools: bookkeeping is recording each sale, expense and payment, and every tool above does that. If all you need is to record income and expenses and keep receipts, any free plan in the table is enough, and you don't need to pay for anything.</p>
+<h3>What's the cheapest accounting software with bank feeds?</h3>
+<p>Live bank feeds are the main thing free plans leave out, so this is where most people start paying. The cheapest options with a live feed are Zoho Books Standard at ${zoho-books_standard} a month billed yearly, QuickBooks Online Lite at ${quickbooks_lite} a month (two bank connections only), ZipBooks Smarter at ${zipbooks_smarter}, Xero Starter at ${xero_starter} and Wave Pro at ${wave_pro}. If you only have a few dozen transactions a month, importing a statement file once a month does the same job for free.</p>
+<h3>Is inexpensive small business accounting software good enough?</h3>
+<p>For most self-employed people and small businesses, yes. The cheap plans keep proper books, send invoices, track expenses and produce the reports your accountant needs at tax time. What you give up is support, automation and room to grow, which matters more as you add staff, clients and transactions. The rest of this guide covers what those trade-offs look like and when paying a little more is worth it.</p>
+HTML,
+    ],
 
     [
       'h2' => 'What "cheap" really costs you',
@@ -49,15 +87,16 @@ HTML,
     ],
 
     [
-      'h2' => 'Free tiers: real software for zero dollars',
+      'h2' => 'Free accounting software for the self-employed',
       'anchor' => 'free-tiers',
       'html' => <<<'HTML'
 <p>For a lot of self-employed people, the cheapest accounting software is <a href="/best-free-accounting-software-for-small-business/">free software</a>, and these aren't trial-then-pay traps. They have free tiers with no time limit.</p>
 <ul>
-<li><strong>Wave.</strong> The best-known free pick. Core invoicing and accounting are genuinely free with no time limit, and you only pay if you want card payments, payroll, or the Pro tier (around ${wave_pro} CAD a month). For a sole proprietor who invoices and tracks income and expenses, the free side does the job. The trade-offs: support is thinner, development has slowed compared to its early years, and a few features have drifted from free to Pro over time.</li>
+<li><strong>Wave.</strong> The best-known free pick. Core invoicing and accounting are genuinely free with no time limit, and you only pay if you want card payments, payroll, or the Pro tier (${wave_pro} CAD a month). For a sole proprietor who invoices and tracks income and expenses, the free side does the job. The trade-offs: in Canada the free Starter plan has had no bank connections since 2024, support is thinner, and a few features have drifted from free to Pro over time.</li>
 <li><strong>ZipBooks.</strong> Lighter and simpler than the big names, with a free starter tier and a clean interface. Good for someone who wants the basics without a busy, crowded screen. Paid plans start around ${zipbooks_smarter} CAD a month when you need more. The trade-off: fewer advanced features and a smaller ecosystem than the larger players.</li>
 <li><strong>Argo Books.</strong> Freemium, with a free tier of {argo_free_invoice_limit} invoices a month, basic bookkeeping, and {argo_free_receipt_scan_limit} free receipt scans a month, no time limit. It's a desktop app for Windows, macOS, and Linux, so your data lives on your own machine rather than in someone else's cloud, which some self-employed people prefer. Premium is ${argo_premium_monthly} CAD a month or ${argo_premium_yearly} a year if you outgrow the free limits. The trade-offs: a smaller accountant ecosystem and fewer integrations than the older tools, and built-in payroll that covers Canada only.</li>
-<li><strong>Zoho Books.</strong> Has a real free tier for the smallest businesses, though it's limited to those under an annual revenue threshold (around US$50,000 a year, varying by region), with full accounting and strong automation. It shines if you already use other Zoho products. The trade-off: it's at its best inside the wider Zoho world, and the suite has its own learning curve.</li>
+<li><strong>Zoho Books.</strong> Has a real free tier for the smallest businesses, limited in Canada to those under $50,000 in revenue a year and to one user, with full accounting and strong automation. It shines if you already use other Zoho products. The trade-offs: the free plan has no bank feeds, it's at its best inside the wider Zoho world, and the suite has its own learning curve.</li>
+<li><strong>GnuCash and Manager.io.</strong> Both are free desktop programs with no limits at all: GnuCash is open source, and Manager.io's desktop edition has no time or usage limits. Both run on Windows, macOS and Linux. The trade-off is knowledge: they're proper double-entry accounting tools and assume you know how debits and credits work, and help mostly comes from forums and user guides.</li>
 </ul>
 {{illustration:coins}}
 <p>If you're a sole proprietor whose needs are simple, start here. There's no reason to pay for software before you've confirmed a free tier can't do what you need, and for many one-person businesses it can do all of it.</p>
@@ -70,36 +109,15 @@ HTML,
       'html' => <<<'HTML'
 <p>Free stops being enough when you hit a limit you can't work around, or you need a feature the free tools hold back, usually bank feeds, more billable clients, or higher invoice volume. At that point you're shopping for the cheapest paid plan that fits, not <a href="/how-much-does-accounting-software-cost/">the cheapest plan overall</a>.</p>
 <ul>
-<li><strong>ZipBooks Smarter,</strong> around ${zipbooks_smarter} CAD a month, adds more to the free starter while staying inexpensive and simple.</li>
-<li><strong>Xero Starter,</strong> around ${xero_starter} CAD a month, gives you strong bank feeds and proper double-entry accounting. It's the usual pick outside North America and the closest cheap-ish tool to a full QuickBooks experience. The catch: the Starter plan caps how many invoices you can send each month, which can bite in a busy stretch.</li>
-<li><strong>FreshBooks Lite,</strong> around ${freshbooks_lite} CAD a month, is built for freelancers and service businesses, with the friendliest learning curve and good time tracking. The catch: Lite caps your number of billable clients, so a growing client list pushes you up to Plus, nearer ${freshbooks_plus} CAD a month.</li>
-<li><strong>Argo Books Premium,</strong> ${argo_premium_monthly} CAD a month or ${argo_premium_yearly} a year, lifts the free invoice and receipt-scan limits and unlocks the advanced features, while keeping your data on your own machine.</li>
+<li><strong>Zoho Books Standard,</strong> ${zoho-books_standard} CAD a month billed yearly, is the cheapest step up with bank feeds, and it lifts the free plan's revenue cap. The catch: that price means paying for the year up front.</li>
+<li><strong>Argo Books Premium,</strong> ${argo_premium_monthly} CAD a month or ${argo_premium_yearly} a year, lifts the free plan to unlimited invoices and {argo_receipt_scan_limit} receipt scans a month and adds predictive cash-flow analytics and Canadian payroll, while keeping your data on your own machine. The catch: it imports bank statements rather than connecting to your bank live.</li>
+<li><strong>QuickBooks Online Lite,</strong> ${quickbooks_lite} CAD a month, is the cheapest way into QuickBooks, which matters if your accountant works in it. The catch: it connects only two bank accounts, and the next plans up are EasyStart at ${quickbooks_easystart} and Plus at ${quickbooks_plus}.</li>
+<li><strong>ZipBooks Smarter,</strong> around ${zipbooks_smarter} CAD a month, adds recurring invoices, reminders and more bank accounts to the free starter while staying inexpensive and simple.</li>
+<li><strong>Xero Starter,</strong> ${xero_starter} CAD a month, gives you strong bank feeds and proper double-entry accounting. It's the usual pick outside North America and the closest cheap-ish tool to a full QuickBooks experience. The catch: Starter caps you at 20 invoices and 5 bills a month, which can bite in a busy stretch, and Standard without the caps is ${xero_standard}.</li>
+<li><strong>Wave Pro,</strong> ${wave_pro} CAD a month, is what Canadian Wave users pay to get their bank transactions imported automatically again.</li>
+<li><strong>FreshBooks Lite,</strong> ${freshbooks_lite} CAD a month, is built for freelancers and service businesses, with the friendliest learning curve and good time tracking. The catch: Lite caps you at 5 billable clients, so a growing client list pushes you up to Plus, nearer ${freshbooks_plus} CAD a month.</li>
 </ul>
 <p>The trap to avoid here is paying for a tier to unlock one feature you barely use. If you're eyeing a mid-range plan for a single capability, check whether a cheaper tool includes that same capability lower down. Self-employed budgets reward this kind of careful matching.</p>
-HTML,
-    ],
-
-    [
-      'h2' => 'A quick price comparison',
-      'anchor' => 'comparison',
-      'html' => <<<'HTML'
-<p>Rough monthly prices for the cheapest usable plan of each tool, so you can see the shape of the market at a glance. Prices change, so treat these as a guide and check the current figure before you commit.</p>
-<table>
-<thead>
-<tr><th>Tool</th><th>Cheapest plan</th><th>Best for</th><th>Main limit at this price</th></tr>
-</thead>
-<tbody>
-<tr><td>Wave</td><td>Free</td><td>Sole proprietors who just invoice and track money</td><td>Thinner support, slower development</td></tr>
-<tr><td>ZipBooks</td><td>Free</td><td>Someone who wants a clean, simple screen</td><td>Fewer advanced features</td></tr>
-<tr><td>Argo Books</td><td>Free</td><td>People who want data on their own machine</td><td>{argo_free_invoice_limit} invoices and {argo_free_receipt_scan_limit} receipt scans a month</td></tr>
-<tr><td>Zoho Books</td><td>Free</td><td>Existing Zoho users</td><td>Free only under a revenue cap (~US$50k/yr)</td></tr>
-<tr><td>ZipBooks Smarter</td><td>~${zipbooks_smarter}/mo</td><td>Outgrowing the free starter</td><td>Smaller ecosystem</td></tr>
-<tr><td>Xero Starter</td><td>~${xero_starter}/mo</td><td>Wanting strong bank feeds</td><td>Monthly invoice cap</td></tr>
-<tr><td>FreshBooks Lite</td><td>~${freshbooks_lite}/mo</td><td>Freelancers who bill time</td><td>Billable-client cap</td></tr>
-<tr><td>Argo Books Premium</td><td>~${argo_premium_monthly}/mo</td><td>Higher volume, data on your machine</td><td>Payroll is Canada only</td></tr>
-</tbody>
-</table>
-<p>Notice that four of the cheapest options are free. For a self-employed person, the real question usually isn't "which paid plan is cheapest" but "do I need a paid plan at all yet." For a lot of one-person businesses, the honest answer is no.</p>
 HTML,
     ],
 
@@ -112,7 +130,7 @@ HTML,
 <li><strong>You invoice a few clients and track simple expenses.</strong> A free tier covers this fully. Wave, Argo Books, or ZipBooks. Don't pay for anything yet.</li>
 <li><strong>You're a freelancer or consultant who bills by time.</strong> FreshBooks Lite if time tracking and a client portal matter enough to pay for, or a free tier if you can track hours another way.</li>
 <li><strong>You have a lot of receipts to scan each month.</strong> Check the scan limits closely. A free tier with a generous scan allowance, or a low-cost plan that lifts it, beats a cheaper plan that makes you type receipts by hand.</li>
-<li><strong>You want bank feeds so transactions import themselves.</strong> This usually means a paid plan. Xero Starter is the cheapest strong option, accepting its invoice cap.</li>
+<li><strong>You want bank feeds so transactions import themselves.</strong> This usually means a paid plan. Zoho Books Standard is the cheapest at ${zoho-books_standard} a month billed yearly, then QuickBooks Online Lite at ${quickbooks_lite} if two bank accounts are enough.</li>
 <li><strong>You care about where your data lives.</strong> A desktop tool like Argo Books keeps the books on your own machine rather than in a vendor's cloud, which some self-employed people prefer for privacy or peace of mind.</li>
 </ul>
 <p>Pick the cheapest tool whose limits you won't hit and whose missing features you don't need. That's almost always a free tier to start, with a clear, specific reason before you ever move to paid.</p>
@@ -139,7 +157,7 @@ HTML,
   'faqs' => [
     [
       'q' => 'What is the cheapest accounting software for a sole proprietor?',
-      'a' => 'For most sole proprietors, the cheapest option is a free tier, and there are several real ones with no time limit. Wave is the best-known, with free invoicing and accounting. ZipBooks and Argo Books also have free tiers, and Zoho Books has one for the smallest businesses. These are not trials that expire; you can run a simple one-person business on them for years without paying. The cheapest paid plans, if you outgrow free, start at a few dollars a month. The honest answer for a sole proprietor who just invoices and tracks a few expenses is that you probably don\'t need to pay for software at all yet.',
+      'a' => 'For most sole proprietors, the cheapest option is a free tier, and there are several real ones with no time limit. Wave is the best-known, with free invoicing and accounting. ZipBooks and Argo Books also have free tiers, and Zoho Books has one for the smallest businesses. GnuCash and the Manager.io desktop edition are free with no limits at all if you know double-entry bookkeeping. These are not trials that expire; you can run a simple one-person business on them for years without paying. The cheapest paid plans, if you outgrow free, start around {zoho-books_standard} Canadian dollars a month. The honest answer for a sole proprietor who just invoices and tracks a few expenses is that you probably don\'t need to pay for software at all yet.',
     ],
     [
       'q' => 'Is free accounting software actually safe and reliable to use?',
@@ -155,7 +173,7 @@ HTML,
     ],
     [
       'q' => 'Is this article just trying to sell me Argo Books?',
-      'a' => 'This is the Argo Books site, so read it with that in mind, and yes, Argo Books is one of the free options listed. We tried to keep it fair: Argo Books sits alongside Wave, ZipBooks, and Zoho Books in the free section, not above them, every tool is described with its real trade-offs, and the article says plainly that many self-employed people don\'t need to pay for software at all. If the cheapest tool that fits you is Wave, or a free tier we did not build, that is the right answer and we would rather tell you that than push a switch you don\'t need. The point of the guide is to help you spend the least overall, not to spend it with us.',
+      'a' => 'This is the Argo Books site, so read it with that in mind, and yes, Argo Books is one of the free options listed. We tried to keep it fair: Argo Books sits alongside Wave, ZipBooks, Zoho Books, GnuCash and Manager.io in the free section, not above them, the price table is ordered by price alone, every tool is described with its real trade-offs, and the article says plainly that many self-employed people don\'t need to pay for software at all. If the cheapest tool that fits you is Wave, or a free tier we did not build, that is the right answer and we would rather tell you that than push a switch you don\'t need. The point of the guide is to help you spend the least overall, not to spend it with us.',
     ],
   ],
 

@@ -6,11 +6,11 @@ return [
 
   'slug' => 'excel-bookkeeping-template-vs-accounting-software',
 
-  'h1' => 'Excel bookkeeping template vs accounting software',
+  'h1' => 'Excel bookkeeping: templates, what they need, and when they\'re enough',
 
-  'meta_title' => 'Excel Bookkeeping Template vs Accounting Software | Argo Books',
+  'meta_title' => 'Excel Bookkeeping Templates: Can Excel Do Your Books? (2026)',
 
-  'meta_description' => 'An honest head-to-head of an Excel bookkeeping template vs accounting software: cost, setup, automation, error risk, reporting, and when each one wins.',
+  'meta_description' => 'Can you do bookkeeping in Excel? What Excel\'s own accounting templates include, what a bookkeeping template needs, and the signs it\'s no longer enough.',
 
   'schema_type' => 'Article',
 
@@ -20,21 +20,67 @@ return [
 
   'published' => '2026-06-15',
 
-  'updated' => '2026-06-26',
+  'updated' => '2026-12-07',
 
-  'reading_time_min' => 9,
+  'reading_time_min' => 12,
 
   'total_time_iso8601' => null,
 
   'intro_html' => <<<'HTML'
-<p>An Excel bookkeeping template and accounting software both do the same core job: keep track of money in and money out so you know how the business is doing and can file your taxes. The difference is how much of the work you do yourself and how much the tool does for you. A template is a structure you fill in by hand. Software is a system that captures, sorts, and totals on its own.</p>
-<p>Neither one is the right answer for everyone, and anyone who tells you a template is always fine, or that you must buy software, is selling you something. This article is an honest head-to-head across the things that actually matter: cost, setup, automation, the risk of getting a number wrong, reporting, growth, and more than one person in the books at once. By the end you'll know which side you're on, which for plenty of small businesses is still the spreadsheet.</p>
+<p>Plenty of small businesses keep their books in Excel, and it works. Excel isn't accounting software, but with a good bookkeeping template it does the core job: keep track of money in and money out so you know how the business is doing and can file your taxes. The work is in the template, and in you keeping it current.</p>
+<p>This guide answers the questions people actually ask about it. Can you do bookkeeping in Excel? Does Excel have accounting templates of its own? What is an accounting template, and what should a bookkeeping template contain? Then it covers what a template really costs in time, where templates tend to go wrong, and the signs that tell you a template has stopped being enough. For plenty of small businesses, the honest answer is that the spreadsheet is still fine.</p>
 HTML,
 
   'sections' => [
 
     [
-      'h2' => 'Cost: the template wins, but not by as much as it looks',
+      'h2' => 'Can I do bookkeeping in Excel?',
+      'anchor' => 'can-i-do-bookkeeping-in-excel',
+      'html' => <<<'HTML'
+<p>Yes. Excel can hold a complete, valid set of small business books, and many sole operators file accurate tax returns from one every year. Nothing in the tax rules says your records must come from accounting software. What they need is to be complete, accurate, and backed by receipts and bank statements.</p>
+<p>What Excel doesn't do is the bookkeeping for you. It has no idea what an invoice or an expense is, so the structure, the categories and the checks all come from you. To make Excel bookkeeping work in practice:</p>
+<ul>
+<li><strong>Use a separate business bank account.</strong> Your spreadsheet then only has to match one statement, and personal spending stays out of it.</li>
+<li><strong>Record every transaction in one place.</strong> One row per transaction, with the date, who it was with, the category, the amount, and any sales tax, rather than notes spread across tabs.</li>
+<li><strong>Keep the receipts.</strong> The spreadsheet holds the number; the receipt is the proof. File them by month and note the receipt in the row.</li>
+<li><strong>Check it against the bank every month.</strong> Tick each row off against your bank statement and chase anything that doesn't match. This one habit catches most spreadsheet mistakes.</li>
+<li><strong>Back it up.</strong> Your books are one file. Keep a copy somewhere other than the computer you work on.</li>
+</ul>
+<h3>Is Excel accounting software?</h3>
+<p>No. Excel is a spreadsheet: a grid that calculates whatever you put in it. When people search for "Excel bookkeeping software" or "Excel accounting and bookkeeping", they usually mean a ready-made template that turns Excel into a simple ledger, or a tool that imports Excel files. A template gives you the structure, but every number still goes in by hand.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'Does Excel have accounting templates?',
+      'anchor' => 'does-excel-have-accounting-templates',
+      'html' => <<<'HTML'
+<p>Yes. In Excel, go to File, then New, and search for "accounting" or "bookkeeping", or browse the accounting templates on Microsoft's template site. At the time of writing the accounting set includes a disbursement journal, a check register ledger, a small business profit and loss statement, a balance sheet, a sheet for checking your monthly bank statement, a petty cash log, a fixed asset record with depreciation, a statement of account, a sales receipt, and a range of invoice templates. They're free and the formulas are already built in.</p>
+<p>The catch is that they're separate pieces, not one system. The profit and loss template doesn't read from the disbursement journal, and the invoice templates don't feed anything. You either copy totals between files by hand or build the links yourself. That's fine for a handful of transactions a month and tiring for a busy business. A single workbook built for bookkeeping, with income, expenses and a summary that totals itself, is usually a better starting point. Our guide to <a href="/free-bookkeeping-spreadsheet-templates/">free bookkeeping spreadsheet templates</a> shows the tabs a good one needs, where to download one, and how to build your own.</p>
+<p>One thing that confuses people: Excel also has an "Accounting" number format on the Home tab. It only lines up currency symbols and shows negatives in brackets. It's formatting, not a template, and it does no bookkeeping.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'What is an accounting template, and what should it contain?',
+      'anchor' => 'what-is-an-accounting-template',
+      'html' => <<<'HTML'
+<p>An accounting template is a spreadsheet laid out in advance for recording business money: the columns, categories and total formulas are already there, so you fill in rows instead of designing the sheet. A bookkeeping template is the same idea aimed at day-to-day records rather than year-end statements.</p>
+<p>Whichever one you pick or build, a useful small business bookkeeping template has these parts:</p>
+<ul>
+<li><strong>An income log.</strong> Date, customer, invoice number, what it was for, amount before tax, sales tax charged, and the date it was paid.</li>
+<li><strong>An expense log.</strong> Date, supplier, category, amount before tax, sales tax paid, how you paid, and a note pointing to the receipt.</li>
+<li><strong>A fixed list of categories.</strong> A short list on its own tab, picked from a dropdown, so the same cost isn't filed three different ways. Our guide to <a href="/business-expense-categories/">business expense categories</a> has a sensible starting list.</li>
+<li><strong>A monthly summary.</strong> Income, expenses by category and profit for each month, built from the logs rather than typed in.</li>
+<li><strong>A sales tax summary.</strong> Tax collected minus tax paid for each filing period, if you're registered to charge it.</li>
+<li><strong>A bank check column.</strong> A tick box on each row for when it has been matched to the bank statement.</li>
+</ul>
+<p>If a template you're looking at is missing the sales tax columns or the summary, it's a list rather than a bookkeeping system, and you'll end up adding those parts yourself.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'What an Excel template really costs',
       'anchor' => 'cost',
       'html' => <<<'HTML'
 <p>On a straight price comparison, the template wins. A bookkeeping template is free or close to it. You can download a <a href="/free-bookkeeping-spreadsheet-templates/">free bookkeeping spreadsheet template</a>, or build your own in an afternoon, and pay nothing ever again. Accounting software is a monthly or yearly cost: tools range from genuinely free tiers up through plans like ${quickbooks_easystart} or ${xero_starter} CAD a month and well beyond.</p>
@@ -56,7 +102,7 @@ HTML,
     ],
 
     [
-      'h2' => 'Automation and error risk: where software pulls ahead',
+      'h2' => 'Where Excel templates go wrong',
       'anchor' => 'automation-and-errors',
       'html' => <<<'HTML'
 <p>This is the category where the two genuinely diverge, and it's the heart of the comparison.</p>
@@ -89,29 +135,27 @@ HTML,
     ],
 
     [
-      'h2' => 'Head to head, and when each one wins',
-      'anchor' => 'head-to-head',
+      'h2' => 'When a template stops being enough',
+      'anchor' => 'when-a-template-stops-being-enough',
       'html' => <<<'HTML'
-<p>Here's the comparison in one view:</p>
-<table>
-<tr><th>What matters</th><th>Excel template</th><th>Accounting software</th></tr>
-<tr><td>Cost</td><td>Free or near-free</td><td>Free tier up to monthly fee</td></tr>
-<tr><td>First-day setup</td><td>Instant, nothing to learn</td><td>A few hours to learn and import</td></tr>
-<tr><td>Daily effort</td><td>All manual entry</td><td>Much of it automated</td></tr>
-<tr><td>Error risk</td><td>High, and often silent</td><td>Lower, with bank checks</td></tr>
-<tr><td>Receipts</td><td>Stored separately</td><td>Attached to the record</td></tr>
-<tr><td>Reports</td><td>Built by hand each time</td><td>Generated on demand</td></tr>
-<tr><td>Scaling with volume</td><td>Gets heavier fast</td><td>Stays roughly flat</td></tr>
-<tr><td>More than one user</td><td>Version chaos</td><td>Built for it</td></tr>
-</table>
+<p>A template rarely fails all at once. It gets heavier a little at a time, and these are the usual signs that it has crossed the line:</p>
+<ul>
+<li><strong>Entry takes more than an hour or two a month</strong>, and you've started saving it up because you dread it.</li>
+<li><strong>The monthly bank check keeps turning up gaps</strong>: rows that don't match, transactions you forgot, totals you can't explain.</li>
+<li><strong>Receipts and rows have drifted apart</strong>, so you're not sure which expenses you can prove.</li>
+<li><strong>Sales tax time means rebuilding the numbers</strong> instead of reading them off a summary.</li>
+<li><strong>Someone else needs the file</strong>, and you're emailing copies back and forth.</li>
+<li><strong>You've stopped trusting the totals</strong>, which is the one that matters most.</li>
+</ul>
 <p><strong>The template genuinely wins when</strong> your business is small and simple, your volume is low, you want zero cost and full control, you understand spreadsheets and will keep the file current, and you're a solo operator doing a report only a couple of times a year. That's a real, valid setup, and plenty of businesses never need more.</p>
 <p><strong>Software wins when</strong> the volume is up, receipts pile up, you need reports often, tax time is painful, more than one person is in the books, or the manual entry has become the thing you avoid. The tipping point is usually time and trust: when the template costs more hours than software costs dollars, or when you've stopped fully trusting your own numbers, that's the signal. If you reach it, the move is easier than it sounds, because tools that read an Excel or CSV file can import the spreadsheet you've been keeping rather than making you retype it. Until you reach it, there's no shame in the spreadsheet. The right tool is the one that fits where your business is now.</p>
+<p>If you're weighing the switch and want the full side-by-side, with cost, time per month, invoicing, receipts, tax reports, inventory and backups compared row by row, see our <a href="/excel-vs-accounting-software-for-small-business/">comparison of Excel vs accounting software</a>.</p>
 HTML,
     ],
 
   ],
 
-  'callout_after_section_index' => 2,
+  'callout_after_section_index' => 5,
 
   'tool_callout_text' => 'When the template gets heavy, Argo Books reads your existing Excel or CSV file and maps the columns for you, so moving over does not mean retyping anything.',
   'tool_callout_cta' => 'See the spreadsheet importer',
@@ -123,8 +167,8 @@ HTML,
       'a' => 'For many small businesses, yes. If your transaction volume is low, your setup is simple, and you keep the file current, a template is a complete and valid way to do your books. Plenty of one-person businesses run on a template for years and file accurate taxes from it. It stops being good enough when the volume climbs, when you need reports often, when receipts and proof become a chore to match, or when more than one person needs the books. The honest test is your own effort and confidence: if the template costs more time than software would cost money, or you have stopped trusting the numbers it produces, that is when to move.',
     ],
     [
-      'q' => 'What is the main advantage of accounting software over a spreadsheet template?',
-      'a' => 'Automation, and the accuracy that comes with it. A template makes you type every figure, choose every category, and rely on formulas staying correct, which is where quiet mistakes creep in. Software automates the parts where people slip: transactions can import from the bank, receipts can be scanned and read, totals cannot drift because there is no formula range to break, and your records get checked against the bank so missing items get noticed. The result is less manual work and books you can trust more. The reporting follows from that: once the data is accurate and in the tool, a profit and loss statement or expense breakdown is a button rather than an afternoon.',
+      'q' => 'Where can I find a free Excel bookkeeping template?',
+      'a' => 'Start in Excel itself: go to File, then New, and search for "accounting" or "bookkeeping" to see Microsoft\'s free templates, including a profit and loss statement, a check register ledger, a balance sheet and several invoices. They are separate files rather than one linked system, so for day-to-day bookkeeping a single workbook with income, expense and summary tabs is usually easier to live with. Template sites offer those as free downloads, and you can build one yourself in an afternoon with a few SUM and SUMIF formulas. Whichever you use, check it has columns for sales tax if you charge it, and a summary that totals itself rather than one you type into.',
     ],
     [
       'q' => 'Will I lose my data if I move from a template to software?',

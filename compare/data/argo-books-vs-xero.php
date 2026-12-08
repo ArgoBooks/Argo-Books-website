@@ -54,7 +54,7 @@ return [
         ['Desktop app (offline-capable)', 'yes', 'yes', 'no'],
         ['No accounting knowledge required', 'yes', 'yes', 'no'],
         ['Unlimited products', 'yes', 'yes', 'yes'],
-        ['Inventory management', 'yes', 'yes', 'no'],
+        ['Inventory management', 'yes', 'yes', 'Basic'],
         ['AI receipt scanning', 'yes', 'yes', 'yes'],
         ['AI spreadsheet import', 'yes', 'yes', 'no'],
         ['Predictive analytics', 'no', 'yes', 'no'],
@@ -81,7 +81,7 @@ return [
         '<strong>No free plan</strong>, pricing runs $' . $xero_starter . ' to $' . $xero_premium . ' CAD/month',
         '<strong>Invoice cap</strong>: the $' . $xero_starter . ' Starter plan limits you to about 20 invoices a month, pushing most to the $' . $xero_standard . ' plan',
         '<strong>Cloud-only</strong>, so no offline access and your data lives on their servers',
-        '<strong>Built for accountants</strong>, and it has no inventory, AI spreadsheet import, or predictive analytics',
+        '<strong>Built for accountants</strong>, with only basic inventory tracking and no AI spreadsheet import or predictive analytics',
     ],
     'competitor_pros' => [
         'Automatic bank feeds that import and match transactions for you',
