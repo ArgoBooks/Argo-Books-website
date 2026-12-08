@@ -20,9 +20,9 @@ return [
 
   'published' => '2026-06-15',
 
-  'updated' => '2026-06-26',
+  'updated' => '2026-12-08',
 
-  'reading_time_min' => 9,
+  'reading_time_min' => 11,
 
   'total_time_iso8601' => null,
 
@@ -34,22 +34,48 @@ HTML,
   'sections' => [
 
     [
-      'h2' => 'What QuickBooks actually costs',
+      'h2' => 'How much is QuickBooks for a small business?',
       'anchor' => 'what-it-costs',
       'html' => <<<'HTML'
-<p>Start with the number, because "worth it" only means something against a price. QuickBooks sells in tiers, and the gap between them matters.</p>
-<ul>
-<li><strong>The entry plan</strong> (EasyStart and similar) starts around ${quickbooks_easystart} CAD a month. It covers basic invoicing, expense tracking, and simple reports for one user.</li>
-<li><strong>The plan most businesses actually want</strong> (Plus) sits closer to ${quickbooks_plus} CAD a month. This is where the features people associate with QuickBooks live: more users, detailed reporting, inventory, project tracking, and more.</li>
-<li><strong>Payroll and higher tiers</strong> cost more again, with payroll usually an add-on on top of the base plan.</li>
-</ul>
+<p>Start with the number, because "worth it" only means something against a price. QuickBooks Online in Canada sells four plans on its pricing page. These are the regular monthly prices in Canadian dollars at the time of writing, before sales tax. There's no free plan, only a trial.</p>
+<table>
+<thead>
+<tr><th>Plan</th><th>Price (CAD/mo)</th><th>Users</th><th>What it adds</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Lite</strong></td><td>${quickbooks_lite}</td><td>1</td><td>Invoices and estimates, online payments, receipt capture, mileage tracking, sales tax calculations and basic reports, with two bank connections</td></tr>
+<tr><td><strong>EasyStart</strong></td><td>${quickbooks_easystart}</td><td>1, plus your accountant</td><td>Unlimited bank connections, fuller reports, the mobile app, and phone and chat support</td></tr>
+<tr><td><strong>Plus</strong></td><td>${quickbooks_plus}</td><td>Up to 5</td><td>Inventory, bills, recurring invoices, purchase orders, budgets, project profitability, multiple currencies, and class and location tracking</td></tr>
+<tr><td><strong>Advanced</strong></td><td>${quickbooks_advanced}</td><td>Up to 25</td><td>A custom report builder, forecasting, fixed asset tracking, revenue recognition, workflow automation, batch invoicing and custom user roles</td></tr>
+</tbody>
+</table>
+<p>Two notes on the table. QuickBooks also has an Essentials plan, but its Canadian pricing page shows no price for it right now, so it isn't listed. And Intuit is advertising a steep discount for the first six months; the table uses the regular price, because that's what you pay from month seven onward. Payroll is a separate cost on top of any plan.</p>
 {{illustration:price-trend}}
-<p>The thing to notice is that the entry price and the real-use price are quite different. Many people start on the cheap plan, find the feature they need is a tier up, and end up paying the Plus price. So when you ask "is QuickBooks worth it," ask it against the plan you'll actually use, which for most businesses is Plus, not the entry sticker. The published prices also rise over time, so factor in that this year's number is likely the lowest you'll pay: the guide on <a href="/quickbooks-price-increases/">QuickBooks price increases</a> shows how much each plan has climbed over the last five years.</p>
+<p>Notice where the features people associate with QuickBooks sit: bills, inventory and recurring invoices all start on Plus. Many people start on Lite or EasyStart, find the feature they need is a tier up, and end up paying the Plus price. So when you ask "is QuickBooks worth it," ask it against the plan you'll actually use, not the entry sticker. The published prices also rise over time, so this year's number is likely the lowest you'll pay: the guide on <a href="/quickbooks-price-increases/">QuickBooks price increases</a> shows how much each plan has climbed over the last five years. For the full yearly cost, including payroll, card processing fees and sales tax, see <a href="/how-much-does-quickbooks-cost/">how much QuickBooks costs</a>.</p>
 HTML,
     ],
 
     [
-      'h2' => 'Where QuickBooks earns its price',
+      'h2' => 'Do I need QuickBooks for my small business?',
+      'anchor' => 'do-i-need-quickbooks',
+      'html' => <<<'HTML'
+<p>Answer yes or no to each of these six questions about your business as it is today, not as you hope it will be in three years.</p>
+<ol>
+<li><strong>Does your accountant work in QuickBooks and want to log in to your books?</strong></li>
+<li><strong>Do you run payroll for employees and want it in the same tool as your books?</strong></li>
+<li><strong>Do two or more people need to work in the books?</strong></li>
+<li><strong>Do you hold stock, pay bills on terms, or need to see profit by project?</strong> Those are Plus features.</li>
+<li><strong>Do you have hundreds of bank and card transactions a month across several accounts?</strong> Live bank feeds save real time at that volume.</li>
+<li><strong>Do other tools you rely on, such as a point of sale, an online store or a time tracker, need to send data straight into your books?</strong></li>
+</ol>
+<p><strong>Two or more yeses:</strong> QuickBooks will probably earn its price, and the plan you'll end up on is likely Plus. <strong>One yes:</strong> price that one need on its own. If it's your accountant, ask whether they'd work with something cheaper; if it's payroll, compare a standalone payroll service plus cheaper books. <strong>No yeses:</strong> no, you don't need QuickBooks. A free or low-cost tool covers invoicing, expenses and year-end reports, and you can move to QuickBooks later if the answers change.</p>
+<h3>QuickBooks vs Excel for a small business</h3>
+<p>If the real question is whether you need accounting software at all, a spreadsheet can carry a very small business: a handful of invoices a month, no stock, no staff. It starts to strain when you have lots of transactions to check against the bank, sales tax to track, or an accountant who wants proper reports. Between the two sits a free accounting tool, which costs the same as the spreadsheet you already own but does the sums and builds the reports for you. Our guide to <a href="/excel-vs-accounting-software-for-small-business/">Excel vs accounting software for small business</a> covers where that line falls.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'Is QuickBooks good for small business? Where it earns its price',
       'anchor' => 'where-it-earns',
       'html' => <<<'HTML'
 <p>QuickBooks isn't expensive for no reason. There are real things it does well that justify the cost for the right business.</p>
@@ -65,7 +91,7 @@ HTML,
     ],
 
     [
-      'h2' => 'Where QuickBooks is overkill',
+      'h2' => 'Is QuickBooks overkill? When it is more than you need',
       'anchor' => 'where-overkill',
       'html' => <<<'HTML'
 <p>The flip side is just as real. For a large share of small businesses, QuickBooks is a powerful tool used at a fraction of its capacity, which means paying full price for a sliver of the value.</p>
@@ -80,26 +106,13 @@ HTML,
     ],
 
     [
-      'h2' => 'The verdict: worth it if, skip it if',
+      'h2' => 'Is QuickBooks the best for small business?',
       'anchor' => 'verdict',
       'html' => <<<'HTML'
-<p>Here's the clearest way to decide.</p>
-<p><strong>QuickBooks is worth it if:</strong></p>
-<ul>
-<li>You run payroll and want it in the same tool as your books.</li>
-<li>Your accountant uses QuickBooks and prefers to work in it.</li>
-<li>You're growing and want headroom for more users, inventory, or complex reporting.</li>
-<li>Your business depends on apps and services that integrate with QuickBooks.</li>
-</ul>
-<p><strong>Skip QuickBooks if:</strong></p>
-<ul>
-<li>You're a sole proprietor or freelancer who mainly invoices and tracks expenses.</li>
-<li>You don't run payroll.</li>
-<li>You feel like you're fighting the complexity rather than using it.</li>
-<li>Cost is your main concern and you'd use a fraction of the features.</li>
-</ul>
+<p>It's the most widely used small-business accounting software, and for a business that answered yes to two or more of the questions above, it's often the best choice. It isn't the best for every small business, though. "Best" depends on what you need it to do, and for a one-person business that invoices and tracks expenses, the best tool is the one that does those two jobs well for the least money and effort.</p>
+<p>If you want QuickBooks specifically but your needs are simple, the Lite plan at ${quickbooks_lite} a month covers invoicing, expenses and sales tax for one user. Its limit is two bank connections, and once you need bills, inventory or recurring invoices you're looking at Plus.</p>
 {{illustration:compare-scale}}
-<p>If you're in the "skip it" group, you have good cheaper options, several of them free. Wave has free invoicing and accounting. FreshBooks is friendlier for freelancers who bill by time. Xero is the closest thing to a full QuickBooks experience if you want capability without the QuickBooks name. Argo Books has a free tier with no time limit and keeps your data on your own machine. The guide on <a href="/best-quickbooks-alternatives/">the best QuickBooks alternatives</a> covers each in detail. If you're in the "worth it" group, stay, and don't feel you're overpaying just because cheaper tools exist; they don't do what you need.</p>
+<p>If QuickBooks is more than you need, you have good cheaper options, several of them free. Wave has free invoicing and accounting. FreshBooks is friendlier for freelancers who bill by time. Xero is the closest thing to a full QuickBooks experience if you want capability without the QuickBooks name. Argo Books has a free tier with no time limit and keeps your data on your own machine. The guide on <a href="/best-quickbooks-alternatives/">the best QuickBooks alternatives</a> covers each in detail, and <a href="/best-accounting-software-for-small-business/">the best accounting software for small business</a> compares the wider field. If QuickBooks does fit your business, stay, and don't feel you're overpaying just because cheaper tools exist; they don't do what you need.</p>
 HTML,
     ],
 
@@ -130,7 +143,7 @@ HTML,
 
   ],
 
-  'callout_after_section_index' => 3,
+  'callout_after_section_index' => 4,
 
   'tool_callout_text' => 'If QuickBooks is more than you need, Argo Books has a free tier with no time limit you can try before deciding.',
   'tool_callout_cta' => 'Try Argo Books for free',
@@ -139,7 +152,7 @@ HTML,
   'faqs' => [
     [
       'q' => 'Is QuickBooks worth it for a freelancer or sole proprietor?',
-      'a' => 'Usually not, if your accounting is mainly invoicing and tracking a few expenses and you don\'t run payroll. At that level you would be paying the Plus price, often closer to the higher end of QuickBooks\' tiers once you want useful features, for a fraction of what the tool does. Free tools like Wave or a free tier handle a simple one-person business well, and friendlier paid tools like FreshBooks cost less and suit freelancers better. QuickBooks becomes worth it for a sole proprietor mainly when your accountant insists on it or you are about to grow into needing more. If you are a simple one-person operation and cost matters, it\'s probably overkill.',
+      'a' => 'Usually not, if your accounting is mainly invoicing and tracking a few expenses and you don\'t run payroll. The Lite plan at ${quickbooks_lite} a month covers that for one user with two bank connections, but bills, inventory and recurring invoices only arrive on Plus at ${quickbooks_plus}, and that is where many people end up. Free tools like Wave or a free tier handle a simple one-person business well, and friendlier paid tools like FreshBooks suit freelancers who bill by time. QuickBooks becomes worth it for a sole proprietor mainly when your accountant insists on it or you are about to grow into needing more. If you are a simple one-person operation and cost matters, it\'s probably overkill.',
     ],
     [
       'q' => 'Why is QuickBooks so expensive compared to other tools?',

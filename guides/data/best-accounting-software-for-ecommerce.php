@@ -6,11 +6,11 @@ return [
 
   'slug' => 'best-accounting-software-for-ecommerce',
 
-  'h1' => 'Best accounting software for ecommerce and online sellers',
+  'h1' => 'Best ecommerce accounting software for online sellers, compared',
 
-  'meta_title' => 'Best Accounting Software for Ecommerce Sellers | Argo Books',
+  'meta_title' => 'Ecommerce Accounting Software (2026): Best Options Compared',
 
-  'meta_description' => 'How to choose accounting software for ecommerce: handling payouts, platform fees, inventory and COGS, sales tax, and selling across Shopify, Amazon, eBay, and Etsy.',
+  'meta_description' => 'Ecommerce accounting software compared: QuickBooks, Xero, Zoho Books, Wave, A2X, Taxomate and Argo Books, with prices, marketplace sync and COGS.',
 
   'schema_type' => 'Article',
 
@@ -20,18 +20,57 @@ return [
 
   'published' => '2026-07-21',
 
-  'updated' => '2026-07-21',
+  'updated' => '2026-12-08',
 
-  'reading_time_min' => 13,
+  'reading_time_min' => 15,
 
   'total_time_iso8601' => null,
 
   'intro_html' => <<<'HTML'
 <p>Selling online looks simple from the outside: list a product, someone buys it, money lands in your bank. The books tell a different story. The deposit that shows up is never what your customers paid, your platform takes a stack of fees you can barely see, your stock moves in and out across more than one channel, and sales tax follows rules that change depending on where your buyer lives. Pick the wrong tool and you spend your evenings untangling all of it by hand.</p>
-<p>This guide is about choosing accounting software that actually fits how ecommerce works, whether you sell on Shopify, Amazon, eBay, Etsy, or all of them at once. We'll cover the real problems: payouts that don't match your sales, the fee stack, inventory and cost of goods sold, sales tax across regions, and juggling more than one storefront. We'll be honest about what different tools do well, including where Argo Books fits and where it doesn't, so you can pick with your eyes open.</p>
+<p>This guide is about choosing accounting software that actually fits how ecommerce works, whether you sell on Shopify, Amazon, eBay, Etsy, or all of them at once. It starts with a side-by-side table of what online sellers actually use, including the connectors that feed marketplace sales into the books and how their prices climb with your order count. Then it covers the real problems: payouts that don't match your sales, the fee stack, inventory and cost of goods sold, sales tax across regions, and juggling more than one storefront. We'll be honest about what different tools do well, including where Argo Books fits and where it doesn't, so you can pick with your eyes open.</p>
 HTML,
 
   'sections' => [
+
+    [
+      'h2' => 'Ecommerce accounting software at a glance',
+      'anchor' => 'at-a-glance',
+      'html' => <<<'HTML'
+<p>Online sellers usually end up with one or two tools: accounting software that keeps the books, and sometimes a connector that pulls marketplace sales, fees and payouts into it. A2X and Taxomate are connectors, not accounting software, so their price sits on top of a QuickBooks Online, Xero or Wave subscription. Prices are each vendor's regular monthly price in Canadian dollars at the time of writing, before any introductory discount. A2X and Taxomate price in US dollars, so their figures are converted, and Taxomate costs less if you pay for a year up front.</p>
+<table>
+<thead>
+<tr><th>Tool</th><th>Price (CAD/mo)</th><th>Marketplaces that sync</th><th>Inventory and COGS</th><th>Price rises with order volume</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>QuickBooks Online</strong></td><td>${quickbooks_lite} Lite (two bank connections), ${quickbooks_easystart} EasyStart, ${quickbooks_plus} Plus. No free plan</td><td>Etsy through Intuit's Etsy Connector; Shopify, Amazon and eBay through a connector such as A2X or Taxomate</td><td>Plus plan and up</td><td>No, flat price per plan</td></tr>
+<tr><td><strong>Xero</strong></td><td>${xero_starter} Starter (20 invoices and 5 bills a month), ${xero_standard} Standard. No free plan</td><td>Free Shopify and Etsy apps from Xero; Amazon and eBay through a connector</td><td>Basic tracked items</td><td>No, flat price per plan</td></tr>
+<tr><td><strong>Zoho Books</strong></td><td>Free under $50K revenue a year, ${zoho-books_standard} Standard (billed yearly)</td><td>Shopify, Amazon and Etsy through Zoho Inventory, a separate app</td><td>Professional plan and up (${zoho-books_professional})</td><td>No, but the free plan ends at $50K revenue a year</td></tr>
+<tr><td><strong>Wave</strong></td><td>Free Starter (no bank connections in Canada), ${wave_pro} Pro</td><td>Etsy for US businesses on Pro only; Taxomate connects Amazon, eBay and Etsy on Pro</td><td>No</td><td>No, flat price per plan</td></tr>
+<tr><td><strong>A2X</strong> (connector)</td><td>${a2x-shopify_mini} Mini, on top of QuickBooks Online or Xero</td><td>Shopify, Amazon, eBay, Etsy and others, priced per channel</td><td>COGS from Basic (${a2x-shopify_basic}); Mini has none</td><td>Yes. For Shopify: ${a2x-shopify_mini} up to 200 orders a month, ${a2x-shopify_basic} up to 500, ${a2x-shopify_professional} up to 2,000, ${a2x-shopify_premium_5k} up to 5,000</td></tr>
+<tr><td><strong>Taxomate</strong> (connector)</td><td>${taxomate_starter} Starter (one channel), ${taxomate_growth} Growth (all channels), on top of QuickBooks Online, Xero or Wave Pro</td><td>Amazon, eBay, Etsy, Shopify, Walmart and TikTok Shop (Shopify does not connect to Wave)</td><td>COGS on every plan</td><td>Yes. Starter: ${taxomate_starter} up to 200 orders a month, ${taxomate_starter_1000} up to 1,000, ${taxomate_starter_5000} up to 5,000, counted across all channels</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>Free with no time limit, ${argo_premium_monthly} Premium</td><td>None. You import Shopify, Amazon, Etsy and eBay CSV reports; Stripe is the only live connection</td><td>Yes, built in</td><td>No, the same price whatever your order count</td></tr>
+</tbody>
+</table>
+<h3>What is the best ecommerce accounting software?</h3>
+<p>It comes down to how many orders you get and how many places you sell. For a busy multi-channel seller, the usual setup is Xero or QuickBooks Online plus a connector. Xero is the cheaper base, and its own Shopify and Etsy apps are free; QuickBooks Online is the one most accountants know, though inventory needs the Plus plan at ${quickbooks_plus} a month. Then A2X or Taxomate brings in the channels the accounting tool doesn't cover and splits every payout into sales, fees and refunds. For a smaller seller doing tens or low hundreds of orders a month, a connector is often money spent to save a few minutes, and a cheaper tool that imports your marketplace reports does the job. Argo Books fits there: free to start, works offline, and inventory and cost of goods sold are built in, but it has no Shopify, Amazon, Etsy or eBay sync, so you import a CSV report from each platform once a month.</p>
+<h3>How to compare seller bookkeeping software by pricing, based on transaction volume</h3>
+<p>Accounting software and connectors charge in different ways. Accounting tools charge a flat price per plan whatever your sales, while connectors charge by orders per month and step up a tier as you grow. To compare them fairly, work from one number: your orders a month.</p>
+<ol>
+<li><strong>Count orders, not sales dollars, and use your busiest month.</strong> Connector tiers are set by order count, and a holiday rush can push you into the next tier. Check how each one counts: Taxomate adds up orders across all your channels, and Link My Books works from a rolling 12-month average.</li>
+<li><strong>Price the accounting plan you'd really use.</strong> Look past the cheapest tier. Xero Starter stops at 20 invoices and 5 bills a month, and QuickBooks Online only tracks inventory from Plus.</li>
+<li><strong>Add the connector tier that covers that count.</strong> At 600 Shopify orders a month, A2X Mini and Basic are too small, so you'd pay ${a2x-shopify_professional} for Professional. Taxomate Starter would be ${taxomate_starter_1000}, the tier that covers up to 1,000 orders on one channel.</li>
+<li><strong>Check what each tier leaves out.</strong> A2X Mini has no cost of goods sold, and Taxomate Starter covers one channel. If you need either, price the plan that has it.</li>
+<li><strong>Add the two together and set the total against an import route.</strong> A flat-priced tool like Argo Books costs the same at 50 orders or 5,000, but you import each platform's report yourself, and that takes longer as your orders grow.</li>
+</ol>
+<p>As a rule of thumb, a monthly import costs very little time below a couple of hundred orders a month. Once you're into the hundreds or thousands across several channels, the hours a connector saves usually outweigh its fee.</p>
+<h3>What is the best accounting software for eBay sellers?</h3>
+<p>Most eBay sellers bring their sales into the books through a connector or a report. A2X and Taxomate both support eBay and post your sales, fees and payouts into QuickBooks Online or Xero; Taxomate can also post into Wave if you're on Wave's Pro plan. If you sell at a modest volume, you can download your transaction report from eBay each month and import it instead, which is how it works in Argo Books. Either way, record eBay's final value fees and promoted listing costs as their own expenses rather than netting them off the sale.</p>
+<h3>Is there a Taxomate alternative?</h3>
+<p>Yes, a few. A2X is the closest match and prices by orders per channel. Link My Books connects Amazon, Shopify, eBay, Etsy, TikTok Shop, Walmart (US only), Square and WooCommerce to Xero or QuickBooks Online, with a 14-day trial that doesn't need a card. Webgility works with QuickBooks Online, QuickBooks Desktop and Xero, and every plan includes inventory and COGS tracking. If your volume is low, the cheapest alternative is no connector at all: download each platform's report and import it into your accounting tool once a month.</p>
+<p>Selling mainly on Etsy? Our guide to the <a href="/best-accounting-software-for-etsy-sellers/">best accounting software for Etsy sellers</a> compares the Etsy-specific options, including Stocksmith for makers who track materials.</p>
+HTML,
+    ],
 
     [
       'h2' => 'What online sellers actually need from accounting software',
@@ -102,12 +141,14 @@ HTML,
       'anchor' => 'multi-channel',
       'html' => <<<'HTML'
 <p>Very few online sellers stay on a single platform. You might start on Etsy, add a Shopify store, list on eBay, and pick up Amazon along the way. Each channel has its own fee structure, its own settlement report, and its own quirks, and the whole point of accounting software is to bring them together so you see one business instead of four dashboards.</p>
-<p>This is where two different kinds of tool split apart, and it's worth understanding the trade-off honestly:</p>
+<p>Whether your data arrives through a connector or a monthly import, as compared in the table above, a few habits keep a multi-channel business readable:</p>
 <ul>
-<li><strong>Connector and sync tools.</strong> Some services connect directly to Shopify, Amazon, and other marketplaces and pull sales, fees, and payouts in automatically, often splitting each settlement for you. If you push high order volume across several channels, the time this saves can easily justify a monthly fee, and it's the right call for a busy multi-channel seller. These usually cost more and still need checking, but they take the manual import out of your week.</li>
-<li><strong>Import-based tools.</strong> Most affordable accounting apps, including Argo Books, don't auto-connect to marketplaces. Instead you download each platform's settlement or CSV report and import it, then split it into sales and fees. This takes more of your time per period, but it's cheaper, it keeps your data on your own machine, and for a seller doing tens or low hundreds of orders a month it's completely manageable.</li>
+<li><strong>Give each channel its own income line.</strong> Record Shopify sales, Amazon sales and eBay sales separately rather than lumping them into one "sales" figure. That's how you find out which channel actually makes money once its fees are counted.</li>
+<li><strong>Use the same fee categories everywhere.</strong> Selling fees, payment fees, advertising and shipping labels should land in the same expense categories whichever platform charged them, so your totals add up across channels.</li>
+<li><strong>Don't count the same money twice.</strong> If you import a platform's settlement report, don't also record the matching bank deposit as new income. The deposit is the payout of sales you've already recorded.</li>
+<li><strong>Keep one stock count.</strong> If the same products sell on several channels, track inventory in one place, so cost of goods sold follows each item no matter where it sold.</li>
 </ul>
-<p>Neither is wrong. The honest rule of thumb is volume. If you're a smaller or single-channel seller who doesn't mind a monthly import, an import-based tool keeps costs down. If you're running heavy volume across many channels and drowning in reports, a dedicated ecommerce-sync tool or connector is worth paying for. Be honest with yourself about which one you are before you buy.</p>
+<p>The honest rule of thumb on tools is still volume. A smaller or single-channel seller who doesn't mind a monthly import keeps costs down with an import-based tool. A seller running heavy volume across many channels and drowning in reports should pay for a connector. Be honest with yourself about which one you are before you buy.</p>
 HTML,
     ],
 
@@ -124,7 +165,7 @@ HTML,
 
   ],
 
-  'callout_after_section_index' => 2,
+  'callout_after_section_index' => 3,
 
   'tool_callout_text' => 'Argo Books has inventory and cost of goods sold built in, plus AI import for your platform reports, so you can track stock and your true margin without a monthly connector fee.',
   'tool_callout_cta' => 'See inventory tracking in Argo Books',

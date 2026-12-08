@@ -479,5 +479,112 @@
     "converted_from": "USD",
     "exchange_rate": 1.42366,
     "rate_checked": "2026-12-07"
+  },
+  "taxomate": {
+    "name": "Taxomate",
+    "currency": "CAD",
+    "_note": "Checked against taxomate.com/pricing on 2026-12-08. The page says prices are \"USD per month\". Taxomate is a connector, not accounting software: it posts Amazon, eBay, Etsy, Shopify, Walmart and TikTok Shop (beta) sales, fees and payouts into QuickBooks Online, Xero or Wave (Wave needs its Pro plan, and there is no Shopify to Wave connection). Priced by orders a month across all channels combined. Starter covers one channel, Growth all six. The monthly figures are the month-to-month price; billing yearly is cheaper (Starter US$190 a year and Growth US$290 a year at 200 orders). COGS is included on every plan; QuickBooks inventory sync is a paid add-on that needs QuickBooks Online Plus or Advanced. 14-day free trial, card required. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "starter": {
+        "label": "Starter (one channel, up to 200 orders)",
+        "monthly": 27,
+        "yearly": 270,
+        "usd_monthly": 19,
+        "usd_yearly": 190,
+        "order_limit": 200
+      },
+      "starter_1000": {
+        "label": "Starter (one channel, up to 1,000 orders)",
+        "monthly": 56,
+        "usd_monthly": 39,
+        "order_limit": 1000
+      },
+      "starter_5000": {
+        "label": "Starter (one channel, up to 5,000 orders)",
+        "monthly": 84,
+        "usd_monthly": 59,
+        "order_limit": 5000
+      },
+      "growth": {
+        "label": "Growth (all channels, up to 200 orders)",
+        "monthly": 41,
+        "yearly": 413,
+        "usd_monthly": 29,
+        "usd_yearly": 290,
+        "order_limit": 200
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
+  },
+  "a2x-shopify": {
+    "name": "A2X for Shopify",
+    "currency": "CAD",
+    "_note": "Checked against a2xaccounting.com/shopify/pricing on 2026-12-08. Prices in USD, billed per month, priced by Shopify orders a month. A2X is a connector that posts payouts, fees and sales into QuickBooks Online or Xero, so its price sits on top of the accounting subscription. Mini: 200 orders a month, no COGS. Basic: 500 orders, COGS included. Professional: 2,000 orders. Premium 5k: 5,000 orders. Tiers continue up to 250,000 orders. a2xaccounting.com/pricing says most channels (Amazon, Shopify, eBay, Etsy, TikTok Shop) start at US$29 for up to 200 orders and that A2X Multi covers several channels from US$95 a month. The Etsy plans are in the separate a2x entry. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "mini": {
+        "label": "Mini",
+        "monthly": 41,
+        "usd_monthly": 29,
+        "order_limit": 200
+      },
+      "basic": {
+        "label": "Basic",
+        "monthly": 70,
+        "usd_monthly": 49,
+        "order_limit": 500
+      },
+      "professional": {
+        "label": "Professional",
+        "monthly": 121,
+        "usd_monthly": 85,
+        "order_limit": 2000
+      },
+      "premium_5k": {
+        "label": "Premium 5k",
+        "monthly": 178,
+        "usd_monthly": 125,
+        "order_limit": 5000
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
+  },
+  "dext": {
+    "name": "Dext",
+    "currency": "CAD",
+    "_note": "Checked against dext.com/ca/pricing/prepare-direct on 2026-12-08. Canadian page, prices in CAD excluding GST. The default business plan shows $31.50 per month, $378 billed annually, for 250 documents a month and 5 users; the page says an annual subscription is up to 20% cheaper, so month-to-month billing costs more and is not recorded. 14-day free trial, no free plan. Receipt and invoice capture that publishes into QuickBooks Online, Xero or Sage, not accounting software on its own.",
+    "plans": {
+      "business": {
+        "label": "Business (250 documents a month, billed yearly)",
+        "monthly": 31.5,
+        "yearly": 378,
+        "document_limit": 250
+      }
+    }
+  },
+  "zoho-expense": {
+    "name": "Zoho Expense",
+    "currency": "CAD",
+    "_note": "Checked against zoho.com/ca/expense/pricing/ on 2026-12-08. Prices in CAD per user per month, excluding taxes. Standard is C$4 billed annually or C$5 billed monthly; Premium is C$7 billed annually or C$9 billed monthly. The monthly field holds the billed-annually rate, matching the zoho-books entry. Free plan: up to 3 users and 20 receipt autoscans per user per month.",
+    "plans": {
+      "free": {
+        "label": "Free",
+        "monthly": 0,
+        "scan_limit": 20
+      },
+      "standard": {
+        "label": "Standard",
+        "monthly": 4,
+        "per_user": true
+      },
+      "premium": {
+        "label": "Premium",
+        "monthly": 7,
+        "per_user": true
+      }
+    }
   }
 }

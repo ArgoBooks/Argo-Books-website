@@ -6,11 +6,11 @@ return [
 
   'slug' => 'google-sheets-bookkeeping-pros-and-cons',
 
-  'h1' => 'Google Sheets bookkeeping: pros and cons',
+  'h1' => 'Bookkeeping in Google Sheets: how to set it up, pros and cons',
 
-  'meta_title' => 'Google Sheets Bookkeeping: Pros and Cons | Argo Books',
+  'meta_title' => 'Bookkeeping in Google Sheets: How-To, Pros and Cons (2026)',
 
-  'meta_description' => 'Google Sheets bookkeeping pros and cons: free, cloud, and shareable, but no bank feeds and weak audit trail. Honest guidance on who it actually suits.',
+  'meta_description' => 'How to do bookkeeping in Google Sheets step by step: tabs, columns, categories, SUMIFS formulas and a monthly summary, plus the honest pros and cons.',
 
   'schema_type' => 'Article',
 
@@ -20,18 +20,71 @@ return [
 
   'published' => '2026-06-15',
 
-  'updated' => '2026-06-26',
+  'updated' => '2026-12-08',
 
-  'reading_time_min' => 9,
+  'reading_time_min' => 13,
 
   'total_time_iso8601' => null,
 
   'intro_html' => <<<'HTML'
 <p>Google Sheets is where a lot of small businesses now keep their books, and it's easy to see why. It's free, it lives in the cloud, you can open it on any device, and your business partner or bookkeeper can be in the same sheet at the same time as you. For a freelancer or a small team, that combination is genuinely useful, and it's a real step up from emailing an Excel file back and forth.</p>
-<p>But Google Sheets is still a spreadsheet, which means it inherits the things spreadsheets are bad at, no bank feeds, manual entry, fragile formulas, and on top of that it raises its own question: how comfortable are you with your financial records living on someone else's servers? This guide lays out the honest pros and cons, compares Google Sheets to plain Excel and to dedicated software, and tells you plainly who it suits and who should look elsewhere.</p>
+<p>But Google Sheets is still a spreadsheet, which means it inherits the things spreadsheets are bad at, no bank feeds, manual entry, fragile formulas, and on top of that it raises its own question: how comfortable are you with your financial records living on someone else's servers?</p>
+<p>This guide starts with the practical part: how to set up bookkeeping in Google Sheets step by step, with the tabs, columns, categories and formulas that turn a blank sheet into a working set of books. Then it lays out the honest pros and cons, compares Google Sheets to plain Excel and to dedicated software, and tells you plainly when it's time to move on.</p>
 HTML,
 
   'sections' => [
+
+    [
+      'h2' => 'How to do bookkeeping in Google Sheets, step by step',
+      'anchor' => 'how-to',
+      'html' => <<<'HTML'
+<p>A Google Sheets bookkeeping system needs four things: one place where every transaction goes, a fixed list of categories, a summary that adds it all up by month, and a routine that keeps it current. Here's how to build each one. It takes about an hour the first time. If you'd rather start from a ready-made layout, our guide to <a href="/free-bookkeeping-spreadsheet-templates/">free bookkeeping spreadsheet templates</a> points to ones you can copy, and the steps below explain how they work.</p>
+<h3>Step 1: create the file and three tabs</h3>
+<p>Create a new spreadsheet at sheets.google.com and name it after the business and the year, for example "Books 2026". Use one file per tax year, so each year's records stay together and last year's numbers can't be changed by accident. Add three tabs along the bottom:</p>
+<ul>
+<li><strong>Transactions:</strong> every sale, expense and payment, one row each. This is the heart of the books.</li>
+<li><strong>Categories:</strong> the list of income and expense categories you're allowed to use.</li>
+<li><strong>Summary:</strong> the monthly totals, built entirely from formulas. You never type numbers here.</li>
+</ul>
+<p>Keeping income and expenses on one Transactions tab, with a column saying which is which, is simpler than separate tabs. Every formula then looks in one place.</p>
+<h3>Step 2: set up the columns</h3>
+<p>On the Transactions tab, put these headings in row 1, then freeze that row (View, Freeze, 1 row) so the headings stay visible as the list grows.</p>
+<table>
+<thead>
+<tr><th>A: Date</th><th>B: Description</th><th>C: Category</th><th>D: Type</th><th>E: Amount before tax</th><th>F: Sales tax</th><th>G: Total</th><th>H: Account</th><th>I: Receipt</th></tr>
+</thead>
+<tbody>
+<tr><td>2026-03-02</td><td>Invoice 1042, Smith Renovations</td><td>Sales</td><td>Income</td><td>1,200.00</td><td>60.00</td><td>1,260.00</td><td>Business chequing</td><td>Link</td></tr>
+<tr><td>2026-03-04</td><td>Fuel, Shell</td><td>Vehicle</td><td>Expense</td><td>80.00</td><td>4.00</td><td>84.00</td><td>Business Visa</td><td>Link</td></tr>
+<tr><td>2026-03-09</td><td>Printer ink, Staples</td><td>Office expenses</td><td>Expense</td><td>45.00</td><td>2.25</td><td>47.25</td><td>Business Visa</td><td>Link</td></tr>
+</tbody>
+</table>
+<p>Format column A as a date (Format, Number, Date) and columns E to G as currency. Enter every amount as a positive number and let the Type column say whether it's money in or money out; that keeps the formulas simple. In column G, use <code>=E2+F2</code> so the total is calculated, not typed. Column I holds a link to the receipt photo, which you can keep in a Google Drive folder next to the sheet.</p>
+<h3>Step 3: build a category list with a dropdown</h3>
+<p>On the Categories tab, list your categories in column A, starting at A2. Use the same names your tax return uses, so the year-end totals drop straight onto the form. A typical small business list: Sales, Other income, Advertising, Bank charges, Meals, Office expenses, Phone and internet, Professional fees, Rent, Supplies, Vehicle.</p>
+<p>Then go back to the Transactions tab, select column C, and choose Data, Data validation, Dropdown (from a range), with the range <code>Categories!A2:A</code>. Do the same for column D with the two options Income and Expense. This step matters more than it looks: the summary formulas match category names exactly, so "Vehicle" and "vehicle " with a stray space would be counted as two different things. A dropdown makes that impossible.</p>
+<h3>Step 4: enter your transactions</h3>
+<p>Add one row for every invoice paid, every expense, and every payment. Two shortcuts save most of the typing. Your bank can give you a CSV download of each month's transactions, which you can bring in with File, Import, and then sort into your columns. And for receipts, photograph each one when you get it, save it to your Drive folder and paste the link into column I, so the proof sits beside the number.</p>
+<h3>Step 5: add a monthly summary with SUMIFS</h3>
+<p>On the Summary tab, put your categories down column A, starting at A2 (the same list as the Categories tab). Across row 1, starting at B1, put the first day of each month: 2026-01-01, 2026-02-01, and so on. Then in B2 enter this formula and fill it across and down:</p>
+<p><code>=SUMIFS(Transactions!$E:$E, Transactions!$C:$C, $A2, Transactions!$A:$A, "&gt;="&amp;B$1, Transactions!$A:$A, "&lt;"&amp;EDATE(B$1,1))</code></p>
+<p>In plain terms, it adds up column E for every row where the category matches the one in column A and the date falls inside that month. The dollar signs lock the parts that shouldn't move as you copy it, so one formula fills the whole grid. Below the categories, add three more rows:</p>
+<ul>
+<li><strong>Total income:</strong> the same formula with <code>Transactions!$D:$D, "Income"</code> in place of the category match.</li>
+<li><strong>Total expenses:</strong> the same again with <code>"Expense"</code>.</li>
+<li><strong>Profit:</strong> total income minus total expenses.</li>
+</ul>
+<p>If you charge sales tax, add two more rows that sum column F instead of column E: one for Income rows (tax you collected) and one for Expense rows (tax you paid). The gap between them is roughly what you owe for the period. For a quick look without building anything, Insert, Pivot table, with Category as rows and Amount as values, gives you the same totals in a few clicks.</p>
+<h3>Step 6: keep it current and protect it</h3>
+<p>Once a month, check the sheet against your bank statement: the money in and out on the statement should match the rows you entered for that month. Then protect the Summary tab (Data, Protect sheets and ranges) so nobody types over a formula, and turn on two-factor authentication for the Google account that holds the file. If something does go wrong, File, Version history lets you go back to an earlier copy.</p>
+<h3>How do you do bookkeeping on Google Docs?</h3>
+<p>You don't, really: Google Docs is a word processor, so it can't add up a column or total a month. Do the bookkeeping in Google Sheets, which comes with the same free Google account and lives in the same Drive. Docs is still handy for the documents around your books, such as an invoice template or a note of how you categorize things.</p>
+<h3>Does Google have bookkeeping software?</h3>
+<p>No. Google doesn't make an accounting or bookkeeping app. When people talk about Google bookkeeping, they mean keeping the books in Google Sheets, set up the way this section describes, sometimes with add-ons from the Google Workspace Marketplace. For automatic bank feeds, invoicing and tax reports you'd need separate accounting software.</p>
+<h3>How do small business accountants use Google Sheets?</h3>
+<p>Mostly around the books rather than as the books. Accountants commonly keep client records in accounting software and use spreadsheets for the work on top: budgets, cash-flow forecasts, lists of year-end adjustments, and reviewing transaction exports. Many will take a clean Google Sheets ledger from a small client at year end and work from it. If you have an accountant, ask which columns and categories they want before you start, because building the sheet their way saves you both time in April.</p>
+HTML,
+    ],
 
     [
       'h2' => 'The pros: where Google Sheets shines',
@@ -85,19 +138,28 @@ HTML,
     ],
 
     [
-      'h2' => 'Who Google Sheets actually suits',
+      'h2' => 'Who it suits, and when to move to accounting software',
       'anchor' => 'who-it-suits',
       'html' => <<<'HTML'
 <p>Putting it together, here's the honest read on who should use Google Sheets for bookkeeping and who shouldn't.</p>
-<p><strong>It suits you if</strong> you're a freelancer, consultant, or small team with a manageable volume of transactions, you value being able to work from anywhere and share the books live, and you're comfortable keeping your financials in a Google account you've secured properly. For a designer juggling a handful of clients, or two partners who both need to see the numbers, Google Sheets is a genuinely good fit, free, current, and shared, with no software to buy. If you go this route, a solid starting point beats a blank sheet, and the guide on <a href="/free-bookkeeping-spreadsheet-templates/">free bookkeeping spreadsheet templates</a> points to ready-made ones.</p>
-<p><strong>It doesn't suit you if</strong> your volume is high enough that manual entry is eating real time, you charge sales tax and don't want to maintain the formulas, you need proper reports or a real audit trail, or you'd rather your sensitive financials not live in the cloud at all. Those are the points where a spreadsheet of any kind, Google or Excel, stops being the right tool, and dedicated software earns its place.</p>
+<p><strong>It suits you if</strong> you're a freelancer, consultant, or small team with a manageable volume of transactions, you value being able to work from anywhere and share the books live, and you're comfortable keeping your financials in a Google account you've secured properly. For a designer juggling a handful of clients, or two partners who both need to see the numbers, Google Sheets is a genuinely good fit, free, current, and shared, with no software to buy.</p>
+<p><strong>It's time to move to software when</strong> any of these start to happen:</p>
+<ul>
+<li>The monthly entry session takes more than an hour or two, because you have more transactions than you want to type.</li>
+<li>Receipts pile up unentered, which means deductions you paid for and never claimed.</li>
+<li>You send more than a few invoices a month and are tracking who has paid in a separate list.</li>
+<li>You charge sales tax and the collected-versus-paid rows have become a formula you're nervous to touch.</li>
+<li>You carry stock and need cost of goods sold, which a spreadsheet handles badly.</li>
+<li>Your accountant asks for reports, like a balance sheet, that your sheet can't produce.</li>
+</ul>
+<p>Those are the points where a spreadsheet of any kind, Google or Excel, stops being the right tool and dedicated software earns its place, mainly by doing the typing for you through statement import and receipt scanning.</p>
 <p>If you do outgrow it, you don't lose the work. A good importer reads your existing sheet, whatever the column layout, and brings it across, so the history you built in Google Sheets carries over. Until then, for the right small business, Google Sheets is a smart, free, genuinely useful way to keep the books, as long as you go in knowing what it can't do.</p>
 HTML,
     ],
 
   ],
 
-  'callout_after_section_index' => 2,
+  'callout_after_section_index' => 3,
 
   'tool_callout_text' => 'Prefer your financials off the cloud? Argo Books keeps your data on your own machine and can import your existing sheet in any column layout.',
   'tool_callout_cta' => 'See spreadsheet import in Argo Books',

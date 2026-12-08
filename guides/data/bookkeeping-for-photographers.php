@@ -6,11 +6,11 @@ return [
 
   'slug' => 'bookkeeping-for-photographers',
 
-  'h1' => 'Bookkeeping for photographers: a simple guide',
+  'h1' => 'Bookkeeping for photographers: what to track and a simple routine',
 
-  'meta_title' => 'Bookkeeping for Photographers: a Simple Guide | Argo Books',
+  'meta_title' => 'Bookkeeping for Photographers (2026): What to Track and When',
 
-  'meta_description' => 'A plain guide to bookkeeping for photographers: handling deposits, pricing per shoot, gear deductions, travel costs, and setting tax money aside.',
+  'meta_description' => 'Bookkeeping for photographers: what to track, an expense category table, a weekly and monthly routine, gear depreciation and what a bookkeeper costs.',
 
   'schema_type' => 'Article',
 
@@ -20,31 +20,95 @@ return [
 
   'published' => '2026-06-15',
 
-  'updated' => '2026-06-26',
+  'updated' => '2026-12-08',
 
-  'reading_time_min' => 9,
+  'reading_time_min' => 13,
 
   'total_time_iso8601' => null,
 
   'intro_html' => <<<'HTML'
 <p>Photography is a lovely business to run and an awkward one to keep books for. The money doesn't arrive in tidy monthly chunks. A wedding pays a deposit in spring and the balance in autumn, a corporate shoot pays net-30, and three weeks go by with nothing coming in at all. Meanwhile you've bought a new lens, paid an editing subscription, driven two hours to a venue, and handed a second shooter some cash on the day.</p>
-<p>None of that needs an accountant's brain to handle. It needs a few habits that keep the numbers straight while you remember them, so tax time is calm and so you actually know whether your prices cover your costs. This guide walks through the parts of bookkeeping that trip photographers up most, in plain language, with no jargon.</p>
+<p>None of that needs an accountant's brain to handle. It needs a few habits that keep the numbers straight while you remember them, so tax time is calm and so you actually know whether your prices cover your costs. This guide is the how-to, in plain language: what to track, an expense category table you can copy, a weekly and monthly routine, how deposits and gear work, and what a bookkeeper costs compared with doing it yourself. There's a short section for cinematographers and videographers at the end. If you're choosing a tool rather than learning the habits, our comparison of the <a href="/best-accounting-software-for-photographers/">best accounting software for photographers</a> covers that.</p>
 HTML,
 
   'sections' => [
 
     [
-      'h2' => 'Why a photographer\'s books are tricky',
-      'anchor' => 'why-tricky',
+      'h2' => 'What to track in a photography business',
+      'anchor' => 'what-to-track',
       'html' => <<<'HTML'
-<p>A shop takes money over the counter and that's the end of it. A photographer's income and costs are spread out, mixed up, and easy to mistime. A few things make it harder than it looks:</p>
+<p>Bookkeeping for a photography business comes down to recording eight kinds of money as they happen. Each has its own quirk, so here they are one at a time.</p>
 <ul>
-<li><strong>Income is lumpy and slow.</strong> You might book a wedding a year out, take a deposit now, and not see the balance until the shoot. A good year can still feel like a cash crunch if the timing isn't tracked.</li>
-<li><strong>Deposits aren't quite income yet.</strong> A retainer for a shoot six months away has landed in your account, but it isn't really earned until you've done the work. Treating every deposit as spendable income is how photographers get caught short.</li>
-<li><strong>Gear is expensive and long-lived.</strong> A camera body or a set of lenses is a big purchase that often can't be written off all in one year. How you record it changes your tax bill.</li>
-<li><strong>Everything is mixed-use.</strong> The laptop edits client work and streams films. The car drives to shoots and to the shops. Only the business share counts, and that split has to be tracked.</li>
+<li><strong>Session and shoot fees.</strong> Your main income: weddings, portraits, events, commercial day rates and image licensing. Record each one against the client and the shoot date, so you can see what each kind of work earns.</li>
+<li><strong>Retainers and deposits.</strong> Money paid to hold a date. It's in your account but not fully earned until the shoot, so record it with the booking it belongs to and the balance still owed. There's more on this <a href="#deposits">below</a>.</li>
+<li><strong>Print and album sales.</strong> Record the sale as income and the lab or album maker's bill as the cost of that sale, so you know what each product really makes after printing and shipping.</li>
+<li><strong>Second shooters and assistants.</strong> Each payment, who it went to and which shoot it was for. Collect their name, address and business number before the shoot, not the following spring.</li>
+<li><strong>Gear, and its depreciation.</strong> Every camera, lens, light and computer, with the date and what it cost. Big items are usually claimed over several years rather than all at once, which <a href="#gear">the gear section</a> explains.</li>
+<li><strong>Mileage.</strong> A log of business trips: the date, where you went, why, and how far. Write it down as you go, because nobody can rebuild a year of driving in April.</li>
+<li><strong>Software subscriptions.</strong> Editing software, gallery hosting, cloud backup, your website, booking and contract tools. They're small and leave the account quietly each month, which is exactly why they get missed.</li>
+<li><strong>Sales tax.</strong> The tax you charge clients, kept apart from your income, and the tax you pay on business purchases. In Canada you must register for GST/HST once your taxable sales pass $30,000 over four consecutive calendar quarters, and once registered you can usually claim back the GST/HST you pay on business purchases. Other countries and US states set their own rules, so check yours.</li>
 </ul>
-<p>The fixes are all simple habits, not accounting theory. The rest of this guide is those habits.</p>
+<p>If those eight are recorded as they happen, the rest of bookkeeping is sorting and checking.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'Photography expense categories',
+      'anchor' => 'expense-categories',
+      'html' => <<<'HTML'
+<p>Set these up as your expense categories, in your software or as columns in a spreadsheet, and every receipt has an obvious home. The names don't have to match a tax form exactly, because your accountant maps them at year end. What matters is putting the same kind of cost in the same category all year.</p>
+<table>
+<thead>
+<tr><th>Category</th><th>What goes in it</th><th>Good to know</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Camera gear and equipment</strong></td><td>Bodies, lenses, lighting, drones, your editing computer</td><td>Usually claimed over several years as depreciation. Record each item on its own line.</td></tr>
+<tr><td><strong>Small equipment and supplies</strong></td><td>Memory cards, batteries, filters, backdrops, cables, bags</td><td>Usually deducted in the year you buy them</td></tr>
+<tr><td><strong>Prints, albums and products</strong></td><td>Lab orders, albums, frames, USB drives and packaging for clients</td><td>The cost of what you sell. Match it to the sale.</td></tr>
+<tr><td><strong>Second shooters and assistants</strong></td><td>Day rates paid to other photographers, assistants and outside editors</td><td>Keep an invoice or record of every payment</td></tr>
+<tr><td><strong>Software and subscriptions</strong></td><td>Editing software, gallery and proofing service, cloud storage, website, booking and contract tools</td><td>Only the business share, if you also use it personally</td></tr>
+<tr><td><strong>Vehicle and mileage</strong></td><td>Fuel, insurance, repairs and parking, backed by a mileage log</td><td>Only the business share counts, and the log is what proves it</td></tr>
+<tr><td><strong>Travel</strong></td><td>Flights, hotels and meals for destination shoots</td><td>Meals are often only partly deductible (half, in Canada)</td></tr>
+<tr><td><strong>Insurance</strong></td><td>Equipment insurance and liability insurance</td><td>Keep the policy documents with the receipts</td></tr>
+<tr><td><strong>Marketing</strong></td><td>Ads, bridal shows, styled shoots, sample albums, business cards</td><td>Sample albums you keep for showing clients go here, not under products</td></tr>
+<tr><td><strong>Studio or home office</strong></td><td>Studio rent, or the business share of home costs if you edit at home</td><td>Home office rules are strict, so ask your accountant</td></tr>
+<tr><td><strong>Phone and internet</strong></td><td>Plans used for bookings, client calls and uploads</td><td>Business share only</td></tr>
+<tr><td><strong>Payment and bank fees</strong></td><td>Card processing fees, gallery store commissions, business bank fees</td><td>Record them as expenses rather than taking them off the sale</td></tr>
+<tr><td><strong>Professional fees and training</strong></td><td>Accountant, bookkeeper, a lawyer for your contracts, workshops and courses</td><td>Rules for training vary, so check before claiming it</td></tr>
+</tbody>
+</table>
+<p>For more examples across other kinds of business, see our guide to <a href="/business-expense-categories/">business expense categories</a>.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'A weekly and monthly bookkeeping routine for photographers',
+      'anchor' => 'routine',
+      'html' => <<<'HTML'
+<p>Bookkeeping is easiest in small, regular sittings. Here's a routine that keeps a photography business current without eating your evenings.</p>
+<h3>Every week</h3>
+<ul>
+<li>Capture every receipt from the week and file it under its category and its shoot.</li>
+<li>Record payments that came in, and mark which booking each deposit or balance belongs to.</li>
+<li>Add the week's business trips to your mileage log.</li>
+<li>Send invoices for balances coming due, and a polite reminder for anything late.</li>
+<li>Note anything you paid second shooters or assistants.</li>
+</ul>
+<h3>Every month</h3>
+<ul>
+<li>Go through your business bank and card statements and check every line is recorded and in the right category.</li>
+<li>Review the list of unpaid balances and the deposits you're holding for shoots that haven't happened yet.</li>
+<li>Move a share of the month's income into a separate tax savings account.</li>
+<li>Look at what each shoot from the month actually earned, as described in <a href="#per-shoot">tracking money per shoot</a>.</li>
+<li>Read down your subscriptions and cancel anything you didn't use.</li>
+</ul>
+<h3>Every quarter and at year end</h3>
+<ul>
+<li>If you're registered for sales tax, file and pay on the schedule your tax authority gives you, and pay any income tax instalments due.</li>
+<li>Update your gear list with anything you bought or sold.</li>
+<li>At year end, hand your accountant income by type, costs by category, the gear list with dates and costs, the mileage log and what you paid contractors.</li>
+</ul>
+<p>Catching a missing receipt or a wrong category in the week it happened takes seconds. Catching it ten months later takes an afternoon.</p>
 HTML,
     ],
 
@@ -83,7 +147,7 @@ HTML,
       'h2' => 'Gear: deduction now or depreciation over years',
       'anchor' => 'gear',
       'html' => <<<'HTML'
-<p>Gear is the biggest expense most photographers have, and how you record it makes a real difference to your tax. The key idea: a small purchase is usually a straight deduction in the year you buy it, while a large one often has to be claimed gradually over several years. That gradual claim is called depreciation, and the threshold for where it kicks in depends on your country's rules.</p>
+<p>Gear is the biggest expense most photographers have, and how you record it makes a real difference to your tax. The key idea: a small purchase is usually a straight deduction in the year you buy it, while a large one often has to be claimed gradually over several years. That gradual claim is called depreciation, or capital cost allowance in Canada, and the threshold for where it kicks in depends on your country's rules.</p>
 <ul>
 <li><strong>Smaller kit, claimed now.</strong> Memory cards, filters, a cheap reflector, cables, bags. These are usually a simple business cost in the year you buy them. Keep the receipt and record it.</li>
 <li><strong>Big-ticket gear, often spread out.</strong> Camera bodies, pro lenses, lighting rigs, a high-end editing computer. These can be large enough that the tax system makes you claim them over their useful life instead of all at once. You still get the full deduction, just spread across years.</li>
@@ -94,12 +158,11 @@ HTML,
     ],
 
     [
-      'h2' => 'Subscriptions, travel, and people you pay',
+      'h2' => 'Mileage, second shooters, and mixed-use costs',
       'anchor' => 'other-costs',
       'html' => <<<'HTML'
-<p>Beyond gear, these are the costs photographers most often forget to claim, which means paying more tax than you owe. Each needs a record kept as you go.</p>
+<p>Beyond gear, these are the costs photographers most often under-claim, which means paying more tax than you owe. Each needs a record kept as you go.</p>
 <ul>
-<li><strong>Software and subscriptions.</strong> Editing software, cloud storage, your gallery and client-proofing service, your website, a booking system. These recurring costs add up to a real number over a year, and the business share is deductible. The catch is they're easy to forget because they leave the account quietly each month.</li>
 <li><strong>Travel and mileage.</strong> Driving to shoots, scouting locations, and trips to suppliers are deductible, but only the business share. Most tax systems let you either log business kilometres and claim a per-kilometre rate, or track all vehicle costs and claim the business percentage. Either way you need a record kept through the year, because nobody remembers a year of driving in April.</li>
 <li><strong>Second shooters and assistants.</strong> When you pay another photographer or an assistant for a day, that's a business cost. Pay traceably where you can and keep a record or invoice for each payment. Many countries also want you to report what you paid contractors over the year, so collect their business name and details up front rather than chasing them the following spring.</li>
 <li><strong>Mixed personal and business use.</strong> The laptop, the phone, the car, sometimes a camera you also use for personal photos. Only the business percentage is deductible, so estimate a fair split and keep a note of how you worked it out.</li>
@@ -109,24 +172,49 @@ HTML,
     ],
 
     [
-      'h2' => 'Set tax money aside and keep it current',
+      'h2' => 'Set tax money aside as you get paid',
       'anchor' => 'tax-time',
       'html' => <<<'HTML'
-<p>Because photography income arrives in lumps and the tax on it is owed later, the bill can be a shock if you've spent everything as it came in. The fix is a habit, not a calculation:</p>
-<ol>
-<li><strong>Move a slice of every payment into a tax-savings account as it lands.</strong> A separate account you don't touch. Your accountant can suggest a sensible percentage for your income and region, but the act of setting it aside as you get paid is what keeps the bill from hurting.</li>
-<li><strong>Once a month, check your records against the bank.</strong> Run down the month's business transactions and make sure each one is recorded and tagged to a shoot. Catching a missing receipt or a miscategorized cost in the month it happened takes seconds; catching it ten months later takes an afternoon.</li>
-<li><strong>Chase anything missing while it's fresh.</strong> A receipt you can't find or a second shooter's details you never collected is easy to fix this month and painful in April.</li>
-<li><strong>Hand your accountant clean totals.</strong> Income by shoot, costs by category, gear purchases with dates, mileage, and contractor payments, with receipts available if asked. Accountants bill by the hour, so the cleaner your numbers, the smaller the bill.</li>
-</ol>
+<p>Because photography income arrives in lumps and the tax on it is owed later, the bill can be a shock if you've spent everything as it came in. The fix is a habit, not a calculation: move a slice of every payment into a separate tax savings account as it lands, and don't touch it. Your accountant can suggest a sensible percentage for your income and region, but the act of setting it aside as you get paid is what keeps the bill from hurting. If you collect sales tax, that money goes in the same account, because it was never yours to spend.</p>
 {{illustration:checklist}}
-<p>None of this is hard. It's a handful of habits done consistently. The photographers who dread tax season are almost always the ones who left it all to the end. The ones who spend a few minutes a week keeping it current barely notice it, and they get the bonus prize: real numbers that tell them which work is actually worth booking.</p>
+<p>Then hand your accountant clean totals at year end, with receipts available if asked. Accountants bill by the hour, so the cleaner your numbers, the smaller the bill. The photographers who dread tax season are almost always the ones who left it all to the end. The ones who keep the weekly routine barely notice it, and they get the bonus prize: real numbers that tell them which work is actually worth booking.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'How much does a bookkeeper cost for a photographer?',
+      'anchor' => 'bookkeeper-cost',
+      'html' => <<<'HTML'
+<p>There's no single price, and we'd rather not quote a figure we can't back up, because rates vary a lot by city, by experience and by the state of your records. What you can control is what drives the bill:</p>
+<ul>
+<li><strong>How they charge.</strong> Some bookkeepers bill by the hour. Many offer a monthly package priced by how many transactions and accounts you have.</li>
+<li><strong>How many transactions you have.</strong> A photographer with a few shoots a month and one bank account is a small job. Dozens of shoots, several cards and a pile of gear receipts is a bigger one.</li>
+<li><strong>How tidy the records are.</strong> Catching up a year of unsorted receipts costs far more than keeping current books ticking over.</li>
+<li><strong>Bookkeeper or accountant.</strong> A bookkeeper keeps the records through the year. Your tax return, and advice on things like depreciation, usually come from an accountant and are billed separately, whether or not you hire a bookkeeper.</li>
+</ul>
+<h3>Doing it yourself versus hiring someone</h3>
+<p>Doing your own books costs your time plus software, and the software can be free. Argo Books, for example, is free with no time limit for up to {argo_free_invoice_limit} invoices and {argo_free_receipt_scan_limit} receipt scans a month, and Premium is ${argo_premium_monthly} a month in Canadian dollars. Hiring a bookkeeper costs money but gives you the hours back. The fair test is your own time: get a quote, then compare it with what those hours would earn you shooting or editing. If the books take a short weekly sitting, doing them yourself usually wins. If they eat whole evenings you could bill for, or you keep falling behind, a bookkeeper pays for themselves. Many photographers split the job: they capture receipts and log payments themselves, and pay an accountant once a year to check the work and file. To pick software for the do-it-yourself route, see our comparison of the <a href="/best-accounting-software-for-photographers/">best accounting software for photographers</a>.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'Bookkeeping for cinematographers and videographers',
+      'anchor' => 'cinematographers',
+      'html' => <<<'HTML'
+<p>Everything above applies to video work, with a few differences worth setting up for from the start:</p>
+<ul>
+<li><strong>Day rates and kit fees.</strong> Freelance shooters often bill a day rate for their time and a separate kit fee for the camera package they bring. Record them as separate income lines so you can see what your gear earns on its own.</li>
+<li><strong>Bigger gear that changes often.</strong> Cinema cameras, gimbals, lenses and audio kit cost more and get replaced more often, so the gear list matters even more. Record sales of old kit too, because selling an item you've been depreciating can change your tax.</li>
+<li><strong>Crew.</strong> Sound recordists, gaffers, assistants and editors are usually paid per day or per project. Track each payment against the production and collect their details up front.</li>
+<li><strong>Costs per production.</strong> Tag every cost, including rentals, location fees, music licences and storage drives, to the production it belongs to, the same way photographers track per shoot.</li>
+<li><strong>Usage and licensing fees.</strong> If clients pay extra for usage rights or footage licensing, record that as its own income type, so you can see how much of your income comes from licensing.</li>
+</ul>
 HTML,
     ],
 
   ],
 
-  'callout_after_section_index' => 3,
+  'callout_after_section_index' => 5,
 
   'tool_callout_text' => 'Argo Books can scan receipts, track costs against each shoot, and keep your photography books current as you go.',
   'tool_callout_cta' => 'Try Argo Books for free',
@@ -151,7 +239,7 @@ HTML,
     ],
     [
       'q' => 'Is this article just trying to sell me Argo Books?',
-      'a' => 'Argo Books is mentioned once, in a callout you can ignore, and yes, this is the Argo Books site, so read it with that in mind. But the advice here does not depend on our tool. Separating your accounts, handling deposits properly, tracking costs per shoot, recording gear with its date and cost, and setting tax money aside are habits that work with a spreadsheet, a notebook, or any accounting app. If you take only the habits and never look at Argo Books, the guide did its job. We would rather you price your work properly and claim every deduction you are owed than buy software you don\'t need.',
+      'a' => 'Argo Books appears in a callout you can ignore and once as an example of free software, and yes, this is the Argo Books site, so read it with that in mind. But the advice here does not depend on our tool. Separating your accounts, handling deposits properly, tracking costs per shoot, recording gear with its date and cost, and setting tax money aside are habits that work with a spreadsheet, a notebook, or any accounting app. If you take only the habits and never look at Argo Books, the guide did its job. We would rather you price your work properly and claim every deduction you are owed than buy software you don\'t need.',
     ],
   ],
 
@@ -162,6 +250,7 @@ HTML,
   ],
 
   'related_article_slugs' => [
+    'best-accounting-software-for-photographers',
     'bookkeeping-for-freelancers',
     'small-business-tax-deductions',
     'how-to-track-business-expenses-without-spreadsheets',

@@ -6,11 +6,11 @@ return [
 
   'slug' => 'accounting-software-for-linux',
 
-  'h1' => 'Accounting software for Linux: a buyer\'s guide',
+  'h1' => 'Linux accounting software: the real options compared',
 
-  'meta_title' => 'Accounting Software for Linux: a Buyer\'s Guide | Argo Books',
+  'meta_title' => 'Linux Accounting Software: Real Options Compared (2026)',
 
-  'meta_description' => 'Accounting software for Linux: which tools actually run natively, why Wine and virtual machines are a trap, and how cloud and desktop options really compare.',
+  'meta_description' => 'Linux accounting software compared: GnuCash, KMyMoney, Manager.io, Odoo, Dolibarr, cloud tools and Argo Books, plus what to do about Sage 50 on Linux.',
 
   'schema_type' => 'Article',
 
@@ -20,18 +20,57 @@ return [
 
   'published' => '2026-07-30',
 
-  'updated' => '2026-07-30',
+  'updated' => '2026-12-08',
 
-  'reading_time_min' => 15,
+  'reading_time_min' => 17,
 
   'total_time_iso8601' => null,
 
   'intro_html' => <<<'HTML'
 <p>If you run your business on Linux, shopping for accounting software gets old fast. Nearly every "best accounting software" list assumes you're on Windows or a Mac, half the products you click through to are Windows-only installers, and the standard advice when you ask is "just use a browser tool" or, worse, "run it in a virtual machine." Neither answer takes the question seriously.</p>
-<p>The real picture is better than that, but it's narrower than on other platforms, and it pays to know exactly where the boundaries are. This guide covers what genuinely runs on Linux, how the packaging formats differ and why that matters, why running a Windows accounting program through a compatibility layer is a bad plan for your books specifically, and how to choose between a browser tool and a native app without ending up somewhere you can't leave.</p>
+<p>The real picture is better than that, but it's narrower than on other platforms, and it pays to know exactly where the boundaries are. This guide starts with a table of the Linux accounting software that actually exists: native desktop apps, self-hosted web apps you run on your own server, and browser tools that work on any distro. Then it covers what to do if you rely on Sage 50, how the packaging formats differ, why running a Windows accounting program through a compatibility layer is a bad plan for your books specifically, and how to choose without ending up somewhere you can't leave.</p>
 HTML,
 
   'sections' => [
+
+    [
+      'h2' => 'Linux accounting software at a glance',
+      'anchor' => 'at-a-glance',
+      'html' => <<<'HTML'
+<p>Here are the real options, grouped by how they run. Prices are each vendor's regular monthly price in Canadian dollars at the time of writing. The packaging column lists only what each project offers on its own download page.</p>
+<table>
+<thead>
+<tr><th>Tool</th><th>Type</th><th>Cost (CAD/mo)</th><th>Linux packaging</th><th>Suits</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>GnuCash</strong></td><td>Native desktop app, open source</td><td>Free</td><td>Your distro's repositories, Flatpak on Flathub</td><td>People who already know double-entry bookkeeping</td></tr>
+<tr><td><strong>KMyMoney</strong></td><td>Native desktop app, open source</td><td>Free</td><td>Your distro's repositories, Flatpak on Flathub, AppImage</td><td>Personal finances and very small businesses</td></tr>
+<tr><td><strong>Manager.io</strong> desktop edition</td><td>Native desktop app</td><td>Free (cloud edition ${manager_cloud})</td><td>AppImage, x86-64</td><td>Bookkeepers who want full accounts at no cost</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>Native desktop app</td><td>Free tier, ${argo_premium_monthly} Premium</td><td>AppImage, x64</td><td>Owners who don't know accounting and want their books offline on their own machine</td></tr>
+<tr><td><strong>Odoo</strong> Community</td><td>Self-hosted web app, open source</td><td>Free to self-host; Enterprise is paid</td><td>.deb and .rpm packages</td><td>Businesses that want a full ERP and have someone to run a server</td></tr>
+<tr><td><strong>Dolibarr</strong></td><td>Self-hosted web app, open source</td><td>Free</td><td>.deb (DoliDeb), .rpm (DoliRpm), Docker</td><td>Small firms that want invoicing, CRM and accounting modules together</td></tr>
+<tr><td><strong>LedgerSMB</strong></td><td>Self-hosted web app, open source</td><td>Free</td><td>Docker Compose, source tarball</td><td>Businesses with a Linux admin who want double-entry in a browser</td></tr>
+<tr><td><strong>Akaunting</strong></td><td>Self-hosted web app, source available</td><td>Standard edition free to self-host; paid tiers and cloud plans</td><td>Installed from source on a PHP web server</td><td>People comfortable running their own PHP site</td></tr>
+<tr><td><strong>Xero</strong></td><td>Cloud, in the browser</td><td>${xero_starter} Starter, ${xero_standard} Standard</td><td>Nothing to install; runs in Firefox or Chrome</td><td>Live bank feeds and an accountant in the file</td></tr>
+<tr><td><strong>QuickBooks Online</strong></td><td>Cloud, in the browser</td><td>${quickbooks_lite} Lite, ${quickbooks_easystart} EasyStart</td><td>Nothing to install</td><td>Live bank feeds and the biggest pool of accountants</td></tr>
+<tr><td><strong>Zoho Books</strong></td><td>Cloud, in the browser</td><td>Free under $50K revenue a year, ${zoho-books_standard} Standard (billed yearly)</td><td>Nothing to install</td><td>A free online plan with room to grow</td></tr>
+<tr><td><strong>Wave</strong></td><td>Cloud, in the browser</td><td>Free Starter, ${wave_pro} Pro</td><td>Nothing to install</td><td>Simple invoicing and books online</td></tr>
+</tbody>
+</table>
+<h3>What is the best accounting software for Linux?</h3>
+<p>It depends on where you want your books to live. If you want a desktop app and you know double-entry bookkeeping, GnuCash is free, mature and in nearly every distro's repositories, and the Manager.io desktop edition is a free alternative that also runs on Windows and Mac. If you want a desktop app and you don't know accounting, Argo Books is built for you, with AI receipt scanning and invoicing on a free tier. If you have a server and want a whole business system, Odoo Community or Dolibarr are the established self-hosted choices. And if you're happy for your books to live online, every cloud tool works in a Linux browser exactly as it does anywhere else: Zoho Books and Wave have free plans, while Xero and QuickBooks Online bring live bank feeds.</p>
+<h3>Is there Linux accounting software compatible with Sage 50?</h3>
+<p>No. Sage 50 is Windows-only: the 2026 Canadian release needs a 64-bit edition of Windows 10 or 11, and there is no Linux version. No Linux accounting package opens a Sage 50 company file either. That leaves three honest options:</p>
+<ul>
+<li><strong>Run Sage 50 in a Windows virtual machine.</strong> Install a licensed copy of Windows in a VM on your Linux machine and run Sage 50 inside it. It works, but you're paying for Windows, giving it memory and disk space, and Sage doesn't list Linux among its supported systems, so check with Sage before you depend on it. Do it at your own risk.</li>
+<li><strong>Try Wine.</strong> Possible, unsupported, and the riskiest choice for your books, for the reasons in the section on <a href="#why-not-wine">Wine and virtual machines</a> below.</li>
+<li><strong>Export your data and move to a Linux tool.</strong> Export your lists and transaction reports from Sage 50 to CSV or Excel, then import them into one of the tools in the table. Plan on bringing over opening balances, customer and supplier lists, and the current year's transactions, and keep your Sage 50 backups so you can look up older years.</li>
+</ul>
+<p>If you're leaving Sage 50 anyway, the third option is the one that ends the problem rather than working around it.</p>
+<h3>Is there Unix accounting software?</h3>
+<p>For practical purposes, Unix accounting software today means the same tools. The self-hosted web apps in the table run on Linux servers and are used through a browser, and the cloud tools run in any modern browser on any operating system.</p>
+HTML,
+    ],
 
     [
       'h2' => 'Why Linux gets skipped',
@@ -47,13 +86,14 @@ HTML,
       'h2' => 'Your real options on Linux',
       'anchor' => 'real-options',
       'html' => <<<'HTML'
-<p>There are four routes people take. Three of them are reasonable and one of them isn't, so it's worth naming all four.</p>
+<p>The table groups the tools; this section explains the trade-offs behind each group. There are five routes people take. Four of them are reasonable and one of them isn't, so it's worth naming all five.</p>
 {{illustration:compare-scale}}
-<p><strong>Browser-based cloud tools.</strong> These live on a website and genuinely do not care what you run. Xero, Wave, FreshBooks, and QuickBooks Online all work in Firefox or Chrome on any distro. This is the path of least resistance, and if you're comfortable with your books living on a provider's servers and paying monthly, it's a perfectly good answer. The catch is the usual one: you need a connection, you're renting, and your financial records sit with a third party.</p>
+<p><strong>Browser-based cloud tools.</strong> These live on a website and genuinely do not care what you run. Xero, Wave, Zoho Books, FreshBooks, and QuickBooks Online all work in Firefox or Chrome on any distro. This is the path of least resistance, and if you're comfortable with your books living on a provider's servers and paying monthly, it's a perfectly good answer. The catch is the usual one: you need a connection, you're renting, and your financial records sit with a third party.</p>
+<p><strong>Self-hosted web apps.</strong> Odoo Community, Dolibarr, LedgerSMB and Akaunting are web applications you install on a server you control, at home, in the office or on a rented virtual server, and then use from any browser. You get the convenience of a web app without handing your books to a provider. The price is that you're the system administrator: installing it, keeping the database backed up, applying updates and securing the server are all your job. For a business with someone who enjoys that work it's a strong option. For a sole owner who just wants to send invoices, it's a second job.</p>
 <p><strong>Open-source desktop accounting.</strong> The long-standing Linux answer. GnuCash is the best known: free, proper double-entry, packaged in most distro repositories, and in no danger of being discontinued or bought out. KMyMoney and HomeBank cover lighter personal and small-business money tracking. All of them are worth knowing about, and all of them come with the same set of trade-offs, which are worth saying plainly rather than glossing over.</p>
 <p>The interfaces are the first thing you'll notice. They were designed a long time ago and look it: dense grids, tiny controls, menus stacked several levels deep, and terminology aimed at someone who already knows debits and credits. There's little guidance and few sensible defaults, so a task that takes one click elsewhere can take a trip through the manual and a forum thread. The feature gaps are the second thing. You generally won't find AI receipt scanning, modern invoice design, mobile access, or automatic statement import, because those need paid infrastructure that a volunteer project has no way to fund. And the polish is uneven: these are small teams working in their spare time, so rough edges linger, performance can drag once your file gets large, and a fix you need may sit in the queue for a long while.</p>
 <p>None of that makes them bad software. GnuCash in particular is mature, stable, and genuinely capable, and it has been quietly running small businesses for two decades. If you already understand double-entry bookkeeping and you want something free and permanent that nobody can take away or start charging you for, it's very hard to argue with. If you want software that meets you halfway and does the tedious parts for you, it will feel like a fight.</p>
-<p><strong>Cross-platform commercial desktop apps.</strong> A smaller group of paid or freemium apps that ship a genuine Linux build alongside Windows and macOS. Your books stay in a file on your own machine, the app works offline, and you get modern conveniences that the volunteer projects generally don't have. Argo Books is in this group, shipping a Linux AppImage. The trade-off is a smaller ecosystem and fewer integrations than the big cloud platforms, plus your own backups.</p>
+<p><strong>Cross-platform commercial desktop apps.</strong> A smaller group of free or freemium apps from companies that ship a genuine Linux build alongside Windows and macOS. Your books stay in a file on your own machine and the app works offline. Manager.io's free desktop edition and Argo Books are in this group, and both ship a Linux AppImage. The trade-off is a smaller ecosystem and fewer integrations than the big cloud platforms, plus your own backups.</p>
 <p><strong>Running a Windows program through Wine or a virtual machine.</strong> This is the route to avoid, and the next section explains why. It's a fine trick for a game or a one-off utility. It is a bad idea for the system that holds your financial records.</p>
 HTML,
     ],
@@ -67,7 +107,7 @@ HTML,
 <li><strong>Nobody supports it.</strong> If something behaves oddly, the vendor's answer is that the configuration isn't supported, and the community's answer is that it's the vendor's software. You're on your own with the one system you can least afford to be on your own with.</li>
 <li><strong>Updates are the risk, not the install.</strong> Getting it running once is the easy part. The question is whether it still runs after the next application update, the next compatibility-layer release, and the next kernel update, in the week your sales-tax filing is due.</li>
 <li><strong>You inherit the Windows product's problems anyway.</strong> Many of the Windows desktop programs people want to run this way are the ones being wound down or moved to subscription. You're taking on the compatibility risk to use software that has an end date.</li>
-<li><strong>A virtual machine solves it, at a cost.</strong> A licensed Windows VM genuinely works and is supported by the vendor. It also means paying for Windows, giving it disk and memory, and booting a whole operating system to write an invoice. That's a real option if you must use one specific program, but it's a heavy way to do bookkeeping.</li>
+<li><strong>A virtual machine solves it, at a cost.</strong> A licensed Windows VM genuinely works, because the program sees an ordinary copy of Windows. It also means paying for Windows, giving it disk and memory, and booting a whole operating system to write an invoice. That's a real option if you must use one specific program, but it's a heavy way to do bookkeeping.</li>
 </ul>
 <p>The honest summary: if a program you love only runs on Windows, a licensed VM is the defensible version of that plan. Building your accounting on an unsupported compatibility layer is borrowing trouble you'll repay at the worst possible moment.</p>
 HTML,
@@ -80,7 +120,7 @@ HTML,
 <p>If you go the native route, a few Linux-specific practicalities decide whether it's smooth or annoying.</p>
 {{illustration:app-check}}
 <ul>
-<li><strong>How it's packaged.</strong> A distro package (<code>.deb</code>, <code>.rpm</code>) integrates cleanly but ties the vendor to specific distro versions. Flatpak and Snap work broadly but add a sandbox that can complicate file access. An AppImage is a single self-contained file that runs on essentially any modern distro with nothing to install. Argo Books ships as an AppImage for exactly that reason: one file that works on Ubuntu, Debian, Fedora, and the rest, rather than a matrix of packages that go stale.</li>
+<li><strong>How it's packaged.</strong> A distro package (<code>.deb</code>, <code>.rpm</code>) integrates cleanly but ties the vendor to specific distro versions. Flatpak and Snap work broadly but add a sandbox that can complicate file access. GnuCash and KMyMoney both offer a Flatpak on Flathub alongside their distro packages. An AppImage is a single self-contained file that runs on essentially any modern distro with nothing to install. Argo Books and the Manager.io desktop edition both ship as an AppImage, and Argo Books does it for exactly that reason: one file that works on Ubuntu, Debian, Fedora, and the rest, rather than a matrix of packages that go stale.</li>
 <li><strong>The one setup step for AppImages.</strong> Download the file, mark it executable (right-click, Properties, allow executing as a program, or <code>chmod +x</code> in a terminal), and run it. There's no installer and no root access needed. You can keep the file wherever you like, and delete it to uninstall.</li>
 <li><strong>Architecture.</strong> Most desktop Linux accounting builds are x86-64 only. If you're on ARM hardware, check before you plan around it. Argo Books ships an x64 AppImage.</li>
 <li><strong>Where your data file lives.</strong> With any local app your books are a file on your machine. Find out where it goes, because that's what your backup needs to cover. On Linux this is genuinely easier than elsewhere: you already have the tools and the habits.</li>
@@ -112,12 +152,12 @@ HTML,
       'h2' => 'Where Argo Books fits (and where it doesn\'t)',
       'anchor' => 'where-argo-fits',
       'html' => <<<'HTML'
-<p>Argo Books ships a real Linux build, not a browser wrapper: an x64 AppImage that runs on Ubuntu, Debian, Fedora, and other modern distros with nothing to install. The same app also runs on Windows. Here's the honest version of what it does and doesn't do.</p>
+<p>Argo Books ships a real Linux build, not a browser wrapper: an x64 AppImage that runs on Ubuntu, Debian, Fedora, and other modern distros with nothing to install. The same app also runs on Windows and macOS. Here's the honest version of what it does and doesn't do.</p>
 <p><strong>What it's good at for Linux users:</strong></p>
 <ul>
 <li>It runs natively as a desktop app and works offline. Your books are a file on your own machine rather than on someone else's server, and you back it up with whatever you already use.</li>
 <li>The AppImage needs no package manager, no repository to add, and no root access. Mark it executable and run it; delete the file to uninstall.</li>
-<li>The Linux build isn't a side project. It's produced from the same codebase and released at the same version as the Windows build, so it doesn't drift behind.</li>
+<li>The Linux build isn't a side project. It's produced from the same codebase and released at the same version as the Windows and macOS builds, so it doesn't drift behind.</li>
 <li>It's free to start, and Premium is a flat ${argo_premium_monthly}/month or ${argo_premium_yearly}/year in Canadian dollars. The free tier covers up to {argo_free_invoice_limit} invoices and {argo_free_receipt_scan_limit} receipt scans a month; Premium lifts that to unlimited invoices and {argo_receipt_scan_limit} receipt scans a month and adds predictive cash-flow analytics, biometric login, and priority support.</li>
 <li>It covers the core small-business jobs: invoicing and taking payments and refunds, AI receipt scanning, expense and revenue tracking, inventory and cost of goods sold, and a report builder for profit and loss, balance sheet, and tax-ready reports. It also tracks sales tax you collected against tax you paid and gives you a summary.</li>
 </ul>
@@ -162,7 +202,7 @@ HTML,
 
   ],
 
-  'callout_after_section_index' => 3,
+  'callout_after_section_index' => 4,
 
   'tool_callout_text' => 'Argo Books ships a Linux AppImage: one file, no installer, no root, works offline with your books stored locally. Free to start.',
   'tool_callout_cta' => 'Download Argo Books for Linux',
@@ -171,11 +211,11 @@ HTML,
   'faqs' => [
     [
       'q' => 'What accounting software actually runs natively on Linux?',
-      'a' => 'Fewer products than on other platforms, but more than people assume. The open-source options are the best known: GnuCash for full double-entry bookkeeping, plus lighter tools like KMyMoney and HomeBank, all packaged in most distro repositories. On the commercial side, a small number of modern cross-platform apps ship a genuine Linux build alongside Windows and macOS, including Argo Books, which is distributed as an x64 AppImage. And every browser-based cloud tool works on Linux by definition, since it is just a web page. What you generally will not find is the older generation of Windows desktop accounting programs, which never shipped Linux versions and are now being retired anyway.',
+      'a' => 'Fewer products than on other platforms, but more than people assume. The open-source options are the best known: GnuCash for full double-entry bookkeeping, plus lighter tools like KMyMoney and HomeBank, all packaged in most distro repositories. On the commercial side, a small number of cross-platform apps ship a genuine Linux build alongside Windows and macOS, including the free Manager.io desktop edition and Argo Books, both distributed as an AppImage. Self-hosted web apps such as Odoo Community and Dolibarr run on a Linux server and are used through a browser. And every browser-based cloud tool works on Linux by definition, since it is just a web page. What you generally will not find is the older generation of Windows desktop accounting programs, such as Sage 50, which never shipped Linux versions.',
     ],
     [
       'q' => 'Can I run Windows accounting software on Linux with Wine?',
-      'a' => 'Sometimes, but it is a poor plan for your books. Getting it running once is the easy part. The problem is that no one supports the configuration, so when something misbehaves the vendor points at the compatibility layer and the community points at the vendor. Worse, it can stop working after an application update, a compatibility-layer release, or a kernel update, and you find out during a filing deadline. If you truly need one specific Windows program, a licensed Windows virtual machine is the defensible version of that plan, because the vendor supports it, though you are paying for Windows and booting a whole operating system to write an invoice. For most people a tool that genuinely runs on Linux is the better trade.',
+      'a' => 'Sometimes, but it is a poor plan for your books. Getting it running once is the easy part. The problem is that no one supports the configuration, so when something misbehaves the vendor points at the compatibility layer and the community points at the vendor. Worse, it can stop working after an application update, a compatibility-layer release, or a kernel update, and you find out during a filing deadline. If you truly need one specific Windows program, a licensed Windows virtual machine is the more dependable version of that plan, because the program sees an ordinary copy of Windows, though you are paying for Windows and booting a whole operating system to write an invoice. For most people a tool that genuinely runs on Linux is the better trade.',
     ],
     [
       'q' => 'How do I install an AppImage accounting app on Linux?',
