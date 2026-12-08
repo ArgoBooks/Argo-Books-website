@@ -86,7 +86,13 @@ AddDefaultCharset UTF-8
     Header set X-Content-Type-Options "nosniff"
     Header set X-Frame-Options "SAMEORIGIN"
     Header set Referrer-Policy "strict-origin-when-cross-origin"
-    
+
+    # The staging site serves this same folder, so everything it returns, static files included, tells search engines not to index it.
+    <IfModule mod_setenvif.c>
+        SetEnvIfNoCase Host ^dev\.argorobots\.com$ ARGO_STAGING_HOST
+        Header always set X-Robots-Tag "noindex, nofollow" env=ARGO_STAGING_HOST
+    </IfModule>
+
     # Content Security Policy
     Header set Content-Security-Policy "default-src 'self'; \
         script-src 'self' 'unsafe-inline' 'unsafe-eval' \
@@ -405,6 +411,8 @@ php_value upload_max_filesize 10M
     # Legacy URLs Google still has indexed from the old site structure.
     # 301 them to their current homes so the old links keep their value
     # instead of returning 404 and getting dropped from the index.
+    RewriteRule ^documentation/api/errors/?$ /documentation/pages/api/errors.php [R=301,L]
+    RewriteRule ^documentation/pages/security/anonymous-data\.php$ /legal/privacy.php [R=301,L]
     RewriteRule ^download\.php$ /downloads/ [R=301,L]
     RewriteRule ^download/?$ /downloads/ [R=301,L]
     RewriteRule ^contact\.php$ /contact-us/ [R=301,L]

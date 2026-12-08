@@ -102,7 +102,7 @@ include __DIR__ . '/../../docs-header.php';
     "code": "parameter_missing",
     "message": "Missing required parameter 'name'.",
     "param": "name",
-    "doc_url": "https://argorobots.com/documentation/api/errors#parameter_missing",
+    "doc_url": "https://argorobots.com/documentation/pages/api/errors.php#parameter_missing",
     "request_id": "req_9f3ed3dc2e61733488a1db04"
   }
 }
