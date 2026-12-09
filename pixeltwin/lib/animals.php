@@ -55,7 +55,8 @@ const PIXELTWIN_STYLE_WORDS = [
     'small' => [
         'sit' => 'sits up on its back legs with its front paws held up near its chest, then holds still',
         'pounce' => 'crouches low, wiggles, then hops forward in a quick playful leap and lands on its front paws',
-        'happy' => 'hops on the spot with excitement in small quick bounces, twisting its body a little in the air',
+        // A small pet that hops for joy leaves the ground for half the clip, so it wiggles with its feet down.
+        'happy' => 'wiggles its body with excitement and bobs its head while standing in place, its feet staying on the ground',
         'liedown' => 'lies down flat on its belly with its legs tucked under its body, rests its chin on the ground, and closes its eyes to sleep',
         'sleep_pose' => 'lying flat on its belly asleep with its eyes closed',
     ],
@@ -75,9 +76,6 @@ const PIXELTWIN_SMALL_BIRD_WORDS = [
     'run' => 'hops forward quickly in big hops, its wings staying folded against its body',
 ];
 
-// A small pet that hops for joy leaves the ground for half the clip, so these wiggle with their feet down.
-const PIXELTWIN_SMALL_PET_HAPPY = 'wiggles its body with excitement and bobs its head while standing in place, its feet staying on the ground';
-
 // A small pet's high leap can end its pounce still in the air, so these leap low.
 const PIXELTWIN_SMALL_PET_POUNCE = 'crouches low, wiggles, then hops forward in a quick low playful leap and lands on its front paws';
 
@@ -90,25 +88,18 @@ const PIXELTWIN_CHICKEN_WORDS = [
 /** Each animal's own words, laid over its body's and its style's. */
 const PIXELTWIN_ANIMAL_WORDS = [
     'dog' => ['liedown' => 'lies down on the ground, curls up with its head resting on its front paws and its tail wrapped around its body, and closes its eyes to sleep'],
-    'rabbit' => [
-        'pounce' => 'crouches low, wiggles, then hops forward in a quick playful leap and lands on its front paws, its ears keeping their shape',
-        'happy' => PIXELTWIN_SMALL_PET_HAPPY,
-    ],
+    'rabbit' => ['pounce' => 'crouches low, wiggles, then hops forward in a quick playful leap and lands on its front paws, its ears keeping their shape'],
     'guinea_pig' => [
         'run' => 'scurries forward fast on its short legs in quick little steps, its round body staying low to the ground',
         'sit' => 'settles into a round loaf with its feet tucked under its body, then holds still',
     ],
-    'hamster' => [
-        'run' => 'scurries forward fast on its short legs in quick little steps, its round body staying low to the ground and keeping the same shape',
-        'happy' => PIXELTWIN_SMALL_PET_HAPPY,
-    ],
-    'ferret' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE, 'happy' => PIXELTWIN_SMALL_PET_HAPPY],
+    'hamster' => ['run' => 'scurries forward fast on its short legs in quick little steps, its round body staying low to the ground and keeping the same shape'],
+    'ferret' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE],
     'chinchilla' => [
         'idle' => 'breathes slowly while standing in place: its body gently rises and falls with each breath, otherwise completely still',
         'run' => 'scurries forward fast on its short legs in quick little steps, its round body keeping the same shape',
-        'happy' => PIXELTWIN_SMALL_PET_HAPPY,
     ],
-    'rat' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE, 'happy' => PIXELTWIN_SMALL_PET_HAPPY],
+    'rat' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE],
     'budgie' => [
         'sit' => 'settles down low over its feet with its wings folded against its body, then holds still',
         'liedown' => 'settles low over its feet with its wings folded, sinks its head down into its fluffed-up shoulders, and closes its eyes to sleep',
