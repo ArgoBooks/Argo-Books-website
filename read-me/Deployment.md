@@ -33,6 +33,17 @@ A full mirror deletes anything on the server that is not in the repo, except wha
 - `resources/downloads/<version>/`, the downloads and translations for each app release
 - the `.nupkg` and `.exe` files in `resources/updates/` and `resources/updates-sandbox/`, the app's update packages. The update lists and signatures beside them are in the repo and deploy as usual.
 
+It also leaves alone what the server writes for itself or what cPanel puts there:
+
+- `.env` files, `.user.ini`, `php.ini`, `.well-known/`, `cgi-bin/` and every `error_log`
+- `logs/` and `cron/logs/`, the email and cron logs
+- `admin/data-logs/`, the app's telemetry and crash reports
+- `community/uploads/avatars/` and `resources/uploads/logos/`, the pictures users upload
+- the contents of each `storage/` folder (Pixel Twin orders and import diagnostics), though the `.htaccess` and `.gitignore` in them still deploy
+- `resources/rate_limits/`, `api/invoice/config.php` and `api/invoice/logs/`
+
+A new folder the site writes to at run time needs a line in both workflows' full-mirror exclude lists, or the next full deploy deletes it.
+
 ## Forcing a full re-upload
 
 Go to **Actions -> Deploy to server -> Run workflow** in GitHub, set `full_deploy` to `true`, and click Run. This mirrors every tracked file to both servers (still respecting the exclude list above).

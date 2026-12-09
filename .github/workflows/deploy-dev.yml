@@ -155,6 +155,22 @@ jobs:
                     --exclude ^resources/updates[^/]*/.*\.nupkg$ \
                     --exclude ^resources/updates[^/]*/.*\.exe$ \
                     --exclude ^resources/downloads/[0-9]+\.[0-9]+\.[0-9]+/$ \
+                    --exclude ^\.env \
+                    --exclude ^\.well-known/$ \
+                    --exclude ^cgi-bin/$ \
+                    --exclude ^\.user\.ini$ \
+                    --exclude ^php\.ini$ \
+                    --exclude ^error_log$ \
+                    --exclude /error_log$ \
+                    --exclude ^logs/$ \
+                    --exclude ^cron/logs/$ \
+                    --exclude ^admin/data-logs/$ \
+                    --exclude ^community/uploads/avatars/$ \
+                    --exclude ^resources/uploads/logos/. \
+                    --exclude ^resources/rate_limits/$ \
+                    --exclude ^storage/[^/]+/[^.] \
+                    --exclude ^api/invoice/config\.php$ \
+                    --exclude ^api/invoice/logs/$ \
                     ./ ${REMOTE_DIR}; \
                   bye" \
               sftp://${{ secrets.FTP_SERVER }}
