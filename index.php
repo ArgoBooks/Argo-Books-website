@@ -95,6 +95,10 @@ if (is_array($velopack_release) && is_string($velopack_release['version'] ?? nul
             "url": "https://argorobots.com/",
             "applicationCategory": "BusinessApplication",
             "operatingSystem": "Windows, macOS, Linux",
+            "sameAs": [
+                "https://apps.microsoft.com/detail/xpdmdvrxj0xs0m",
+                "https://github.com/ArgoBooks/Argo-Books-Avalonia"
+            ],
             "offers": {
                 "@type": "Offer",
                 "price": "0",
@@ -103,8 +107,10 @@ if (is_array($velopack_release) && is_string($velopack_release['version'] ?? nul
             },
             "publisher": {
                 "@type": "Organization",
-                "name": "Argo",
+                "name": "Argo Books",
                 "url": "https://argorobots.com/",
+                "logo": "https://argorobots.com/resources/images/argo-logo/argo-books-icon-transparent.png",
+                "sameAs": ["https://github.com/ArgoBooks"],
                 "address": {
                     "@type": "PostalAddress",
                     "addressLocality": "Saskatoon",
@@ -116,6 +122,15 @@ if (is_array($velopack_release) && is_string($velopack_release['version'] ?? nul
             "softwareVersion": <?php echo json_encode($current_version); ?>,
             "datePublished": "2025-05-01",
             "dateModified": <?php echo json_encode($current_release_date); ?>
+        }
+    </script>
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            "name": "Argo Books",
+            "alternateName": ["ArgoBooks", "Argo Books Accounting"],
+            "url": "https://argorobots.com/"
         }
     </script>
 

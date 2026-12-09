@@ -30,6 +30,12 @@
     <ul class="footer-links">
       <li><a href="<?= $base ?>compare/">Compare Argo Books</a></li>
       <li><a href="<?= $base ?>best-quickbooks-alternatives/">Best QuickBooks Alternatives</a></li>
+      <li><a href="<?= $base ?>xero-alternatives/">Xero Alternatives</a></li>
+      <li><a href="<?= $base ?>accounting-software-for-mac/">Accounting Software for Mac</a></li>
+      <li><a href="<?= $base ?>free-accounting-software-canada/">Free Accounting Software Canada</a></li>
+      <li><a href="<?= $base ?>best-accounting-software-for-photographers/">Accounting Software for Photographers</a></li>
+      <li><a href="<?= $base ?>best-invoicing-software-for-small-business/">Best Invoicing Software</a></li>
+      <li><a href="<?= $base ?>best-free-ai-receipt-scanner/">Free AI Receipt Scanners</a></li>
     </ul>
   </div>
   <div class="footer-section">
