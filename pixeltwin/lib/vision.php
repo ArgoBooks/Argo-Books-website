@@ -15,6 +15,7 @@ const PIXELTWIN_VISION_PROMPT = 'Look at this photo of a pet and fill in the for
     . 'Describe the pet\'s colours (its fur, feathers, scales or shell) exactly as they look in the photo, in everyday colour words such as '
     . '"medium grey with a faint warm tint". Never use breeder colour names for fur, such as "blue" for grey, "lilac" for pale grey or "red" for ginger. '
     . 'Cover markings with their positions, the length of its coat or feathers, its build, eye colour and anything distinctive. '
+    . 'Say how big its ears are and their shape, such as "medium rounded ears set wide apart", and how long its body and legs are for its kind, such as "a long, low body on short legs". '
     . 'Do not name a breed unless it is obvious.';
 
 const PIXELTWIN_VISION_BLOCKED = ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'IMAGE_SAFETY'];
