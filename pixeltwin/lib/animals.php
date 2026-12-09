@@ -85,6 +85,15 @@ const PIXELTWIN_CHICKEN_WORDS = [
     'sleep_pose' => 'settled down on the ground with its legs tucked under its body, asleep with its eyes closed',
 ];
 
+// The horse template's running motion gallops off the ground or floats above it, so hoofed pets trot with their hooves down.
+const PIXELTWIN_HOOFED_RUN = 'trots forward quickly in fast short steps, its back staying level and its hooves staying close to the ground';
+
+// A hoofed pet that prances for joy can jump off the ground, so these toss their heads standing in place.
+const PIXELTWIN_HOOFED_HAPPY = 'tosses its head and flicks its tail with excitement while standing in place, its hooves staying on the ground';
+
+// A hoofed pet's buck can leave it standing above the ground at the end, so its landing says where the hooves go.
+const PIXELTWIN_HOOFED_LAND = 'comes down from the buck, lands on its front hooves, then its back hooves, and settles back into a relaxed standing pose with all four hooves on the ground';
+
 /** Each animal's own words, laid over its body's and its style's. */
 const PIXELTWIN_ANIMAL_WORDS = [
     'dog' => ['liedown' => 'lies down on the ground, curls up with its head resting on its front paws and its tail wrapped around its body, and closes its eyes to sleep'],
@@ -100,6 +109,30 @@ const PIXELTWIN_ANIMAL_WORDS = [
         'run' => 'scurries forward fast on its short legs in quick little steps, its round body keeping the same shape',
     ],
     'rat' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE],
+    'horse' => ['run' => PIXELTWIN_HOOFED_RUN],
+    'donkey' => [
+        'run' => 'trots forward quickly in fast short steps, its back staying level, its hooves staying close to the ground and its tail hanging down behind it',
+        'happy' => PIXELTWIN_HOOFED_HAPPY,
+        'sleep' => 'sleeping peacefully, breathing slowly: the body gently rises and falls with each breath, its legs staying tucked out of sight under its body, otherwise completely still',
+    ],
+    'llama' => [
+        'run' => PIXELTWIN_HOOFED_RUN,
+        'sit' => 'folds its legs and settles down onto its belly with its long neck held upright, then holds still',
+        'happy' => PIXELTWIN_HOOFED_HAPPY,
+    ],
+    'goat' => [
+        'run' => 'trots forward quickly in fast short steps without pausing, its back staying level and its hooves staying close to the ground',
+        'happy' => 'bobs its head and flicks its tail with excitement while standing in place, its hooves staying on the ground',
+    ],
+    'sheep' => [
+        'run' => PIXELTWIN_HOOFED_RUN,
+        'sleep' => 'sleeping peacefully, breathing slowly: the body gently rises and falls with each breath, its fluffy wool staying smooth, otherwise completely still',
+        'land' => PIXELTWIN_HOOFED_LAND,
+    ],
+    'pig' => [
+        'walk' => 'walks forward in small steady steps, its body staying level and its head held still',
+        'land' => PIXELTWIN_HOOFED_LAND,
+    ],
     'budgie' => [
         'sit' => 'settles down low over its feet with its wings folded against its body, then holds still',
         'liedown' => 'settles low over its feet with its wings folded, sinks its head down into its fluffed-up shoulders, and closes its eyes to sleep',
@@ -154,12 +187,12 @@ const PIXELTWIN_ANIMALS = [
     'ferret' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'chinchilla' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
     'rat' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
-    'horse' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
+    'horse' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
     'donkey' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
-    'llama' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
+    'llama' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
     'goat' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
-    'sheep' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
-    'pig' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
+    'sheep' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
+    'pig' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
     'budgie' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'cockatiel' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'parrot' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
