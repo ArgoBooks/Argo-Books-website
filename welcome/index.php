@@ -139,7 +139,7 @@ if (welcome_valid_uuid($machine_uuid) && welcome_valid_uuid($visitor_id)) {
                 <ul class="wc-links">
                     <li><a class="link" href="../documentation/pages/getting-started/quick-start.php">Quick start tutorial</a>, a walkthrough of the first hour</li>
                     <li><a class="link" href="../documentation/">Documentation</a>, for everything else</li>
-                    <li><a class="link" href="../community/">Community</a>, to ask a question or say what's missing</li>
+                    <li><a class="link" href="../contact-us/">Contact</a>, to ask a question or say what's missing</li>
                     <li><a class="link" href="../whats-new/">What's new</a>, to see what changed in this version</li>
                 </ul>
             </section>

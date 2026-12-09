@@ -125,8 +125,6 @@
             <ol>
                 <li>Review our <a class="link" href="../documentation/">Documentation</a> for troubleshooting
                     guides and frequently asked questions.</li>
-                <li>Visit our <a class="link" href="../community/">Community Page</a> to see if other people
-                    have the same problem, and if they've found a solution.</li>
                 <li>Contact our technical support team through our <a class="link"
                         href="../contact-us/">Contact Us Page</a> or by email.</li>
             </ol>

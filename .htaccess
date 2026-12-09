@@ -424,6 +424,10 @@ php_value upload_max_filesize 10M
     RewriteRule ^documentation/pages/features/stripe-integration\.php$ /documentation/pages/integrations/stripe-integration.php [R=301,L]
     RewriteRule ^upgrade(/index\.php)?/?$ /pricing/ [R=301,L]
 
+    # The forum is hidden until there are enough users to keep it busy, so its pages send people to the contact page; the redirects are temporary because it will come back.
+    RewriteRule ^community/?$ /contact-us/? [R=302,L]
+    RewriteRule ^community/(index|view_post|create_post|edit_post|post_history|guidelines)\.php$ /contact-us/? [R=302,L]
+
     # Comparison pages retargeted from "argo-books-vs-X" (a query nobody
     # searches, since it needs our brand name) to "X alternatives" (a query
     # people actually search before buying). The head-to-head pages that kept

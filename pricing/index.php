@@ -416,8 +416,8 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
             ob_start(); ?>What if I need help getting started?<?php $q = ob_get_clean();
             ob_start(); ?>
 
-                            <p>All users have access to our <a href="../documentation/">documentation</a> and <a href="../community/">community forum</a>. Premium subscribers get priority support with faster response times.</p>
-                            <p>You can also reach us through our <a href="../contact.php">contact page</a>. Evan, who builds Argo Books, reads every message personally.</p>
+                            <p>All users have access to our <a href="../documentation/">documentation</a>. Premium subscribers get priority support with faster response times.</p>
+                            <p>You can also reach us through our <a href="../contact-us/">contact page</a>. Evan, who builds Argo Books, reads every message personally.</p>
                         
             <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];
             echo argo_faq_grid($faqs); ?>

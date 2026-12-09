@@ -137,22 +137,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Every message is read
           </span>
         </div>
-
-        <div class="option-card animate-on-scroll">
-          <div class="option-icon">
-            <?= svg_icon('users', null, '', 1.5) ?>
-          </div>
-          <h3>Community Forum</h3>
-          <p>Connect with other users, share tips, and get help from the community.</p>
-          <a href="../community/" class="option-link">
-            Visit Community
-            <?= svg_icon('arrow-right', 16) ?>
-          </a>
-          <span class="response-time">
-            <?= svg_icon('user', 14) ?>
-            Open to all users
-          </span>
-        </div>
       </div>
     </div>
   </section>

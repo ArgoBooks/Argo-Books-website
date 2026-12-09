@@ -69,7 +69,6 @@ function sitemap_build_urls(): array
         ['/compare/',        'compare/index.php',        '0.8', 'monthly'],
         ['/contact-us/',     'contact-us/index.php',     '0.8', 'monthly'],
         ['/whats-new/',      'whats-new/index.php',      '0.7', 'weekly'],
-        ['/community/',      'community/index.php',      '0.6', 'daily'],
         ['/older-versions/', 'older-versions/index.php', '0.5', 'monthly'],
         ['/review/',         'review/index.php',         '0.5', 'monthly'],
     ];
