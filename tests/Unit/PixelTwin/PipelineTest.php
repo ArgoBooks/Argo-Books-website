@@ -388,6 +388,26 @@ final class PipelineTest extends DatabaseTestCase
         $this->assertSame(0, (int) $jobs);
     }
 
+    public function test_a_resent_photo_keeps_the_paid_orders_animal_after_it_is_switched_off(): void
+    {
+        $off = array_values(array_diff(pixeltwin_animal_ids(), pixeltwin_animals_on()));
+        $this->assertGreaterThanOrEqual(2, count($off), 'two animals are switched off');
+
+        $order = $this->makeOrder('paid', 3, false, 'sandbox', $off[0]);
+        $r = pixeltwin_draw($this->pdo, $order, null, $this->png(), $this->vision(['species' => $off[0]]));
+        $row = $this->row((int) $order['id']);
+        $this->photos[] = $row['photo_file'];
+        $this->assertTrue($r['body']['success'], json_encode($r['body']));
+        $this->assertSame('drawing', $row['status']);
+        $this->assertSame(2, (int) $row['tries_left']);
+
+        $other = $this->makeOrder('paid', 3, false, 'sandbox', $off[0]);
+        $r = pixeltwin_draw($this->pdo, $other, null, $this->png(), $this->vision(['species' => $off[1]]));
+        $this->assertSame('PHOTO_REJECTED', $r['body']['errorCode']);
+        $this->assertSame('unsupported_animal', $r['body']['reason']);
+        $this->assertSame(3, (int) $this->row((int) $other['id'])['tries_left']);
+    }
+
     public function test_keep_deletes_photo_and_queues_nine_clips(): void
     {
         $order = $this->drawnOrder();

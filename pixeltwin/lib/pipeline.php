@@ -129,8 +129,10 @@ function pixeltwin_draw(PDO $pdo, array $order, ?string $note, ?string $photoPng
         if (!pixeltwin_valid_png($photoPng)) {
             return pixeltwin_pipeline_error(400, 'That photo could not be read', 'BAD_IMAGE');
         }
+        // A player who paid for an animal that is switched off afterwards still gets that animal drawn.
+        $animals = array_values(array_unique([...pixeltwin_animals_on(), $order['species']]));
         // The animal check is the safeguard Steam's AI disclosure relies on, so a photo sent again passes it too.
-        $rejection = pixeltwin_photo_rejection($pdo, $photoPng, $send);
+        $rejection = pixeltwin_photo_rejection($pdo, $photoPng, $send, $animals);
         if ($rejection !== null) {
             return ['status' => 200, 'body' => [
                 'success' => false, 'errorCode' => 'PHOTO_REJECTED', 'reason' => $rejection['reason'], 'message' => $rejection['message'],

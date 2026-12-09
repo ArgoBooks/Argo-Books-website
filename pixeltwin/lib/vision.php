@@ -222,11 +222,12 @@ function pixeltwin_check_limit_hit(string $steamId, string $ip): ?string
 /**
  * The verdict on a photo, recorded for the admin page; null when it passes, else the rejection to send the player.
  *
+ * @param string[]|null $animals the animals the photo may show, or null for the animals switched on
  * @throws PixelTwinCheckUnavailable when Gemini could not be reached.
  */
-function pixeltwin_photo_rejection(PDO $pdo, string $pngBytes, ?callable $send = null): ?array
+function pixeltwin_photo_rejection(PDO $pdo, string $pngBytes, ?callable $send = null, ?array $animals = null): ?array
 {
-    $verdict = pixeltwin_judge(($send ?? 'pixeltwin_vision_send')($pngBytes));
+    $verdict = pixeltwin_judge(($send ?? 'pixeltwin_vision_send')($pngBytes), $animals);
     pixeltwin_log_check($pdo, $verdict['reason']);
     if ($verdict['ok']) {
         return null;
