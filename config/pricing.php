@@ -264,12 +264,12 @@ function pricing_substitute($html) {
  */
 function _pricing_format_amount($amount, $forceDecimals = null) {
     if ($forceDecimals !== null) {
-        return number_format($amount, $forceDecimals, '.', '');
+        return number_format($amount, $forceDecimals, '.', ',');
     }
     if (floor($amount) == $amount) {
-        return (string) (int) $amount;
+        return number_format($amount, 0, '.', ',');
     }
-    return number_format($amount, 2, '.', '');
+    return number_format($amount, 2, '.', ',');
 }
 
 /**
