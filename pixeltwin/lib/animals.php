@@ -100,6 +100,7 @@ const PIXELTWIN_ANIMAL_WORDS = [
         'pose' => 'standing on two feet',
         'idle' => 'bobs its head forward and back a few times while standing in place, its feet staying still',
         'walk' => 'waddles forward on its two feet, bobbing its head forward and back with each step',
+        'happy' => 'flaps its wings with excitement and bobs its head while standing in place, its feet staying on the ground',
     ] + PIXELTWIN_CHICKEN_WORDS,
     'duck' => [
         'pose' => 'standing on two webbed feet',
@@ -150,7 +151,7 @@ const PIXELTWIN_ANIMALS = [
     'budgie' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'cockatiel' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'parrot' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
-    'canary' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
+    'canary' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
     'chicken' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'duck' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'lizard' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => true],
