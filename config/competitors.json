@@ -79,6 +79,11 @@
       "premium": {
         "label": "Premium",
         "monthly": 80
+      },
+      "projects_addon": {
+        "label": "Projects add-on (from, on any plan)",
+        "monthly": 10,
+        "_note": "Checked against xero.com/ca/pricing-plans/ on 2026-12-08: the optional add-on \"Track time and costs for projects\" is listed as \"From $10 per month\" on Starter, Standard and Premium. The page does not say whether it is per user."
       }
     }
   },
@@ -148,22 +153,22 @@
   "sage": {
     "name": "Sage",
     "currency": "CAD",
-    "_note": "VERIFY: Sage 50 (desktop app), billed annually; monthly = annual/12 rounded. Pro $814/yr (1 user), Premium $1,219/yr (2 users), Quantum $5,636/yr (5 users). No free plan (trial).",
+    "_note": "Sage 50 Canadian edition (Windows desktop app), annual price; monthly = annual/12 rounded. Pro $916/yr (1 user), Premium $1,371/yr (2 users), Quantum from $6,341/yr (5 users). Sage also sells the same plans on a 12-month term billed monthly at a higher rate (Pro $83/mo). No free plan (trial). Checked 2026-12-08: sage.com/en-ca/products/sage-50/desktop/ shows Pro at $916/yr; Premium and Quantum per ensurva.com/ca/software-pricing/sage, which read sage.com/en-ca/products/sage-50/pricing/ on 2026-10-12. Older Sage pages still show $814 / $1,219 / $5,636.",
     "plans": {
       "pro": {
         "label": "Pro Accounting",
-        "monthly": 68,
-        "yearly": 814
+        "monthly": 76,
+        "yearly": 916
       },
       "premium": {
         "label": "Premium Accounting",
-        "monthly": 102,
-        "yearly": 1219
+        "monthly": 114,
+        "yearly": 1371
       },
       "quantum": {
         "label": "Quantum Accounting",
-        "monthly": 470,
-        "yearly": 5636
+        "monthly": 528,
+        "yearly": 6341
       },
       "autoentry": {
         "label": "AutoEntry document-capture add-on (500 credits)",
@@ -384,6 +389,18 @@
       }
     }
   },
+  "wave-payroll": {
+    "name": "Wave Payroll",
+    "currency": "CAD",
+    "_note": "Checked against support.waveapps.com/hc/en-us/articles/36228345826068 on 2026-12-08: Canada full-access payroll is a $25 CAD monthly base plus $6 CAD per active employee and $6 per contractor paid. Not available in Quebec. Left without \"category\": \"payroll\" so it does not join the /payroll/ calculator until that page can say it excludes Quebec.",
+    "plans": {
+      "payroll": {
+        "label": "Payroll",
+        "monthly": 25,
+        "per_employee": 6
+      }
+    }
+  },
   "gnucash": {
     "name": "GnuCash",
     "currency": "CAD",
@@ -586,5 +603,126 @@
         "per_user": true
       }
     }
+  },
+  "accountedge": {
+    "name": "AccountEdge",
+    "currency": "CAD",
+    "_note": "Checked against accountedge.com/pricing on 2026-12-08. Prices in USD, billed monthly. Pro is desktop software for Windows and Mac, one user. Network Edition is desktop software with 2 users included. Hosted (US$50 per user a month) runs in a browser and is not recorded. Sold as a subscription; no one-time licence is offered. kb.accountedge.com says there is a separate Canadian edition (GST/HST, Canadian payroll) and that subscriptions are billed in USD. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "pro": {
+        "label": "Pro (desktop, 1 user)",
+        "monthly": 28,
+        "usd_monthly": 20
+      },
+      "network": {
+        "label": "Network Edition (desktop, 2 users)",
+        "monthly": 43,
+        "usd_monthly": 30
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
+  },
+  "float": {
+    "name": "Float",
+    "currency": "CAD",
+    "_note": "Checked against floatapp.com/pricing/ on 2026-12-08. Float publishes GBP, USD, AUD and EUR prices, no CAD, excluding VAT. Growth is the single-entity plan: US$265 a month billed monthly or US$215 a month billed yearly (the page says yearly saves 20%), with unlimited users, 8 scenarios, a 13-week cash flow view and 36-month forecasts. Scale (several entities) is US$389 monthly or US$315 a month yearly. A UK-only Small Business plan from GBP 99 is not offered in USD. Float is an add-on: it syncs with QuickBooks Online or Xero and has no bank feeds of its own. Budgets are lines inside the forecast. 14-day free trial, no card. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "growth": {
+        "label": "Growth (one business)",
+        "monthly": 377,
+        "yearly": 3673,
+        "usd_monthly": 265,
+        "usd_yearly": 2580
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
+  },
+  "cash-flow-frog": {
+    "name": "Cash Flow Frog",
+    "currency": "CAD",
+    "_note": "Checked against cashflowfrog.com/pricing/ on 2026-12-08. Prices in USD. The price is set by annual revenue; the Pro plan for businesses with up to US$1M in revenue is US$55 a month at the regular rate (an early-bird 40% discount showed US$33 at the time). Includes 36-month cash flow forecasts, scenarios and up to 10 users. Connects to QuickBooks Online, QuickBooks Desktop, Xero, Sage Intacct, Zoho Books, FreshBooks, Odoo, and bank feeds through Plaid. It has a planned-vs-actual cash view but no separate budget tool. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "pro": {
+        "label": "Pro (up to US$1M revenue)",
+        "monthly": 78,
+        "usd_monthly": 55
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
+  },
+  "liveplan": {
+    "name": "LivePlan",
+    "currency": "CAD",
+    "_note": "Checked against liveplan.com/pricing on 2026-12-08. Prices in USD (Palo Alto Software, a US company; the page shows $ only). Standard is US$20 a month billed monthly or US$15 a month billed yearly; Premium is US$40 monthly or US$30 a month billed yearly (the page says yearly saves 25%). Both include budgeting, forecasting and a cash flow forecast. Budget vs actual and the QuickBooks Online and Xero sync are Premium only. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "standard": {
+        "label": "Standard",
+        "monthly": 28,
+        "yearly": 256,
+        "usd_monthly": 20,
+        "usd_yearly": 180
+      },
+      "premium": {
+        "label": "Premium",
+        "monthly": 57,
+        "yearly": 513,
+        "usd_monthly": 40,
+        "usd_yearly": 360
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
+  },
+  "planguru": {
+    "name": "PlanGuru",
+    "currency": "CAD",
+    "_note": "Checked against planguru.com/products/ on 2026-12-08. The page shows $ with no currency code; PlanGuru is a US company and Capterra lists the same US$99, so treated as USD. Single Entity is US$99 a month billed monthly or US$83 a month billed yearly (about 16% less), for one user, with budgets and forecasts up to 10 years, unlimited scenarios, three-way forecasting, and imports from QuickBooks Online, Xero or Excel. Extra users are US$29 a month. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "single_entity": {
+        "label": "Single Entity",
+        "monthly": 141,
+        "yearly": 1418,
+        "usd_monthly": 99,
+        "usd_yearly": 996
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
+  },
+  "jobber": {
+    "name": "Jobber",
+    "currency": "CAD",
+    "_note": "Checked against getjobber.com/en-ca/pricing/ on 2026-12-08. The Canadian page says \"All prices in USD\". Billed monthly: Core US$49, Connect US$139, Grow US$199, each for 1 user; billed yearly the page shows US$29, US$99 and US$149 a month. The monthly fields hold the month-to-month price. Progress invoicing and quotes on every plan; time tracking and QuickBooks/Xero sync from Connect; job costing on Grow and Plus. Field-service software that syncs to accounting software, not a full ledger on its own. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "core": {
+        "label": "Core",
+        "monthly": 70,
+        "usd_monthly": 49,
+        "usd_yearly_per_month": 29
+      },
+      "connect": {
+        "label": "Connect",
+        "monthly": 198,
+        "usd_monthly": 139,
+        "usd_yearly_per_month": 99
+      },
+      "grow": {
+        "label": "Grow",
+        "monthly": 283,
+        "usd_monthly": 199,
+        "usd_yearly_per_month": 149
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
   }
 }

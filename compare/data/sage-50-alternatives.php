@@ -14,23 +14,33 @@ if (!defined('ARGO_TEMPLATE_RENDER')) {
 
 // Competitor pricing, also read by compare/mockups/sage-50-alternatives.php.
 $argo_yearly  = (int) $pricing['premium_yearly_price'];
-$sage_pro     = competitor_price('sage', 'pro');     // 68  (monthly-equivalent; $814/yr, 1 user)
-$sage_premium = competitor_price('sage', 'premium'); // 102 ($1,219/yr, 2 users)
-$sage_quantum = competitor_price('sage', 'quantum'); // 470 ($5,636/yr, 5 users)
+$sage_pro     = competitor_price('sage', 'pro');     // monthly equivalent of the annual price, 1 user
+$sage_premium = competitor_price('sage', 'premium'); // 2 users
+$sage_quantum = competitor_price('sage', 'quantum'); // 5 users
+$sage_pro_yr     = number_format(competitor_price('sage', 'pro', 'yearly'));
+$sage_premium_yr = number_format(competitor_price('sage', 'premium', 'yearly'));
+$sage_quantum_yr = number_format(competitor_price('sage', 'quantum', 'yearly'));
+$qbo_easystart = competitor_price('quickbooks', 'easystart');
+$qbo_plus      = competitor_price('quickbooks', 'plus');
+$qbo_advanced  = competitor_price('quickbooks', 'advanced');
+$xero_starter  = competitor_price('xero', 'starter');
+$xero_standard = competitor_price('xero', 'standard');
+$zoho_standard = competitor_price('zoho-books', 'standard');
+$manager_cloud = competitor_price('manager', 'cloud');
 $sage_autoentry = competitor_price('sage', 'autoentry'); // 145 (AutoEntry document-capture add-on, 500 credits)
 
 return [
     'competitor' => 'Sage 50',
 
     'breadcrumb' => 'Sage 50 alternatives',
-    'title' => 'Sage 50 Alternatives: Modern, Cheaper, Cross-Platform | Argo Books',
-    'meta_description' => 'Sage 50 alternatives for small businesses that want desktop accounting without the price or the complexity. Compare cross-platform options on features and cost.',
-    'meta_keywords' => 'Sage 50 alternatives, Sage 50 alternative, Sage alternative, desktop accounting software, cross-platform accounting software, cheap accounting software',
+    'title' => 'Sage 50 Alternatives (2026): QuickBooks, Xero, Zoho & More',
+    'meta_description' => 'Sage 50 Pro is $' . $sage_pro_yr . ' CAD a year and Windows only. Compare QuickBooks Online, Xero, Zoho Books, Manager.io, GnuCash and Argo Books, free or $' . $argo_monthly . ' a month.',
+    'meta_keywords' => 'Sage 50 alternatives, Sage 50 alternative, alternative to Sage 50, Sage Line 50 alternatives, Sage 50 replacement Canada, Sage 50 alternative Canada, Sage 50 pricing Canada, Sage 50 for Linux, desktop accounting software, cross-platform accounting software',
     'og_title' => 'Sage 50 Alternatives: A Fraction of the Price',
     'og_description' => 'Sage 50 is powerful, expensive and Windows-only. Here are the modern cross-platform alternatives, minus the complexity.',
 
     'hero_h1' => 'Sage 50 alternatives',
-    'hero_subtitle' => 'A simpler, more affordable way to manage your small business finances. All the essentials, none of Sage\'s price tag, learning curve, or Windows-only limits.',
+    'hero_subtitle' => 'Sage 50 Pro is $' . $sage_pro_yr . ' CAD a year for one user on Windows. QuickBooks Online, Xero and Zoho Books move you to the cloud, Manager.io and GnuCash stay on your desktop for free, and Argo Books keeps your books on your own computer on Windows, macOS or Linux, free or $' . $argo_monthly . ' a month.',
 
     'differences_h2' => 'What\'s the difference between Argo Books and Sage 50?',
     'differences_desc' => 'Sage 50 is deep, mature desktop accounting built for established or complex businesses, but it\'s pricey, Windows-only, and has a steep learning curve. Argo Books is a fraction of the cost, modern and simple, cross-platform, with AI built in, for owners who don\'t need Sage\'s depth.',
@@ -76,8 +86,8 @@ return [
         'No departmental accounting or built-in payroll',
     ],
     'competitor_cons' => [
-        '<strong>Expensive</strong>: from around $' . $sage_pro . '/month (~$814/yr) up to $5,636/yr, and billed annually',
-        '<strong>Windows-only</strong>, so Linux users are left out',
+        '<strong>Expensive</strong>: from $' . $sage_pro_yr . ' a year for one user up to $' . $sage_quantum_yr . ' a year for Quantum, with a one-year commitment',
+        '<strong>Windows-only</strong>, so Mac and Linux users are left out',
         '<strong>Steep learning curve and a dated interface</strong>: dense menus and toolbars that feel a decade or two behind, built for accountants rather than owners',
         '<strong>No free plan</strong>, only a time-limited trial',
         '<strong>Document capture costs extra</strong>: receipt and statement capture (AutoEntry) is a usage-based add-on at about $' . $sage_autoentry . ' CAD/month for 500 credits, and there\'s no predictive analytics',
@@ -91,7 +101,7 @@ return [
     'key_h2' => 'Desktop accounting without Sage 50\'s price or learning curve',
     'key_desc' => 'Both tools are desktop accounting apps, but they focus on different things. Sage 50 shines at deep, complex accounting for established businesses. Argo Books focuses on being simple, affordable, and cross-platform.',
     'key_cards' => [
-        ['icon' => 'dollar', 'h3' => 'A fraction of the cost', 'p' => 'Sage 50 runs from about $814/year up to $5,636/year, billed annually. Argo Books has a free version with core features, and Premium is just $' . $argo_monthly . ' CAD/month.'],
+        ['icon' => 'dollar', 'h3' => 'A fraction of the cost', 'p' => 'Sage 50 runs from $' . $sage_pro_yr . ' a year up to $' . $sage_quantum_yr . ' a year, with a one-year commitment. Argo Books has a free version with core features, and Premium is just $' . $argo_monthly . ' CAD/month.'],
         ['icon' => 'bolt', 'h3' => 'Modern &amp; cross-platform', 'p' => 'Sage 50 is powerful but Windows-only with a steep learning curve. Argo Books is the opposite: so simple that anyone can keep their own books from day one, with no training and no accounting background, on Windows, macOS, or Linux.'],
         ['icon' => 'map-pin', 'h3' => 'Made in Canada', 'p' => 'Built in Saskatchewan for Canadian small businesses, with pricing in CAD.'],
     ],
@@ -114,16 +124,36 @@ return [
     ],
 
     'faqs' => [
+        ['q_html' => 'What are the best Sage 50 alternatives?', 'a_html' => '<p>The main alternatives, with regular monthly prices in CAD:</p>
+                            <ul>
+                            <li><strong>QuickBooks Online:</strong> EasyStart $' . $qbo_easystart . ', Plus $' . $qbo_plus . ', Advanced $' . $qbo_advanced . '. Cloud, with live bank feeds and the most accountants who know it.</li>
+                            <li><strong>Xero:</strong> Starter $' . $xero_starter . ' (20 invoices a month), Standard $' . $xero_standard . '. Cloud, with strong bank feeds.</li>
+                            <li><strong>Zoho Books:</strong> free under $50,000 revenue a year, Standard $' . $zoho_standard . ' billed yearly. Cloud.</li>
+                            <li><strong>Manager.io:</strong> the desktop edition is free on Windows, macOS and Linux; the cloud edition is about $' . $manager_cloud . '. Double-entry, like Sage.</li>
+                            <li><strong>GnuCash:</strong> free and open source on Windows, macOS and Linux. Double-entry, aimed at people who know accounting.</li>
+                            <li><strong>Argo Books:</strong> free, or $' . $argo_monthly . ' for Premium. A desktop app on Windows, macOS and Linux that needs no accounting knowledge.</li>
+                            </ul>
+                            <p>If you want to stay on the desktop like Sage 50, look at Argo Books, Manager.io and GnuCash. If you are happy to move to the cloud, QuickBooks Online and Xero are the closest in depth. Sage also sells its own cloud product, Sage Accounting, which is lighter than Sage 50.</p>'],
+        ['q_html' => 'How much does Sage 50 cost in Canada?', 'a_html' => '<p>Sage 50 is sold as a subscription with a one-year commitment. In Canadian dollars:</p>
+                            <ul>
+                            <li><strong>Pro Accounting:</strong> $' . $sage_pro_yr . ' a year for one user, about $' . $sage_pro . ' a month.</li>
+                            <li><strong>Premium Accounting:</strong> $' . $sage_premium_yr . ' a year for two users, about $' . $sage_premium . ' a month.</li>
+                            <li><strong>Quantum Accounting:</strong> from $' . $sage_quantum_yr . ' a year for five users, about $' . $sage_quantum . ' a month.</li>
+                            </ul>
+                            <p>Paying month by month on the same 12-month term costs more. There is no free plan, only a trial. Argo Books has a free plan, and Premium is <strong>$' . $argo_monthly . ' CAD a month</strong> (or $' . $argo_yearly . ' a year).</p>'],
+        ['q_html' => 'What is a good Sage 50 replacement in Canada?', 'a_html' => '<p>QuickBooks Online, Xero and Zoho Books all sell Canadian editions with GST/HST tracking and prices in CAD, so any of them can replace Sage 50 if you are ready to move to the cloud.</p>
+                            <p>If the reason you chose Sage 50 was a desktop app with your books on your own computer, Argo Books is the Canadian option that keeps that. It is built in Saskatchewan, tracks GST/HST, and is priced in CAD. Our guide to <a href="../../free-accounting-software-canada/">free accounting software in Canada</a> covers the free options in more detail.</p>'],
+        ['q_html' => 'What about a Sage 50 alternative for a growing business?', 'a_html' => '<p>If you are growing past one or two people, the questions are how many users you need, whether you need job costing or departments, and whether your accountant wants to log in. QuickBooks Online Plus and Advanced, and Xero Standard and Premium, handle several users and accountant access well.</p>
+                            <p>Argo Books is built for owners who do their own books. It is a better fit if you are a small business that found Sage 50 more than you needed, and a worse fit if you need Sage\'s job costing, departmental accounting or serial-number inventory.</p>'],
+        ['q_html' => 'Is Sage Line 50 the same as Sage 50?', 'a_html' => '<p>Sage Line 50 is the old UK name for what Sage now calls Sage 50 Accounts. The Canadian Sage 50, which grew out of Simply Accounting, is a separate product with its own Canadian tax features. Both are Windows desktop programs sold on yearly subscriptions, so the same alternatives apply.</p>'],
+        ['q_html' => 'Is there Linux accounting software compatible with Sage 50?', 'a_html' => '<p>Sage 50 itself is Windows only, and no Linux program opens a Sage 50 company file directly. What you can do is export your lists and reports from Sage 50 to CSV or Excel and bring them into an app that runs on Linux.</p>
+                            <p>Argo Books, GnuCash and Manager.io all run natively on Linux. Argo Books\' AI spreadsheet import works out which column is which, so a Sage 50 export can be brought in without mapping every field by hand. See our guide to <a href="../../accounting-software-for-linux/">accounting software for Linux</a>.</p>'],
         ['q_html' => 'Is Argo Books really free?', 'a_html' => '<p>Yes. Argo Books has a free tier you can use forever, with no credit card, no trial period, and no strings attached. The Free plan includes all core features, ' . (int) $pricing['free_invoice_monthly_limit'] . ' invoices per month, and AI receipt scanning.</p>
-                            <p>Sage 50 has no free plan, only a time-limited trial before paid plans that start around $' . $sage_pro . ' CAD/month (billed annually).</p>'],
-        ['q_html' => 'Does Argo Books run on Linux?', 'a_html' => '<p>Yes. Argo Books runs natively on <strong>Windows</strong> and <strong>Linux</strong> from the same app.</p>
-                            <p>Sage 50 is a Windows-only desktop program, so Linux users are left out. If you\'re not on Windows, Argo Books is the more flexible choice.</p>'],
+                            <p>Sage 50 has no free plan, only a time-limited trial before paid plans that start at $' . $sage_pro_yr . ' CAD a year.</p>'],
         ['q_html' => 'Is Argo Books as powerful as Sage 50?', 'a_html' => '<p>It depends on what you need. Sage 50 is deeper for complex accounting: advanced inventory with serial numbers and bill of materials, job and project costing, departmental accounting, and payroll add-ons.</p>
                             <p>Argo Books is deliberately simpler. For most owners who want clean books, invoicing, expenses, inventory, and reports without an accounting degree, Argo Books does the job at a fraction of the price. If you run a large or complex operation that needs Sage\'s depth, Sage 50 may be the better fit.</p>'],
-        ['q_html' => 'How does Argo Books pricing compare to Sage 50?', 'a_html' => '<p>Argo Books is dramatically more affordable. The Free plan covers most small business needs at no cost, and Premium is just <strong>$' . $argo_monthly . ' CAD/month</strong> (or $' . $argo_yearly . '/year).</p>
-                            <p>Sage 50 is billed annually and runs from about $814/year (roughly $' . $sage_pro . '/month, 1 user) up to $5,636/year (roughly $' . $sage_quantum . '/month, 5 users). Sage 50 also has no free plan.</p>'],
-        ['q_html' => 'What platforms does Argo Books run on?', 'a_html' => '<p>Argo Books runs natively on <strong>Windows</strong> and <strong>Linux</strong>. Because it\'s a desktop app, it\'s fast and responsive, and it works offline.</p>
-                            <p>Sage 50 is also a desktop app, but it\'s Windows-only, so Linux users aren\'t supported.</p>'],
+        ['q_html' => 'What platforms does Argo Books run on?', 'a_html' => '<p>Argo Books runs natively on <strong>Windows</strong>, <strong>macOS</strong> and <strong>Linux</strong>. Because it\'s a desktop app, it\'s fast and responsive, and it works offline.</p>
+                            <p>Sage 50 is also a desktop app, but it\'s Windows only, so Mac and Linux users need another option.</p>'],
     ],
 
     'cta_h2' => 'Ready to try a simpler alternative?',

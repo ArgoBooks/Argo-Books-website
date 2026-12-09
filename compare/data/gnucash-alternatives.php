@@ -12,20 +12,24 @@ if (!defined('ARGO_TEMPLATE_RENDER')) {
     exit;
 }
 
-// Competitor pricing, also read by compare/mockups/gnucash-alternatives.php. GnuCash is free and open source with no paid tier, so there is no competitor price to read here.
+// GnuCash has no paid tier, so these are the prices of the other alternatives the FAQ names.
+$manager_cloud   = competitor_price('manager', 'cloud');
+$wave_pro        = competitor_price('wave', 'pro');
+$zoho_standard   = competitor_price('zoho-books', 'standard');
+$qbo_easystart   = competitor_price('quickbooks', 'easystart');
 
 return [
     'competitor' => 'GnuCash',
 
     'breadcrumb' => 'GnuCash alternatives',
-    'title' => 'GnuCash Alternatives: Local Books, No Double-Entry | Argo Books',
-    'meta_description' => 'Looking for a GnuCash alternative? Compare desktop accounting apps that keep your books on your own machine, without needing to know debits from credits.',
-    'meta_keywords' => 'GnuCash alternatives, GnuCash alternative, free desktop accounting software, open source accounting alternative, local accounting software, offline bookkeeping',
+    'title' => 'GnuCash Alternatives (2026): Manager.io, Wave, Zoho & More',
+    'meta_description' => 'GnuCash alternatives compared: Manager.io, KMyMoney, Wave, Zoho Books, QuickBooks and Argo Books, with CAD prices and which ones keep your books offline.',
+    'meta_keywords' => 'GnuCash alternatives, GnuCash alternative, GnuCash vs Manager.io, Manager.io vs GnuCash, KMyMoney, free desktop accounting software, open source accounting alternative, local accounting software, offline bookkeeping',
     'og_title' => 'GnuCash Alternatives: Local Data Without the Learning Curve',
     'og_description' => 'GnuCash is free, local and powerful, and built for people who know double-entry accounting. Here is the alternative that keeps the local data and drops the prerequisite.',
 
     'hero_h1' => 'GnuCash alternatives',
-    'hero_subtitle' => 'GnuCash is free, runs on your machine, and keeps your data yours. It also expects you to already understand double-entry bookkeeping.',
+    'hero_subtitle' => 'GnuCash is free, runs on your machine, and keeps your data yours. It also expects you to already understand double-entry bookkeeping. Manager.io, KMyMoney, Wave, Zoho Books and Argo Books each fix a different part of that, and Argo Books keeps your books on your own computer without the accounting prerequisite.',
 
     'differences_h2' => 'What\'s the difference between Argo Books and GnuCash?',
     'differences_desc' => 'GnuCash and Argo Books agree on the important part: accounting software should run on your computer and keep your books on your disk. Where they differ is the starting line. GnuCash was built for people who know accounting; Argo Books is built for people who run a business.',
@@ -107,6 +111,23 @@ return [
     ],
 
     'faqs' => [
+        ['q_html' => 'What are the best GnuCash alternatives?', 'a_html' => '<p>Which one fits depends on whether you want to stay on the desktop and whether you are keeping business or personal books. Prices are monthly, in CAD:</p>
+                            <ul>
+                            <li><strong>Manager.io:</strong> the desktop edition is free on Windows, macOS and Linux, and the cloud edition is about $' . $manager_cloud . ' for several users. Double-entry like GnuCash, laid out around invoices, bills and bank accounts.</li>
+                            <li><strong>KMyMoney:</strong> free and open source, for personal finances rather than a business.</li>
+                            <li><strong>Wave:</strong> free Starter plan, Pro at $' . $wave_pro . '. Cloud only.</li>
+                            <li><strong>Zoho Books:</strong> free under $50,000 revenue a year, Standard at $' . $zoho_standard . ' billed yearly. Cloud only.</li>
+                            <li><strong>QuickBooks Online:</strong> EasyStart at $' . $qbo_easystart . '. Cloud only, with live bank feeds.</li>
+                            <li><strong>Argo Books:</strong> free, or $' . $argo_monthly . ' for Premium. A desktop app on Windows, macOS and Linux that keeps your books on your computer and needs no accounting knowledge.</li>
+                            </ul>
+                            <p>If keeping your data on your own computer is why you chose GnuCash, Manager.io and Argo Books are the business tools on this list that keep it there. Our guide to <a href="../../offline-accounting-software/">offline accounting software</a> covers that group in more depth.</p>'],
+        ['q_html' => 'GnuCash vs Manager.io: which is better?', 'a_html' => '<p>Both are free desktop apps for Windows, macOS and Linux, and both are built on double-entry bookkeeping, so neither removes the need to understand debits and credits.</p>
+                            <ul>
+                            <li><strong>GnuCash</strong> is open source, has over twenty years of development behind it, and is strongest as a pure ledger with deep reports. Its invoicing is basic.</li>
+                            <li><strong>Manager.io</strong> is organised around business tasks such as sales invoices, purchase invoices, inventory and payslips, which many small businesses find easier to follow. Its paid cloud edition, about $' . $manager_cloud . ' CAD a month, adds several users and access from a browser.</li>
+                            </ul>
+                            <p>If neither suits you because of the double-entry learning curve, that is the gap Argo Books fills. See our <a href="../manager-io-alternatives/">Manager.io alternatives</a> page for that comparison.</p>'],
+        ['q_html' => 'Is there an easier free alternative to GnuCash?', 'a_html' => '<p>Yes. Argo Books has a free plan with no time limit that covers invoicing, expenses, AI receipt scanning and reports, and it asks what you spent rather than which account to debit. Wave and Zoho Books also have free plans that are simpler than GnuCash, but both are cloud only, so your books live on their servers instead of your computer.</p>'],
         ['q_html' => 'Is GnuCash free?', 'a_html' => '<p>Yes. GnuCash is free and open source under the GPL, with no paid tier and no features withheld. Argo Books also has a free tier, with Premium at $' . $argo_monthly . ' CAD/month.</p>
                             <p>This comparison is not about price. It is about how much accounting knowledge each one expects before you can use it.</p>'],
         ['q_html' => 'Do both keep my data on my own computer?', 'a_html' => '<p>Yes. This is what the two have in common. Both are desktop applications that store your books locally rather than on someone else\'s servers.</p>

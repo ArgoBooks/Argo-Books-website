@@ -25,7 +25,7 @@
                                 <rect x="166" y="98" width="16" height="10" rx="2" fill="#ef4444"/>
                                 <text x="188" y="107" font-size="13" fill="#0f172a">Sage 50</text>
 
-                                <!-- Bars: width scaled so $<?= $sage_quantum ?> (widest) = 430px, i.e. ~0.915px per $1 -->
+                                <!-- Bars: width scaled so $<?= $sage_quantum ?> (widest) = 430px, about 0.81px per $1 -->
                                 <!-- Argo Free $0 -->
                                 <text x="40" y="152" font-size="13" font-weight="600" fill="#0f172a">Argo Free</text>
                                 <rect x="205" y="140" width="2" height="18" rx="3" fill="#3f63e8"/>
