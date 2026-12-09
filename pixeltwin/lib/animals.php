@@ -70,7 +70,13 @@ const PIXELTWIN_STYLE_WORDS = [
     ],
 ];
 
+// A small bird that flaps on every hop of its run throws its wings across the picture, so these hop with folded wings.
+const PIXELTWIN_SMALL_BIRD_WORDS = [
+    'run' => 'hops forward quickly in big hops, its wings staying folded against its body',
+];
+
 const PIXELTWIN_CHICKEN_WORDS = [
+    'run' => 'runs forward fast on its two feet in quick steps, leaning forward, its wings staying folded against its body',
     'liedown' => 'fluffs up its feathers and settles down onto the ground with its legs tucked under its round body, pulls its head in close, and closes its eyes to sleep',
     'sleep_pose' => 'settled down on the ground with its legs tucked under its body, asleep with its eyes closed',
 ];
@@ -82,7 +88,14 @@ const PIXELTWIN_ANIMAL_WORDS = [
         'run' => 'scurries forward fast on its short legs in quick little steps, its round body staying low to the ground',
         'sit' => 'settles into a round loaf with its feet tucked under its body, then holds still',
     ],
+    'budgie' => [
+        'sit' => 'settles down low over its feet with its wings folded against its body, then holds still',
+        'liedown' => 'settles low over its feet with its wings folded, sinks its head down into its fluffed-up shoulders, and closes its eyes to sleep',
+        'sleep_pose' => 'settled low over its feet with its head sunk into its fluffed-up shoulders, asleep with its eyes closed',
+    ] + PIXELTWIN_SMALL_BIRD_WORDS,
+    'cockatiel' => PIXELTWIN_SMALL_BIRD_WORDS,
     'parrot' => ['walk' => 'waddles forward on its two feet, its body rocking gently from side to side with each step'],
+    'canary' => PIXELTWIN_SMALL_BIRD_WORDS,
     'chicken' => [
         'pose' => 'standing on two feet',
         'idle' => 'bobs its head forward and back a few times while standing in place, its feet staying still',
@@ -91,6 +104,7 @@ const PIXELTWIN_ANIMAL_WORDS = [
     'duck' => [
         'pose' => 'standing on two webbed feet',
         'walk' => 'waddles forward on its two webbed feet, its body rocking from side to side with each step',
+        'happy' => 'flaps its wings with excitement and bobs its head while standing in place, its feet staying on the ground',
     ] + PIXELTWIN_CHICKEN_WORDS,
     'turtle' => [
         'pose' => 'standing on four short legs',
@@ -128,12 +142,12 @@ const PIXELTWIN_ANIMALS = [
     'goat' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
     'sheep' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
     'pig' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
-    'budgie' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
-    'cockatiel' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
-    'parrot' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
-    'canary' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
-    'chicken' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
-    'duck' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
+    'budgie' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
+    'cockatiel' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
+    'parrot' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
+    'canary' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
+    'chicken' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
+    'duck' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'lizard' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
     'turtle' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
     'snake' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
