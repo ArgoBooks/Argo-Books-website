@@ -89,6 +89,78 @@ $pricing = get_pricing_config();
     <div class="container">
         <div class="version-grid">
 
+            <!-- Version 2.0.26 -->
+            <div class="version-card">
+                <div class="version-header">
+                    <div class="version-info">
+                        <span class="version-tag">Version 2.0.26</span>
+                        <span class="date-tag">December 8 2026</span>
+                    </div>
+                    <?= svg_icon('chevron-down', 24, 'dropdown-arrow', null, 'stroke-linecap="round" stroke-linejoin="round"') ?>
+                </div>
+
+                <div class="version-content">
+                    <div class="changelog">
+                        <div class="changelog-section">
+                            <h4 class="section-label feature">New Features</h4>
+                            <ul class="changelog-list">
+                                <li><strong>Try Premium free for 14 days:</strong> Insights, payroll, fingerprint and face sign-in, and the Argo Books API are yours to try for 14 days, whether you're new to Argo Books or updating. No card or sign up needed.</li>
+                            </ul>
+                        </div>
+                          <div class="changelog-section">
+                            <h4 class="section-label enhancement">Enhancements</h4>
+                            <ul class="changelog-list">
+                                <li>New companies start in the language you use Argo Books in.</li>
+                                <li>When a card statement lists purchases as positive amounts, Argo Books offers to record them as money out.</li>
+                                <li>Vacation pay that's paid out instead of taken can be marked that way, so it's taxed correctly.</li>
+                                <li>The Dashboard and Analytics remember your custom date range.</li>
+                                <li>Adding a password to a company also protects its existing backups.</li>
+                                <li>Backups follow a company when you rename it.</li>
+                            </ul>
+                          </div>
+                        <div class="changelog-section">
+                            <h4 class="section-label fix">Fixes</h4>
+                            <ul class="changelog-list">
+                                <li>An invoice with payments on it can't be deleted.</li>
+                                <li>Undo keeps invoices you've already sent.</li>
+                                <li>When you change the ID of an expense, customer or product, the quotes, returns and other records that use it are updated too.</li>
+                                <li>Pay that's exempt from CPP no longer counts toward the CPP2 year-to-date total.</li>
+                                <li>Insights forecasts are more accurate at the start of a month.</li>
+                                <li>Walk-in sales no longer show up as a top or inactive customer in Insights.</li>
+                                <li>Returns to suppliers no longer count toward your customer return rate.</li>
+                                <li>Reports switch to your new currency or language as soon as you change it.</li>
+                                <li>CSV exports keep all decimal places.</li>
+                                <li>Amounts you type are read correctly whatever number format your computer uses.</li>
+                                <li>Editing a sale imported from Stripe or Square keeps its payment method instead of changing it to Cash.</li>
+                                <li>You can undo saving a draft invoice.</li>
+                                <li>Stock adjustment details show the units, and times in your own time zone.</li>
+                                <li>The sales tax summary shows the full tax rate, like 9.975%.</li>
+                                <li>Refunds from Stripe come off your revenue and sales tax.</li>
+                                <li>Unpaid sales without an invoice count as money owed to you on the balance sheet.</li>
+                                <li>Deleting your latest purchase of a product puts back its earlier cost.</li>
+                                <li>Records of employment list every pay period.</li>
+                                <li>Recurring invoices repeat the invoice with all the changes you made to it.</li>
+                                <li>Assets use the exchange rate from the day you bought or sold them.</li>
+                                <li>Returned rental items are free to rent again on the day they come back.</li>
+                                <li>Invoices for returned rentals bill only the part of the deposit you kept.</li>
+                                <li>Items with only a weekly or monthly rate can be rented.</li>
+                                <li>Date filters include the whole last day.</li>
+                                <li>A duplicated bill starts unpaid and due from today.</li>
+                                <li>If another company doesn't open, for example after a wrong password, the one you had open stays open.</li>
+                                <li>Recording the bill for a purchase order doesn't add its stock a second time.</li>
+                                <li>Deleting a purchase order takes back the stock it received.</li>
+                                <li>Stock below zero shows as out of stock.</li>
+                                <li>Quarterly and yearly recurring invoices keep their schedule when you move their date earlier.</li>
+                                <li>Customer history shows amounts in your display currency.</li>
+                                <li>Insights says when there isn't enough history yet instead of forecasting zero.</li>
+                                <li>Opening your own company after the sample company no longer shows the sample company notice.</li>
+                                <li>And more.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Version 2.0.25 -->
             <div class="version-card">
                 <div class="version-header">
