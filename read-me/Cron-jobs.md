@@ -15,6 +15,10 @@ Two rows are never deleted, whatever their age:
 
 The table had no cleanup at all before this. A cron on a one minute schedule adds around 525,000 rows a year on its own, and two of them are on that schedule.
 
+## Log file retention
+
+`cron_logs_prune()`, in the same file and on the same one in five hundred sampling, deletes `.log` files in `/cron/logs/` older than 30 days. The logs hold email addresses, usernames of deleted accounts and PayPal webhook payloads, and nothing reads one after the day it covers. Lock files and `indexnow_last_submit` do not end in `.log`, so they are never touched.
+
 ---
 
 ## 1. Subscription Renewal

@@ -82,6 +82,7 @@ function cron_run_finish(PDO $pdo, int $runId, string $status, ?string $error = 
     }
 
     cron_runs_prune($pdo);
+    cron_logs_prune();
 }
 
 /**
@@ -127,6 +128,29 @@ function cron_runs_prune(PDO $pdo): void
     } catch (Throwable $e) {
         // Housekeeping must never take a cron down with it.
         error_log('cron_runs_prune failed: ' . $e->getMessage());
+    }
+}
+
+/** Days a file in cron/logs/ is kept: the logs hold email addresses and payment webhook payloads, and nothing reads them after the day they cover. */
+const CRON_LOG_RETENTION_DAYS = 30;
+
+/** Delete old daily log files, sampled like cron_runs_prune(); lock files and the IndexNow watermark are not .log files, so they stay. */
+function cron_logs_prune(): void
+{
+    try {
+        if (random_int(1, 500) !== 1) {
+            return;
+        }
+
+        $cutoff = time() - CRON_LOG_RETENTION_DAYS * 86400;
+        foreach (glob(__DIR__ . '/../logs/*.log') ?: [] as $file) {
+            $mtime = @filemtime($file);
+            if ($mtime !== false && $mtime < $cutoff) {
+                @unlink($file);
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('cron_logs_prune failed: ' . $e->getMessage());
     }
 }
 
