@@ -149,7 +149,8 @@ const PIXELTWIN_ANIMAL_WORDS = [
     ] + PIXELTWIN_CHICKEN_WORDS,
     'duck' => [
         'pose' => 'standing on two webbed feet',
-        'walk' => 'waddles forward on its two webbed feet, its body rocking from side to side with each step',
+        'walk' => 'waddles forward on its two webbed feet in short flat steps, its body rocking from side to side, its feet staying close to the ground',
+        'run' => 'runs forward fast on its two webbed feet in quick short steps, leaning forward, its wings staying folded against its body and its feet staying close to the ground',
         'happy' => 'flaps its wings with excitement and bobs its head while standing in place, its feet staying on the ground',
     ] + PIXELTWIN_CHICKEN_WORDS,
     'lizard' => [
@@ -198,7 +199,7 @@ const PIXELTWIN_ANIMALS = [
     'parrot' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'canary' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
     'chicken' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
-    'duck' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
+    'duck' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
     'lizard' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
     'turtle' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => true],
     'snake' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
