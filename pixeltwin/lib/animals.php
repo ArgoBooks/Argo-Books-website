@@ -109,14 +109,14 @@ const PIXELTWIN_ANIMAL_WORDS = [
     ] + PIXELTWIN_CHICKEN_WORDS,
     'lizard' => [
         'idle' => 'flicks its tongue in and out a few times and breathes gently, its body, legs and tail staying still',
-        'walk' => 'walks forward on its four short legs, stepping one leg at a time, its body staying low and the same length, its tail trailing behind',
+        'walk' => 'walks forward on its four short legs, stepping one leg at a time, its body staying low and the same length, its long tail trailing behind it through every step',
         'run' => 'scurries forward fast on its four short legs in quick little steps, its body staying low and the same length, its tail trailing behind',
     ],
     'turtle' => [
         'pose' => 'standing on four short legs',
         'idle' => 'breathes slowly: its body gently rises and falls with each breath and its head nods slightly, otherwise completely still',
         'walk' => 'crawls forward slowly, moving its short legs one at a time, its shell staying level',
-        'run' => 'crawls forward as fast as it can in quick short steps, its feet staying on the ground and its shell staying level',
+        'run' => 'crawls forward quickly, moving its short legs one at a time in fast steps, its shell staying level',
         'sit' => 'pulls its legs in close and settles its shell onto the ground, then holds still',
         'liedown' => 'lowers its shell onto the ground, slowly pulls its head and legs part way into its shell, and closes its eyes to sleep',
         'sleep_pose' => 'resting on the ground with its head and legs pulled part way into its shell, asleep with its eyes closed',
@@ -154,7 +154,7 @@ const PIXELTWIN_ANIMALS = [
     'canary' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
     'chicken' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'duck' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
-    'lizard' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => true],
+    'lizard' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
     'turtle' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => true],
     'snake' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
 ];
