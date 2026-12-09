@@ -42,7 +42,7 @@ Each animal's profile is in `pixeltwin/lib/animals.php`: its body, its PixelLab 
 | `turtle` | crawler | `custom` |
 | `snake` | crawler | `custom` |
 
-To switch an animal off, set `'on' => false` for it in `pixeltwin/lib/animals.php` and deploy. New orders for it stop at the photo check, with no game update.
+To switch an animal off, switch it off in both repos, this one and the Pixel Twin project, so the game's list and its ready-made pets stay honest: set `'on' => false` for it in `pixeltwin/lib/animals.php` and deploy, and in the Pixel Twin project run `python tools/art/gallery.py remove <animal>`, which sets `"on": false` in `game/data/animals.json` and takes its ready-made pet out of `game/pets/`. Once the server is deployed, new orders for it stop at the photo check. An order already paid for it can still be drawn.
 
 What each body changes:
 
@@ -85,7 +85,7 @@ python tools/art/pet_frames.py contact cat dog assets/test_pets/<animal> --packe
 python tools/art/pet_frames.py check assets/test_pets/<animal>
 ```
 
-The test pet passes when, judged against the cat and dog on the same sheet, it reads as that animal, keeps its colours and shape in every frame, and every clip loops or settles cleanly. A colour drift over 0.35, a frame facing west, or a loop gap over 0.25 in `check` each needs a second look. A passing animal goes into the game's gallery with `python tools/art/gallery.py add <animal>` and is switched on here with `'on' => true`.
+The test pet passes when, judged against the cat and dog on the same sheet, it reads as that animal, keeps its colours and shape in every frame, and every clip loops or settles cleanly. A colour drift over 0.35, a frame facing west, or a loop gap over 0.25 in `check` each needs a second look. `check` also prints each frame's lift, the pixels between its lowest opaque row and the ground row: walk and run may lift 1 to 2 pixels in any frame and 3 in at most one frame, and held poses and happy stay on the ground row in every frame. A passing animal becomes a ready-made pet in the game's `game/pets/<animal>/` with `python tools/art/gallery.py add <animal>` and is switched on here with `'on' => true`.
 
 ## Endpoints
 
@@ -97,7 +97,7 @@ Every endpoint is a JSON `POST`. All but `session` need the session token as `Au
 | `check` | Takes a base64 PNG, runs the free photo check and, when it passes, stores the photo encrypted and opens a `checked` order. A rejected photo returns the reason and a message and creates nothing. Returns 503 `CHECK_UNAVAILABLE` when Gemini cannot be reached or gives no answer. |
 | `buy` | Starts the Steam purchase for an order (`InitTxn`) in the player's currency. The price table is in `pixeltwin/lib/prices.php`. |
 | `finalize` | Completes the purchase after the player approves it in the Steam overlay, or cancels it when `authorized` is false. Marks the order `paid` and sets three tries. When `FinalizeTxn` fails, and before a cancel, it asks Steam (`QueryTxn`) whether the money was taken: an approved purchase is finished and a charged one is marked `paid`, so a lost answer never leads to a second charge. If Steam cannot be asked, a cancel answers `STEAM_ERROR` and the order stays `paying`. |
-| `draw` | Spends a try and queues the character drawing, with an optional correction note. If the photo was cleared after a day away, the game can send it again with this call; a photo sent again goes through the same animal check, counts against the check limits, and on a rejection answers `PHOTO_REJECTED` without spending a try. |
+| `draw` | Spends a try and queues the character drawing, with an optional correction note. If the photo was cleared after a day away, the game can send it again with this call; a photo sent again goes through the same animal check, which still accepts the order's own animal if it has been switched off since, counts against the check limits, and on a rejection answers `PHOTO_REJECTED` without spending a try. |
 | `order` | The polling call. Polls PixelLab for the order's running jobs, starts queued ones and returns the order, its progress (clips done of nine, or ten for a bird) and, while drawn, a preview of the character. |
 | `keep` | Keeps the drawn character and queues the nine clips, or ten for a bird, deleting the photo. On a failed order it re-queues only the failed clips. |
 | `result` | Returns the character and every clip frame as base64, for a `ready` order. |
@@ -164,7 +164,7 @@ The admin page is at `/admin/pixel-twin/`. It shows checks and rejections by rea
 
 The database is shared by production and dev, so run this once. It is safe to run again.
 
-The `ALTER TABLE` line widens `species` on a table made when only cats and dogs were allowed, and running it again changes nothing.
+The `ALTER TABLE` line widens `species` on a table made when only cats and dogs were allowed, and running it again changes nothing. Run it once before deploying server code that allows the new animals, or an order for any other animal fails when it is saved.
 
 ```sql
 CREATE TABLE IF NOT EXISTS pixeltwin_orders (

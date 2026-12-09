@@ -85,7 +85,7 @@ const PIXELTWIN_CHICKEN_WORDS = [
     'sleep_pose' => 'settled down on the ground with its legs tucked under its body, asleep with its eyes closed',
 ];
 
-// The horse template's running motion gallops off the ground or floats above it, so hoofed pets trot with their hooves down.
+// The horse template's running motion can gallop off the ground or float above it, so a hoofed pet whose template run fails its test trots with its hooves down.
 const PIXELTWIN_HOOFED_RUN = 'trots forward quickly in fast short steps, its back staying level and its hooves staying close to the ground';
 
 // A hoofed pet that prances for joy can jump off the ground, so these toss their heads standing in place.

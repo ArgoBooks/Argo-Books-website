@@ -103,7 +103,7 @@ function pt_check_cap(float $cap, float $estimate): void
 }
 
 /**
- * Uses A's PixelLab token, or the art account's token in P's .env, read the way tools/art/pixellab.py reads it, when A's is missing or refused.
+ * Uses this repo's PixelLab token, or the art account's token in the Pixel Twin game repo's .env, read the way its tools/art/pixellab.py reads it, when this repo's is missing or refused.
  */
 function pt_pixellab_ready(): void
 {

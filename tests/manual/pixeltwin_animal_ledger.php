@@ -1,5 +1,5 @@
 <?php
-// Reads and appends P's tools/art/ledger.csv in the format tools/art/pixellab.py writes, so both tools share one spend record.
+// Reads and appends tools/art/ledger.csv in the Pixel Twin game repo, in the format its tools/art/pixellab.py writes, so both tools share one spend record.
 
 const PT_TEST_MARK = 'more_pets_1/';
 const PT_LEDGER_COLUMNS = ['time', 'kind', 'name', 'cost_usd', 'cost_generations', 'job_bill', 'usd_left'];
