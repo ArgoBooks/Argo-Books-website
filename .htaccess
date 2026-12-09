@@ -420,6 +420,8 @@ php_value upload_max_filesize 10M
 
     # Renamed pages (old slugs Google still has crawled).
     RewriteRule ^features/ai-spreadsheet-import/?$ /features/spreadsheet-import/ [R=301,L]
+    RewriteRule ^features/ai-receipt-scanning/?$ /features/receipt-scanning/ [R=301,L]
+    RewriteRule ^documentation/pages/features/stripe-integration\.php$ /documentation/pages/integrations/stripe-integration.php [R=301,L]
     RewriteRule ^upgrade(/index\.php)?/?$ /pricing/ [R=301,L]
 
     # Comparison pages retargeted from "argo-books-vs-X" (a query nobody

@@ -11,7 +11,7 @@ Every push to the `main` branch triggers `.github/workflows/deploy.yml`, which u
 3. **Cache + install Composer deps** (only if `composer_changed = true`). Restores `vendor/` from the GitHub Actions cache keyed on `composer.lock`'s hash, then runs `composer install --no-dev --optimize-autoloader`. Skipped entirely on pushes that don't touch composer files.
 4. **Setup SSH + install lftp**: preps the connection to the server.
 5. **Upload**: runs the matching deploy step:
-   - **Incremental:** uploads only files that changed in this commit. Deletes files that were deleted. Mirrors `vendor/` only if `composer_changed = true`.
+   - **Incremental:** uploads only files that changed in this commit. Deletes files that were deleted, and the old path of any file that was renamed or moved. Mirrors `vendor/` only if `composer_changed = true`.
    - **Full mirror:** uploads everything (with a small exclude list; see below).
 
 Both modes deploy to **production** AND **dev** in the same run.

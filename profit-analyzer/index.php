@@ -122,6 +122,7 @@ ob_start();
       <h2>What file to upload</h2>
       <p>Any spreadsheet of sales, expenses, or both, saved as .xlsx or .csv. An export from a shop platform, a payment processor, or a sheet you keep by hand all work. Files with several tabs or unusual column names are fine.</p>
       <p>The analyzer uses the same AI import engine as Argo Books to work out what each column holds, so there is nothing to map by hand. It takes about a minute, and you can also download the data it read as a cleaned, organized Excel workbook.</p>
+      <p>Tidying a client's file? See the <a class="calc-link" href="<?= INVGEN_BASE ?>/profit-analyzer/for-accountants/">spreadsheet cleanup tool for accountants</a>.</p>
     </section>
 
     <section>

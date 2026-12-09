@@ -79,8 +79,8 @@ jobs:
 
             # Files that were added, copied, modified, or renamed
             git diff --name-only --diff-filter=ACMR "$BASE" HEAD > /tmp/changed_files.txt || true
-            # Files that were deleted
-            git diff --name-only --diff-filter=D "$BASE" HEAD > /tmp/deleted_files.txt || true
+            # Files that were deleted, counting a renamed file's old path so its server copy goes too
+            git diff --name-only --no-renames --diff-filter=D "$BASE" HEAD > /tmp/deleted_files.txt || true
 
             # Check if composer files changed (need to rebuild + re-upload vendor/)
             if git diff --name-only "$BASE" HEAD | grep -qE '^composer\.(json|lock)$'; then
