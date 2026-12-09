@@ -75,6 +75,12 @@ const PIXELTWIN_SMALL_BIRD_WORDS = [
     'run' => 'hops forward quickly in big hops, its wings staying folded against its body',
 ];
 
+// A small pet that hops for joy leaves the ground for half the clip, so these wiggle with their feet down.
+const PIXELTWIN_SMALL_PET_HAPPY = 'wiggles its body with excitement and bobs its head while standing in place, its feet staying on the ground';
+
+// A small pet's high leap can end its pounce still in the air, so these leap low.
+const PIXELTWIN_SMALL_PET_POUNCE = 'crouches low, wiggles, then hops forward in a quick low playful leap and lands on its front paws';
+
 const PIXELTWIN_CHICKEN_WORDS = [
     'run' => 'runs forward fast on its two feet in quick steps, leaning forward, its wings staying folded against its body',
     'liedown' => 'fluffs up its feathers and settles down onto the ground with its legs tucked under its round body, pulls its head in close, and closes its eyes to sleep',
@@ -84,10 +90,25 @@ const PIXELTWIN_CHICKEN_WORDS = [
 /** Each animal's own words, laid over its body's and its style's. */
 const PIXELTWIN_ANIMAL_WORDS = [
     'dog' => ['liedown' => 'lies down on the ground, curls up with its head resting on its front paws and its tail wrapped around its body, and closes its eyes to sleep'],
+    'rabbit' => [
+        'pounce' => 'crouches low, wiggles, then hops forward in a quick playful leap and lands on its front paws, its ears keeping their shape',
+        'happy' => PIXELTWIN_SMALL_PET_HAPPY,
+    ],
     'guinea_pig' => [
         'run' => 'scurries forward fast on its short legs in quick little steps, its round body staying low to the ground',
         'sit' => 'settles into a round loaf with its feet tucked under its body, then holds still',
     ],
+    'hamster' => [
+        'run' => 'scurries forward fast on its short legs in quick little steps, its round body staying low to the ground and keeping the same shape',
+        'happy' => PIXELTWIN_SMALL_PET_HAPPY,
+    ],
+    'ferret' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE, 'happy' => PIXELTWIN_SMALL_PET_HAPPY],
+    'chinchilla' => [
+        'idle' => 'breathes slowly while standing in place: its body gently rises and falls with each breath, otherwise completely still',
+        'run' => 'scurries forward fast on its short legs in quick little steps, its round body keeping the same shape',
+        'happy' => PIXELTWIN_SMALL_PET_HAPPY,
+    ],
+    'rat' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE, 'happy' => PIXELTWIN_SMALL_PET_HAPPY],
     'budgie' => [
         'sit' => 'settles down low over its feet with its wings folded against its body, then holds still',
         'liedown' => 'settles low over its feet with its wings folded, sinks its head down into its fluffed-up shoulders, and closes its eyes to sleep',
@@ -136,12 +157,12 @@ const PIXELTWIN_ANIMAL_WORDS = [
 const PIXELTWIN_ANIMALS = [
     'cat' => ['body' => 'walker', 'template' => 'cat', 'style' => null, 'on' => true],
     'dog' => ['body' => 'walker', 'template' => 'dog', 'style' => null, 'on' => true],
-    'rabbit' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'rabbit' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'guinea_pig' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
-    'hamster' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
-    'ferret' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'hamster' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
+    'ferret' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'chinchilla' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
-    'rat' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'rat' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'horse' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
     'donkey' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
     'llama' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
