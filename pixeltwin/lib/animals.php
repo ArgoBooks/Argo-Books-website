@@ -1,0 +1,174 @@
+<?php
+
+const PIXELTWIN_SLEEP_WORDS = 'sleeping peacefully, breathing slowly: the body gently rises and falls with each breath, otherwise completely still';
+
+const PIXELTWIN_BODY_WORDS = [
+    'walker' => [
+        'draw_pose' => 'standing on all four legs',
+        'pose' => null,
+        'idle' => null,
+        'walk' => null,
+        'run' => null,
+        'sit' => 'sits down on its haunches: lowers its hips to the ground while the front legs stay straight, then holds the sitting pose still',
+        'pounce' => 'crouches low with its front end down and hips up, wiggles, then leaps forward in a playful pounce and lands on its front paws',
+        'happy' => 'wiggles with excitement, wagging its tail hard from side to side and bouncing up and down on its front paws',
+        'liedown' => 'lies down on the ground, curls up into a ball with its tail wrapped around its body and its head tucked in, and closes its eyes to sleep',
+        'sleep' => PIXELTWIN_SLEEP_WORDS,
+        'sleep_pose' => 'lying curled up asleep with its eyes closed',
+        'land' => 'comes down from the leap, lands on its front paws, then its back paws, and settles back into a relaxed standing pose',
+        'land_pose' => 'mid-air, leaping forward with legs stretched out',
+    ],
+    'bird' => [
+        'draw_pose' => 'perched upright on two feet',
+        'pose' => 'standing upright on two feet',
+        'idle' => 'breathes gently and bobs its head up and down a few times while standing in place, its feet and tail staying still',
+        'walk' => 'hops forward with both feet together in small quick hops, its tail bouncing with each hop',
+        'run' => 'hops forward quickly in big hops, flapping its wings with each hop',
+        'sit' => 'fluffs up its feathers and settles down low over its feet, then holds still',
+        'pounce' => 'flutters up off the ground with its wings open and lunges forward',
+        'happy' => 'bobs its head and flaps its wings with excitement while hopping on the spot',
+        'liedown' => 'fluffs up its feathers, settles low over its feet, turns its head back and tucks its beak into the feathers of its back, and closes its eyes to sleep',
+        'fly' => 'flies forward with its wings beating up and down, its body level and its legs tucked up',
+        'sleep' => PIXELTWIN_SLEEP_WORDS,
+        'sleep_pose' => 'fluffed up and settled low, asleep with its head turned back and its beak tucked into its back feathers',
+        'land' => 'comes down from the flutter, folds its wings, lands on both feet and settles back into a relaxed standing pose',
+        'land_pose' => 'mid-air, fluttering forward with its wings open',
+    ],
+    'crawler' => [
+        'draw_pose' => 'low to the ground, stretched out',
+        'pose' => 'standing low on four short legs',
+        'idle' => 'flicks its tongue in and out a few times and breathes gently, its body and tail staying still',
+        'walk' => 'scurries forward quickly on its four short legs, its body and tail swaying from side to side',
+        'run' => 'dashes forward very fast on its four short legs, its body and tail whipping from side to side',
+        'sit' => 'lowers its belly to the ground with its legs tucked in at its sides, then holds still',
+        'pounce' => 'draws its head back, then lunges forward with its head and neck stretched out',
+        'happy' => 'sways its head from side to side with excitement',
+        'liedown' => 'lowers its belly flat onto the ground, rests its chin on the ground, and closes its eyes to sleep',
+        'sleep' => PIXELTWIN_SLEEP_WORDS,
+        'sleep_pose' => 'lying flat on its belly with its chin on the ground, asleep with its eyes closed',
+        'land' => 'draws its head back and settles into a relaxed resting pose',
+        'land_pose' => 'lunging forward with its head stretched out',
+    ],
+];
+
+const PIXELTWIN_STYLE_WORDS = [
+    'small' => [
+        'sit' => 'sits up on its back legs with its front paws held up near its chest, then holds still',
+        'pounce' => 'crouches low, wiggles, then hops forward in a quick playful leap and lands on its front paws',
+        'happy' => 'hops on the spot with excitement in small quick bounces, twisting its body a little in the air',
+        'liedown' => 'lies down flat on its belly with its legs tucked under its body, rests its chin on the ground, and closes its eyes to sleep',
+        'sleep_pose' => 'lying flat on its belly asleep with its eyes closed',
+    ],
+    'hoofed' => [
+        'sit' => 'lowers its head to sniff the ground, then holds that pose still',
+        'pounce' => 'lowers its head, then kicks up its back legs in a playful buck and springs forward',
+        'happy' => 'prances on the spot with excitement, tossing its head and flicking its tail',
+        'liedown' => 'folds its legs and lies down on its belly with its legs tucked under its body, lowers its head, and closes its eyes to sleep',
+        'sleep_pose' => 'lying on its belly with its legs tucked under its body, asleep with its eyes closed',
+        'land' => 'comes down from the buck, lands on its front hooves, then its back hooves, and settles back into a relaxed standing pose',
+        'land_pose' => 'mid-air in a playful buck with its back legs kicked up',
+    ],
+];
+
+const PIXELTWIN_CHICKEN_WORDS = [
+    'liedown' => 'fluffs up its feathers and settles down onto the ground with its legs tucked under its round body, pulls its head in close, and closes its eyes to sleep',
+    'sleep_pose' => 'settled down on the ground with its legs tucked under its body, asleep with its eyes closed',
+];
+
+/** Each animal's own words, laid over its body's and its style's. */
+const PIXELTWIN_ANIMAL_WORDS = [
+    'dog' => ['liedown' => 'lies down on the ground, curls up with its head resting on its front paws and its tail wrapped around its body, and closes its eyes to sleep'],
+    'guinea_pig' => ['sit' => 'settles into a round loaf with its feet tucked under its body, then holds still'],
+    'parrot' => ['walk' => 'waddles forward on its two feet, its body rocking gently from side to side with each step'],
+    'chicken' => [
+        'pose' => 'standing on two feet',
+        'idle' => 'bobs its head forward and back a few times while standing in place, its feet staying still',
+        'walk' => 'waddles forward on its two feet, bobbing its head forward and back with each step',
+    ] + PIXELTWIN_CHICKEN_WORDS,
+    'duck' => [
+        'pose' => 'standing on two webbed feet',
+        'walk' => 'waddles forward on its two webbed feet, its body rocking from side to side with each step',
+    ] + PIXELTWIN_CHICKEN_WORDS,
+    'turtle' => [
+        'pose' => 'standing on four short legs',
+        'idle' => 'breathes slowly: its body gently rises and falls with each breath and its head nods slightly, otherwise completely still',
+        'walk' => 'crawls forward slowly, moving its short legs one at a time, its shell staying level',
+        'run' => 'crawls forward as fast as it can, its short legs paddling quickly, its shell staying level',
+        'sit' => 'pulls its legs in close and settles its shell onto the ground, then holds still',
+        'liedown' => 'lowers its shell onto the ground, slowly pulls its head and legs part way into its shell, and closes its eyes to sleep',
+        'sleep_pose' => 'resting on the ground with its head and legs pulled part way into its shell, asleep with its eyes closed',
+    ],
+    'snake' => [
+        'pose' => 'lying stretched out along the ground with its head raised a little',
+        'idle' => 'flicks its forked tongue in and out a few times, its body staying still',
+        'walk' => 'slithers forward along the ground, its body rippling in smooth waves from head to tail',
+        'run' => 'slithers forward fast, its body rippling in quick waves from head to tail',
+        'sit' => 'coils its body into a loose round coil with its head raised on top, then holds still',
+        'liedown' => 'coils its body up into a neat round pile, rests its head on top of its coils, and closes its eyes to sleep',
+        'sleep_pose' => 'coiled up in a round pile with its head resting on top, asleep with its eyes closed',
+    ],
+];
+
+/** Every animal in display order: body, PixelLab template, word style, and whether players can make it yet. */
+const PIXELTWIN_ANIMALS = [
+    'cat' => ['body' => 'walker', 'template' => 'cat', 'style' => null, 'on' => true],
+    'dog' => ['body' => 'walker', 'template' => 'dog', 'style' => null, 'on' => true],
+    'rabbit' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'guinea_pig' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'hamster' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'ferret' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'chinchilla' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'rat' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'horse' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
+    'donkey' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
+    'llama' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
+    'goat' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
+    'sheep' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
+    'pig' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
+    'budgie' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
+    'cockatiel' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
+    'parrot' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
+    'canary' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
+    'chicken' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
+    'duck' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
+    'lizard' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
+    'turtle' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
+    'snake' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
+];
+
+/** @return string[] */
+function pixeltwin_animal_ids(): array
+{
+    return array_keys(PIXELTWIN_ANIMALS);
+}
+
+/** @return string[] */
+function pixeltwin_animals_on(): array
+{
+    return array_keys(array_filter(PIXELTWIN_ANIMALS, static fn(array $a): bool => $a['on']));
+}
+
+/**
+ * @return array{id: string, body: string, template: string, start: string, on: bool, words: array<string, ?string>}
+ * @throws RuntimeException for an id that is not in the list.
+ */
+function pixeltwin_animal(string $id): array
+{
+    $a = PIXELTWIN_ANIMALS[$id] ?? null;
+    if ($a === null) {
+        throw new RuntimeException('Unknown animal ' . $id);
+    }
+    $words = array_replace(
+        PIXELTWIN_BODY_WORDS[$a['body']],
+        $a['style'] === null ? [] : PIXELTWIN_STYLE_WORDS[$a['style']],
+        PIXELTWIN_ANIMAL_WORDS[$id] ?? []
+    );
+    return [
+        'id' => $id,
+        'body' => $a['body'],
+        'template' => $a['template'],
+        'start' => $id === 'snake' ? 'north-east' : 'east',
+        'on' => $a['on'],
+        'words' => $words,
+    ];
+}

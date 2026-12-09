@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/animals.php';
 require_once __DIR__ . '/photos.php';
 require_once __DIR__ . '/orders.php';
 require_once __DIR__ . '/http.php';
@@ -11,9 +12,9 @@ class PixelTwinCheckUnavailable extends RuntimeException
 }
 
 const PIXELTWIN_VISION_PROMPT = 'Look at this photo of a pet and fill in the form. '
-    . 'Describe the pet\'s coat colours exactly as they look in the photo, in everyday colour words such as '
-    . '"medium grey with a faint warm tint". Never use breeder colour names like "blue", "lilac" or "red". '
-    . 'Cover markings with their positions, coat length, build, eye colour and anything distinctive. '
+    . 'Describe the pet\'s colours (its fur, feathers, scales or shell) exactly as they look in the photo, in everyday colour words such as '
+    . '"medium grey with a faint warm tint". Never use breeder colour names for fur, such as "blue" for grey, "lilac" for pale grey or "red" for ginger. '
+    . 'Cover markings with their positions, the length of its coat or feathers, its build, eye colour and anything distinctive. '
     . 'Do not name a breed unless it is obvious.';
 
 const PIXELTWIN_VISION_BLOCKED = ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'IMAGE_SAFETY'];
@@ -21,7 +22,7 @@ const PIXELTWIN_VISION_BLOCKED = ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', '
 const PIXELTWIN_VISION_MESSAGES = [
     'unclear' => 'We couldn\'t see your pet clearly. Try a sharper photo where your pet fills most of the box.',
     'not_animal' => 'This doesn\'t look like a photo of a real pet.',
-    'not_cat_or_dog' => 'Pixel Twin can make cats and dogs for now.',
+    'unsupported_animal' => 'Pixel Twin can\'t make that animal yet.',
     'person' => 'Please crop the photo so only your pet is in the box.',
     'several_pets' => 'Please crop the photo to just one pet.',
     'bad_image' => 'That image couldn\'t be used. Please choose another photo.',
@@ -36,7 +37,11 @@ function pixeltwin_vision_schema(): array
         'type' => 'object',
         'properties' => [
             'is_real_animal' => ['type' => 'boolean', 'description' => 'A photo of a real, living animal, not a drawing, toy or statue.'],
-            'species' => ['type' => 'string', 'enum' => ['cat', 'dog', 'other', 'none']],
+            'species' => [
+                'type' => 'string',
+                'enum' => array_merge(pixeltwin_animal_ids(), ['other', 'none']),
+                'description' => 'The kind of animal. Use horse for ponies too, llama for alpacas too, turtle for tortoises too, lizard for any pet lizard such as a bearded dragon, gecko or iguana, parrot for larger parrots such as macaws, African greys, amazons and conures, budgie for budgerigars, and other for an animal not in this list.',
+            ],
             'person_visible' => ['type' => 'boolean', 'description' => 'A person\'s face or most of a body is visible. A hand or arm is fine.'],
             'pet_count' => ['type' => 'integer'],
             'clear_enough' => ['type' => 'boolean'],
@@ -52,7 +57,7 @@ function pixeltwin_vision_valid(mixed $v): bool
 {
     return is_array($v)
         && is_bool($v['is_real_animal'] ?? null)
-        && in_array($v['species'] ?? null, ['cat', 'dog', 'other', 'none'], true)
+        && in_array($v['species'] ?? null, array_merge(pixeltwin_animal_ids(), ['other', 'none']), true)
         && is_bool($v['person_visible'] ?? null)
         && is_int($v['pet_count'] ?? null)
         && is_bool($v['clear_enough'] ?? null)
@@ -170,14 +175,14 @@ function pixeltwin_vision_send(string $pngBytes): array
  *
  * @return array{ok: bool, reason: ?string}
  */
-function pixeltwin_judge(array $v): array
+function pixeltwin_judge(array $v, ?array $animals = null): array
 {
     if (!empty($v['refused']) || empty($v['clear_enough'])) {
         $reason = 'unclear';
     } elseif (empty($v['is_real_animal'])) {
         $reason = 'not_animal';
-    } elseif (!in_array($v['species'] ?? '', ['cat', 'dog'], true)) {
-        $reason = 'not_cat_or_dog';
+    } elseif (!in_array($v['species'] ?? '', $animals ?? pixeltwin_animals_on(), true)) {
+        $reason = 'unsupported_animal';
     } elseif (!empty($v['person_visible'])) {
         $reason = 'person';
     } elseif (($v['pet_count'] ?? 0) !== 1) {
@@ -247,7 +252,7 @@ function pixeltwin_log_check(PDO $pdo, ?string $reason): void
  * @return array{ok: bool, order?: array, reason?: string, message?: string}
  * @throws PixelTwinCheckUnavailable when Gemini could not be reached.
  */
-function pixeltwin_check_photo(PDO $pdo, string $steamId, string $pngBytes, ?callable $send = null): array
+function pixeltwin_check_photo(PDO $pdo, string $steamId, string $pngBytes, ?callable $send = null, ?array $animals = null): array
 {
     $reject = static function (string $reason) use ($pdo): array {
         pixeltwin_log_check($pdo, $reason);
@@ -259,7 +264,7 @@ function pixeltwin_check_photo(PDO $pdo, string $steamId, string $pngBytes, ?cal
     }
 
     $answer = ($send ?? 'pixeltwin_vision_send')($pngBytes);
-    $verdict = pixeltwin_judge($answer);
+    $verdict = pixeltwin_judge($answer, $animals);
     if (!$verdict['ok']) {
         return $reject($verdict['reason']);
     }

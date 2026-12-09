@@ -100,10 +100,34 @@ final class VisionTest extends TestCase
         $this->assertSame('not_animal', pixeltwin_judge($this->good(['is_real_animal' => false]))['reason']);
     }
 
-    public function test_other_species(): void
+    public function test_other_and_none_are_unsupported(): void
     {
-        $this->assertSame('not_cat_or_dog', pixeltwin_judge($this->good(['species' => 'other']))['reason']);
-        $this->assertSame('not_cat_or_dog', pixeltwin_judge($this->good(['species' => 'none']))['reason']);
+        $this->assertSame('unsupported_animal', pixeltwin_judge($this->good(['species' => 'other']))['reason']);
+        $this->assertSame('unsupported_animal', pixeltwin_judge($this->good(['species' => 'none']))['reason']);
+    }
+
+    public function test_switched_off_animal_is_unsupported(): void
+    {
+        $r = pixeltwin_judge($this->good(['species' => 'hamster']), ['cat', 'dog']);
+        $this->assertSame('unsupported_animal', $r['reason']);
+        $this->assertSame('Pixel Twin can\'t make that animal yet.', PIXELTWIN_VISION_MESSAGES['unsupported_animal']);
+    }
+
+    public function test_a_listed_animal_passes(): void
+    {
+        $this->assertTrue(pixeltwin_judge($this->good(['species' => 'parrot']), ['parrot'])['ok']);
+    }
+
+    public function test_valid_rejects_a_species_spelled_differently(): void
+    {
+        $this->assertTrue(pixeltwin_vision_valid($this->good(['species' => 'guinea_pig'])));
+        $this->assertFalse(pixeltwin_vision_valid($this->good(['species' => 'Guinea Pig'])));
+    }
+
+    public function test_judge_defaults_to_the_animals_switched_on(): void
+    {
+        $this->assertTrue(pixeltwin_judge($this->good(['species' => 'cat']))['ok']);
+        $this->assertSame('unsupported_animal', pixeltwin_judge($this->good(['species' => 'other']))['reason']);
     }
 
     public function test_person_visible(): void
@@ -124,7 +148,7 @@ final class VisionTest extends TestCase
         $all['clear_enough'] = true;
         $this->assertSame('not_animal', pixeltwin_judge($all)['reason']);
         $all['is_real_animal'] = true;
-        $this->assertSame('not_cat_or_dog', pixeltwin_judge($all)['reason']);
+        $this->assertSame('unsupported_animal', pixeltwin_judge($all)['reason']);
         $all['species'] = 'dog';
         $this->assertSame('person', pixeltwin_judge($all)['reason']);
         $all['person_visible'] = false;
@@ -163,7 +187,7 @@ final class VisionTest extends TestCase
         $this->assertSame('image/png', $sent['contents'][0]['parts'][0]['inline_data']['mime_type']);
         $this->assertSame(self::png(), base64_decode($sent['contents'][0]['parts'][0]['inline_data']['data']));
         $this->assertSame('application/json', $sent['generationConfig']['responseMimeType']);
-        $this->assertSame(['cat', 'dog', 'other', 'none'], $sent['generationConfig']['responseSchema']['properties']['species']['enum']);
+        $this->assertSame(array_merge(pixeltwin_animal_ids(), ['other', 'none']), $sent['generationConfig']['responseSchema']['properties']['species']['enum']);
         $this->assertArrayNotHasKey('additionalProperties', $sent['generationConfig']['responseSchema']);
         $this->assertSame('low', $sent['generationConfig']['thinkingConfig']['thinkingLevel']);
     }

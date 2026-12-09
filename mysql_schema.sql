@@ -1942,7 +1942,7 @@ CREATE TABLE IF NOT EXISTS pixeltwin_orders (
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
     steam_id VARCHAR(20) NOT NULL,
     status ENUM('checked','paying','paid','drawing','drawn','animating','ready','delivered','failed','expired') NOT NULL DEFAULT 'checked',
-    species ENUM('cat','dog') NOT NULL,
+    species VARCHAR(20) NOT NULL,
     short_name VARCHAR(80) NOT NULL,
     description TEXT NOT NULL,
     photo_file CHAR(64) DEFAULT NULL COMMENT 'Random name of the photo under storage/pixeltwin.',

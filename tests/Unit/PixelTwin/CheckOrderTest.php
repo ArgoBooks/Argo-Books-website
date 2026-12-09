@@ -63,6 +63,24 @@ final class CheckOrderTest extends DatabaseTestCase
         $this->assertSame($png, pixeltwin_photo_get($row['photo_file']));
     }
 
+    public function test_switched_off_animal_is_turned_away_without_an_order(): void
+    {
+        $before = $this->orderCount();
+        $r = pixeltwin_check_photo($this->pdo, self::STEAM_ID, VisionTest::png(), $this->send(['species' => 'llama']), ['cat', 'dog']);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('unsupported_animal', $r['reason']);
+        $this->assertSame($before, $this->orderCount());
+    }
+
+    public function test_a_parrot_order_keeps_its_species(): void
+    {
+        $r = pixeltwin_check_photo($this->pdo, self::STEAM_ID, VisionTest::png(), $this->send(['species' => 'parrot']), ['parrot']);
+        $this->assertTrue($r['ok']);
+        $row = $this->pdo->query('SELECT * FROM pixeltwin_orders WHERE id = ' . (int) $r['order']['id'])->fetch();
+        $this->files[] = $row['photo_file'];
+        $this->assertSame('parrot', $row['species']);
+    }
+
     public function test_rejected_photo_creates_no_order(): void
     {
         $before = $this->orderCount();
