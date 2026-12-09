@@ -48,11 +48,44 @@ What each body changes:
 
 - **Template:** the drawing request sends the animal's template as `template_id`. Birds and crawlers use `custom`.
 - **Drawing pose:** the drawing prompt ends with the body's pose, from `pixeltwin_draw_suffix()`: "standing on all four legs" for walkers, "perched upright on two feet" for birds and "low to the ground, stretched out" for crawlers.
-- **Written clips:** walkers use PixelLab's template actions for idle, walk and run and written actions for the rest, as the cat and dog always have. Birds and crawlers use written actions for every clip, and each one also names the pet and how it stands.
+- **Written clips:** walkers use PixelLab's template actions for idle, walk and run and written actions for the rest, as the cat and dog always have. A walker's own words can replace a template action where its test pet needs it: the guinea pig's run is written, because the cat template's run gives it a tail. Birds and crawlers use written actions for every clip, and each one also names the pet and how it stands.
 - **`fly`:** birds get a tenth clip, `fly`, so a bird order is ready only when all ten clips are done.
 - **The snake's start view:** its east view comes out as a coil, so the snake is taken from its north-east view, a clean right-facing profile. That view is the drawing the player sees and the first frame of every clip that starts from the character, and each new try replaces it.
 
 An animal is switched on only after its test pet passes this bar: judged against the cat and dog in `game/pets/`, the test pet reads as that animal, keeps its colours and shape in every frame, and every clip loops or settles cleanly.
+
+### Testing a new animal
+
+`tests/manual/pixeltwin_animal_test.php` makes an animal's test pet through the real pipeline, on local Laragon only, and spends real PixelLab credit. Run it from this folder as `php tests/manual/pixeltwin_animal_test.php <command> <animal> [options]`.
+
+| Command | What it does |
+|---|---|
+| `start <animal> [--fresh]` | Checks `photos/animals/<animal>.png` in the Pixel Twin project with the photo check, allowing only that animal, marks the order paid with three tries, and draws it. A rejection prints the reason and exits 2. |
+| `start <animal> --text="<subject>" [--fresh]` | Draws the character from words with `/create-character-pro-flash` instead, and opens a drawn order for it with no tries left to redraw. |
+| `redraw <animal> [--note="..."]` | Draws again with a correction note. |
+| `keep <animal>` | Keeps the drawing, makes the clips and writes the frames to `photos/animals/<animal>/frames/`. |
+| `retry <animal>` | Runs again only the clips PixelLab failed. |
+| `redo <animal> --clips=a,b` | Makes the named clips again on a ready order, with the words as they are now in `animals.php`. Naming `liedown` redoes `sleep_loop` too, and `pounce` redoes `pounce_land`. |
+| `finish <animal>` | Closes the test order and deletes its stored text and art. |
+| `spent` | Prints the Part 1 spend and each animal's. |
+
+`--fresh` starts a new order for an animal that already has one. Each `start`, `redraw` and `redo` is a try; an animal gets three. A drawn order's picture is saved as `photos/animals/<animal>/try<N>_east.png`.
+
+**The local-only guard.** The script refuses to run unless it is on Windows, in the CLI, with `APP_ENV=sandbox`, `DB_HOST` of `localhost` or `127.0.0.1`, and `DB_NAME=argo_books`, so no test row ever reaches the shared database. It runs at most two PixelLab jobs at once, since the account allows eight and the live server uses up to six.
+
+**Spend.** Every PixelLab job is logged in the Pixel Twin project's `tools/art/ledger.csv`, in the columns `tools/art/pixellab.py` writes, under a name starting `more_pets_1/<animal>/`. Before each step that spends, the script adds the step's estimate to the spend so far and stops if that would pass `--cap` (US\$, at most 15, and 15 when it is left out). The estimates are US\$0.12 for a drawing, US\$0.06 for a drawing from words, US\$0.16 for a set of clips and US\$0.03 for one clip. It reads `PIXELLAB_TOKEN` from this folder's `.env`, or from the Pixel Twin project's `.env` when that one is missing or refused.
+
+**Exit codes.** 2 the photo check turned the photo away, 3 timed out (20 minutes for a drawing, 40 for clips), 4 stopped by the cap, 5 PixelLab failed, 6 a fourth try.
+
+**Building and judging.** In the Pixel Twin project, build the frames into a pet with `game/tools/build_test_pet.gd`, then make a contact sheet beside the cat and dog and print its numbers:
+
+```
+"$GODOT" --headless --path game --script res://tools/build_test_pet.gd -- --in="<project>/photos/animals/<animal>/frames" --out="<project>/assets/test_pets/<animal>" --species=<animal>
+python tools/art/pet_frames.py contact cat dog assets/test_pets/<animal> --packed --out previews/animals/<animal>_try<N>.png
+python tools/art/pet_frames.py check assets/test_pets/<animal>
+```
+
+The test pet passes when, judged against the cat and dog on the same sheet, it reads as that animal, keeps its colours and shape in every frame, and every clip loops or settles cleanly. A colour drift over 0.35, a frame facing west, or a loop gap over 0.25 in `check` each needs a second look. A passing animal goes into the game's gallery with `python tools/art/gallery.py add <animal>` and is switched on here with `'on' => true`.
 
 ## Endpoints
 

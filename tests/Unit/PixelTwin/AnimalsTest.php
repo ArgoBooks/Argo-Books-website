@@ -43,7 +43,7 @@ final class AnimalsTest extends TestCase
 
     public function test_cat_and_dog_are_on_and_every_on_id_is_known(): void
     {
-        $this->assertSame(['cat', 'dog'], pixeltwin_animals_on());
+        $this->assertSame(['cat', 'dog'], array_slice(pixeltwin_animals_on(), 0, 2));
         $this->assertSame([], array_diff(pixeltwin_animals_on(), pixeltwin_animal_ids()));
     }
 
@@ -61,8 +61,14 @@ final class AnimalsTest extends TestCase
                 $this->assertNotSame('', $a['words'][$k], "$id $k");
             }
             if ($a['body'] === 'walker') {
-                foreach (['pose', 'idle', 'walk', 'run'] as $k) {
-                    $this->assertNull($a['words'][$k], "$id $k");
+                $this->assertNull($a['words']['pose'], "$id pose");
+                foreach (['idle', 'walk', 'run'] as $k) {
+                    // A walker moves with PixelLab's template motion unless its own words replace it, and the cat and dog keep the template.
+                    if (in_array($id, ['cat', 'dog'], true)) {
+                        $this->assertNull($a['words'][$k], "$id $k");
+                    } else {
+                        $this->assertTrue($a['words'][$k] === null || (is_string($a['words'][$k]) && $a['words'][$k] !== ''), "$id $k");
+                    }
                 }
             }
             if ($a['body'] !== 'bird') {

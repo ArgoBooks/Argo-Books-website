@@ -78,7 +78,10 @@ const PIXELTWIN_CHICKEN_WORDS = [
 /** Each animal's own words, laid over its body's and its style's. */
 const PIXELTWIN_ANIMAL_WORDS = [
     'dog' => ['liedown' => 'lies down on the ground, curls up with its head resting on its front paws and its tail wrapped around its body, and closes its eyes to sleep'],
-    'guinea_pig' => ['sit' => 'settles into a round loaf with its feet tucked under its body, then holds still'],
+    'guinea_pig' => [
+        'run' => 'scurries forward fast on its short legs in quick little steps, its round body staying low to the ground',
+        'sit' => 'settles into a round loaf with its feet tucked under its body, then holds still',
+    ],
     'parrot' => ['walk' => 'waddles forward on its two feet, its body rocking gently from side to side with each step'],
     'chicken' => [
         'pose' => 'standing on two feet',
@@ -114,7 +117,7 @@ const PIXELTWIN_ANIMALS = [
     'cat' => ['body' => 'walker', 'template' => 'cat', 'style' => null, 'on' => true],
     'dog' => ['body' => 'walker', 'template' => 'dog', 'style' => null, 'on' => true],
     'rabbit' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
-    'guinea_pig' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'guinea_pig' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'hamster' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
     'ferret' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
     'chinchilla' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
