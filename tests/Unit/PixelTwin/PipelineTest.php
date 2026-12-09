@@ -67,7 +67,7 @@ final class PipelineTest extends DatabaseTestCase
                 return $this->json(['status' => 'completed', 'last_response' => ['images' => $r['frames'], 'character_id' => $r['character']]]);
             }
             if (str_starts_with($path, '/characters/')) {
-                return $this->json(['rotation_urls' => ['east' => 'https://files.test/east.png']]);
+                return $this->json(['rotation_urls' => ['east' => 'https://files.test/east.png', 'north-east' => 'https://files.test/north-east.png']]);
             }
             return ['status' => 404, 'body' => ''];
         });
@@ -105,14 +105,14 @@ final class PipelineTest extends DatabaseTestCase
         return (string) ob_get_clean();
     }
 
-    private function makeOrder(string $status = 'paid', int $tries = 3, bool $photo = true, string $env = 'sandbox'): array
+    private function makeOrder(string $status = 'paid', int $tries = 3, bool $photo = true, string $env = 'sandbox', string $species = 'dog'): array
     {
         $file = $photo ? pixeltwin_photo_put($this->png()) : null;
         $this->photos[] = $file;
         $this->pdo->prepare(
             "INSERT INTO pixeltwin_orders (environment, steam_id, status, species, short_name, description, photo_file, tries_left, last_used_at)
-             VALUES (?, ?, ?, 'dog', 'brown dog', 'A brown dog.', ?, ?, '2020-01-01 00:00:00')"
-        )->execute([$env, self::STEAM_ID, $status, $file, $tries]);
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, '2020-01-01 00:00:00')"
+        )->execute([$env, self::STEAM_ID, $status, $species, "brown $species", "A brown $species.", $file, $tries]);
         $id = (int) $this->pdo->lastInsertId();
         $this->orderIds[] = $id;
         return $this->row($id);
@@ -157,9 +157,9 @@ final class PipelineTest extends DatabaseTestCase
         $this->remote[$this->job($orderId, $kind)['pixellab_job_id']]['state'] = 'failed';
     }
 
-    private function drawnOrder(): array
+    private function drawnOrder(string $species = 'dog'): array
     {
-        $order = $this->makeOrder();
+        $order = $this->makeOrder('paid', 3, true, 'sandbox', $species);
         $id = (int) $order['id'];
         pixeltwin_draw($this->pdo, $order, null);
         pixeltwin_advance($this->pdo, $id);
@@ -168,10 +168,10 @@ final class PipelineTest extends DatabaseTestCase
         return $this->row($id);
     }
 
-    private function finishRunning(int $orderId): void
+    private function finishRunning(int $orderId, ?string $except = null): void
     {
         foreach (pixeltwin_jobs_of($this->pdo, $orderId) as $j) {
-            if ($j['status'] === 'running') {
+            if ($j['status'] === 'running' && $j['kind'] !== $except) {
                 $this->finishJob($j['kind'], $orderId);
             }
         }
@@ -213,7 +213,7 @@ final class PipelineTest extends DatabaseTestCase
         pixeltwin_advance($this->pdo, (int) $order['id']);
         $call = $this->postsTo('/create-character-pro')[0];
         $body = $call['body'];
-        $this->assertSame("A brown dog. Owner's correction: make the ears bigger" . PIXELTWIN_DRAW_SUFFIX, $body['description']);
+        $this->assertSame("A brown dog. Owner's correction: make the ears bigger" . pixeltwin_draw_suffix('dog'), $body['description']);
         $this->assertSame('create_from_concept', $body['method']);
         $this->assertSame('dog', $body['template_id']);
         $this->assertSame('side', $body['view']);
@@ -230,7 +230,38 @@ final class PipelineTest extends DatabaseTestCase
         $order = $this->makeOrder();
         pixeltwin_draw($this->pdo, $order, '   ');
         pixeltwin_advance($this->pdo, (int) $order['id']);
-        $this->assertSame('A brown dog.' . PIXELTWIN_DRAW_SUFFIX, $this->postsTo('/create-character-pro')[1]['body']['description']);
+        $this->assertSame('A brown dog.' . pixeltwin_draw_suffix('dog'), $this->postsTo('/create-character-pro')[1]['body']['description']);
+    }
+
+    public function test_draw_suffix_keeps_the_walker_wording(): void
+    {
+        $this->assertSame(
+            ' standing on all four legs, full body seen from the side, filling the frame, clean readable pixel art for a desktop pet, soft shading, light from the upper left, 1-pixel outline in a darker shade of each colour',
+            pixeltwin_draw_suffix('dog')
+        );
+    }
+
+    public function test_birds_and_crawlers_draw_with_their_pose_and_the_custom_template(): void
+    {
+        foreach (['budgie' => ' perched upright on two feet', 'lizard' => ' low to the ground, stretched out'] as $species => $pose) {
+            $order = $this->makeOrder('paid', 3, true, 'sandbox', $species);
+            pixeltwin_draw($this->pdo, $order, null);
+            pixeltwin_advance($this->pdo, (int) $order['id']);
+            $body = array_slice($this->postsTo('/create-character-pro'), -1)[0]['body'];
+            $this->assertSame('custom', $body['template_id'], $species);
+            $this->assertStringEndsWith($pose . PIXELTWIN_DRAW_STYLE, $body['description'], $species);
+        }
+    }
+
+    public function test_llama_draws_with_the_horse_template(): void
+    {
+        $order = $this->makeOrder('paid', 3, true, 'sandbox', 'llama');
+        pixeltwin_draw($this->pdo, $order, null);
+        pixeltwin_advance($this->pdo, (int) $order['id']);
+        $body = $this->postsTo('/create-character-pro')[0]['body'];
+        $this->assertSame('horse', $body['template_id']);
+        $this->assertSame('A brown llama.' . pixeltwin_draw_suffix('llama'), $body['description']);
+        $this->assertStringEndsWith(' standing on all four legs' . PIXELTWIN_DRAW_STYLE, $body['description']);
     }
 
     public function test_character_done_makes_order_drawn_with_preview(): void
@@ -396,6 +427,113 @@ final class PipelineTest extends DatabaseTestCase
         $this->assertSame(4, $byKind['pounce_land']['body']['frame_count']);
     }
 
+    public function test_bird_plan_has_ten_written_clips(): void
+    {
+        $plan = pixeltwin_clip_plan('budgie', 'green budgie');
+        $this->assertSame(
+            ['idle', 'walk', 'run', 'sit', 'pounce', 'happy', 'liedown', 'fly', 'sleep_loop', 'pounce_land'],
+            array_column($plan, 'kind')
+        );
+        $this->assertSame(10, pixeltwin_clip_count('budgie'));
+        $this->assertSame(9, pixeltwin_clip_count('snake'));
+        $words = pixeltwin_animal('budgie')['words'];
+        $byKind = array_column($plan, null, 'kind');
+
+        $idle = $byKind['idle']['body'];
+        $this->assertSame($words['idle'], $idle['action_description']);
+        $this->assertArrayNotHasKey('template_action', $idle);
+        $this->assertSame('green budgie', $idle['subject_description']);
+        $this->assertSame('standing upright on two feet', $idle['initial_pose']);
+
+        foreach (array_slice($plan, 0, 8) as $clip) {
+            $this->assertSame('/animate-character', $clip['endpoint'], $clip['kind']);
+            $this->assertNull($clip['depends_on'], $clip['kind']);
+            $this->assertSame($words[$clip['kind']], $clip['body']['action_description'], $clip['kind']);
+            $this->assertSame(8, $clip['body']['frame_count'], $clip['kind']);
+            $this->assertSame('green budgie', $clip['body']['subject_description'], $clip['kind']);
+            $this->assertSame($words['pose'], $clip['body']['initial_pose'], $clip['kind']);
+        }
+        $this->assertSame($words['sleep'], $byKind['sleep_loop']['body']['description']);
+        $this->assertSame($words['sleep_pose'], $byKind['sleep_loop']['body']['initial_pose']);
+        $this->assertSame($words['land'], $byKind['pounce_land']['body']['description']);
+        $this->assertSame($words['land_pose'], $byKind['pounce_land']['body']['initial_pose']);
+        $this->assertSame(4, $byKind['pounce_land']['body']['frame_count']);
+    }
+
+    public function test_bird_retry_requeues_only_failed_and_waits_for_ten(): void
+    {
+        $order = $this->drawnOrder('budgie');
+        $id = (int) $order['id'];
+        pixeltwin_keep($this->pdo, $order);
+        for ($i = 0; $i < 2; $i++) {
+            pixeltwin_advance($this->pdo, $id);
+            $this->finishRunning($id, 'fly');
+        }
+        pixeltwin_advance($this->pdo, $id);
+        $this->failJob('fly', $id);
+        pixeltwin_advance($this->pdo, $id);
+        $this->failJob('fly', $id);
+        pixeltwin_advance($this->pdo, $id);
+
+        $row = $this->row($id);
+        $this->assertSame('failed', $row['status']);
+        $this->assertSame('animate_failed', $row['error_code']);
+        $jobs = $this->statuses($id);
+        unset($jobs['character']);
+        $this->assertSame(['fly' => 'failed'], array_diff($jobs, ['done']));
+        $this->assertCount(10, $jobs);
+
+        $this->assertSame(200, pixeltwin_keep($this->pdo, $row)['status']);
+        $jobs = $this->statuses($id);
+        unset($jobs['character']);
+        $this->assertSame(['fly' => 'queued'], array_diff($jobs, ['done']));
+
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame('animating', $this->row($id)['status']);
+        $this->finishJob('fly', $id);
+        $advanced = pixeltwin_advance($this->pdo, $id);
+        $this->assertSame('ready', $this->row($id)['status']);
+        $this->assertSame(['done' => 10, 'total' => 10], $advanced['progress']);
+        $r = pixeltwin_result($this->row($id));
+        $this->assertSame(200, $r['status']);
+        $this->assertCount(10, $r['body']['clips']);
+        $this->assertCount(2, $r['body']['clips']['fly']);
+    }
+
+    public function test_snake_uses_its_north_east_view_for_preview_and_clips(): void
+    {
+        $order = $this->drawnOrder('snake');
+        $id = (int) $order['id'];
+        $east = pixeltwin_order_dir($id) . '/east.png';
+        $this->assertSame('bytes:north-east.png', file_get_contents($east));
+        $view = pixeltwin_order_view(pixeltwin_advance($this->pdo, $id));
+        $this->assertSame(base64_encode('bytes:north-east.png'), $view['preview']);
+
+        file_put_contents($east, 'the first drawing');
+        $this->assertSame(200, pixeltwin_draw($this->pdo, $this->row($id), null)['status']);
+        pixeltwin_advance($this->pdo, $id);
+        $this->finishJob('character', $id);
+        pixeltwin_advance($this->pdo, $id);
+        $this->assertSame('drawn', $this->row($id)['status']);
+        $this->assertSame('bytes:north-east.png', file_get_contents($east), 'a second draw replaces the start view');
+
+        pixeltwin_keep($this->pdo, $this->row($id));
+        pixeltwin_advance($this->pdo, $id);
+        $clips = $this->postsTo('/animate-character');
+        $this->assertCount(7, $clips);
+        foreach ($clips as $call) {
+            $this->assertSame(['type' => 'base64', 'base64' => base64_encode('bytes:north-east.png')], $call['body']['custom_start_frame']);
+        }
+
+        $this->finishRunning($id);
+        pixeltwin_advance($this->pdo, $id);
+        $followUps = $this->postsTo('/animate-pixminimax');
+        $this->assertCount(2, $followUps);
+        foreach ($followUps as $call) {
+            $this->assertArrayNotHasKey('custom_start_frame', $call['body']);
+        }
+    }
+
     public function test_dependent_clip_waits_for_its_source_and_gets_last_frame(): void
     {
         $order = $this->drawnOrder();
@@ -406,6 +544,7 @@ final class PipelineTest extends DatabaseTestCase
         $this->assertSame('queued', $this->statuses($id)['sleep_loop']);
         $this->assertSame([], $this->postsTo('/animate-pixminimax'));
         $this->assertSame('char-1', $this->postsTo('/animate-character')[0]['body']['character_id']);
+        $this->assertArrayNotHasKey('custom_start_frame', $this->postsTo('/animate-character')[0]['body']);
 
         $pl = $this->finishJob('pounce', $id, 3);
         pixeltwin_advance($this->pdo, $id);

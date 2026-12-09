@@ -67,12 +67,15 @@ function pixellab_job(string $jobId): array
     return ['status' => 'completed', 'frames' => $frames, 'character_id' => $characterId, 'error' => null];
 }
 
-function pixellab_east_png(string $characterId): string
+/**
+ * @param string $direction a PixelLab rotation name, such as east or north-east
+ */
+function pixellab_rotation_png(string $characterId, string $direction): string
 {
     $detail = pixellab_call('GET', '/characters/' . rawurlencode($characterId));
-    $url = $detail['rotation_urls']['east'] ?? null;
+    $url = $detail['rotation_urls'][$direction] ?? null;
     if (!is_string($url) || $url === '') {
-        throw new RuntimeException('PixelLab character has no east image');
+        throw new RuntimeException('PixelLab character has no ' . $direction . ' image');
     }
     return pixellab_download($url);
 }

@@ -1,16 +1,58 @@
 # Pixel Twin
 
-The website side of Pixel Twin, the desktop-pet game where a player pays \$2.99 CAD to turn a photo of their cat or dog into an animated pixel pet. The game talks to the endpoints under `api/pixeltwin/`; the code lives in `pixeltwin/lib/`. All prices to players are in CAD.
+The website side of Pixel Twin, the desktop-pet game where a player pays \$2.99 CAD to turn a photo of their pet into an animated pixel pet. The game talks to the endpoints under `api/pixeltwin/`; the code lives in `pixeltwin/lib/`. All prices to players are in CAD.
 
 ## How an order moves
 
 1. The game signs in with a Steam ticket and gets a session token (`session`).
-2. The player chooses a photo. The photo check (`check`) asks Gemini whether it is one real cat or dog, and on a pass opens a `checked` order.
+2. The player chooses a photo. The photo check (`check`) asks Gemini whether it is one real animal of a kind on the list (see Animals), and on a pass opens a `checked` order.
 3. The player pays through Steam (`buy`, then `finalize`). The order becomes `paid` with three tries.
 4. Each try draws the character (`draw`). A failed drawing gives the try back. A drawn character is previewed and either redrawn or kept (`keep`).
-5. Keeping the character queues nine animation clips. When all nine are done the order is `ready`, the game downloads it (`result`) and confirms (`done`), and the order is `delivered`.
+5. Keeping the character queues nine animation clips, or ten for a bird. When all of them are done the order is `ready`, the game downloads it (`result`) and confirms (`done`), and the order is `delivered`.
 
 Statuses: `checked`, `paying`, `paid`, `drawing`, `drawn`, `animating`, `ready`, `delivered`, `failed`, `expired`. A `failed` order with `animate_failed` can be kept again, which re-runs only the clips that failed.
+
+## Animals
+
+Each animal's profile is in `pixeltwin/lib/animals.php`: its body, its PixelLab template, its start view, the words for its drawing and clips, and whether players can make it yet. The photo check accepts only the animals switched on and turns away the rest, free, with "Pixel Twin can't make that animal yet."
+
+| Id | Body | PixelLab template |
+|---|---|---|
+| `cat` | walker | `cat` |
+| `dog` | walker | `dog` |
+| `rabbit` | walker | `cat` |
+| `guinea_pig` | walker | `cat` |
+| `hamster` | walker | `cat` |
+| `ferret` | walker | `cat` |
+| `chinchilla` | walker | `cat` |
+| `rat` | walker | `cat` |
+| `horse` | walker | `horse` |
+| `donkey` | walker | `horse` |
+| `llama` | walker | `horse` |
+| `goat` | walker | `horse` |
+| `sheep` | walker | `horse` |
+| `pig` | walker | `horse` |
+| `budgie` | bird | `custom` |
+| `cockatiel` | bird | `custom` |
+| `parrot` | bird | `custom` |
+| `canary` | bird | `custom` |
+| `chicken` | bird | `custom` |
+| `duck` | bird | `custom` |
+| `lizard` | crawler | `custom` |
+| `turtle` | crawler | `custom` |
+| `snake` | crawler | `custom` |
+
+To switch an animal off, set `'on' => false` for it in `pixeltwin/lib/animals.php` and deploy. New orders for it stop at the photo check, with no game update.
+
+What each body changes:
+
+- **Template:** the drawing request sends the animal's template as `template_id`. Birds and crawlers use `custom`.
+- **Drawing pose:** the drawing prompt ends with the body's pose, from `pixeltwin_draw_suffix()`: "standing on all four legs" for walkers, "perched upright on two feet" for birds and "low to the ground, stretched out" for crawlers.
+- **Written clips:** walkers use PixelLab's template actions for idle, walk and run and written actions for the rest, as the cat and dog always have. Birds and crawlers use written actions for every clip, and each one also names the pet and how it stands.
+- **`fly`:** birds get a tenth clip, `fly`, so a bird order is ready only when all ten clips are done.
+- **The snake's start view:** its east view comes out as a coil, so the snake is taken from its north-east view, a clean right-facing profile. That view is the drawing the player sees and the first frame of every clip that starts from the character, and each new try replaces it.
+
+An animal is switched on only after its test pet passes this bar: judged against the cat and dog in `game/pets/`, the test pet reads as that animal, keeps its colours and shape in every frame, and every clip loops or settles cleanly.
 
 ## Endpoints
 
@@ -23,8 +65,8 @@ Every endpoint is a JSON `POST`. All but `session` need the session token as `Au
 | `buy` | Starts the Steam purchase for an order (`InitTxn`) in the player's currency. The price table is in `pixeltwin/lib/prices.php`. |
 | `finalize` | Completes the purchase after the player approves it in the Steam overlay, or cancels it when `authorized` is false. Marks the order `paid` and sets three tries. When `FinalizeTxn` fails, and before a cancel, it asks Steam (`QueryTxn`) whether the money was taken: an approved purchase is finished and a charged one is marked `paid`, so a lost answer never leads to a second charge. If Steam cannot be asked, a cancel answers `STEAM_ERROR` and the order stays `paying`. |
 | `draw` | Spends a try and queues the character drawing, with an optional correction note. If the photo was cleared after a day away, the game can send it again with this call; a photo sent again goes through the same animal check, counts against the check limits, and on a rejection answers `PHOTO_REJECTED` without spending a try. |
-| `order` | The polling call. Polls PixelLab for the order's running jobs, starts queued ones and returns the order, its progress (clips done of nine) and, while drawn, a preview of the character. |
-| `keep` | Keeps the drawn character and queues the nine clips, deleting the photo. On a failed order it re-queues only the failed clips. |
+| `order` | The polling call. Polls PixelLab for the order's running jobs, starts queued ones and returns the order, its progress (clips done of nine, or ten for a bird) and, while drawn, a preview of the character. |
+| `keep` | Keeps the drawn character and queues the nine clips, or ten for a bird, deleting the photo. On a failed order it re-queues only the failed clips. |
 | `result` | Returns the character and every clip frame as base64, for a `ready` order. |
 | `done` | The game confirms it saved the pet. Marks the order `delivered` and deletes its stored clips. |
 | `orders` | Lists the signed-in player's orders worth showing in the game (checked and not yet bought, paid, in progress, ready, or failed and retryable). |
@@ -89,13 +131,15 @@ The admin page is at `/admin/pixel-twin/`. It shows checks and rejections by rea
 
 The database is shared by production and dev, so run this once. It is safe to run again.
 
+The `ALTER TABLE` line widens `species` on a table made when only cats and dogs were allowed, and running it again changes nothing.
+
 ```sql
 CREATE TABLE IF NOT EXISTS pixeltwin_orders (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
     steam_id VARCHAR(20) NOT NULL,
     status ENUM('checked','paying','paid','drawing','drawn','animating','ready','delivered','failed','expired') NOT NULL DEFAULT 'checked',
-    species ENUM('cat','dog') NOT NULL,
+    species VARCHAR(20) NOT NULL,
     short_name VARCHAR(80) NOT NULL,
     description TEXT NOT NULL,
     photo_file CHAR(64) DEFAULT NULL COMMENT 'Random name of the photo under storage/pixeltwin.',
@@ -116,6 +160,8 @@ CREATE TABLE IF NOT EXISTS pixeltwin_orders (
     UNIQUE KEY uq_pto_steam_order (steam_order_id),
     INDEX idx_pto_status_used (status, last_used_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE pixeltwin_orders MODIFY species VARCHAR(20) NOT NULL;
 
 CREATE TABLE IF NOT EXISTS pixeltwin_jobs (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,

@@ -1,30 +1,37 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/animals.php';
 require_once __DIR__ . '/orders.php';
 require_once __DIR__ . '/photos.php';
 require_once __DIR__ . '/pixellab.php';
 require_once __DIR__ . '/steam_txn.php';
 require_once __DIR__ . '/vision.php';
 
-const PIXELTWIN_CLIP_COUNT = 9;
 const PIXELTWIN_MAX_ATTEMPTS = 2;
-const PIXELTWIN_DRAW_SUFFIX = ' standing on all four legs, full body seen from the side, filling the frame, clean readable pixel art for a desktop pet, soft shading, light from the upper left, 1-pixel outline in a darker shade of each colour';
+const PIXELTWIN_DRAW_STYLE = ', full body seen from the side, filling the frame, clean readable pixel art for a desktop pet, soft shading, light from the upper left, 1-pixel outline in a darker shade of each colour';
+const PIXELTWIN_TEMPLATE_ACTIONS = ['idle' => 'idle breathing', 'walk' => 'walking', 'run' => 'running'];
+
+/** The end of the drawing prompt, after the pet's description and any correction. */
+function pixeltwin_draw_suffix(string $species): string
+{
+    return ' ' . pixeltwin_animal($species)['words']['draw_pose'] . PIXELTWIN_DRAW_STYLE;
+}
 
 /**
- * @return array<int, array{kind:string, endpoint:string, depends_on:?string, body:array}> the nine clips in start order
+ * @return array<int, array{kind:string, endpoint:string, depends_on:?string, body:array}> the clips in start order: nine, or ten for a bird
  */
 function pixeltwin_clip_plan(string $species, string $shortName): array
 {
-    $animate = static function (string $kind, array $motion): array {
-        return [
-            'kind' => $kind, 'endpoint' => '/animate-character', 'depends_on' => null,
-            'body' => ['directions' => ['east'], 'mode' => 'pixminimax', 'keep_first_frame' => true, 'animation_name' => $kind] + $motion,
-        ];
-    };
-    $described = static fn(string $kind, string $action): array => $animate($kind, ['action_description' => $action, 'frame_count' => 8]);
-    $liedown = $species === 'dog'
-        ? 'lies down on the ground, curls up with its head resting on its front paws and its tail wrapped around its body, and closes its eyes to sleep'
-        : 'lies down on the ground, curls up into a ball with its tail wrapped around its body and its head tucked in, and closes its eyes to sleep';
+    $words = pixeltwin_animal($species)['words'];
+    $animate = static fn(string $kind, array $motion): array => [
+        'kind' => $kind, 'endpoint' => '/animate-character', 'depends_on' => null,
+        'body' => ['directions' => ['east'], 'mode' => 'pixminimax', 'keep_first_frame' => true, 'animation_name' => $kind] + $motion,
+    ];
+    // Birds and crawlers are drawn without an animal template, so each of their clips says what the animal is and how it stands.
+    $subject = $words['pose'] === null ? [] : ['subject_description' => $shortName, 'initial_pose' => $words['pose']];
+    $clip = static fn(string $kind): array => $words[$kind] === null
+        ? $animate($kind, ['template_action' => PIXELTWIN_TEMPLATE_ACTIONS[$kind]])
+        : $animate($kind, ['action_description' => $words[$kind], 'frame_count' => 8] + $subject);
     $followUp = static fn(string $kind, string $from, string $description, string $pose): array => [
         'kind' => $kind, 'endpoint' => '/animate-pixminimax', 'depends_on' => $from,
         'body' => [
@@ -33,17 +40,20 @@ function pixeltwin_clip_plan(string $species, string $shortName): array
         ],
     ];
 
+    $kinds = ['idle', 'walk', 'run', 'sit', 'pounce', 'happy', 'liedown'];
+    if (isset($words['fly'])) {
+        $kinds[] = 'fly';
+    }
     return [
-        $animate('idle', ['template_action' => 'idle breathing']),
-        $animate('walk', ['template_action' => 'walking']),
-        $animate('run', ['template_action' => 'running']),
-        $described('sit', 'sits down on its haunches: lowers its hips to the ground while the front legs stay straight, then holds the sitting pose still'),
-        $described('pounce', 'crouches low with its front end down and hips up, wiggles, then leaps forward in a playful pounce and lands on its front paws'),
-        $described('happy', 'wiggles with excitement, wagging its tail hard from side to side and bouncing up and down on its front paws'),
-        $described('liedown', $liedown),
-        $followUp('sleep_loop', 'liedown', 'sleeping peacefully, breathing slowly: the body gently rises and falls with each breath, otherwise completely still', 'lying curled up asleep with its eyes closed'),
-        $followUp('pounce_land', 'pounce', 'comes down from the leap, lands on its front paws, then its back paws, and settles back into a relaxed standing pose', 'mid-air, leaping forward with legs stretched out'),
+        ...array_map($clip, $kinds),
+        $followUp('sleep_loop', 'liedown', $words['sleep'], $words['sleep_pose']),
+        $followUp('pounce_land', 'pounce', $words['land'], $words['land_pose']),
     ];
+}
+
+function pixeltwin_clip_count(string $species): int
+{
+    return count(pixeltwin_clip_plan($species, ''));
 }
 
 function pixeltwin_order_dir(int $orderId): string
@@ -265,10 +275,12 @@ function pixeltwin_poll_job(PDO $pdo, array $job): void
                 pixeltwin_job_failed($pdo, $id, $pid, 'PixelLab returned no character');
                 return;
             }
-            $east = pixellab_east_png($characterId);
+            $species = pixeltwin_order_row($pdo, (int) $job['order_id'])['species'];
+            // Every animal's start view is stored as east.png, the file the preview, the clips and the result read.
+            $view = pixellab_rotation_png($characterId, pixeltwin_animal($species)['start']);
             if (pixeltwin_job_is_current($pdo, $id, $pid)) {
                 $temp = $orderDir . '/east.tmp-' . bin2hex(random_bytes(4));
-                pixeltwin_write_file($temp, $east);
+                pixeltwin_write_file($temp, $view);
                 rename($temp, $orderDir . '/east.png');
                 pixeltwin_job_done($pdo, $id, $pid, $characterId, null);
             }
@@ -320,9 +332,9 @@ function pixeltwin_start_request(array $c): array
         if ($photo === null) {
             throw new RuntimeException('The order photo is missing');
         }
-        $description = $c['description'] . ($c['note'] !== null ? " Owner's correction: " . $c['note'] : '') . PIXELTWIN_DRAW_SUFFIX;
+        $description = $c['description'] . ($c['note'] !== null ? " Owner's correction: " . $c['note'] : '') . pixeltwin_draw_suffix($c['species']);
         return ['/create-character-pro', [
-            'method' => 'create_from_concept', 'template_id' => $c['species'], 'view' => 'side',
+            'method' => 'create_from_concept', 'template_id' => pixeltwin_animal($c['species'])['template'], 'view' => 'side',
             'image_size' => ['width' => 64, 'height' => 64], 'description' => $description,
             'concept_image' => ['type' => 'base64', 'base64' => base64_encode($photo)],
         ]];
@@ -336,7 +348,16 @@ function pixeltwin_start_request(array $c): array
             if ($c['order_character_id'] === null) {
                 throw new RuntimeException('The order has no character');
             }
-            return [$clip['endpoint'], ['character_id' => $c['order_character_id']] + $clip['body']];
+            $body = ['character_id' => $c['order_character_id']] + $clip['body'];
+            // PixelLab starts a clip from the east view, which does not show this animal side on, so it is given the saved start view.
+            if (pixeltwin_animal($c['species'])['start'] !== 'east') {
+                $view = pixeltwin_order_dir((int) $c['order_id']) . '/east.png';
+                if (!is_file($view)) {
+                    throw new RuntimeException('The order has no start view');
+                }
+                $body['custom_start_frame'] = ['type' => 'base64', 'base64' => base64_encode((string) file_get_contents($view))];
+            }
+            return [$clip['endpoint'], $body];
         }
         $files = pixeltwin_clip_files((int) $c['order_id'], $clip['depends_on']);
         if ($files === []) {
@@ -437,7 +458,7 @@ function pixeltwin_settle_order(PDO $pdo, int $orderId): void
         $statuses = array_column($jobs, 'status');
         if (in_array('failed', $statuses, true)) {
             $pdo->prepare("UPDATE pixeltwin_orders SET status = 'failed', error_code = 'animate_failed' WHERE id = ? AND status = 'animating'")->execute([$orderId]);
-        } elseif (count(array_filter($statuses, static fn($s) => $s === 'done')) === PIXELTWIN_CLIP_COUNT) {
+        } elseif (count(array_filter($statuses, static fn($s) => $s === 'done')) === pixeltwin_clip_count($order['species'])) {
             $pdo->prepare("UPDATE pixeltwin_orders SET status = 'ready' WHERE id = ? AND status = 'animating'")->execute([$orderId]);
         }
     }
@@ -467,7 +488,8 @@ function pixeltwin_advance(PDO $pdo, int $orderId): array
     foreach (pixeltwin_jobs_of($pdo, $orderId) as $job) {
         $done += $job['kind'] !== 'character' && $job['status'] === 'done' ? 1 : 0;
     }
-    return ['order' => pixeltwin_order_row($pdo, $orderId), 'progress' => ['done' => $done, 'total' => PIXELTWIN_CLIP_COUNT]];
+    $order = pixeltwin_order_row($pdo, $orderId);
+    return ['order' => $order, 'progress' => ['done' => $done, 'total' => pixeltwin_clip_count($order['species'])]];
 }
 
 function pixeltwin_order_view(array $advanced): array

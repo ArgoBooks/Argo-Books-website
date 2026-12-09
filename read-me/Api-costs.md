@@ -57,7 +57,7 @@ Searches the web for the marketing agent through `/api/agent/?action=research`, 
 
 ### Pixel Twin photo check
 
-Calls Gemini once for every photo a player submits at `/api/pixeltwin/check.php`, and for a photo sent again with `draw`. It sends the photo and gets back a short structured answer (real animal, cat or dog, person visible, number of pets, clear enough, and a description). The model comes from `PIXELTWIN_VISION_MODEL` and defaults to `gemini-3.5-flash`, at low thinking. About \$0.01 CAD a check. Rejected photos cost the same as passed ones, so the check is limited per Steam ID, per IP and site-wide each day.
+Calls Gemini once for every photo a player submits at `/api/pixeltwin/check.php`, and for a photo sent again with `draw`. It sends the photo and gets back a short structured answer (real animal, which of the 23 kinds, person visible, number of pets, clear enough, and a description). The model comes from `PIXELTWIN_VISION_MODEL` and defaults to `gemini-3.5-flash`, at low thinking. About \$0.01 CAD a check. Rejected photos cost the same as passed ones, so the check is limited per Steam ID, per IP and site-wide each day.
 
 ## Anthropic (Claude)
 
