@@ -20,7 +20,7 @@ class InvoiceEmailSender
         $this->defaultFromEmail = env('INVOICE_DEFAULT_FROM_EMAIL', '') ?: 'noreply@argorobots.com';
         $this->defaultFromName = env('INVOICE_DEFAULT_FROM_NAME', 'Argo Books');
         $this->logEnabled = filter_var(env('INVOICE_LOG_ENABLED', true), FILTER_VALIDATE_BOOLEAN);
-        $this->logFile = env('INVOICE_LOG_FILE', __DIR__ . '/../../logs/invoice_emails.log');
+        $this->logFile = env('INVOICE_LOG_FILE', __DIR__ . '/../../logs/invoice_emails_' . date('Y-m-d') . '.log');
     }
 
     /**

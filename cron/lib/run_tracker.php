@@ -131,7 +131,7 @@ function cron_runs_prune(PDO $pdo): void
     }
 }
 
-/** Days a file in cron/logs/ is kept: the logs hold email addresses and payment webhook payloads, and nothing reads them after the day they cover. */
+/** Days a file in cron/logs/ or logs/ is kept: the logs hold email addresses and payment webhook payloads, and nothing reads them after the day they cover. */
 const CRON_LOG_RETENTION_DAYS = 30;
 
 /** Delete old daily log files, sampled like cron_runs_prune(); lock files and the IndexNow watermark are not .log files, so they stay. */
@@ -143,7 +143,8 @@ function cron_logs_prune(): void
         }
 
         $cutoff = time() - CRON_LOG_RETENTION_DAYS * 86400;
-        foreach (glob(__DIR__ . '/../logs/*.log') ?: [] as $file) {
+        $files = array_merge(glob(__DIR__ . '/../logs/*.log') ?: [], glob(__DIR__ . '/../../logs/*.log') ?: []);
+        foreach ($files as $file) {
             $mtime = @filemtime($file);
             if ($mtime !== false && $mtime < $cutoff) {
                 @unlink($file);

@@ -22,7 +22,7 @@ class PurchaseOrderEmailSender
         $this->defaultFromEmail = env('PO_DEFAULT_FROM_EMAIL', '') ?: (env('INVOICE_DEFAULT_FROM_EMAIL', '') ?: 'noreply@argorobots.com');
         $this->defaultFromName = env('PO_DEFAULT_FROM_NAME', env('INVOICE_DEFAULT_FROM_NAME', 'Argo Books'));
         $this->logEnabled = filter_var(env('PO_LOG_ENABLED', env('INVOICE_LOG_ENABLED', true)), FILTER_VALIDATE_BOOLEAN);
-        $this->logFile = env('PO_LOG_FILE', __DIR__ . '/../../logs/purchase_order_emails.log');
+        $this->logFile = env('PO_LOG_FILE', __DIR__ . '/../../logs/purchase_order_emails_' . date('Y-m-d') . '.log');
     }
 
     /**
