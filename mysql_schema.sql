@@ -1988,3 +1988,57 @@ CREATE TABLE IF NOT EXISTS pixeltwin_checks (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_ptc_env_created (environment, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_checkouts (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    session_id VARCHAR(255) NOT NULL COMMENT 'Stripe Checkout Session id.',
+    game VARCHAR(20) NOT NULL,
+    install_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the install secret of the copy that opened the checkout.',
+    status ENUM('open','paid','expired') NOT NULL DEFAULT 'open',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssc_session (session_id),
+    INDEX idx_ssc_env_install (environment, install_hash, game, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_purchases (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    email VARCHAR(255) NOT NULL COMMENT 'Lowercased.',
+    session_id VARCHAR(255) NOT NULL,
+    payment_intent VARCHAR(255) DEFAULT NULL,
+    amount_minor INT NOT NULL COMMENT 'What the buyer paid, in the smallest unit of currency, as Stripe gives it.',
+    currency CHAR(3) NOT NULL,
+    status ENUM('paid','refunded') NOT NULL DEFAULT 'paid',
+    receipt_sent_at DATETIME DEFAULT NULL,
+    refunded_at DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssp_session (session_id),
+    INDEX idx_ssp_env_email (environment, email),
+    INDEX idx_ssp_env_intent (environment, payment_intent)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_unlocks (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    purchase_id BIGINT NOT NULL,
+    install_hash CHAR(64) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssu_purchase_install (purchase_id, install_hash),
+    INDEX idx_ssu_env_install (environment, install_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_restore_codes (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    email VARCHAR(255) NOT NULL,
+    code_hash CHAR(64) NOT NULL,
+    tries TINYINT NOT NULL DEFAULT 0,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ssr_env_email (environment, email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

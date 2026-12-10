@@ -1,0 +1,156 @@
+<?php
+require_once __DIR__ . '/../../smtp_mailer.php';
+require_once __DIR__ . '/games.php';
+
+const SLOWSUNDAY_REPLY_TO = 'hello.slowsundaystudio@gmail.com';
+
+/**
+ * Install (or with null remove) a stand-in for sending, called as fn(string $to, string $subject, string $html, string $text) and returning whether it sent.
+ */
+function slowsunday_mail_fake(?callable $fn = null): void
+{
+    $GLOBALS['slowsunday_mail_fake'] = $fn;
+}
+
+/**
+ * @return array{email:string, name:string}
+ */
+function slowsunday_mail_from(): array
+{
+    $from = trim((string) ($_ENV['SLOWSUNDAY_MAIL_FROM'] ?? ''));
+    if ($from === '') {
+        $from = 'Slow Sunday Games <hello@slowsundaygames.com>';
+    }
+    if (preg_match('/^(.*)<([^>]+)>\s*$/', $from, $m)) {
+        return ['email' => trim($m[2]), 'name' => trim(trim($m[1]), '"')];
+    }
+    return ['email' => $from, 'name' => 'Slow Sunday Games'];
+}
+
+function slowsunday_send_mail(string $to, string $subject, string $html, string $text): bool
+{
+    $fake = $GLOBALS['slowsunday_mail_fake'] ?? null;
+    if ($fake !== null) {
+        return (bool) $fake($to, $subject, $html, $text);
+    }
+
+    $from = slowsunday_mail_from();
+    $result = argo_send_html_email($to, $subject, $html, [
+        'fromEmail' => $from['email'],
+        'fromName' => $from['name'],
+        'replyTo' => SLOWSUNDAY_REPLY_TO,
+        'textBody' => $text,
+    ]);
+    if (!$result['success']) {
+        error_log('slowsunday: email "' . $subject . '" failed: ' . ($result['error'] ?? 'unknown'));
+    }
+    return $result['success'];
+}
+
+function slowsunday_h(string $s): string
+{
+    return htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+}
+
+function slowsunday_mail_html(string $inner): string
+{
+    return '<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f1e7;font-family:Georgia,serif;color:#3b2f22;">'
+        . '<div style="max-width:520px;margin:0 auto;background:#fffdf8;border-radius:10px;padding:28px;line-height:1.55;font-size:16px;">'
+        . $inner
+        . '<p style="margin-top:28px;">Slow Sunday Games<br><a href="' . slowsunday_h(slowsunday_site_url()) . '" style="color:#8a5a2b;">'
+        . slowsunday_h(preg_replace('#^https?://#', '', slowsunday_site_url())) . '</a></p>'
+        . '</div></body></html>';
+}
+
+/**
+ * The receipt details of one purchase as label and value pairs.
+ */
+function slowsunday_receipt_lines(array $purchase, array $game): array
+{
+    return [
+        'Game' => $game['name'],
+        'Paid' => slowsunday_format_amount((int) $purchase['amount_minor'], (string) $purchase['currency']),
+        'Date' => date('F j, Y', strtotime((string) $purchase['created_at'])),
+        'Payment reference' => (string) ($purchase['payment_intent'] ?: $purchase['session_id']),
+    ];
+}
+
+function slowsunday_game_block_html(array $purchase, array $game): string
+{
+    $rows = '';
+    foreach (slowsunday_receipt_lines($purchase, $game) as $label => $value) {
+        $rows .= '<tr><td style="padding:3px 16px 3px 0;color:#7a6a58;">' . slowsunday_h($label) . '</td><td>' . slowsunday_h($value) . '</td></tr>';
+    }
+    return '<table style="border-collapse:collapse;margin:12px 0;">' . $rows . '</table>'
+        . '<p><a href="' . slowsunday_h($game['windows_url']) . '" style="color:#8a5a2b;">Download for Windows</a>'
+        . ' &nbsp;&middot;&nbsp; <a href="' . slowsunday_h($game['mac_url']) . '" style="color:#8a5a2b;">Download for Mac</a></p>';
+}
+
+function slowsunday_game_block_text(array $purchase, array $game): string
+{
+    $text = '';
+    foreach (slowsunday_receipt_lines($purchase, $game) as $label => $value) {
+        $text .= "$label: $value\n";
+    }
+    return $text . "Download for Windows: {$game['windows_url']}\nDownload for Mac: {$game['mac_url']}\n";
+}
+
+function slowsunday_send_receipt(array $purchase, array $game): bool
+{
+    $restore = 'Playing on another computer? Download the game there, open its settings, choose Restore purchase and enter this email address. We will send you a code and the full game opens up.';
+
+    $html = slowsunday_mail_html(
+        '<p>Thank you for buying ' . slowsunday_h($game['name']) . '! The full game is now open on the computer you bought it from.</p>'
+        . slowsunday_game_block_html($purchase, $game)
+        . '<p>' . slowsunday_h($restore) . '</p>'
+        . '<p>If anything is not right, just reply to this email.</p>'
+    );
+    $text = "Thank you for buying {$game['name']}! The full game is now open on the computer you bought it from.\n\n"
+        . slowsunday_game_block_text($purchase, $game)
+        . "\n$restore\n\nIf anything is not right, just reply to this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+
+    return slowsunday_send_mail((string) $purchase['email'], 'Your copy of ' . $game['name'], $html, $text);
+}
+
+function slowsunday_send_restore_code(string $email, string $code): bool
+{
+    $html = slowsunday_mail_html(
+        '<p>Here is your code to restore your purchase:</p>'
+        . '<p style="font-size:30px;letter-spacing:6px;font-weight:bold;margin:16px 0;">' . slowsunday_h($code) . '</p>'
+        . '<p>Type it into the game within 15 minutes. If you did not ask for it, you can ignore this email.</p>'
+    );
+    $text = "Here is your code to restore your purchase: $code\n\n"
+        . "Type it into the game within 15 minutes. If you did not ask for it, you can ignore this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+
+    return slowsunday_send_mail($email, 'Your restore code: ' . $code, $html, $text);
+}
+
+/**
+ * @param array<int, array> $purchases paid purchases of the same email
+ */
+function slowsunday_send_links(string $email, array $purchases): bool
+{
+    $html = '';
+    $text = '';
+    foreach ($purchases as $purchase) {
+        $game = slowsunday_game($purchase['game']);
+        if ($game === null) {
+            continue;
+        }
+        $html .= '<h3 style="margin:22px 0 4px;">' . slowsunday_h($game['name']) . '</h3>' . slowsunday_game_block_html($purchase, $game);
+        $text .= "\n{$game['name']}\n" . slowsunday_game_block_text($purchase, $game);
+    }
+    if ($html === '') {
+        return false;
+    }
+
+    $restore = 'To open the full game on a new computer, choose Restore purchase in the game\'s settings and enter this email address.';
+    $html = slowsunday_mail_html(
+        '<p>Here are the games you bought with this email, with their downloads.</p>' . $html
+        . '<p>' . slowsunday_h($restore) . '</p>'
+    );
+    $text = "Here are the games you bought with this email, with their downloads.\n" . $text
+        . "\n$restore\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+
+    return slowsunday_send_mail($email, 'Your Slow Sunday Games downloads', $html, $text);
+}

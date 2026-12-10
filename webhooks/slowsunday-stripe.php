@@ -1,0 +1,58 @@
+<?php
+// Stripe webhook for the Slow Sunday Games store's own Stripe account: checkout.session.completed, checkout.session.async_payment_succeeded and charge.refunded.
+
+require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../db_connect.php';
+require_once __DIR__ . '/../slowsunday/lib/store.php';
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    exit;
+}
+
+$secret = slowsunday_stripe_webhook_secret();
+if ($secret === '') {
+    error_log('slowsunday webhook: no webhook secret for ' . current_environment());
+    http_response_code(500);
+    exit;
+}
+
+try {
+    $event = \Stripe\Webhook::constructEvent(
+        (string) file_get_contents('php://input'),
+        $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '',
+        $secret
+    );
+} catch (\UnexpectedValueException | \Stripe\Exception\SignatureVerificationException $e) {
+    error_log('slowsunday webhook: rejected: ' . $e->getMessage());
+    http_response_code(400);
+    exit;
+}
+
+if (!$pdo instanceof PDO) {
+    error_log('slowsunday webhook: no database connection');
+    http_response_code(503);
+    exit;
+}
+
+try {
+    $object = $event->data->object->toArray();
+    switch ($event->type) {
+        case 'checkout.session.completed':
+        case 'checkout.session.async_payment_succeeded':
+            slowsunday_record_paid_session($pdo, $object);
+            break;
+        case 'charge.refunded':
+            slowsunday_record_refund($pdo, $object);
+            break;
+    }
+} catch (\Throwable $e) {
+    // Recording is keyed on the session and the payment, so Stripe's retry after this answer cannot count anything twice.
+    error_log('slowsunday webhook: ' . $event->type . ' ' . $event->id . ' failed: ' . $e->getMessage());
+    http_response_code(500);
+    exit;
+}
+
+http_response_code(200);
+header('Content-Type: application/json');
+echo json_encode(['received' => true]);

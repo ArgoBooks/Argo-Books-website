@@ -1,0 +1,179 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit\SlowSunday;
+
+use SlowSundayUnavailable;
+
+final class PurchaseTest extends StoreTestCase
+{
+    public function test_checkout_keeps_only_the_hash_of_the_install(): void
+    {
+        $install = $this->install();
+        $url = slowsunday_create_checkout($this->pdo, slowsunday_game('fishus'), $install);
+
+        $this->assertStringStartsWith('https://checkout.stripe.com/', $url);
+        $stmt = $this->pdo->prepare('SELECT * FROM slowsunday_checkouts WHERE session_id = ?');
+        $stmt->execute([substr($url, strrpos($url, '/') + 1)]);
+        $row = $stmt->fetch();
+        $this->assertSame('fishus', $row['game']);
+        $this->assertSame('sandbox', $row['environment']);
+        $this->assertSame('open', $row['status']);
+        $this->assertSame(hash('sha256', $install), $row['install_hash']);
+    }
+
+    public function test_checkout_without_stripe_is_unavailable(): void
+    {
+        $this->stripeDown = true;
+        $this->expectException(SlowSundayUnavailable::class);
+        slowsunday_create_checkout($this->pdo, slowsunday_game('fishus'), $this->install());
+    }
+
+    public function test_the_same_paid_session_twice_makes_one_purchase_and_one_receipt(): void
+    {
+        $install = $this->install();
+        $session = $this->payAtStripe('mosaicus', $install);
+
+        $first = slowsunday_record_paid_session($this->pdo, $session);
+        $second = slowsunday_record_paid_session($this->pdo, $session);
+
+        $this->assertNotNull($first);
+        $this->assertSame($first, $second);
+        $this->assertSame(1, $this->countRows('SELECT COUNT(*) FROM slowsunday_purchases WHERE session_id = ?', [$session['id']]));
+        $this->assertSame(1, $this->countRows('SELECT COUNT(*) FROM slowsunday_unlocks WHERE purchase_id = ?', [$first]));
+        $this->assertCount(1, $this->mails);
+        $this->assertSame('player@example.test', $this->mails[0]['to']);
+        $this->assertTrue(slowsunday_install_owns($this->pdo, 'mosaicus', slowsunday_install_hash($install)));
+    }
+
+    public function test_status_counts_a_payment_before_the_webhook_and_the_webhook_sends_nothing_more(): void
+    {
+        $install = $this->install();
+        $session = $this->payAtStripe('farmus', $install);
+
+        $this->assertTrue(slowsunday_status($this->pdo, slowsunday_game('farmus'), $install));
+        slowsunday_record_paid_session($this->pdo, $session);
+
+        $this->assertCount(1, $this->mails);
+        $this->assertSame(1, $this->countRows('SELECT COUNT(*) FROM slowsunday_purchases WHERE session_id = ?', [$session['id']]));
+        $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM slowsunday_checkouts WHERE session_id = ? AND status = 'paid'", [$session['id']]));
+    }
+
+    public function test_status_stops_asking_stripe_once_paid(): void
+    {
+        $install = $this->install();
+        $this->payAtStripe('farmus', $install);
+        slowsunday_status($this->pdo, slowsunday_game('farmus'), $install);
+        $asked = $this->retrieves;
+
+        $this->assertTrue(slowsunday_status($this->pdo, slowsunday_game('farmus'), $install));
+        $this->assertSame($asked, $this->retrieves);
+    }
+
+    public function test_an_unpaid_checkout_is_not_owned_and_another_copy_owns_nothing(): void
+    {
+        $install = $this->install();
+        slowsunday_create_checkout($this->pdo, slowsunday_game('fishus'), $install);
+        $this->assertFalse(slowsunday_status($this->pdo, slowsunday_game('fishus'), $install));
+
+        $this->payAtStripe('legionus', $install);
+        $this->assertFalse(slowsunday_status($this->pdo, slowsunday_game('legionus'), $this->install()));
+        $this->assertFalse(slowsunday_status($this->pdo, slowsunday_game('fishus'), $install));
+        $this->assertCount(0, $this->mails);
+    }
+
+    public function test_an_expired_checkout_is_marked_and_no_longer_asked_about(): void
+    {
+        $install = $this->install();
+        $url = slowsunday_create_checkout($this->pdo, slowsunday_game('fishus'), $install);
+        $id = substr($url, strrpos($url, '/') + 1);
+        $this->sessions[$id]['status'] = 'expired';
+
+        $this->assertFalse(slowsunday_status($this->pdo, slowsunday_game('fishus'), $install));
+        $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM slowsunday_checkouts WHERE session_id = ? AND status = 'expired'", [$id]));
+    }
+
+    public function test_a_checkout_older_than_a_day_is_not_asked_about(): void
+    {
+        $install = $this->install();
+        $session = $this->payAtStripe('fishus', $install);
+        $this->pdo->prepare('UPDATE slowsunday_checkouts SET created_at = NOW() - INTERVAL 25 HOUR WHERE session_id = ?')->execute([$session['id']]);
+
+        $this->assertFalse(slowsunday_status($this->pdo, slowsunday_game('fishus'), $install));
+        $this->assertSame(0, $this->retrieves);
+    }
+
+    public function test_status_is_unavailable_rather_than_not_owned_when_stripe_cannot_be_asked(): void
+    {
+        $install = $this->install();
+        $this->payAtStripe('fishus', $install);
+        $this->stripeDown = true;
+
+        $this->expectException(SlowSundayUnavailable::class);
+        slowsunday_status($this->pdo, slowsunday_game('fishus'), $install);
+    }
+
+    public function test_a_session_from_the_other_environment_or_unpaid_is_ignored(): void
+    {
+        $session = $this->payAtStripe('fishus', $this->install());
+
+        $other = $session;
+        $other['metadata']['environment'] = 'production';
+        $this->assertNull(slowsunday_record_paid_session($this->pdo, $other));
+
+        $unpaid = $session;
+        $unpaid['payment_status'] = 'unpaid';
+        $this->assertNull(slowsunday_record_paid_session($this->pdo, $unpaid));
+
+        $this->assertSame(0, $this->countRows('SELECT COUNT(*) FROM slowsunday_purchases WHERE session_id = ?', [$session['id']]));
+        $this->assertCount(0, $this->mails);
+    }
+
+    public function test_a_receipt_that_failed_to_send_goes_out_on_the_next_call(): void
+    {
+        $session = $this->payAtStripe('fishus', $this->install());
+
+        $this->mailWorks = false;
+        slowsunday_record_paid_session($this->pdo, $session);
+        $this->assertSame(1, $this->countRows('SELECT COUNT(*) FROM slowsunday_purchases WHERE session_id = ? AND receipt_sent_at IS NULL', [$session['id']]));
+
+        $this->mailWorks = true;
+        slowsunday_record_paid_session($this->pdo, $session);
+        slowsunday_record_paid_session($this->pdo, $session);
+        $this->assertCount(1, $this->mails);
+    }
+
+    public function test_the_receipt_gives_what_was_paid_and_how_to_restore(): void
+    {
+        $session = $this->payAtStripe('mosaicus', $this->install());
+        $session['amount_total'] = 362;
+        $session['currency'] = 'usd';
+        slowsunday_record_paid_session($this->pdo, $session);
+
+        $mail = $this->mails[0];
+        $this->assertSame('Your copy of Mosaicus Maximus', $mail['subject']);
+        foreach ([$mail['text'], $mail['html']] as $body) {
+            $this->assertStringContainsString('3.62 USD', $body);
+            $this->assertStringContainsString($session['payment_intent'], $body);
+            $this->assertStringContainsString(date('F j, Y'), $body);
+            $this->assertStringContainsString('Restore purchase', $body);
+            $this->assertStringContainsString('Mosaicus-Maximus-Windows.zip', $body);
+            $this->assertStringContainsString('Mosaicus-Maximus-Mac.zip', $body);
+        }
+    }
+
+    public function test_a_full_refund_locks_every_copy_and_a_partial_one_does_not(): void
+    {
+        $install = $this->install();
+        $session = $this->payAtStripe('legionus', $install);
+        slowsunday_record_paid_session($this->pdo, $session);
+        $game = slowsunday_game('legionus');
+
+        $this->assertSame(0, slowsunday_record_refund($this->pdo, ['payment_intent' => $session['payment_intent'], 'refunded' => false, 'amount_refunded' => 100]));
+        $this->assertTrue(slowsunday_status($this->pdo, $game, $install));
+
+        $this->assertSame(1, slowsunday_record_refund($this->pdo, ['payment_intent' => $session['payment_intent'], 'refunded' => true]));
+        $this->assertFalse(slowsunday_status($this->pdo, $game, $install));
+        $this->assertSame([], slowsunday_purchases_for_email($this->pdo, 'player@example.test'));
+    }
+}

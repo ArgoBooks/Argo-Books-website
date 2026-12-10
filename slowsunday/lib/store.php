@@ -1,0 +1,242 @@
+<?php
+require_once __DIR__ . '/../../db_connect.php';
+require_once __DIR__ . '/games.php';
+require_once __DIR__ . '/stripe.php';
+require_once __DIR__ . '/mail.php';
+
+function slowsunday_valid_install(mixed $install): bool
+{
+    return is_string($install) && preg_match('/^[0-9a-f]{64}\z/', $install) === 1;
+}
+
+function slowsunday_install_hash(string $install): string
+{
+    return hash('sha256', $install);
+}
+
+/**
+ * The address lowercased and trimmed, or null when it is not an email address.
+ */
+function slowsunday_normalize_email(mixed $email): ?string
+{
+    if (!is_string($email)) {
+        return null;
+    }
+    $email = strtolower(trim($email));
+    if (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        return null;
+    }
+    return $email;
+}
+
+function slowsunday_checkout_params(array $game): array
+{
+    $env = current_environment();
+    return [
+        'mode' => 'payment',
+        'line_items' => [[
+            'quantity' => 1,
+            'price_data' => [
+                'currency' => 'cad',
+                'unit_amount' => $game['price_cents'],
+                'product_data' => ['name' => $game['name']],
+            ],
+        ]],
+        'customer_creation' => 'if_required',
+        'adaptive_pricing' => ['enabled' => true],
+        'metadata' => ['game' => $game['id'], 'environment' => $env],
+        'payment_intent_data' => ['metadata' => ['game' => $game['id'], 'environment' => $env]],
+        'success_url' => slowsunday_site_url() . '/thanks/?game=' . rawurlencode($game['id']),
+        'cancel_url' => $game['page_url'],
+    ];
+}
+
+/**
+ * Opens a Stripe Checkout page for this copy of the game and remembers which copy it belongs to.
+ */
+function slowsunday_create_checkout(PDO $pdo, array $game, string $install): string
+{
+    $session = slowsunday_stripe_call('create', slowsunday_checkout_params($game));
+    $id = $session['id'] ?? null;
+    $url = $session['url'] ?? null;
+    if (!is_string($id) || !is_string($url)) {
+        throw new SlowSundayUnavailable('Stripe gave no Checkout page');
+    }
+
+    $pdo->prepare('INSERT INTO slowsunday_checkouts (environment, session_id, game, install_hash) VALUES (?, ?, ?, ?)')
+        ->execute([current_environment(), $id, $game['id'], slowsunday_install_hash($install)]);
+
+    return $url;
+}
+
+function slowsunday_install_owns(PDO $pdo, string $gameId, string $installHash): bool
+{
+    $stmt = $pdo->prepare(
+        "SELECT 1 FROM slowsunday_unlocks u
+         JOIN slowsunday_purchases p ON p.id = u.purchase_id
+         WHERE u.install_hash = ? AND u.environment = ? AND p.environment = ? AND p.game = ? AND p.status = 'paid'
+         LIMIT 1"
+    );
+    $env = current_environment();
+    $stmt->execute([$installHash, $env, $env, $gameId]);
+    return $stmt->fetchColumn() !== false;
+}
+
+/**
+ * Whether this copy owns the game, asking Stripe about its open checkouts first so a payment counts before the webhook arrives.
+ */
+function slowsunday_status(PDO $pdo, array $game, string $install): bool
+{
+    $hash = slowsunday_install_hash($install);
+    $stmt = $pdo->prepare(
+        "SELECT session_id FROM slowsunday_checkouts
+         WHERE environment = ? AND install_hash = ? AND game = ? AND status = 'open' AND created_at > NOW() - INTERVAL 1 DAY
+         ORDER BY id DESC LIMIT 5"
+    );
+    $stmt->execute([current_environment(), $hash, $game['id']]);
+    $sessionIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+    $stripeFailed = false;
+    foreach ($sessionIds as $sessionId) {
+        try {
+            $session = slowsunday_stripe_call('retrieve', $sessionId);
+        } catch (SlowSundayUnavailable $e) {
+            $stripeFailed = true;
+            continue;
+        }
+        if (($session['payment_status'] ?? null) === 'paid') {
+            slowsunday_record_paid_session($pdo, $session);
+        } elseif (($session['status'] ?? null) === 'expired') {
+            $pdo->prepare("UPDATE slowsunday_checkouts SET status = 'expired' WHERE session_id = ? AND environment = ?")
+                ->execute([$sessionId, current_environment()]);
+        }
+    }
+
+    $owned = slowsunday_install_owns($pdo, $game['id'], $hash);
+    if (!$owned && $stripeFailed) {
+        // Saying "not owned" while a payment may be waiting at Stripe would lock a copy that was paid for.
+        throw new SlowSundayUnavailable('Stripe could not be asked about an open checkout');
+    }
+    return $owned;
+}
+
+/**
+ * Records a paid Checkout Session once, links it to the copy that opened it and sends the receipt, however often the webhook and status call it.
+ *
+ * @return int|null the purchase id, or null when the session is not a paid sale of this store in this environment
+ */
+function slowsunday_record_paid_session(PDO $pdo, array $session): ?int
+{
+    $env = current_environment();
+    $sessionId = $session['id'] ?? null;
+    $game = slowsunday_game($session['metadata']['game'] ?? null);
+    $email = slowsunday_normalize_email($session['customer_details']['email'] ?? ($session['customer_email'] ?? null));
+    if (!is_string($sessionId) || $game === null || ($session['metadata']['environment'] ?? null) !== $env) {
+        return null;
+    }
+    if (($session['payment_status'] ?? null) !== 'paid') {
+        return null;
+    }
+    if ($email === null) {
+        error_log("slowsunday: paid session $sessionId has no usable email");
+        return null;
+    }
+
+    $intent = $session['payment_intent'] ?? null;
+    if (is_array($intent)) {
+        $intent = $intent['id'] ?? null;
+    }
+
+    $pdo->prepare(
+        'INSERT IGNORE INTO slowsunday_purchases (environment, game, email, session_id, payment_intent, amount_minor, currency)
+         VALUES (?, ?, ?, ?, ?, ?, ?)'
+    )->execute([
+        $env,
+        $game['id'],
+        $email,
+        $sessionId,
+        is_string($intent) ? $intent : null,
+        (int) ($session['amount_total'] ?? 0),
+        strtoupper((string) ($session['currency'] ?? 'cad')),
+    ]);
+
+    $stmt = $pdo->prepare('SELECT * FROM slowsunday_purchases WHERE session_id = ? AND environment = ?');
+    $stmt->execute([$sessionId, $env]);
+    $purchase = $stmt->fetch();
+    if ($purchase === false) {
+        return null;
+    }
+
+    $stmt = $pdo->prepare('SELECT install_hash FROM slowsunday_checkouts WHERE session_id = ? AND environment = ?');
+    $stmt->execute([$sessionId, $env]);
+    $installHash = $stmt->fetchColumn();
+    if ($installHash !== false) {
+        slowsunday_link_install($pdo, (int) $purchase['id'], (string) $installHash);
+        $pdo->prepare("UPDATE slowsunday_checkouts SET status = 'paid' WHERE session_id = ? AND environment = ?")
+            ->execute([$sessionId, $env]);
+    }
+
+    slowsunday_send_receipt_once($pdo, $purchase, $game);
+
+    return (int) $purchase['id'];
+}
+
+function slowsunday_link_install(PDO $pdo, int $purchaseId, string $installHash): void
+{
+    $pdo->prepare('INSERT IGNORE INTO slowsunday_unlocks (environment, purchase_id, install_hash) VALUES (?, ?, ?)')
+        ->execute([current_environment(), $purchaseId, $installHash]);
+}
+
+/**
+ * Claims the receipt before sending so two callers cannot both send, and gives the claim back on failure so the next call retries.
+ */
+function slowsunday_send_receipt_once(PDO $pdo, array $purchase, array $game): void
+{
+    $claim = $pdo->prepare('UPDATE slowsunday_purchases SET receipt_sent_at = NOW() WHERE id = ? AND receipt_sent_at IS NULL');
+    $claim->execute([$purchase['id']]);
+    if ($claim->rowCount() !== 1) {
+        return;
+    }
+    if (!slowsunday_send_receipt($purchase, $game)) {
+        $pdo->prepare('UPDATE slowsunday_purchases SET receipt_sent_at = NULL WHERE id = ?')->execute([$purchase['id']]);
+    }
+}
+
+/**
+ * Marks the purchases behind a fully refunded charge as refunded, which locks every copy they unlocked.
+ *
+ * @return int how many purchases changed
+ */
+function slowsunday_record_refund(PDO $pdo, array $charge): int
+{
+    $intent = $charge['payment_intent'] ?? null;
+    if (is_array($intent)) {
+        $intent = $intent['id'] ?? null;
+    }
+    if (!is_string($intent) || $intent === '') {
+        return 0;
+    }
+    if (($charge['refunded'] ?? false) !== true) {
+        // A partial refund is a goodwill gesture, so the player keeps the game.
+        return 0;
+    }
+
+    $stmt = $pdo->prepare(
+        "UPDATE slowsunday_purchases SET status = 'refunded', refunded_at = NOW()
+         WHERE payment_intent = ? AND environment = ? AND status = 'paid'"
+    );
+    $stmt->execute([$intent, current_environment()]);
+    return $stmt->rowCount();
+}
+
+/**
+ * Every paid, unrefunded purchase by this email, oldest first.
+ */
+function slowsunday_purchases_for_email(PDO $pdo, string $email): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT * FROM slowsunday_purchases WHERE email = ? AND environment = ? AND status = 'paid' ORDER BY id"
+    );
+    $stmt->execute([$email, current_environment()]);
+    return $stmt->fetchAll();
+}

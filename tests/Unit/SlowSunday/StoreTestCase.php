@@ -1,0 +1,94 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit\SlowSunday;
+
+use Tests\Helpers\DatabaseTestCase;
+
+require_once PROJECT_ROOT . '/slowsunday/lib/restore.php';
+
+/**
+ * Runs in sandbox with Stripe and email replaced by stand-ins that record every call.
+ */
+abstract class StoreTestCase extends DatabaseTestCase
+{
+    /** @var array<int, array{to:string, subject:string, html:string, text:string}> */
+    protected array $mails = [];
+    protected bool $mailWorks = true;
+    /** @var array<string, array> Checkout Sessions Stripe knows, by id. */
+    protected array $sessions = [];
+    protected bool $stripeDown = false;
+    protected int $retrieves = 0;
+    private mixed $savedAppEnv;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->savedAppEnv = $_ENV['APP_ENV'] ?? null;
+        $_ENV['APP_ENV'] = 'sandbox';
+
+        slowsunday_mail_fake(function (string $to, string $subject, string $html, string $text): bool {
+            if (!$this->mailWorks) {
+                return false;
+            }
+            $this->mails[] = compact('to', 'subject', 'html', 'text');
+            return true;
+        });
+
+        slowsunday_stripe_fake(function (string $op, mixed $arg): ?array {
+            if ($this->stripeDown) {
+                return null;
+            }
+            if ($op === 'create') {
+                $id = 'cs_test_' . bin2hex(random_bytes(8));
+                $this->sessions[$id] = [
+                    'id' => $id, 'status' => 'open', 'payment_status' => 'unpaid', 'metadata' => $arg['metadata'],
+                    'amount_total' => $arg['line_items'][0]['price_data']['unit_amount'], 'currency' => 'cad',
+                ];
+                return ['id' => $id, 'url' => 'https://checkout.stripe.com/c/pay/' . $id];
+            }
+            $this->retrieves++;
+            return $this->sessions[$arg] ?? null;
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        slowsunday_mail_fake(null);
+        slowsunday_stripe_fake(null);
+        if ($this->savedAppEnv === null) {
+            unset($_ENV['APP_ENV']);
+        } else {
+            $_ENV['APP_ENV'] = $this->savedAppEnv;
+        }
+        parent::tearDown();
+    }
+
+    protected function install(): string
+    {
+        return bin2hex(random_bytes(32));
+    }
+
+    /**
+     * Opens a checkout for the install and has the buyer pay it at Stripe.
+     */
+    protected function payAtStripe(string $gameId, string $install, string $email = 'Player@Example.test'): array
+    {
+        $url = slowsunday_create_checkout($this->pdo, slowsunday_game($gameId), $install);
+        $id = substr($url, strrpos($url, '/') + 1);
+        $this->sessions[$id] = array_merge($this->sessions[$id], [
+            'status' => 'complete',
+            'payment_status' => 'paid',
+            'customer_details' => ['email' => $email],
+            'payment_intent' => 'pi_test_' . bin2hex(random_bytes(6)),
+        ]);
+        return $this->sessions[$id];
+    }
+
+    protected function countRows(string $sql, array $params = []): int
+    {
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
+}

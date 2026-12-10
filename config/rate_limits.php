@@ -110,6 +110,17 @@ function rate_limits(): array
         'pixeltwin_buy_ip' => [_rl_env('RL_PIXELTWIN_BUY_IP_MAX', 80), _rl_env('RL_PIXELTWIN_BUY_IP_WINDOW', 86400)],
         'pixeltwin_poll_steam' => [_rl_env('RL_PIXELTWIN_POLL_STEAM_MAX', 900), _rl_env('RL_PIXELTWIN_POLL_STEAM_WINDOW', 900)],
 
+        // Slow Sunday Games store. A game waiting on a payment polls status every 3 seconds, 300 calls per 15 minutes.
+        'slowsunday_price_ip' => [_rl_env('RL_SLOWSUNDAY_PRICE_IP_MAX', 300), _rl_env('RL_SLOWSUNDAY_PRICE_IP_WINDOW', 900)],
+        'slowsunday_checkout_ip' => [_rl_env('RL_SLOWSUNDAY_CHECKOUT_IP_MAX', 30), _rl_env('RL_SLOWSUNDAY_CHECKOUT_IP_WINDOW', 3600)],
+        'slowsunday_status_install' => [_rl_env('RL_SLOWSUNDAY_STATUS_INSTALL_MAX', 600), _rl_env('RL_SLOWSUNDAY_STATUS_INSTALL_WINDOW', 900)],
+        'slowsunday_status_ip' => [_rl_env('RL_SLOWSUNDAY_STATUS_IP_MAX', 1800), _rl_env('RL_SLOWSUNDAY_STATUS_IP_WINDOW', 900)],
+        'slowsunday_restore_code_ip' => [_rl_env('RL_SLOWSUNDAY_RESTORE_CODE_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_RESTORE_CODE_IP_WINDOW', 3600)],
+        'slowsunday_restore_code_email' => [_rl_env('RL_SLOWSUNDAY_RESTORE_CODE_EMAIL_MAX', 5), _rl_env('RL_SLOWSUNDAY_RESTORE_CODE_EMAIL_WINDOW', 3600)],
+        'slowsunday_restore_ip' => [_rl_env('RL_SLOWSUNDAY_RESTORE_IP_MAX', 30), _rl_env('RL_SLOWSUNDAY_RESTORE_IP_WINDOW', 3600)],
+        'slowsunday_links_ip' => [_rl_env('RL_SLOWSUNDAY_LINKS_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_LINKS_IP_WINDOW', 3600)],
+        'slowsunday_links_email' => [_rl_env('RL_SLOWSUNDAY_LINKS_EMAIL_MAX', 3), _rl_env('RL_SLOWSUNDAY_LINKS_EMAIL_WINDOW', 3600)],
+
         // Mobile sync pairing.
         'sync_push' => [_rl_env('RL_SYNC_PUSH_MAX', 120), _rl_env('RL_SYNC_PUSH_WINDOW', 900)],
         'sync_redeem' => [_rl_env('RL_SYNC_REDEEM_MAX', 30), _rl_env('RL_SYNC_REDEEM_WINDOW', 900)],
