@@ -1,0 +1,194 @@
+# Slow Sunday Games store
+
+The server side of the store on slowsundaygames.com, which sells the four Roman games: Farmus Maximus, Fishus Maximus, Mosaicus Maximus and Legionus Maximus. The download is free and plays like the demo; one purchase through Stripe unlocks the same installed copy in place. The games and the website talk to the endpoints under `api/slowsunday/`; the code lives in `slowsunday/lib/`. All prices are in CAD.
+
+There are no accounts. A purchase belongs to the email the buyer gave Stripe Checkout, and a copy of a game is known by its install secret.
+
+## How a purchase moves
+
+1. The game makes an install secret once (64 lowercase hex characters, kept in `user://store.cfg`). The server only ever stores its SHA-256.
+2. The player chooses to unlock. The game asks for a checkout (`checkout`), opens the Stripe Checkout page in the browser and polls `status` every 3 seconds.
+3. The buyer pays on Stripe's page. Stripe sends them to `https://slowsundaygames.com/thanks/?game=<id>`.
+4. The purchase is recorded by whichever comes first: `status`, which asks Stripe about this copy's open checkouts, or the webhook. Recording is keyed on the Checkout Session id, so it happens once, links the copy that opened the checkout, and sends one receipt.
+5. `status` answers `owned: true` and the game opens up.
+
+On another computer, or after a reinstall, the player chooses Restore purchase: they type their email (`restore-code`), get a 6-digit code by email, and type it (`restore`), which links the new copy to their purchase.
+
+A full refund in Stripe marks the purchase refunded, and every copy it unlocked answers `owned: false` at its next start-up. A partial refund changes nothing.
+
+## Games
+
+The game table is `SLOWSUNDAY_GAMES` in `slowsunday/lib/games.php`. The price there is the only price the server charges; Stripe shows each buyer their own currency on top of it (Adaptive Pricing).
+
+| Id | Name | Price | Repo |
+|---|---|---|---|
+| `farmus` | Farmus Maximus | CA\$4.99 | `Evan260/farmus-maximus` |
+| `fishus` | Fishus Maximus | CA\$9.99 | `Evan260/Fishus-Maximus` |
+| `mosaicus` | Mosaicus Maximus | CA\$4.99 | `Evan260/Mosaicus-Maximus` |
+| `legionus` | Legionus Maximus | CA\$12.99 | `Evan260/Legionus-Maximus` |
+
+The downloads come from each repo's latest GitHub release, named after the game with dashes: `https://github.com/<repo>/releases/latest/download/Mosaicus-Maximus-Windows.zip` and `...-Mac.zip`. The game's page on the site is `https://slowsundaygames.com/mosaicus-maximus/`, which is also where Stripe sends a buyer who cancels.
+
+## Endpoints
+
+Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSON `POST` to `<name>.php` and answers JSON, HTTP 200 on success. An error answers `{"error": "<CODE>", "message": "<plain English>"}` with a non-200 status.
+
+| Endpoint | Body | Answer |
+|---|---|---|
+| `price` | `{game}` | `{price: "CA$4.99"}` |
+| `checkout` | `{game, install}` | `{url}`, a Stripe Checkout page. |
+| `status` | `{game, install}` | `{owned}`: whether a paid, unrefunded purchase of that game is linked to that install. It first asks Stripe about this install's open checkouts for the game from the last 24 hours. |
+| `restore-code` | `{email}` | `{sent: true}`, always. When the email has a paid purchase, it gets a 6-digit code, valid 15 minutes, with 5 tries. A new code replaces the last one. |
+| `restore` | `{email, code, game, install}` | `{owned: true}`, and the install is linked to that email's purchase of the game. |
+| `links` | `{email}` | `{sent: true}`, always. When the email has paid purchases, it gets one email listing each game with its downloads and receipt details. Used by the website's "Lost your download links?" form. |
+
+| Code | Status | When |
+|---|---|---|
+| `BAD_REQUEST` | 400 | The body is not JSON, or `install`, `email` or `code` is missing or malformed. 405 when the call is not a `POST`. |
+| `UNKNOWN_GAME` | 400 | The game id is not in the table. |
+| `RATE_LIMITED` | 429 | Too many calls; `Retry-After` gives the seconds to wait. |
+| `STORE_UNAVAILABLE` | 503 | Stripe or the database cannot be reached. `status` also answers this when it cannot ask Stripe about an open checkout and the copy is not yet owned, so a payment waiting at Stripe never reads as "not owned". |
+| `WRONG_CODE` | 400 | `restore` only: the code is wrong, expired, used, or out of tries. |
+| `NOT_OWNED` | 404 | `restore` only: the code was right but the email never bought this game. The code stays usable for a game the email did buy. |
+
+### Rate limits
+
+Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_MAX` and `RL_<NAME>_WINDOW` (seconds) in `.env`.
+
+| Limit | Default | Applies to |
+|---|---|---|
+| `RL_SLOWSUNDAY_PRICE_IP_*` | 300 per 15 minutes | `price`, per IP |
+| `RL_SLOWSUNDAY_CHECKOUT_IP_*` | 30 per hour | `checkout`, per IP |
+| `RL_SLOWSUNDAY_STATUS_INSTALL_*` | 600 per 15 minutes | `status`, per install. Polling every 3 seconds is 300. |
+| `RL_SLOWSUNDAY_STATUS_IP_*` | 1800 per 15 minutes | `status`, per IP |
+| `RL_SLOWSUNDAY_RESTORE_CODE_IP_*` | 10 per hour | `restore-code`, per IP |
+| `RL_SLOWSUNDAY_RESTORE_CODE_EMAIL_*` | 5 per hour | `restore-code`, per email |
+| `RL_SLOWSUNDAY_RESTORE_IP_*` | 30 per hour | `restore`, per IP |
+| `RL_SLOWSUNDAY_LINKS_IP_*` | 10 per hour | `links`, per IP |
+| `RL_SLOWSUNDAY_LINKS_EMAIL_*` | 3 per hour | `links`, per email |
+
+## The webhook
+
+`webhooks/slowsunday-stripe.php`, verified with the webhook signing secret. It handles:
+
+- `checkout.session.completed` and `checkout.session.async_payment_succeeded`: record the purchase and send the receipt, once per Checkout Session. A session whose payment is still pending is recorded by the second event.
+- `charge.refunded`: when the charge is fully refunded, mark its purchase refunded.
+
+A session whose `metadata.environment` is not this server's environment is ignored. If recording fails the webhook answers 500, and Stripe's retry is safe.
+
+## Checkout Sessions
+
+Mode `payment`, one line item with `price_data` in CAD from the game table and the game's name as the product name, `customer_creation` `if_required` (no Stripe customer is made), Adaptive Pricing on, the email collected by Checkout, `metadata` of `game` and `environment` (also on the payment), `success_url` `https://slowsundaygames.com/thanks/?game=<id>` and `cancel_url` the game's page.
+
+## Emails
+
+All three go through `create_smtp_mailer()` (Resend), with HTML and plain text, from `SLOWSUNDAY_MAIL_FROM`, with replies to `hello.slowsundaystudio@gmail.com`.
+
+- **Receipt**, "Your copy of Mosaicus Maximus": the game, the amount and currency the buyer actually paid, the date, the payment reference (the Stripe payment id), how to restore on another computer, and the Windows and Mac downloads.
+- **Restore code**, "Your restore code: 123456".
+- **Links**, "Your Slow Sunday Games downloads": every game the email owns with its downloads and receipt details.
+
+A receipt that fails to send is sent again on the next `status` call or webhook delivery for that session.
+
+## Tables
+
+All four have an `environment` column, and every query filters on it.
+
+| Table | What it holds |
+|---|---|
+| `slowsunday_checkouts` | Each Checkout Session opened: session id, game, the install's SHA-256, and `open`, `paid` or `expired`. |
+| `slowsunday_purchases` | Each paid session: game, lowercased email, session id (unique), payment id, amount and currency paid, `paid` or `refunded`, and when the receipt was sent. |
+| `slowsunday_unlocks` | Which installs a purchase unlocked, one row per purchase and install. |
+| `slowsunday_restore_codes` | Restore codes: email, SHA-256 of the code, tries, expiry and when it was used. |
+
+## Environment variables
+
+Set in `.env`. `APP_ENV` decides which Stripe keys are used and which rows the code touches.
+
+| Variable | Meaning |
+|---|---|
+| `SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY` | The Slow Sunday Games account's live secret key. Used when `APP_ENV` is `production`. |
+| `SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY` | Its test-mode secret key, used otherwise. While empty, sandbox falls back to `STRIPE_SANDBOX_SECRET_KEY` (the Argo Books test key) so local testing works. Production never falls back, and sandbox refuses any live key. |
+| `SLOWSUNDAY_STRIPE_LIVE_WEBHOOK_SECRET` | The live webhook's signing secret (`whsec_...`). |
+| `SLOWSUNDAY_STRIPE_SANDBOX_WEBHOOK_SECRET` | The test-mode webhook's signing secret, if one is set up. |
+| `SLOWSUNDAY_MAIL_FROM` | Optional. Default `Slow Sunday Games <hello@slowsundaygames.com>`. The domain must be verified in Resend. |
+| `SLOWSUNDAY_SITE_URL` | Optional. Default `https://slowsundaygames.com`. Used for the thanks page, the game pages and the email footer. |
+
+## Stripe setup
+
+1. In Stripe, create a second account under the same login, called Slow Sunday Games.
+2. In its settings, under Customer emails, turn off "Successful payments", since the store sends its own receipt.
+3. Add a webhook endpoint at `https://slowsundaygames.com/webhooks/slowsunday-stripe.php` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`.
+4. Put the account's secret key in `SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY` and the webhook's signing secret in `SLOWSUNDAY_STRIPE_LIVE_WEBHOOK_SECRET` in the server's `.env`. For testing, put the test-mode secret key in `SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY`.
+
+A test-mode webhook is optional: in sandbox, `status` asks Stripe directly, so a purchase still counts and its receipt still goes out without one.
+
+## Routing
+
+slowsundaygames.com is a cPanel alias of the argorobots.com folder. The root `.htaccess` serves every slowsundaygames.com and www.slowsundaygames.com request from the `slowsundaygames/` folder, except `/api/slowsunday/` and `/webhooks/slowsunday-stripe.php`, and answers 404 for `/slowsundaygames/` on any other host. The folder is filled by the slowsunday repo's own deploy, so both deploy workflows here exclude it from the full mirror, which would otherwise delete it.
+
+## Testing
+
+`tests/Unit/SlowSunday/` covers the game table, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
+
+Locally, `checkout` makes a real test-mode Checkout Session with the fallback key. Paying it in the browser with a Stripe test card and then calling `status` records the purchase and sends the receipt to the local mail catcher.
+
+## HeidiSQL block
+
+The database is shared by production and dev, so run this once. It is safe to run again.
+
+```sql
+CREATE TABLE IF NOT EXISTS slowsunday_checkouts (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    session_id VARCHAR(255) NOT NULL COMMENT 'Stripe Checkout Session id.',
+    game VARCHAR(20) NOT NULL,
+    install_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the install secret of the copy that opened the checkout.',
+    status ENUM('open','paid','expired') NOT NULL DEFAULT 'open',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssc_session (session_id),
+    INDEX idx_ssc_env_install (environment, install_hash, game, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_purchases (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    email VARCHAR(255) NOT NULL COMMENT 'Lowercased.',
+    session_id VARCHAR(255) NOT NULL,
+    payment_intent VARCHAR(255) DEFAULT NULL,
+    amount_minor INT NOT NULL COMMENT 'What the buyer paid, in the smallest unit of currency, as Stripe gives it.',
+    currency CHAR(3) NOT NULL,
+    status ENUM('paid','refunded') NOT NULL DEFAULT 'paid',
+    receipt_sent_at DATETIME DEFAULT NULL,
+    refunded_at DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssp_session (session_id),
+    INDEX idx_ssp_env_email (environment, email),
+    INDEX idx_ssp_env_intent (environment, payment_intent)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_unlocks (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    purchase_id BIGINT NOT NULL,
+    install_hash CHAR(64) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssu_purchase_install (purchase_id, install_hash),
+    INDEX idx_ssu_env_install (environment, install_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_restore_codes (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    email VARCHAR(255) NOT NULL,
+    code_hash CHAR(64) NOT NULL,
+    tries TINYINT NOT NULL DEFAULT 0,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ssr_env_email (environment, email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
