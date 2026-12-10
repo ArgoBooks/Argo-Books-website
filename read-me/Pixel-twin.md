@@ -26,6 +26,9 @@ Each animal's profile is in `pixeltwin/lib/animals.php`: its body, its PixelLab 
 | `ferret` | walker | `cat` |
 | `chinchilla` | walker | `cat` |
 | `rat` | walker | `cat` |
+| `hedgehog` | walker | `cat` |
+| `gerbil` | walker | `cat` |
+| `mouse` | walker | `cat` |
 | `horse` | walker | `horse` |
 | `donkey` | walker | `horse` |
 | `llama` | walker | `horse` |

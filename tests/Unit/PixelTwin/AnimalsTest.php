@@ -10,14 +10,15 @@ require_once PROJECT_ROOT . '/pixeltwin/lib/animals.php';
 final class AnimalsTest extends TestCase
 {
     private const IDS = [
-        'cat', 'dog', 'rabbit', 'guinea_pig', 'hamster', 'ferret', 'chinchilla', 'rat', 'horse', 'donkey', 'llama', 'goat', 'sheep', 'pig',
+        'cat', 'dog', 'rabbit', 'guinea_pig', 'hamster', 'ferret', 'chinchilla', 'rat', 'hedgehog', 'gerbil', 'mouse',
+        'horse', 'donkey', 'llama', 'goat', 'sheep', 'pig',
         'budgie', 'cockatiel', 'parrot', 'canary', 'chicken', 'duck', 'lizard', 'turtle', 'snake',
     ];
 
-    public function test_there_are_23_animals_in_order(): void
+    public function test_there_are_26_animals_in_order(): void
     {
         $this->assertSame(self::IDS, pixeltwin_animal_ids());
-        $this->assertCount(23, pixeltwin_animal_ids());
+        $this->assertCount(26, pixeltwin_animal_ids());
     }
 
     public function test_bodies_and_templates_match_the_spec(): void
@@ -26,6 +27,7 @@ final class AnimalsTest extends TestCase
             'cat' => ['walker', 'cat'], 'dog' => ['walker', 'dog'],
             'rabbit' => ['walker', 'cat'], 'guinea_pig' => ['walker', 'cat'], 'hamster' => ['walker', 'cat'],
             'ferret' => ['walker', 'cat'], 'chinchilla' => ['walker', 'cat'], 'rat' => ['walker', 'cat'],
+            'hedgehog' => ['walker', 'cat'], 'gerbil' => ['walker', 'cat'], 'mouse' => ['walker', 'cat'],
             'horse' => ['walker', 'horse'], 'donkey' => ['walker', 'horse'], 'llama' => ['walker', 'horse'],
             'goat' => ['walker', 'horse'], 'sheep' => ['walker', 'horse'], 'pig' => ['walker', 'horse'],
             'budgie' => ['bird', 'custom'], 'cockatiel' => ['bird', 'custom'], 'parrot' => ['bird', 'custom'],

@@ -79,6 +79,12 @@ const PIXELTWIN_SMALL_BIRD_WORDS = [
 // A small pet's high leap can end its pounce still in the air, so these leap low.
 const PIXELTWIN_SMALL_PET_POUNCE = 'crouches low, wiggles, then hops forward in a quick low playful leap and lands on its front paws';
 
+// A small pet's low leap can still end in the air, so these take one short hop that lands.
+const PIXELTWIN_SMALL_PET_HOP = 'crouches low, wiggles, then hops forward in one short low playful hop and lands back on the ground on all four paws';
+
+// The cat template's running motion can lift a round small pet off the ground or stretch it long, so these scurry.
+const PIXELTWIN_SMALL_PET_RUN = 'scurries forward fast on its short legs in quick little steps, its round body staying low to the ground and keeping the same shape';
+
 const PIXELTWIN_CHICKEN_WORDS = [
     'run' => 'runs forward fast on its two feet in quick steps, leaning forward, its wings staying folded against its body',
     'liedown' => 'fluffs up its feathers and settles down onto the ground with its legs tucked under its round body, pulls its head in close, and closes its eyes to sleep',
@@ -102,13 +108,20 @@ const PIXELTWIN_ANIMAL_WORDS = [
         'run' => 'scurries forward fast on its short legs in quick little steps, its round body staying low to the ground',
         'sit' => 'settles into a round loaf with its feet tucked under its body, then holds still',
     ],
-    'hamster' => ['run' => 'scurries forward fast on its short legs in quick little steps, its round body staying low to the ground and keeping the same shape'],
+    'hamster' => ['run' => PIXELTWIN_SMALL_PET_RUN],
     'ferret' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE],
     'chinchilla' => [
         'idle' => 'breathes slowly while standing in place: its body gently rises and falls with each breath, otherwise completely still',
         'run' => 'scurries forward fast on its short legs in quick little steps, its round body keeping the same shape',
     ],
     'rat' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE],
+    'hedgehog' => [
+        'run' => PIXELTWIN_SMALL_PET_RUN,
+        'sit' => 'settles into a round loaf with its feet tucked under its body, then holds still',
+        'pounce' => PIXELTWIN_SMALL_PET_HOP,
+    ],
+    'gerbil' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE],
+    'mouse' => ['pounce' => PIXELTWIN_SMALL_PET_HOP],
     'horse' => ['run' => PIXELTWIN_HOOFED_RUN],
     'donkey' => [
         'run' => 'trots forward quickly in fast short steps, its back staying level, its hooves staying close to the ground and its tail hanging down behind it',
@@ -188,6 +201,9 @@ const PIXELTWIN_ANIMALS = [
     'ferret' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'chinchilla' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
     'rat' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
+    'hedgehog' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
+    'gerbil' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'mouse' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
     'horse' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
     'donkey' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
     'llama' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
