@@ -44,19 +44,19 @@
                                 <rect x="205" y="201" width="4" height="26" rx="2" fill="#cbd5e1"/>
                                 <text x="219" y="218" font-size="13" font-weight="700" fill="#64748b">$0</text>
 
-                                <!-- Row 3: Argo Books Premium $15 -->
+                                <!-- Row 3: Argo Books Premium -->
                                 <rect x="205" y="257" width="340" height="26" rx="5" fill="#f8fafc"/>
                                 <text x="40" y="274" font-size="13" font-weight="600" fill="#0f172a">Argo Books Premium</text>
                                 <rect x="205" y="257" width="<?= $premW ?>" height="26" rx="5" fill="#3f63e8"/>
                                 <text x="<?= 205 + $premW + 8 ?>" y="274" font-size="13" font-weight="700" fill="#3f63e8">$<?= $argo_monthly ?></text>
 
-                                <!-- Row 4: ZipBooks Smarter $20 -->
+                                <!-- Row 4: ZipBooks Smarter -->
                                 <rect x="205" y="313" width="340" height="26" rx="5" fill="#f8fafc"/>
                                 <text x="40" y="330" font-size="13" font-weight="600" fill="#0f172a">ZipBooks Smarter</text>
                                 <rect x="205" y="313" width="<?= $smartW ?>" height="26" rx="5" fill="#ef4444"/>
                                 <text x="<?= 205 + $smartW + 8 ?>" y="330" font-size="13" font-weight="700" fill="#ef4444">$<?= $zb_smarter ?></text>
 
-                                <!-- Row 5: ZipBooks Sophisticated $50 -->
+                                <!-- Row 5: ZipBooks Sophisticated -->
                                 <rect x="205" y="369" width="340" height="26" rx="5" fill="#f8fafc"/>
                                 <text x="40" y="386" font-size="13" font-weight="600" fill="#0f172a">ZipBooks Sophisticated</text>
                                 <rect x="205" y="369" width="<?= $sophW ?>" height="26" rx="5" fill="#ef4444"/>

@@ -3,6 +3,7 @@
   "quickbooks": {
     "name": "QuickBooks",
     "currency": "CAD",
+    "_note": "QuickBooks Online, Canadian edition. Checked against quickbooks.intuit.com/ca/pricing/ on 2026-12-09: regular prices Lite $20, EasyStart $30, Plus $110, Advanced $220 CAD a month. The page shows 90% off for 6 months, which is not recorded.",
     "plans": {
       "lite": {
         "label": "Lite",
@@ -26,6 +27,7 @@
   "freshbooks": {
     "name": "FreshBooks",
     "currency": "CAD",
+    "_note": "Checked against freshbooks.com/en-ca/pricing on 2026-12-09. Regular prices in CAD a month: Lite $26 (5 billable clients), Plus $42 (50 clients), Premium $72 (no client limit); Select is quoted on request. The page also shows 80% off for the first 3 months, which is not recorded. No free plan, 30-day trial. Time tracking is included on every plan.",
     "plans": {
       "lite": {
         "label": "Lite",
@@ -46,6 +48,7 @@
   "wave": {
     "name": "Wave",
     "currency": "CAD",
+    "_note": "Checked against waveapps.com/pricing on 2026-12-09: Starter is free; Pro is $25 CAD a month or $250 CAD a year (US$19 or US$190). Automatic bank imports are listed under Pro, not Starter. Receipt capture is an add-on at $11 a month or $96 a year on Starter.",
     "plans": {
       "starter": {
         "label": "Starter",
@@ -90,6 +93,7 @@
   "zipbooks": {
     "name": "ZipBooks",
     "currency": "CAD",
+    "_note": "Checked against zipbooks.com/pricing on 2026-12-09. The page shows $15/mo for Smarter and $35/mo for Sophisticated with no currency code; ZipBooks is a US company (American Fork, Utah), so treated as USD. Starter is free (unlimited invoices, one bank connection, Square or PayPal payments). Smarter adds recurring invoices, reminders, several bank connections, time tracking and 5 team members; Sophisticated adds tagging, reconciliation, document sharing and unlimited users. Accountant plan has no published price. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
     "plans": {
       "starter": {
         "label": "Starter",
@@ -97,13 +101,18 @@
       },
       "smarter": {
         "label": "Smarter",
-        "monthly": 20
+        "monthly": 21,
+        "usd_monthly": 15
       },
       "sophisticated": {
         "label": "Sophisticated",
-        "monthly": 50
+        "monthly": 50,
+        "usd_monthly": 35
       }
-    }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
   },
   "odoo": {
     "name": "Odoo",
@@ -243,15 +252,17 @@
   "square-invoices": {
     "name": "Square Invoices",
     "currency": "CAD",
-    "_note": "squarepay.ca prices in CAD. Free tier has unlimited invoicing, so this comparison is not about price.",
+    "_note": "Checked against squareup.com/ca/en/invoices/pricing on 2026-12-09. Canadian page, so CAD. Free: no monthly fee, unlimited invoices, estimates, contracts, recurring invoices and projects. Plus: $30 a month with a 30-day free trial; adds milestone payment schedules, batch invoices, custom invoice layouts, saved templates, custom fields, editable field names, multi-package estimates and auto-converting accepted estimates to invoices. Card fees are the same on both plans: 2.8% + 30 cents per invoice paid online, 3.3% + 15 cents per card-on-file payment. Free tier has unlimited invoicing, so this comparison is not about price.",
     "plans": {
       "free": {
         "label": "Free",
-        "monthly": 0
+        "monthly": 0,
+        "card_fee": "2.8% + 30¢"
       },
       "plus": {
         "label": "Plus",
-        "monthly": 30
+        "monthly": 30,
+        "card_fee": "2.8% + 30¢"
       }
     }
   },
@@ -362,12 +373,15 @@
     "name": "Payworks",
     "currency": "CAD",
     "category": "payroll",
-    "_note": "VERIFY against payworks.ca before relying on these. Canadian workforce-management provider aimed at small and mid-sized employers; quotes are usually given per client rather than published, so treat the base fee as approximate. Figures from a 2026 third-party review.",
+    "_note": "VERIFY against payworks.ca/quote (checked 2026-12-09). Payworks bills per pay run, not per month: the Instant Quote on that page charges $23.00 a run plus $2.65 for each employee paid on the run, before a one-time setup fee and tax, prices subject to approval. per_run and per_employee_per_run hold those figures. monthly and per_employee are the equivalent for paying every two weeks, 26 runs a year (23 x 26 / 12 and 2.65 x 26 / 12), because /payroll/ and payroll_monthly_cost() only understand a monthly base plus a monthly fee per employee. Weekly pay costs twice this; monthly pay about half. Time Management, HR and Absence Management are add-ons charged per employee on each run. CFIB members get 35% off run fees and 40% off per-employee fees (cfib-fcei.ca, checked 2026-12-09).",
     "plans": {
       "payroll": {
         "label": "Payroll",
-        "monthly": 21,
-        "per_employee": 2
+        "monthly": 49.83,
+        "per_employee": 5.74,
+        "per_run": 23,
+        "per_employee_per_run": 2.65,
+        "runs_per_year": 26
       }
     }
   },
@@ -719,6 +733,28 @@
         "monthly": 283,
         "usd_monthly": 199,
         "usd_yearly_per_month": 149
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.42366,
+    "rate_checked": "2026-12-07"
+  },
+  "invoice-ninja": {
+    "name": "Invoice Ninja",
+    "currency": "CAD",
+    "_note": "Checked against invoiceninja.com/pricing-plans/ on 2026-12-09. The page shows $ with no currency code; treated as USD. Free hosted plan: 5 clients, unlimited invoices, projects and billable time tracking, Invoice Ninja branding stays. Ninja Pro: US$14 billed monthly or US$140 a year. The code is published under the Elastic License and can be self-hosted. Converted at 1 USD = 1.42366 CAD (open.er-api.com, checked 2026-12-07) and rounded.",
+    "plans": {
+      "free": {
+        "label": "Free",
+        "monthly": 0,
+        "client_limit": 5
+      },
+      "pro": {
+        "label": "Ninja Pro",
+        "monthly": 20,
+        "yearly": 199,
+        "usd_monthly": 14,
+        "usd_yearly": 140
       }
     },
     "converted_from": "USD",

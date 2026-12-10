@@ -79,7 +79,7 @@ function sitemap_build_urls(): array
     // --- Auto-discovered page clusters --- Each child directory with an index.php becomes one URL,
     // so adding a new feature / comparison page needs no sitemap edit.
     $clusters = [
-        ['glob' => 'features/*/index.php', 'prefix' => '/features/',  'priority' => '0.8', 'data' => null],
+        ['glob' => 'features/*/index.php', 'prefix' => '/features/',  'priority' => '0.8', 'data' => 'features/data'],
         ['glob' => 'compare/*/index.php',  'prefix' => '/compare/',   'priority' => '0.8', 'data' => 'compare/data'],
         ['glob' => 'integrations/*/index.php', 'prefix' => '/integrations/', 'priority' => '0.8', 'data' => null],
     ];

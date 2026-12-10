@@ -30,7 +30,7 @@ $comparisons = [
     // tools above: every one of them bills a base fee plus a fee per employee.
     ['slug' => 'argo-books-vs-wagepoint',         'title' => 'Argo Books vs Wagepoint',          'hook' => 'Canadian payroll without the per-employee fee. Same deductions, flat price.'],
     ['slug' => 'quickbooks-payroll-alternatives', 'title' => 'QuickBooks Payroll alternatives',  'hook' => 'Payroll billed on top of a subscription, then per head, against one price.'],
-    ['slug' => 'payworks-alternatives',           'title' => 'Payworks alternatives',            'hook' => 'A quoted service contract, against software you download and run yourself.'],
+    ['slug' => 'payworks-alternatives',           'title' => 'Payworks alternatives',            'hook' => 'A fee on every pay run, against software you download and run yourself.'],
 ];
 ?>
 <!DOCTYPE html>

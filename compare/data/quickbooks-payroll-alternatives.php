@@ -153,7 +153,7 @@ return [
                             <li><strong>Wagepoint:</strong> Lite is $' . $wp_lite_base . ' plus $' . $wp_lite_per . ' per employee with one pay run a month; Core is $' . $wp_core_base . ' plus $' . $wp_core_per . ' per employee with unlimited runs. It files and remits for you. Compared in detail in <a href="../argo-books-vs-wagepoint/">Argo Books vs Wagepoint</a>.</li>
                             <li><strong>Wave Payroll:</strong> $' . $wave_base . ' plus $' . $wave_per . ' per employee, paired with Wave\'s accounting. Not available in Quebec.</li>
                             <li><strong>Knit:</strong> Lite is $' . $knit_base . ' plus $' . $knit_per . ' per employee, from a Canadian payroll and HR service.</li>
-                            <li><strong>Payworks:</strong> charges per pay run plus a fee per employee on each run, and gives quotes rather than a fixed price list. See <a href="../payworks-alternatives/">Payworks alternatives</a>.</li>
+                            <li><strong>Payworks:</strong> charges a fee on every pay run plus a fee per employee on each run, so paying every two weeks costs about twice as much as paying monthly. See <a href="../payworks-alternatives/">Payworks alternatives</a>.</li>
                             <li><strong>ADP Canada:</strong> full service, priced by quote only.</li>
                             <li><strong>Argo Books:</strong> $' . $argo_monthly . ' a month flat for accounting and payroll, however many people you pay.</li>
                             </ul>

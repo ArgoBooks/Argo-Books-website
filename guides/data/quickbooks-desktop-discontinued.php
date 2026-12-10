@@ -6,11 +6,11 @@ return [
 
   'slug' => 'quickbooks-desktop-discontinued',
 
-  'h1' => 'QuickBooks Desktop discontinued: what it means and your options',
+  'h1' => 'QuickBooks Desktop discontinued: what ended, when, and your options',
 
-  'meta_title' => 'QuickBooks Desktop Discontinued: What to Do | Argo Books',
+  'meta_title' => 'QuickBooks Desktop Discontinued: Mac, Licences and Commerce',
 
-  'meta_description' => 'QuickBooks Desktop is being wound down. What Intuit has stopped selling, the support end dates, what stops working, and your real options including a free local alternative.',
+  'meta_description' => 'What Intuit stopped selling and when, in the US and Canada: Desktop Pro, Premier, Mac Plus, one-time licences, Enterprise and QuickBooks Commerce.',
 
   'schema_type' => 'Article',
 
@@ -19,60 +19,115 @@ return [
 
   'published' => '2026-06-29',
 
-  'updated' => '2026-06-29',
+  'updated' => '2026-12-09',
 
-  'reading_time_min' => 10,
+  'reading_time_min' => 13,
 
   'total_time_iso8601' => null,
 
   'intro_html' => <<<'HTML'
-<p>If you run QuickBooks Desktop, you have probably heard that it's going away. The headlines make it sound sudden, but the reality is calmer and more useful to understand. Intuit has stopped selling QuickBooks Desktop to new customers and is steadily winding down support for the versions still in use. Your software has not stopped working, and you are not locked out tomorrow. What is changing is that the clock is now running.</p>
-<p>This guide lays out exactly what Intuit has announced, what actually stops working when support ends, and the real choices in front of you: keep renewing while you can, move to QuickBooks Online, or switch to something else. It also walks through a practical way to get your data out of QuickBooks as a spreadsheet and into a free tool, so whatever you decide, your records come with you.</p>
+<p>Intuit no longer sells QuickBooks Desktop Pro, Premier or Mac to new customers. Sales in the United States ended after September 30, 2024, and Canadian sales of Pro and Premier ended in April 2025. One-time licences are gone too, the 2024 release was the last yearly version, and the 2023 versions lost their connected services after May 31, 2026. QuickBooks Desktop Enterprise is still sold, and people who already subscribe can keep renewing. QuickBooks Commerce, Intuit's separate inventory app, was shut down on August 31, 2023.</p>
+<p>This guide sets out exactly what ended and when, country by country, with answers on QuickBooks for Mac, one-time licences and QuickBooks Commerce. Then it covers what stops working when a version loses support, your real choices, and how to bring your records into another tool if you decide to leave. Every date here comes from Intuit's own pages, checked in December 2026.</p>
 HTML,
 
   'sections' => [
 
     [
-      'h2' => 'What Intuit has actually announced',
+      'h2' => 'What Intuit has discontinued, and when',
       'anchor' => 'what-changed',
       'html' => <<<'HTML'
-<p>It helps to separate the facts from the noise, because "discontinued" is doing a lot of work in the headlines. Here is what Intuit has actually confirmed.</p>
-<ul>
-<li><strong>New sales have stopped.</strong> After September 30, 2024, Intuit <a href="https://quickbooks.intuit.com/r/whats-new/quickbooks-desktop-stop-sell/" target="_blank" rel="noopener nofollow">stopped selling new QuickBooks Desktop subscriptions</a> to most new customers. If you already have a subscription, you can keep renewing it.</li>
-<li><strong>No new versions are coming.</strong> QuickBooks Desktop 2024 is the final yearly release of Pro Plus, Premier Plus, and Mac Plus. There is no 2025 or 2026 edition.</li>
-<li><strong>Each version has a support end date.</strong> Per Intuit's <a href="https://quickbooks.intuit.com/learn-support/en-us/help-article/feature-preferences/quickbooks-desktop-service-discontinuation-policy/L17cXxlie_US_en_US" target="_blank" rel="noopener nofollow">discontinuation policy</a>, QuickBooks Desktop 2023 stops getting services and support after May 31, 2026. The 2024 version is supported into 2027.</li>
-<li><strong>Enterprise is the exception.</strong> QuickBooks Desktop Enterprise is still sold to new customers and is not part of this wind-down, though Intuit increasingly steers Enterprise users toward cloud hosting.</li>
-</ul>
-<p>Laid out version by version, here is the full schedule. Each release keeps working for roughly three years, then loses everything that depends on Intuit's servers.</p>
+<p>"Discontinued" covers several different changes, and they didn't happen on the same day in every country. Here is each one.</p>
 <table>
 <thead>
-<tr><th>Version</th><th>Editions</th><th>Services end</th></tr>
+<tr><th>Product</th><th>United States</th><th>Canada</th><th>If you already use it</th></tr>
 </thead>
 <tbody>
-<tr><td><strong>QuickBooks Desktop 2022</strong></td><td>Pro Plus, Premier Plus, Mac Plus, Enterprise 22.0</td><td>May 31, 2025</td></tr>
-<tr><td><strong>QuickBooks Desktop 2023</strong></td><td>Pro Plus, Premier Plus, Mac Plus, Enterprise 23.0</td><td>May 31, 2026</td></tr>
-<tr><td><strong>QuickBooks Desktop 2024</strong></td><td>Pro Plus, Premier Plus, Mac Plus</td><td>September 30, 2027</td></tr>
-<tr><td><strong>2025 and later</strong></td><td>Never released</td><td>No further releases planned</td></tr>
+<tr><td><strong>QuickBooks Desktop Pro Plus and Premier Plus</strong></td><td>Not sold to new subscribers after September 30, 2024</td><td>Not sold to new subscribers since April 2025</td><td>You can keep renewing, and Intuit still updates the 2024 version</td></tr>
+<tr><td><strong>QuickBooks Desktop for Mac Plus</strong></td><td>Not sold to new subscribers after September 30, 2024</td><td>No Canadian Mac version</td><td>US subscribers can keep renewing</td></tr>
+<tr><td><strong>One-time (perpetual) licences</strong> of Pro, Premier and Mac</td><td>No longer sold by Intuit</td><td>No longer sold by Intuit</td><td>Intuit lists them as unsupported</td></tr>
+<tr><td><strong>QuickBooks Desktop Payroll</strong></td><td>Enhanced Payroll not sold to new subscribers after September 30, 2024</td><td>Not sold to new subscribers since April 2025</td><td>US subscribers can keep renewing</td></tr>
+<tr><td><strong>QuickBooks Desktop Enterprise</strong></td><td>Still sold</td><td>Still sold</td><td>Still updated; version 24.0 was the last yearly release</td></tr>
+<tr><td><strong>QuickBooks Commerce</strong></td><td colspan="2">Shut down as a standalone product on August 31, 2023</td><td>Moved to QuickBooks Online features or other apps</td></tr>
 </tbody>
 </table>
-<p>Two dates in that table are already behind us, so if you are on the 2022 or 2023 release you are running unsupported software today. Dates verified July 29, 2026 against Intuit's <a href="https://quickbooks.intuit.com/learn-support/en-us/help-article/feature-preferences/quickbooks-desktop-service-discontinuation-policy/L17cXxlie_US_en_US" target="_blank" rel="noopener nofollow">service discontinuation policy</a>; Intuit has revised this schedule before, so check the source for the current dates.</p>
-<p>So the honest framing is not "QuickBooks Desktop is dead." It's being retired in stages. New people cannot buy it, existing users can renew for now, and the connected services behind it have a published expiry date. If your version is 2023, your date is the one to mark on the calendar. If you want a wider view of whether QuickBooks still fits your business at all, the guide on <a href="/is-quickbooks-worth-it-for-small-business/">whether QuickBooks is worth it</a> is a good companion to this one.</p>
+<p>Sources: Intuit's <a href="https://quickbooks.intuit.com/learn-support/en-us/help-article/new-subscriptions/us-quickbooks-desktop-sold-july-2024/L5lkQNq7L_US_en_US" target="_blank" rel="noopener nofollow">US stop-sell notice</a>, its <a href="https://quickbooks.intuit.com/learn-support/en-ca/help-article/move-online/quickbooks-desktop-sale-discontinuation-frequently/L7xAutK9f_CA_en_CA" target="_blank" rel="noopener nofollow">Canadian stop-sell FAQ</a> and its <a href="https://quickbooks.intuit.com/ca/desktop/compare-pro-premier/" target="_blank" rel="noopener nofollow">Canadian Desktop page</a>. QuickBooks Self-Employed, Intuit's separate online product for sole proprietors, was retired too; our guide on <a href="/quickbooks-self-employed-discontinued/">QuickBooks Self-Employed being discontinued</a> covers it.</p>
+<h3>Is QuickBooks Desktop being discontinued completely?</h3>
+<p>Not yet. New customers can't buy Pro, Premier or Mac anymore, but Intuit says it will keep providing security updates, product updates and support to people who already subscribe, and existing subscribers can keep renewing. What has ended is the yearly release cycle: Intuit says QuickBooks Desktop Plus 2024 and Enterprise 24.0 were its final annual releases, and new features now arrive as updates during the year instead of a new version to install.</p>
+<h3>Which QuickBooks Desktop versions are still supported?</h3>
+<p>Only the 2024 release. Each older version lost Intuit's connected services and security updates on a published date.</p>
+<table>
+<thead>
+<tr><th>Version</th><th>Editions</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>2022 and older</strong></td><td>All</td><td>Discontinued</td></tr>
+<tr><td><strong>2023</strong></td><td>Pro Plus, Premier Plus, Mac Plus, Enterprise 23.0 and the Accountant editions</td><td>Discontinued after May 31, 2026</td></tr>
+<tr><td><strong>2024</strong></td><td>Pro Plus, Premier Plus, Mac Plus, Enterprise 24.0</td><td>Supported and still updated; Intuit has not published an end date</td></tr>
+<tr><td><strong>2025 and later</strong></td><td>None</td><td>Never released; updates go into the 2024 version instead</td></tr>
+</tbody>
+</table>
+<p>Dates are from Intuit's <a href="https://quickbooks.intuit.com/learn-support/en-us/help-article/feature-preferences/quickbooks-desktop-service-discontinuation-policy/L17cXxlie_US_en_US" target="_blank" rel="noopener nofollow">service discontinuation policy</a> and its page on the <a href="https://quickbooks.intuit.com/learn-support/en-us/help-article/update-products/understand-quickbooks-desktop-release-process/L2tnnGnFE_US_en_US" target="_blank" rel="noopener nofollow">Desktop release process</a>. If you are still on 2023 or older, you are running a version with no security updates. Intuit lets subscribers move to 2024 at no extra cost.</p>
+<h3>Is QuickBooks Desktop Enterprise discontinued?</h3>
+<p>No. Intuit says Enterprise was not affected by the stop-sell in either country and is still sold to new customers in the United States and Canada. Like the other editions, it no longer gets a new version each year: Enterprise 24.0 is the current one, and it receives updates as they are released.</p>
 HTML,
     ],
 
     [
-      'h2' => 'What actually stops working when support ends',
+      'h2' => 'Is QuickBooks for Mac discontinued?',
+      'anchor' => 'quickbooks-for-mac',
+      'html' => <<<'HTML'
+<p>Yes, for anyone who doesn't already have it. Intuit stopped selling QuickBooks Desktop for Mac Plus to new US subscribers after September 30, 2024, and Mac Plus 2024 is the last version. The 2023 Mac version lost its connected services and security updates after May 31, 2026.</p>
+<ul>
+<li><strong>If you already subscribe in the US,</strong> you can keep renewing Mac Plus 2024, and it still gets updates. Intuit hasn't published an end date for it.</li>
+<li><strong>If you cancel,</strong> Intuit says you keep view-only access to your data for 12 months. You can export it in that time, but you can't edit it.</li>
+<li><strong>If you're in Canada,</strong> there is no QuickBooks Desktop for Mac to buy. Intuit says it doesn't have desktop QuickBooks for Canada that runs on a Mac, and it points Canadian Mac users to QuickBooks Online.</li>
+</ul>
+<p>QuickBooks Online is Intuit's answer for Mac users. It runs in Safari or Chrome, so it works on any Mac, but it needs an internet connection and your books live on Intuit's servers. If you'd rather keep a real app on your Mac, our guide to <a href="/accounting-software-for-mac/">accounting software for Mac</a> compares the replacements that install on macOS and work offline.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'Are QuickBooks Desktop licences discontinued?',
+      'anchor' => 'licences',
+      'html' => <<<'HTML'
+<p>Yes. Intuit no longer sells one-time licences of QuickBooks Desktop. The non-subscription versions of Pro, Premier and Mac, which people often call lifetime or perpetual licences, are on Intuit's list of unsupported products, and Intuit warns that Pro, Premier and Mac copies sold online by other sellers are fake and not authorized by Intuit. Desktop moved to yearly Plus subscriptions first, and those Plus subscriptions are now closed to new customers too.</p>
+<p>What this means depends on what you have:</p>
+<ul>
+<li><strong>An old one-time licence.</strong> Your data file is still on your computer, but Intuit lists non-subscription versions among its unsupported products, so don't count on payroll updates, bank feeds, payments or security updates. Treat it as an archive, not as the system you run the business on.</li>
+<li><strong>An active Plus subscription.</strong> You can keep renewing, and you're entitled to the 2024 version at no extra cost.</li>
+<li><strong>A Plus subscription you let lapse.</strong> Intuit gives you 12 months of view-only access. You can export your data in that time, but you can't edit it.</li>
+</ul>
+<p>If what you want is software you pay for once and own, very little accounting software is still sold that way. Our guide to <a href="/one-time-purchase-vs-subscription-accounting-software/">one-time purchase vs subscription accounting software</a> lists what is left.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'What happened to QuickBooks Commerce?',
+      'anchor' => 'quickbooks-commerce',
+      'html' => <<<'HTML'
+<p>QuickBooks Commerce was discontinued as a standalone product on August 31, 2023. It was an inventory and order management app for online sellers: Intuit bought it in 2020, when it was called TradeGecko, and sold it under the QuickBooks name. When Intuit shut it down, its staff said the company would build e-commerce features directly into QuickBooks Online instead.</p>
+<ul>
+<li><strong>What carried on.</strong> The Amazon, Shopify and eBay connectors, which bring your payouts into QuickBooks Online, were not discontinued.</li>
+<li><strong>What didn't.</strong> Commerce's own inventory, supplier and purchase-order tools were not brought back, and Intuit pointed users to third-party apps for those.</li>
+<li><strong>The data.</strong> Commerce had a data exporter for downloading your records as CSV files before the shutdown. The product itself can't be opened now.</li>
+</ul>
+<p>If you sell online and are still looking for what Commerce used to do, our guides to <a href="/best-accounting-software-for-ecommerce/">ecommerce accounting software</a> and <a href="/inventory-tracking-for-small-businesses/">inventory tracking for small businesses</a> cover the options.</p>
+HTML,
+    ],
+
+    [
+      'h2' => 'What stops working when support ends',
       'anchor' => 'what-stops',
       'html' => <<<'HTML'
-<p>This is the part that matters, because the software itself does not switch off. After your version's support date passes, you can still open the program, look at your books, and run reports. What you lose is everything that depends on Intuit's servers behind the scenes:</p>
+<p>Intuit's policy describes what you lose when a version is discontinued, not a shutdown of the program. Your data file is still on your computer. What goes is everything that depends on Intuit's servers:</p>
 <ul>
-<li><strong>Payroll.</strong> Tax tables stop updating, so any payroll you run inside QuickBooks Desktop will calculate withholding on out-of-date rates. This is the one that bites first for businesses with staff.</li>
-<li><strong>Bank feeds.</strong> The automatic download of transactions from your bank stops. You can still bring transactions in by hand from a CSV file, but the live connection ends.</li>
-<li><strong>Payments.</strong> Taking card or online payments through QuickBooks stops working.</li>
-<li><strong>Security updates.</strong> No more patches. For software that holds your financial records, running a version that no longer receives updates is a real consideration, not a small one.</li>
+<li><strong>Payroll.</strong> Basic and Enhanced payroll stop calculating payroll taxes and stop providing tax forms, and Assisted Payroll subscriptions are deactivated. This is the one that bites first for businesses with staff.</li>
+<li><strong>Bank feeds.</strong> The automatic download of transactions from your bank stops.</li>
+<li><strong>Payments.</strong> QuickBooks Desktop Payments stops processing card and cheque transactions.</li>
+<li><strong>Security updates.</strong> Intuit stops sending critical security updates and says this may expose your data to security risks. For software that holds your financial records, that is a real consideration.</li>
 <li><strong>Live support.</strong> Intuit's phone and chat help for that version ends.</li>
 </ul>
-<p>None of this happens on day one of buying the software. It happens on the published support date for your version. The practical takeaway: you have time to plan, but the features that quietly do the most work, payroll and bank feeds, are exactly the ones that go. That is why drifting along on an unsupported version is fine for a read-only archive and risky for a business you are actively running.</p>
+<p>For the 2023 versions, all of this happened after May 31, 2026. For the 2024 version, nothing has ended yet, and Intuit hasn't set a date. The practical takeaway: a discontinued version is fine as a read-only archive and risky for a business you are actively running, especially one with payroll.</p>
 HTML,
     ],
 
@@ -82,13 +137,12 @@ HTML,
       'html' => <<<'HTML'
 {{illustration:compare-scale}}
 <p>There is no single right answer here. There are three honest paths, and the best one depends on what you actually use QuickBooks for.</p>
-<h3>Option 1: keep renewing while you can</h3>
-<p>If you are on a version that still has support runway and your setup works, you can simply keep paying the yearly renewal. This buys you time, not a long-term home. Renewal prices have been climbing year over year, and the end date does not move, so this is best treated as a bridge while you decide, not a destination.</p>
+<h3>Option 1: keep renewing</h3>
+<p>If you have an active Plus or Enterprise subscription on the 2024 version and it does the job, you can keep paying the yearly renewal, and Intuit still updates it. That makes renewing a reasonable choice for now rather than just a stopgap. The catches: renewal prices have climbed steeply, as our guide on <a href="/quickbooks-price-increases/">QuickBooks price increases</a> shows, and Intuit published end dates for every earlier version, so check its discontinuation policy each year.</p>
 <h3>Option 2: move to QuickBooks Online</h3>
-<p>This is the path Intuit is steering everyone toward, and for some businesses it's the right one. QuickBooks Online has genuine strengths: you can reach your books from any device, updates and security are handled for you, and an accountant can log into the same file from their office. If your accountant already lives in QuickBooks Online and your payroll runs through Intuit, the move keeps everything in one place.</p>
-<p>The trade-offs are just as real, and worth saying plainly. QuickBooks Online is subscription-only and cloud-only: your books live on Intuit's servers, not your computer, and you pay every month for as long as you use it. Published prices have also climbed steeply: in the US the entry Simple Start plan rose from about $25 a month in 2020 to $38 in 2025, and the popular Plus plan from about $70 to $115, roughly two-thirds more in five years (<a href="https://report.woodard.com/articles/intuit-announces-2025-quickbooks-price-increases-fpwr" target="_blank" rel="noopener nofollow">pricing updates</a>), laid out plan by plan in the guide on <a href="/quickbooks-price-increases/">QuickBooks price increases</a>. Some long-time Desktop users also find the online version weaker on inventory and certain detailed workflows. It's a fair option, not a free lunch.</p>
+<p>This is the path Intuit steers everyone toward, and for some businesses it's the right one. You can reach your books from any device, updates are handled for you, an accountant can log in to the same file, and Intuit has its own tool for moving a Desktop file across. In Canada, plans start at ${quickbooks_lite} CAD a month for Lite, and Plus, the first plan with inventory, is ${quickbooks_plus} at the regular price; our guide on <a href="/how-much-does-quickbooks-cost/">how much QuickBooks costs</a> adds up the full yearly bill. The trade-offs: it's subscription-only and cloud-only, so your books live on Intuit's servers and you need a connection to work, and some long-time Desktop users find it weaker on inventory and certain detailed workflows.</p>
 <h3>Option 3: switch to a different tool</h3>
-<p>You are not limited to Intuit's own upgrade path. Plenty of small businesses use the discontinuation as the moment to move to something simpler, cheaper, or local. The <a href="/best-quickbooks-alternatives/">roundup of QuickBooks alternatives</a> covers the main names with honest trade-offs, and the comparison of <a href="/one-time-purchase-vs-subscription-accounting-software/">one-time-purchase versus subscription software</a> is worth a read if the monthly-fee model is part of why you are leaving. The rest of this guide focuses on one path that the QuickBooks Online route cannot offer: keeping your books on your own machine.</p>
+<p>You are not limited to Intuit's own upgrade path. Plenty of small businesses use the end of Desktop as the moment to move to something simpler, cheaper or local. Our <a href="/best-quickbooks-alternatives/">roundup of QuickBooks alternatives</a> compares the main names with prices in CAD, and our guides to <a href="/accounting-software-for-windows/">accounting software for Windows</a> and <a href="/accounting-software-for-mac/">accounting software for Mac</a> cover the programs that still install on your computer.</p>
 HTML,
     ],
 
@@ -96,28 +150,26 @@ HTML,
       'h2' => 'Keeping your books local instead',
       'anchor' => 'stay-local',
       'html' => <<<'HTML'
-<p>A lot of the frustration with the QuickBooks wind-down is not really about QuickBooks. It's about being told that the only way forward is to move your financial records to someone else's cloud and pay monthly forever. For some businesses that is fine. For others, privacy, speed, and not renting access to their own books matter, and that is a perfectly reasonable preference.</p>
-<p>Local-first software is the answer to that preference. The program runs on your computer, your data file lives on your machine, and it keeps working at full speed whether or not you are online. QuickBooks Desktop used to feel like this, which is part of why long-time users are unhappy about being pushed to the cloud.</p>
-<p>Argo Books is one local-first option, and since you are reading this on its site, treat the mention with that in mind. It's a desktop app for Windows, macOS, and Linux, with a free tier that has no time limit: {argo_free_invoice_limit} invoices a month, basic bookkeeping, and your data kept on your own machine. Premium is ${argo_premium_monthly} CAD a month for higher volumes and more features.</p>
-<p>Be clear about what it isn't, because that honesty is the point. Argo Books has built-in payroll for Canada only, so if you pay staff elsewhere through QuickBooks you will need a separate payroll service. It has a smaller feature set than QuickBooks Desktop Enterprise and a smaller accountant ecosystem than the big names. What it does well is the core that most small businesses actually use every day: invoicing, expenses, receipts, basic inventory, and reports, all on your own computer. If you run payroll outside Canada or need heavy multi-entity accounting, stay with a tool built for that. If you want simple, private, and local, it's worth a look.</p>
+<p>A lot of the frustration with the end of QuickBooks Desktop is not really about QuickBooks. It's about being told that the only way forward is to move your financial records to someone else's servers and pay monthly forever. For some businesses that is fine. For others, privacy, speed and not renting access to their own books matter, and that is a perfectly reasonable preference.</p>
+<p>Desktop software is the answer to that preference. The program runs on your computer, your data file lives on your machine, and it keeps working whether or not you are online. QuickBooks Desktop worked like this, which is part of why long-time users are unhappy about being pushed to the cloud.</p>
+<p>Argo Books is one desktop option, and since you are reading this on its site, treat the mention with that in mind. It's a desktop app for Windows, macOS and Linux, with a free tier that has no time limit: {argo_free_invoice_limit} invoices a month, {argo_free_receipt_scan_limit} receipt scans a month, inventory, and your data kept on your own machine. Premium is ${argo_premium_monthly} CAD a month or ${argo_premium_yearly} a year and adds unlimited invoices and Canadian payroll with T4 slips.</p>
+<p>Be clear about what it isn't, because that honesty is the point. Argo Books' payroll covers Canada only, so if you pay staff elsewhere through QuickBooks you will need a separate payroll service. It imports bank statements rather than running a live bank feed, it's built for one person doing the books rather than several people at once, and it has a smaller feature set than QuickBooks Desktop Enterprise and a smaller accountant network than the big names. What it does well is the core most small businesses use every day: invoicing, expenses, receipts, inventory and reports, all on your own computer.</p>
 HTML,
     ],
 
     [
-      'h2' => 'How to move your data from QuickBooks into a free tool',
+      'h2' => 'How to move your data out of QuickBooks Desktop',
       'anchor' => 'move-your-data',
       'html' => <<<'HTML'
 {{illustration:spreadsheet-to-books}}
-<p>Here is the part the cloud-migration guides skip: you can take your QuickBooks data out as plain spreadsheets and bring it into Argo Books for free, with no conversion deadline and no lock-in. Once your records are in a spreadsheet, they are yours. There is no 60-day window like the one QuickBooks Online imposes on its own conversion, because a spreadsheet is just a file on your computer.</p>
-<h3>Step 1: export your lists from QuickBooks Desktop</h3>
-<p>QuickBooks Desktop does not have a single "export everything" button, so you export the pieces you need. Start with your reference lists. In the Customer Center, Vendor Center, and Item List, use the Excel or Export button to save each as a spreadsheet. That captures your customers, your suppliers, and your products in three clean files.</p>
-<h3>Step 2: export your transaction history</h3>
-<p>For the actual money movements, run the reports you want and export them. A sales report gives you your income history, an expense or purchases report gives you what you spent, and a Profit and Loss Detail report gives you a broad transaction list for a period. Each report has an Export to Excel option. Save them as .xlsx or CSV. Pick the date range you care about, usually the current and previous fiscal year.</p>
-<h3>Step 3: import the spreadsheets into Argo Books</h3>
-<p>In Argo Books, open the import tool and choose Spreadsheet, then pick one of your files. It reads CSV and Excel files, works out what kind of data each sheet holds, and proposes how the columns line up, so you are not hand-matching every field. You review the mapping, confirm, and it brings the records in. If an invoice points at a customer that is not in the system yet, it can create that customer for you rather than failing. The whole import can be undone if something does not look right, so you can experiment safely.</p>
-<p>Spreadsheet import is part of the free tier, and the monthly allowance for the smart column-matching is far larger than a one-time migration needs, so moving your history across costs nothing. If your main goal is just the bank-transaction history, the dedicated guide on <a href="/import-bank-transactions-from-csv-into-accounting-software/">importing bank transactions from CSV</a> walks through that specific case, and the general <a href="/how-to-convert-excel-spreadsheet-to-accounting-software/">spreadsheet-to-software conversion guide</a> covers tidying messy exports first.</p>
-<h3>Step 4: keep QuickBooks around for a while</h3>
-<p>Do not cancel QuickBooks the day you import. Keep it accessible for a month or two so you can look up anything the export did not carry, like a custom report layout or an old attachment. Once you are confident nothing is missing, you can let it go. Chart-of-accounts structure and any custom automation do not travel through a spreadsheet, so those are the things to double-check on the way out.</p>
+<p>QuickBooks Desktop has no single "export everything" button, but every list and report it shows can be exported to Excel. Once your records are in spreadsheets, they are yours, and you can bring them into almost any other tool.</p>
+<p>Argo Books has a QuickBooks import built for exactly this. You export your customer list, supplier list, item list, open invoices and a sales or transaction detail report from QuickBooks Desktop as Excel files, then open the Import menu in Argo Books, choose QuickBooks, pick QuickBooks Desktop and add all the files at once. It reads each file, works out what the columns mean, and shows you what it found before anything is saved. Export as Excel rather than CSV, because QuickBooks reports include heading and subtotal rows that a CSV can't mark as different from real transactions.</p>
+<p>Three things don't come across, so plan for them: your chart of accounts and journal entries, opening bank balances, and employees' year-to-date pay history. That makes the start of your financial year the cleanest moment to switch. Each file counts as one spreadsheet import, and the free tier includes {argo_ai_import_limit} a month, which covers a typical migration.</p>
+<ul>
+<li>The <a href="/documentation/pages/features/quickbooks-import.php">Import from QuickBooks documentation</a> lists exactly which reports to export from each version and what each one becomes.</li>
+<li>Our guide on <a href="/how-to-switch-from-quickbooks/">how to switch from QuickBooks</a> covers choosing a start date, keeping a permanent archive of the years you leave behind, and checking the numbers after the move.</li>
+</ul>
+<p>Don't cancel QuickBooks the day you import. Keep it for a month or two so you can look up anything the export didn't carry, then let it go once you're confident nothing is missing.</p>
 HTML,
     ],
 
@@ -127,46 +179,46 @@ HTML,
       'html' => <<<'HTML'
 <p>To keep this honest, here is who each path actually suits.</p>
 <ul>
-<li><strong>Stay on QuickBooks Online</strong> if your accountant works inside your QuickBooks file, you run payroll through Intuit, or you need heavy inventory and multi-user access that a simpler tool will not match. The monthly cost buys real things in that case.</li>
-<li><strong>Move to a free, local tool like Argo Books</strong> if you are a small business whose day-to-day is invoicing, expenses, receipts, and basic reports, you do not run payroll through your accounting software, and you would rather keep your books on your own machine than rent cloud access forever.</li>
-<li><strong>Keep renewing for now</strong> if you are simply not ready to decide, and you want a bridge while you plan the real move. Just remember the support date does not wait.</li>
+<li><strong>Keep renewing</strong> if you are on the 2024 version with an active subscription, it does everything you need, and the renewal price still feels fair. Just keep an eye on Intuit's policy page for an end date.</li>
+<li><strong>Move to QuickBooks Online</strong> if your accountant works inside your QuickBooks file, you run payroll through Intuit, or you need several people in the books from different places. The monthly cost buys real things in that case.</li>
+<li><strong>Move to a free desktop tool like Argo Books</strong> if your day-to-day is invoicing, expenses, receipts, inventory and basic reports, you either have no staff or pay them in Canada, and you would rather keep your books on your own machine than rent cloud access forever.</li>
 </ul>
-<p>The QuickBooks Desktop wind-down is a genuine nuisance, but it's also a clean moment to ask what you actually need. Most small businesses use a fraction of what QuickBooks offers. If that is you, being pushed off the old software might be the nudge to land somewhere simpler and cheaper, with your records safely in your own hands either way.</p>
+<p>The end of QuickBooks Desktop sales is a genuine nuisance, but it's also a clean moment to ask what you actually need. Most small businesses use a fraction of what QuickBooks offers. If that is you, being pushed off the old software might be the nudge to land somewhere simpler and cheaper, with your records safely in your own hands either way.</p>
 HTML,
     ],
 
   ],
 
-  'callout_after_section_index' => 4,
+  'callout_after_section_index' => 7,
 
-  'tool_callout_text' => 'Argo Books is free to try, runs on your own computer, and imports your QuickBooks data straight from a spreadsheet.',
+  'tool_callout_text' => 'Argo Books is free to try, runs on your own computer, and imports your QuickBooks Desktop lists and reports straight from Excel.',
   'tool_callout_cta' => 'Try Argo Books for free',
   'tool_callout_url' => '/downloads/',
 
   'faqs' => [
     [
       'q' => 'Is QuickBooks Desktop really being discontinued?',
-      'a' => 'In stages, yes. Intuit stopped selling new QuickBooks Desktop subscriptions to most new customers after September 30, 2024, and there are no new yearly versions after the 2024 release. Each existing version has a support end date: the 2023 version loses services and support after May 31, 2026, and 2024 is supported into 2027. Enterprise is the exception and is still sold. So it\'s a managed wind-down rather than an overnight shutdown, but the end dates are real and published.',
+      'a' => 'It is no longer sold to new customers, but it has not been switched off. Intuit stopped selling new QuickBooks Desktop Pro Plus, Premier Plus and Mac Plus subscriptions in the United States after September 30, 2024, and stopped selling Desktop Pro and Premier to new Canadian subscribers in April 2025. The 2024 version was the last yearly release, and the 2023 version lost services after May 31, 2026. People who already subscribe can keep renewing and still get updates for the 2024 version, which has no published end date. Enterprise is still sold in both countries.',
+    ],
+    [
+      'q' => 'Is QuickBooks for Mac discontinued?',
+      'a' => 'Yes for new customers. Intuit stopped selling QuickBooks Desktop for Mac Plus to new US subscribers after September 30, 2024, and Mac Plus 2024 is the last version. Existing US subscribers can keep renewing. In Canada, Intuit says it has no desktop QuickBooks that runs on a Mac, and it points Canadian Mac users to QuickBooks Online, which runs in a browser and needs an internet connection.',
+    ],
+    [
+      'q' => 'Can I still buy a QuickBooks Desktop licence?',
+      'a' => 'Not from Intuit, unless you buy Enterprise. Intuit no longer sells one-time (lifetime or perpetual) licences of QuickBooks Desktop Pro, Premier or Mac, lists them as unsupported, and warns that copies sold online by other sellers are not authorized. The Plus subscriptions that replaced those licences are also closed to new customers in the US and Canada. QuickBooks Desktop Enterprise is the only edition still sold to new customers, as a subscription.',
+    ],
+    [
+      'q' => 'Is QuickBooks Commerce discontinued?',
+      'a' => 'Yes. Intuit discontinued QuickBooks Commerce, the inventory and order management app formerly called TradeGecko, as a standalone product on August 31, 2023. Intuit said it would build e-commerce features into QuickBooks Online instead. Its Amazon, Shopify and eBay connectors for bringing payouts into QuickBooks Online continued, but Commerce\'s own inventory, supplier and purchase-order tools did not, and Intuit pointed users to third-party apps for those.',
     ],
     [
       'q' => 'Can I keep using QuickBooks Desktop after support ends?',
-      'a' => 'The software itself keeps opening, so you can still view your books and run reports on an unsupported version. What you lose are the connected services: payroll tax tables stop updating, automatic bank feeds and online payments stop, security patches end, and live support ends. That makes an unsupported version fine as a read-only archive but risky for a business you are actively running, especially if you process payroll.',
+      'a' => 'Your data file stays on your computer, but you lose everything that depends on Intuit\'s servers: payroll tax calculations and forms, automatic bank feeds, payment processing, critical security updates and live support. That makes a discontinued version fine as a read-only archive but risky for a business you are actively running, especially if you process payroll. If you are on the 2023 version or older, Intuit lets subscribers move to the 2024 version at no extra cost.',
     ],
     [
-      'q' => 'Do I have to move to QuickBooks Online?',
-      'a' => 'No. QuickBooks Online is the path Intuit promotes, and it suits some businesses, but it\'s not your only option. You can keep renewing a supported Desktop version for now, or switch to a different tool entirely, including local-first software that keeps your books on your own computer instead of in the cloud. The right choice depends on whether you need things like built-in payroll and accountant access, or mainly want simple, private bookkeeping.',
-    ],
-    [
-      'q' => 'How do I get my data out of QuickBooks Desktop?',
-      'a' => 'QuickBooks Desktop does not have one button that exports everything, so you export in pieces. Use the Excel or Export button in the Customer Center, Vendor Center, and Item List to save your lists, then run the reports you want (a sales report, an expenses report, a Profit and Loss Detail) and use Export to Excel for your transaction history. Save the files as Excel or CSV. Once your data is in spreadsheets it\'s portable, with no conversion deadline attached.',
-    ],
-    [
-      'q' => 'Can I import my QuickBooks data into Argo Books for free?',
-      'a' => 'Yes. Argo Books imports CSV and Excel files on its free tier. You export your QuickBooks lists and reports to spreadsheets, then import them: the tool works out what each sheet contains and proposes how the columns map, so you are not matching fields by hand, and it can create any missing customers or suppliers as it goes. The monthly allowance for the smart matching is far more than a one-time migration uses, and the whole import can be undone, so moving your history across costs nothing and is safe to try.',
-    ],
-    [
-      'q' => 'Does Argo Books have payroll?',
-      'a' => 'For Canadian staff, yes: payroll is on the Premium plan, covering CPP, EI and income tax for every province and territory, with T4 slips at year end. For staff anywhere else you would need a separate payroll service alongside it, and that is a real reason some businesses should not switch: if payroll for your own region inside your accounting software matters to you, stay with a tool that offers it. Argo Books is aimed at the core that most small businesses use daily, invoicing, expenses, receipts, basic inventory, and reports, on your own machine.',
+      'q' => 'Can I import my QuickBooks Desktop data into Argo Books for free?',
+      'a' => 'Yes. Argo Books has a QuickBooks import on its free tier. You export your customer, supplier and item lists, open invoices and a transaction report from QuickBooks Desktop as Excel files, then choose QuickBooks in Argo Books\' Import menu and add them all at once. It works out what each file holds and shows you the result before saving anything. Each file counts as one spreadsheet import, and the free tier includes {argo_ai_import_limit} a month. Your chart of accounts, opening balances and year-to-date pay history do not come across, so the start of a financial year is the easiest time to switch.',
     ],
   ],
 
@@ -177,8 +229,9 @@ HTML,
   ],
 
   'related_article_slugs' => [
+    'how-to-switch-from-quickbooks',
     'best-quickbooks-alternatives',
-    'one-time-purchase-vs-subscription-accounting-software',
-    'is-quickbooks-worth-it-for-small-business',
+    'accounting-software-for-mac',
+    'quickbooks-price-increases',
   ],
 ];

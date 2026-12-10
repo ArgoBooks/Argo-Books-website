@@ -47,7 +47,7 @@ HTML,
       'h2' => 'QuickBooks for Mac alternatives',
       'anchor' => 'quickbooks-for-mac-alternatives',
       'html' => <<<'HTML'
-<p>QuickBooks Desktop for Mac 2024 was the last version. Intuit stopped selling it in September 2024, and it stops getting updates and support on September 30, 2027. Intuit now points Mac users to QuickBooks Online, which runs in a browser or in Intuit's Mac app, and needs an internet connection either way. If you're looking for a replacement, these are the real options, with prices in Canadian dollars at the time of writing.</p>
+<p>QuickBooks Desktop for Mac 2024 was the last version. Intuit stopped selling it to new US subscribers after September 30, 2024. Existing subscribers can keep renewing for now, but Intuit hasn't published how long it will support it. Intuit now points Mac users to QuickBooks Online, which runs in a browser or in Intuit's Mac app, and needs an internet connection either way. If you're looking for a replacement, these are the real options, with prices in Canadian dollars at the time of writing.</p>
 <table>
 <thead>
 <tr><th>Tool</th><th>On a Mac</th><th>Works offline</th><th>Free plan</th><th>Paid from (CAD/mo)</th></tr>

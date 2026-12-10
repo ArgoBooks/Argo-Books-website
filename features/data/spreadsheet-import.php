@@ -13,23 +13,23 @@ if (!defined('ARGO_TEMPLATE_RENDER')) {
 
 return [
     'breadcrumb' => 'Spreadsheet Import',
-    'title' => 'Spreadsheet Import | Argo Books',
-    'meta_description' => 'Drop an Excel or CSV file into Argo Books and your customers, products, invoices, and expenses are mapped and imported for you, with no manual setup.',
-    'meta_keywords' => 'spreadsheet import, CSV import software, Excel import tool, automatic column mapping, data migration tool, bulk data import, spreadsheet to accounting, business data import, Excel to bookkeeping',
-    'og_title' => 'Spreadsheet Import | Argo Books',
-    'og_description' => 'Drop a spreadsheet, get clean records. Argo Books imports your customers, products, invoices, and expenses from Excel or CSV files automatically.',
-    'feature_list' => 'Spreadsheet import, AI column mapping, Data validation, Excel and CSV support',
+    'title' => 'Spreadsheet Importer for Excel and CSV | Argo Books',
+    'meta_description' => 'Spreadsheet importer for accounting: bring Excel, CSV or Google Sheets files into Argo Books, with accounts receivable (customers, invoices, payments).',
+    'meta_keywords' => 'spreadsheet importer, spreadsheet import, Excel import, CSV import, Google Sheets import, accounts receivable import, AR CSV import, import invoices from CSV, import customers from Excel, automatic column mapping, spreadsheet to accounting software',
+    'og_title' => 'Spreadsheet Importer for Excel and CSV | Argo Books',
+    'og_description' => 'Import Excel, CSV or Google Sheets files into Argo Books. Columns are matched for you, and open invoices arrive with what each customer still owes.',
+    'feature_list' => 'Spreadsheet importer, Excel and CSV import, Google Sheets and LibreOffice files, AI column mapping, Accounts receivable import, Data validation',
 
-    'h1' => 'Bring your<br>spreadsheet with you.',
-    'hero_sub' => 'Drop in the Excel or CSV file you already keep and Argo Books works out which column is which, checks the data, and shows you exactly what it will create before anything is saved.',
-    'hero_facts' => 'Free plan, no credit card, and the file is read on your own computer.',
+    'h1' => 'A spreadsheet importer<br>for Excel, CSV and Google Sheets.',
+    'hero_sub' => 'Argo Books is accounting software that imports the spreadsheet you already keep. Drop in an Excel, CSV or Google Sheets file and it works out which column is which, checks the data, and shows you the customers, invoices, payments and expenses it will create before anything is saved.',
+    'hero_facts' => 'Free plan, no credit card, and your records are saved on your own computer.',
     'demo' => 'sheet-import',
 
     'steps_h2' => 'Three steps, whatever your columns are called',
     'steps_lede' => 'Most import tools make you describe your own spreadsheet to them first. This one reads it.',
     'steps' => [
-        ['h3' => 'Drop the file in', 'p' => 'Excel or CSV, however you have laid it out. There is no template to match first.'],
-        ['h3' => 'It maps the columns', 'p' => 'AI works out which column holds the date, the amount, the supplier and the rest, whatever you happened to call them.'],
+        ['h3' => 'Drop the file in', 'p' => 'Excel (.xlsx or .xls), CSV, or a file downloaded from Google Sheets or LibreOffice, however you have laid it out. There is no template to match first.'],
+        ['h3' => 'It maps the columns', 'p' => 'AI works out which column holds the date, the amount, the customer and the rest, whatever you happened to call them.'],
         ['h3' => 'Check and import', 'p' => 'You see what will be created, with anything questionable flagged, and nothing is saved until you say so.'],
     ],
 
@@ -47,6 +47,21 @@ return [
             ],
             'img' => '../../resources/images/features/ai-import-validation.svg',
             'img_alt' => 'Argo Books validating imported spreadsheet rows and flagging the ones that need attention',
+            'img_w' => 600, 'img_h' => 500,
+        ],
+        [
+            'banner' => 'PRODUCT BLOCK: accounts receivable',
+            'flip' => true,
+            'eyebrow' => 'Accounts receivable',
+            'h2' => 'Import accounts receivable from a CSV',
+            'lede' => 'What your customers still owe you is the part of a switch that has to come across exactly. Export your customer list and open invoices from your spreadsheet or old system as CSV or Excel, and each invoice arrives with its customer, number, dates, total, what has been paid and the balance still owing, ready for reminders and payments.',
+            'list' => [
+                'Customers named on an invoice but not in Argo Books yet are created for you',
+                'An open invoices report that lists only what is owed imports as invoices waiting to be paid',
+                'Payment history comes in as its own list, linked to each invoice by its number',
+            ],
+            'img' => '../../resources/images/features/invoice-dashboard.svg',
+            'img_alt' => 'The Argo Books invoice dashboard showing outstanding, paid and overdue totals with a list of recent invoices',
             'img_w' => 600, 'img_h' => 500,
         ],
     ],
@@ -86,7 +101,7 @@ return [
         ['icon' => 'document', 'h3' => 'Anyone switching over', 'p' => 'Move off a spreadsheet without retyping the last three years.'],
         ['icon' => 'users', 'h3' => 'Freelancers', 'p' => 'One file, and your whole history is in the app.'],
         ['icon' => 'package', 'h3' => 'Retail and e-commerce', 'p' => 'Product lists and sales exports brought in as they are.'],
-        ['icon' => 'wrench', 'h3' => 'Businesses leaving another tool', 'p' => 'Export from the old system, import here, keep the history.'],
+        ['icon' => 'wrench', 'h3' => 'Businesses leaving another tool', 'p' => 'Export from the old system, import here, and keep the history and what customers still owe.'],
     ],
 
     'related_eyebrow' => 'Works with',
@@ -101,20 +116,28 @@ return [
     // Drives both the visible accordion and the FAQPage JSON-LD.
     'faqs' => [
     [
-        'q' => 'What file formats does spreadsheet import support?',
-        'a' => 'Argo Books supports Excel (.xlsx) and CSV files. Drag and drop your file and Argo Books detects your columns, maps them to the right fields, and imports everything. No manual formatting or templates needed.',
+        'q' => 'What files can the spreadsheet importer read?',
+        'a' => 'Excel workbooks (.xlsx, .xlsm and the older .xls), CSV and tab-separated text files, and OpenDocument spreadsheets (.ods) from LibreOffice. For Google Sheets, choose File, then Download, pick Microsoft Excel, OpenDocument or CSV, and import that file. A workbook can hold several lists on separate sheets, and each sheet is read on its own.',
     ],
     [
-        'q' => 'What types of data can I import?',
-        'a' => 'You can import customers, products, expenses, revenue, invoices, and more. Argo Books reads your column headers and figures out what each spreadsheet contains, whether you\'re moving from another tool or cleaning up old spreadsheets.',
+        'q' => 'What can I import from a spreadsheet?',
+        'a' => 'Customers, suppliers, products and categories, invoices (with their line items on a second sheet if you have them), payments, revenue, expenses and unpaid bills, recurring invoices, purchase orders, inventory and stock adjustments, employees, assets, locations, rentals and returns. Pay run history is the one thing that cannot be imported. Moving from QuickBooks? Its exported reports go through the same importer, with steps on screen for QuickBooks Online and Desktop.',
     ],
     [
-        'q' => 'Do I need to manually map columns?',
-        'a' => 'Usually not. Argo Books reads your column headers and maps them to the right fields for you. You can review and adjust the mapping before importing, but most imports go through with a quick confirmation.',
+        'q' => 'Can I import accounts receivable from a CSV?',
+        'a' => 'Yes. Export your customers and open invoices as CSV or Excel and import them. Each invoice comes in with its customer, invoice number, dates, total, amount paid and balance, and any customer an invoice names who is not in Argo Books yet is created for you. If your old system only gives you an open invoices report with the amount still owed, that works too: each row becomes an invoice waiting to be paid. Payment history can come in as a separate list, linked to its invoice by the invoice number.',
     ],
     [
-        'q' => 'How many records can I import per month?',
-        'a' => 'The Free plan includes ' . $pricing['ai_import_monthly_limit'] . ' spreadsheet imports per month, which is plenty for getting started or migrating in batches. Premium users have no limit. Each file counts as one import, no matter how many rows it contains.',
+        'q' => 'Do I need to map columns myself?',
+        'a' => 'Usually not. Argo Books reads your column headings and a sample of rows and matches each column to the right field, with a confidence score for each match. Before importing you can change any match, change what kind of list a sheet holds, or leave a sheet out. Nothing is saved until you confirm, and the import can be undone straight afterwards.',
+    ],
+    [
+        'q' => 'Is my spreadsheet sent anywhere?',
+        'a' => 'To work out the columns, the headings and a small sample of rows go through a secure API call to the AI that reads them, so that step needs an internet connection. Rows that already fit their fields are then copied on your own computer. Rows that need reworking, such as a whole address in one cell, are sent to be rewritten. The records the import creates are saved on your computer.',
+    ],
+    [
+        'q' => 'How many spreadsheets can I import per month?',
+        'a' => 'The Free plan includes ' . $pricing['ai_import_monthly_limit'] . ' spreadsheet imports a month and Premium includes ' . $pricing['premium_ai_import_monthly_limit'] . '. Each file counts as one import, however many rows or sheets it holds. A spreadsheet exported from Argo Books imports straight away and does not count toward the limit.',
     ],
     ],
 

@@ -45,6 +45,9 @@ foreach ($providers as $slug => $brand) {
             'base'  => (float) ($plan['monthly'] ?? 0),
             'per'   => (float) ($plan['per_employee'] ?? 0),
             'limit' => $plan['_limit'] ?? '',
+            'run'   => $plan['per_run'] ?? null,
+            'run_per' => $plan['per_employee_per_run'] ?? null,
+            'runs'  => $plan['runs_per_year'] ?? null,
             'cost'  => $cost,
         ];
         if ($pick === null) {
@@ -88,7 +91,7 @@ $meta_description = 'Canadian payroll without the per-employee bill. CPP, EI and
 $faqs = [
     [
         'q' => 'What does it cost if I have ten employees?',
-        'a' => 'The same as if you have one. Payroll is part of Argo Books Premium at $' . $argo_monthly . ' CAD a month, or $' . $argo_yearly . ' a year, with no per-employee fee and no per-pay-run fee. Every other Canadian payroll provider charges a monthly base fee plus a few dollars per person per month, which is why the gap in the comparison above widens with every person you hire.',
+        'a' => 'The same as if you have one. Payroll is part of Argo Books Premium at $' . $argo_monthly . ' CAD a month, or $' . $argo_yearly . ' a year, with no per-employee fee and no per-pay-run fee. Every other Canadian payroll provider charges a base fee plus a few dollars per person, by the month or, for Payworks, on every pay run, which is why the gap in the comparison above widens with every person you hire.',
     ],
     [
         'q' => 'Do I need a separate accounting subscription as well?',
@@ -282,6 +285,9 @@ $faqs = [
 <?php if ($r['limit'] !== ''): ?>
                                     <span class="pr-limit"><?= htmlspecialchars($r['limit']) ?></span>
 <?php endif; ?>
+<?php if ($r['run'] !== null): ?>
+                                    <span class="pr-limit">Billed $<?= number_format($r['run'], 2) ?> a pay run + $<?= number_format($r['run_per'], 2) ?> per employee, shown at <?= (int) $r['runs'] ?> runs a year</span>
+<?php endif; ?>
                                 </td>
                                 <td class="pr-num" data-cell="monthly">$<?= number_format($r['cost']) ?></td>
                                 <td class="pr-num" data-cell="yearly">$<?= number_format($r['cost'] * 12) ?></td>
@@ -302,9 +308,9 @@ $faqs = [
                         cheapest plan that allows unlimited pay runs, because Argo Books does not cap them either.
                         Wagepoint and QuickBooks both sell a tier around $20 cheaper that is limited to one pay run a
                         month, which is worth having if you pay monthly. QuickBooks Payroll also sits on top of a
-                        QuickBooks Online subscription, so its real cost is higher than the figure shown, and Payworks
-                        quotes per client rather than publishing a rate card. Check the current rate with any vendor
-                        before you switch.
+                        QuickBooks Online subscription, so its real cost is higher than the figure shown. Payworks
+                        charges for every pay run rather than by the month, so its figure is for paying every two
+                        weeks: paying weekly doubles it. Check the current rate with any vendor before you switch.
                     </p>
                 </div>
             </div>
@@ -456,7 +462,7 @@ $faqs = [
                     </a>
                     <a class="pr-compare-card" href="../compare/payworks-alternatives/">
                         <h3>Payworks alternatives <?= svg_icon('arrow-top-right', 15) ?></h3>
-                        <p>A quoted service contract, against software you download and run yourself.</p>
+                        <p>A fee on every pay run, against software you download and run yourself.</p>
                     </a>
                     <a class="pr-compare-card" href="../features/payroll/">
                         <h3>How payroll works <?= svg_icon('arrow-right-sm', 15) ?></h3>
