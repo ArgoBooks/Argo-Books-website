@@ -18,7 +18,7 @@ A full refund in Stripe marks the purchase refunded, and every copy it unlocked 
 
 ## Games
 
-The game table is `SLOWSUNDAY_GAMES` in `slowsunday/lib/games.php`. The price there is the only price the server charges; Stripe shows each buyer their own currency on top of it (Adaptive Pricing).
+The game table is `SLOWSUNDAY_GAMES` in `slowsunday/lib/games.php`. The price there is the only price the server charges. Stripe sells through Managed Payments, its merchant of record service: it shows each buyer the price in their own currency and adds their sales tax or VAT on top, which Stripe then owes and files. Managed Payments adds 3.5% to Stripe's fee on each sale.
 
 | Id | Name | Price | Repo |
 |---|---|---|---|
@@ -78,13 +78,13 @@ A session whose `metadata.environment` is not this server's environment is ignor
 
 ## Checkout Sessions
 
-Mode `payment`, one line item with `price_data` in CAD from the game table and the game's name as the product name, `customer_creation` `if_required` (no Stripe customer is made), Adaptive Pricing on, the email collected by Checkout, `metadata` of `game` and `environment` (also on the payment), `success_url` `https://slowsundaygames.com/thanks/?game=<id>` and `cancel_url` the game's page.
+Mode `payment`, one line item with `price_data` in CAD from the game table and the game's name as the product name and the tax code `txcd_10201000` (a downloaded video game with permanent rights, which Managed Payments requires), `customer_creation` `if_required` (no Stripe customer is made), `managed_payments` enabled, the email, name and billing address collected by Checkout, `metadata` of `game` and `environment` (also on the payment), `success_url` `https://slowsundaygames.com/thanks/?game=<id>` and `cancel_url` the game's page.
 
 ## Emails
 
 All three go through `create_smtp_mailer()` (Resend), with HTML and plain text, from `SLOWSUNDAY_MAIL_FROM`, with replies to `hello.slowsundaystudio@gmail.com`.
 
-- **Receipt**, "Your copy of Mosaicus Maximus": the game, the amount and currency the buyer actually paid, the date, the payment reference (the Stripe payment id), how to restore on another computer, and the Windows and Mac downloads.
+- **Receipt**, "Your copy of Mosaicus Maximus": the game, the amount and currency the buyer actually paid, the date, the payment reference (the Stripe payment id), how to restore on another computer, and the Windows, Mac and Linux downloads. Stripe also sends its own receipt as the seller.
 - **Restore code**, "Your restore code: 123456".
 - **Links**, "Your Slow Sunday Games downloads": every game the email owns with its downloads and receipt details.
 
@@ -108,7 +108,7 @@ Set in `.env`. `APP_ENV` decides which Stripe keys are used and which rows the c
 | Variable | Meaning |
 |---|---|
 | `SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY` | The Slow Sunday Games account's live secret key. Used when `APP_ENV` is `production`. |
-| `SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY` | Its test-mode secret key, used otherwise. While empty, sandbox falls back to `STRIPE_SANDBOX_SECRET_KEY` (the Argo Books test key) so local testing works. Production never falls back, and sandbox refuses any live key. |
+| `SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY` | Its sandbox's secret key, used otherwise. Sandbox refuses any live key. The Argo Books test key cannot stand in, since its account has no Managed Payments. |
 | `SLOWSUNDAY_STRIPE_LIVE_WEBHOOK_SECRET` | The live webhook's signing secret (`whsec_...`). |
 | `SLOWSUNDAY_STRIPE_SANDBOX_WEBHOOK_SECRET` | The test-mode webhook's signing secret, if one is set up. |
 | `SLOWSUNDAY_MAIL_FROM` | Optional. Default `Slow Sunday Games <hello@slowsundaygames.com>`. The domain must be verified in Resend. |
@@ -116,10 +116,11 @@ Set in `.env`. `APP_ENV` decides which Stripe keys are used and which rows the c
 
 ## Stripe setup
 
-1. In Stripe, create a second account under the same login, called Slow Sunday Games.
-2. In its settings, under Customer emails, turn off "Successful payments", since the store sends its own receipt.
-3. Add a webhook endpoint at `https://slowsundaygames.com/webhooks/slowsunday-stripe.php` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`.
-4. Put the account's secret key in `SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY` and the webhook's signing secret in `SLOWSUNDAY_STRIPE_LIVE_WEBHOOK_SECRET` in the server's `.env`. For testing, put the test-mode secret key in `SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY`.
+1. In Stripe, create a second account under the same login, called Slow Sunday Games, in Canada.
+2. Set up Managed Payments (Settings, Managed Payments) with the category "Video Games - downloaded - non subscription - with permanent rights". Its setup asks for one product; the store does not use it, since each checkout names its game and price itself.
+3. In its settings, under Customer emails, leave "Successful payments" off, since the store and Managed Payments each send a receipt.
+4. Add a webhook endpoint at `https://slowsundaygames.com/webhooks/slowsunday-stripe.php` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`.
+5. Put the account's secret key in `SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY` and the webhook's signing secret in `SLOWSUNDAY_STRIPE_LIVE_WEBHOOK_SECRET` in the server's `.env`. For testing, put the test-mode secret key in `SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY`.
 
 A test-mode webhook is optional: in sandbox, `status` asks Stripe directly, so a purchase still counts and its receipt still goes out without one.
 
@@ -131,7 +132,7 @@ slowsundaygames.com is a cPanel alias of the argorobots.com folder. The root `.h
 
 `tests/Unit/SlowSunday/` covers the game table, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
 
-Locally, `checkout` makes a real test-mode Checkout Session with the fallback key. Paying it in the browser with a Stripe test card and then calling `status` records the purchase and sends the receipt to the local mail catcher.
+Locally, `checkout` makes a real test-mode Checkout Session with the store's sandbox key. Paying it in the browser with a Stripe test card and the email `delivered@resend.dev`, Resend's test inbox, and then calling `status` records the purchase and sends the receipt without reaching a real person.
 
 ## HeidiSQL block
 

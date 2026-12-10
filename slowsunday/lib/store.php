@@ -39,11 +39,13 @@ function slowsunday_checkout_params(array $game): array
             'price_data' => [
                 'currency' => 'cad',
                 'unit_amount' => $game['price_cents'],
-                'product_data' => ['name' => $game['name']],
+                // Stripe sells as merchant of record only for products with an eligible tax code, here a downloaded game kept for good.
+                'product_data' => ['name' => $game['name'], 'tax_code' => 'txcd_10201000'],
             ],
         ]],
         'customer_creation' => 'if_required',
-        'adaptive_pricing' => ['enabled' => true],
+        // Stripe is the seller and handles sales tax and VAT, and it always shows each buyer their own currency.
+        'managed_payments' => ['enabled' => true],
         'metadata' => ['game' => $game['id'], 'environment' => $env],
         'payment_intent_data' => ['metadata' => ['game' => $game['id'], 'environment' => $env]],
         'success_url' => slowsunday_site_url() . '/thanks/?game=' . rawurlencode($game['id']),

@@ -57,12 +57,12 @@ final class InstallTest extends TestCase
         $this->assertNull(slowsunday_normalize_email(['a@b.co']));
     }
 
-    public function test_sandbox_borrows_the_argo_test_key_only_when_its_own_is_empty(): void
+    public function test_sandbox_uses_only_the_store_test_key(): void
     {
         $_ENV['APP_ENV'] = 'sandbox';
         $_ENV['STRIPE_SANDBOX_SECRET_KEY'] = 'sk_test_argo';
         $_ENV['SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY'] = '';
-        $this->assertSame('sk_test_argo', slowsunday_stripe_secret_key());
+        $this->assertSame('', slowsunday_stripe_secret_key());
 
         $_ENV['SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY'] = 'sk_test_store';
         $this->assertSame('sk_test_store', slowsunday_stripe_secret_key());

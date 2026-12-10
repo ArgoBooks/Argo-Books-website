@@ -21,10 +21,6 @@ function slowsunday_stripe_secret_key(): string
         return (string) ($_ENV['SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY'] ?? '');
     }
     $key = (string) ($_ENV['SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY'] ?? '');
-    if ($key === '') {
-        // The store's own Stripe account may not exist yet, so local testing borrows Argo Books' test key.
-        $key = (string) ($_ENV['STRIPE_SANDBOX_SECRET_KEY'] ?? '');
-    }
     // A sandbox server must never charge real cards, whatever was pasted into its .env.
     return preg_match('/^(sk|rk)_live_/', $key) ? '' : $key;
 }

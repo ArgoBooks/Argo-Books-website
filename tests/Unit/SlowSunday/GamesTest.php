@@ -78,6 +78,9 @@ final class GamesTest extends TestCase
         $this->assertSame('cad', $params['line_items'][0]['price_data']['currency']);
         $this->assertSame(1299, $params['line_items'][0]['price_data']['unit_amount']);
         $this->assertSame('Legionus Maximus', $params['line_items'][0]['price_data']['product_data']['name']);
+        $this->assertSame('txcd_10201000', $params['line_items'][0]['price_data']['product_data']['tax_code']);
+        $this->assertTrue($params['managed_payments']['enabled']);
+        $this->assertArrayNotHasKey('adaptive_pricing', $params);
         $this->assertSame('legionus', $params['metadata']['game']);
         $this->assertSame(current_environment(), $params['metadata']['environment']);
         $this->assertSame('https://slowsundaygames.com/thanks/?game=legionus', $params['success_url']);
