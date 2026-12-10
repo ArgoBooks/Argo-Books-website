@@ -20,7 +20,8 @@ on:
 jobs:
   deploy:
     name: Deploy via SFTP
-    runs-on: ubuntu-latest
+    # Some Ubuntu 26.04 runners start with no Ubuntu package sources, so apt cannot install lftp.
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
