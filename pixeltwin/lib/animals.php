@@ -102,6 +102,8 @@ const PIXELTWIN_HOOFED_LAND = 'comes down from the buck, lands on its front hoov
 
 /** Each animal's own words, laid over its body's and its style's. */
 const PIXELTWIN_ANIMAL_WORDS = [
+    // The cat template draws a tall, long-legged cat with big ears unless the prompt says otherwise.
+    'cat' => ['draw_pose' => 'standing on all four legs, with a house cat\'s build: a body clearly longer than it is tall and legs shorter than its body, keeping the ears\' size and shape from the photo'],
     'dog' => ['liedown' => 'lies down on the ground, curls up with its head resting on its front paws and its tail wrapped around its body, and closes its eyes to sleep'],
     'rabbit' => ['pounce' => 'crouches low, wiggles, then hops forward in a quick playful leap and lands on its front paws, its ears keeping their shape'],
     'guinea_pig' => [
