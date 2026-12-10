@@ -40,7 +40,17 @@ try {
     switch ($event->type) {
         case 'checkout.session.completed':
         case 'checkout.session.async_payment_succeeded':
-            slowsunday_record_paid_session($pdo, $object);
+            $purchaseId = slowsunday_record_paid_session($pdo, $object);
+            if ($purchaseId !== null) {
+                $sent = $pdo->prepare('SELECT receipt_sent_at FROM slowsunday_purchases WHERE id = ?');
+                $sent->execute([$purchaseId]);
+                if ($sent->fetchColumn() === null) {
+                    // Stripe retries a failed webhook for days, which is how a receipt that failed to send goes out later.
+                    error_log('slowsunday webhook: receipt not sent for purchase ' . $purchaseId . ', asking Stripe to retry');
+                    http_response_code(500);
+                    exit;
+                }
+            }
             break;
         case 'charge.refunded':
             slowsunday_record_refund($pdo, $object);
