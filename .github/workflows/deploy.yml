@@ -184,6 +184,7 @@ jobs:
                     --exclude ^storage/[^/]+/[^.] \
                     --exclude ^api/invoice/config\.php$ \
                     --exclude ^api/invoice/logs/$ \
+                    --exclude ^slowsundaygames/$ \
                     --exclude \.md$ \
                     --include ^api/agent/[^/]*\.md$ \
                     ./ ${REMOTE_DIR}; \

@@ -171,6 +171,7 @@ jobs:
                     --exclude ^storage/[^/]+/[^.] \
                     --exclude ^api/invoice/config\.php$ \
                     --exclude ^api/invoice/logs/$ \
+                    --exclude ^slowsundaygames/$ \
                     ./ ${REMOTE_DIR}; \
                   bye" \
               sftp://${{ secrets.FTP_SERVER }}

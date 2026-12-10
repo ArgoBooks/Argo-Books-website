@@ -279,6 +279,23 @@ php_value upload_max_filesize 10M
     RewriteCond %{HTTP:X-Forwarded-Proto} !https
     RewriteRule ^ https://argorobots.com%{REQUEST_URI} [L,R=301]
 
+    # --- slowsundaygames.com -------------------------------------------------
+    # slowsundaygames.com is a cPanel alias of this folder, so its pages come from slowsundaygames/, which only that host may reach.
+    RewriteCond %{HTTP_HOST} !^(www\.)?slowsundaygames\.com$ [NC]
+    RewriteRule ^slowsundaygames(/|$) - [R=404,L]
+
+    # The game store's API and Stripe webhook live in this repo and answer on slowsundaygames.com.
+    RewriteCond %{HTTP_HOST} ^(www\.)?slowsundaygames\.com$ [NC]
+    RewriteRule ^(api/slowsunday/|webhooks/slowsunday-stripe\.php$) - [L]
+
+    # A folder asked for without its slash gets the slash here, or Apache's own redirect would show /slowsundaygames/ in the address.
+    RewriteCond %{HTTP_HOST} ^(www\.)?slowsundaygames\.com$ [NC]
+    RewriteCond %{DOCUMENT_ROOT}/slowsundaygames/$1 -d
+    RewriteRule ^(.*[^/])$ /$1/ [R=301,L]
+
+    RewriteCond %{HTTP_HOST} ^(www\.)?slowsundaygames\.com$ [NC]
+    RewriteRule ^(?!slowsundaygames/)(.*)$ slowsundaygames/$1 [L]
+
     # Protect database directory
     RewriteRule ^database/ - [F,L]
 
