@@ -16,7 +16,7 @@ const SLOWSUNDAY_GAMES = [
 /**
  * The game with its download and page addresses, or null for an id the store does not sell.
  *
- * @return array{id:string, name:string, price_cents:int, repo:string, windows_url:string, mac_url:string, page_url:string}|null
+ * @return array{id:string, name:string, price_cents:int, repo:string, windows_url:string, mac_url:string, linux_url:string, page_url:string}|null
  */
 function slowsunday_game(mixed $id): ?array
 {
@@ -34,6 +34,7 @@ function slowsunday_game(mixed $id): ?array
         'repo' => $game['repo'],
         'windows_url' => $release . '-Windows.zip',
         'mac_url' => $release . '-Mac.zip',
+        'linux_url' => $release . '-Linux.zip',
         'page_url' => slowsunday_site_url() . '/' . strtolower($dashed) . '/',
     ];
 }

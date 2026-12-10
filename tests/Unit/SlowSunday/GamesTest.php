@@ -41,6 +41,7 @@ final class GamesTest extends TestCase
         $this->assertSame('Mosaicus Maximus', $game['name']);
         $this->assertSame('https://github.com/Evan260/Mosaicus-Maximus/releases/latest/download/Mosaicus-Maximus-Windows.zip', $game['windows_url']);
         $this->assertSame('https://github.com/Evan260/Mosaicus-Maximus/releases/latest/download/Mosaicus-Maximus-Mac.zip', $game['mac_url']);
+        $this->assertSame('https://github.com/Evan260/Mosaicus-Maximus/releases/latest/download/Mosaicus-Maximus-Linux.zip', $game['linux_url']);
         $this->assertSame('https://slowsundaygames.com/mosaicus-maximus/', $game['page_url']);
 
         $farmus = slowsunday_game('farmus');

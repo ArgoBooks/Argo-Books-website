@@ -27,7 +27,7 @@ The game table is `SLOWSUNDAY_GAMES` in `slowsunday/lib/games.php`. The price th
 | `mosaicus` | Mosaicus Maximus | CA\$4.99 | `Evan260/Mosaicus-Maximus` |
 | `legionus` | Legionus Maximus | CA\$12.99 | `Evan260/Legionus-Maximus` |
 
-The downloads come from each repo's latest GitHub release, named after the game with dashes: `https://github.com/<repo>/releases/latest/download/Mosaicus-Maximus-Windows.zip` and `...-Mac.zip`. The game's page on the site is `https://slowsundaygames.com/mosaicus-maximus/`, which is also where Stripe sends a buyer who cancels.
+The downloads come from each repo's latest GitHub release, named after the game with dashes: `https://github.com/<repo>/releases/latest/download/Mosaicus-Maximus-Windows.zip` `...-Mac.zip` and `...-Linux.zip`. The game's page on the site is `https://slowsundaygames.com/mosaicus-maximus/`, which is also where Stripe sends a buyer who cancels.
 
 ## Endpoints
 

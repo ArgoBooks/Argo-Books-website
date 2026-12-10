@@ -83,7 +83,8 @@ function slowsunday_game_block_html(array $purchase, array $game): string
     }
     return '<table style="border-collapse:collapse;margin:12px 0;">' . $rows . '</table>'
         . '<p><a href="' . slowsunday_h($game['windows_url']) . '" style="color:#8a5a2b;">Download for Windows</a>'
-        . ' &nbsp;&middot;&nbsp; <a href="' . slowsunday_h($game['mac_url']) . '" style="color:#8a5a2b;">Download for Mac</a></p>';
+        . ' &nbsp;&middot;&nbsp; <a href="' . slowsunday_h($game['mac_url']) . '" style="color:#8a5a2b;">Download for Mac</a>'
+        . ' &nbsp;&middot;&nbsp; <a href="' . slowsunday_h($game['linux_url']) . '" style="color:#8a5a2b;">Download for Linux</a></p>';
 }
 
 function slowsunday_game_block_text(array $purchase, array $game): string
@@ -92,7 +93,7 @@ function slowsunday_game_block_text(array $purchase, array $game): string
     foreach (slowsunday_receipt_lines($purchase, $game) as $label => $value) {
         $text .= "$label: $value\n";
     }
-    return $text . "Download for Windows: {$game['windows_url']}\nDownload for Mac: {$game['mac_url']}\n";
+    return $text . "Download for Windows: {$game['windows_url']}\nDownload for Mac: {$game['mac_url']}\nDownload for Linux: {$game['linux_url']}\n";
 }
 
 function slowsunday_send_receipt(array $purchase, array $game): bool
