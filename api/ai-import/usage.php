@@ -78,7 +78,7 @@ require_once __DIR__ . '/../../premium_entitlement.php';
 
 /**
  * Determine tier and validate identity.
- * AI import is available to all users (free and premium) with 100 imports/month.
+ * AI import is available to all users (free and premium), with a monthly limit set per tier in config/pricing.php.
  * Premium users authenticate with a license key; free users authenticate with a device ID.
  * @param PDO $pdo
  * @param string $license_key

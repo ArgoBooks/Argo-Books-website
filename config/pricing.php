@@ -14,7 +14,7 @@
  *   PROCESSING_FEE_FIXED        - Payment processing fixed fee in CAD (default: 0.30)
  *   RECEIPT_SCAN_MONTHLY_LIMIT       - Monthly receipt scan limit for premium tier (default: 500)
  *   FREE_RECEIPT_SCAN_MONTHLY_LIMIT  - Monthly receipt scan limit for free tier (default: 10)
- *   AI_IMPORT_MONTHLY_LIMIT          - Monthly AI spreadsheet import limit for free tier (default: 100)
+ *   AI_IMPORT_MONTHLY_LIMIT          - Monthly AI spreadsheet import limit for free tier (default: 10)
  *   PREMIUM_AI_IMPORT_MONTHLY_LIMIT  - Monthly AI spreadsheet import limit for premium tier (default: 500)
  *   BANK_IMPORT_MONTHLY_LIMIT        - Monthly AI bank statement import limit for free tier (default: 25)
  *   PREMIUM_BANK_IMPORT_MONTHLY_LIMIT- Monthly AI bank statement import limit for premium tier (default: 500)
@@ -49,7 +49,7 @@ function get_pricing_config() {
         'processing_fee_fixed'   => _pricing_parse_env('PROCESSING_FEE_FIXED', 0.30),
         'receipt_scan_monthly_limit'      => _pricing_parse_int_env('RECEIPT_SCAN_MONTHLY_LIMIT', 500),
         'free_receipt_scan_monthly_limit' => _pricing_parse_int_env('FREE_RECEIPT_SCAN_MONTHLY_LIMIT', 10),
-        'ai_import_monthly_limit'         => _pricing_parse_int_env('AI_IMPORT_MONTHLY_LIMIT', 100),
+        'ai_import_monthly_limit'         => _pricing_parse_int_env('AI_IMPORT_MONTHLY_LIMIT', 10),
         'premium_ai_import_monthly_limit' => _pricing_parse_int_env('PREMIUM_AI_IMPORT_MONTHLY_LIMIT', 500),
         'bank_import_monthly_limit'        => _pricing_parse_int_env('BANK_IMPORT_MONTHLY_LIMIT', 25),
         'premium_bank_import_monthly_limit' => _pricing_parse_int_env('PREMIUM_BANK_IMPORT_MONTHLY_LIMIT', 500),
