@@ -280,6 +280,15 @@ php_value upload_max_filesize 10M
     RewriteRule ^ https://argorobots.com%{REQUEST_URI} [L,R=301]
 
     # --- slowsundaygames.com -------------------------------------------------
+    # Each slowsundaygames.com page answers at one address, https and without www, for the same reason as argorobots.com above.
+    RewriteCond %{HTTP_HOST} ^www\.slowsundaygames\.com$ [NC]
+    RewriteRule ^ https://slowsundaygames.com%{REQUEST_URI} [L,R=301]
+
+    RewriteCond %{HTTP_HOST} ^slowsundaygames\.com$ [NC]
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteRule ^ https://slowsundaygames.com%{REQUEST_URI} [L,R=301]
+
     # slowsundaygames.com is a cPanel alias of this folder, so its pages come from slowsundaygames/, which only that host may reach.
     RewriteCond %{HTTP_HOST} !^(www\.)?slowsundaygames\.com$ [NC]
     RewriteRule ^slowsundaygames(/|$) - [R=404,L]
