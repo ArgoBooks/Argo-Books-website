@@ -123,7 +123,7 @@ final class RestoreCodeTest extends StoreTestCase
 
         $this->assertTrue(slowsunday_send_links(self::EMAIL, slowsunday_purchases_for_email($this->pdo, self::EMAIL)));
         $this->assertCount(1, $this->mails);
-        foreach (['Fishus-Maximus-Windows.zip', 'Fishus-Maximus-Mac.zip', 'Mosaicus-Maximus-Windows.zip', 'Mosaicus-Maximus-Mac.zip', '9.99 CAD', '4.99 CAD'] as $needle) {
+        foreach (['/download/fishus/windows', '/download/fishus/mac', '/download/mosaicus/windows', '/download/mosaicus/mac', '9.99 CAD', '4.99 CAD'] as $needle) {
             $this->assertStringContainsString($needle, $this->mails[0]['text']);
         }
     }

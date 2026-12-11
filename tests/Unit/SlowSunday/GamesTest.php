@@ -10,6 +10,7 @@ require_once PROJECT_ROOT . '/slowsunday/lib/store.php';
 final class GamesTest extends TestCase
 {
     private mixed $savedSite;
+    private array $scratch = [];
 
     protected function setUp(): void
     {
@@ -19,6 +20,10 @@ final class GamesTest extends TestCase
 
     protected function tearDown(): void
     {
+        foreach ($this->scratch as $dir) {
+            array_map('unlink', glob($dir . '/*') ?: []);
+            rmdir($dir);
+        }
         if ($this->savedSite === null) {
             unset($_ENV['SLOWSUNDAY_SITE_URL']);
         } else {
@@ -39,14 +44,54 @@ final class GamesTest extends TestCase
     {
         $game = slowsunday_game('mosaicus');
         $this->assertSame('Mosaicus Maximus', $game['name']);
-        $this->assertSame('https://github.com/Evan260/Mosaicus-Maximus/releases/latest/download/Mosaicus-Maximus-Windows.zip', $game['windows_url']);
-        $this->assertSame('https://github.com/Evan260/Mosaicus-Maximus/releases/latest/download/Mosaicus-Maximus-Mac.zip', $game['mac_url']);
-        $this->assertSame('https://github.com/Evan260/Mosaicus-Maximus/releases/latest/download/Mosaicus-Maximus-Linux.zip', $game['linux_url']);
+        $this->assertSame('https://slowsundaygames.com/download/mosaicus/windows', $game['windows_url']);
+        $this->assertSame('https://slowsundaygames.com/download/mosaicus/mac', $game['mac_url']);
+        $this->assertSame('https://slowsundaygames.com/download/mosaicus/linux', $game['linux_url']);
         $this->assertSame('https://slowsundaygames.com/mosaicus-maximus/', $game['page_url']);
 
         $farmus = slowsunday_game('farmus');
-        $this->assertSame('https://github.com/Evan260/farmus-maximus/releases/latest/download/Farmus-Maximus-Windows.zip', $farmus['windows_url']);
+        $this->assertSame('https://slowsundaygames.com/download/farmus/windows', $farmus['windows_url']);
         $this->assertSame('https://slowsundaygames.com/farmus-maximus/', $farmus['page_url']);
+    }
+
+    public function test_a_download_leads_to_the_newest_version_for_that_computer(): void
+    {
+        $dir = $this->versionFile('farmus', [
+            'game' => 'farmus',
+            'version' => '1.0.1',
+            'files' => [
+                'windows' => ['url' => 'https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Windows.zip'],
+                'macos' => ['url' => 'https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Mac.zip'],
+                'linux' => ['url' => 'https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Linux.tar.gz'],
+            ],
+        ]);
+        $this->assertSame('https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Windows.zip', slowsunday_download_url('farmus', 'windows', $dir));
+        $this->assertSame('https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Mac.zip', slowsunday_download_url('farmus', 'mac', $dir));
+        $this->assertSame('https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Linux.tar.gz', slowsunday_download_url('farmus', 'linux', $dir));
+        $this->assertNull(slowsunday_download_url('farmus', 'macos', $dir));
+        $this->assertNull(slowsunday_download_url('farmus', null, $dir));
+        $this->assertNull(slowsunday_download_url('fishus', 'windows', $dir));
+    }
+
+    public function test_a_download_is_refused_from_a_wrong_or_missing_version_file(): void
+    {
+        $file = fn (string $url): array => ['game' => 'farmus', 'files' => ['windows' => ['url' => $url]]];
+        $this->assertNull(slowsunday_download_url('farmus', 'windows', $this->versionFile('farmus', $file('https://example.com/downloads/farmus/1.0.1/x.zip'))));
+        $this->assertNull(slowsunday_download_url('farmus', 'windows', $this->versionFile('farmus', $file('https://slowsundaygames.com/downloads/fishus/1.0.1/x.zip'))));
+        $this->assertNull(slowsunday_download_url('farmus', 'windows', $this->versionFile('farmus', $file('https://slowsundaygames.com/downloads/farmus/1.0.1/../../x.zip'))));
+        $this->assertNull(slowsunday_download_url('farmus', 'windows', $this->versionFile('farmus', ['game' => 'fishus'] + $file('https://slowsundaygames.com/downloads/farmus/1.0.1/x.zip'))));
+        $this->assertNull(slowsunday_download_url('farmus', 'windows', $this->versionFile('farmus', ['game' => 'farmus', 'files' => []])));
+        $this->assertNull(slowsunday_download_url('farmus', 'windows', sys_get_temp_dir() . '/no-such-folder-' . bin2hex(random_bytes(4))));
+    }
+
+    /** A scratch folder holding <game>.json, removed after the test. */
+    private function versionFile(string $game, array $content): string
+    {
+        $dir = sys_get_temp_dir() . '/slowsunday-updates-' . bin2hex(random_bytes(6));
+        mkdir($dir);
+        file_put_contents($dir . '/' . $game . '.json', json_encode($content));
+        $this->scratch[] = $dir;
+        return $dir;
     }
 
     public function test_site_url_can_be_changed(): void

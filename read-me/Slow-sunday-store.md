@@ -20,14 +20,25 @@ A full refund in Stripe marks the purchase refunded, and every copy it unlocked 
 
 The game table is `SLOWSUNDAY_GAMES` in `slowsunday/lib/games.php`. The price there is the only price the server charges. Stripe sells through Managed Payments, its merchant of record service: it shows each buyer the price in their own currency and adds their sales tax or VAT on top, which Stripe then owes and files. Managed Payments adds 3.5% to Stripe's fee on each sale.
 
-| Id | Name | Price | Repo |
-|---|---|---|---|
-| `farmus` | Farmus Maximus | CA\$4.99 | `Evan260/farmus-maximus` |
-| `fishus` | Fishus Maximus | CA\$9.99 | `Evan260/Fishus-Maximus` |
-| `mosaicus` | Mosaicus Maximus | CA\$4.99 | `Evan260/Mosaicus-Maximus` |
-| `legionus` | Legionus Maximus | CA\$12.99 | `Evan260/Legionus-Maximus` |
+| Id | Name | Price |
+|---|---|---|
+| `farmus` | Farmus Maximus | CA\$4.99 |
+| `fishus` | Fishus Maximus | CA\$9.99 |
+| `mosaicus` | Mosaicus Maximus | CA\$4.99 |
+| `legionus` | Legionus Maximus | CA\$12.99 |
 
-The downloads come from each repo's latest GitHub release, named after the game with dashes: `https://github.com/<repo>/releases/latest/download/Mosaicus-Maximus-Windows.zip` `...-Mac.zip` and `...-Linux.zip`. The game's page on the site is `https://slowsundaygames.com/mosaicus-maximus/`, which is also where Stripe sends a buyer who cancels.
+The game's page on the site is `https://slowsundaygames.com/mosaicus-maximus/`, which is also where Stripe sends a buyer who cancels.
+
+## Downloads and updates
+
+The copy sold on the site is each game's "website" export, which has the store and an updater built in; Steam's builds have neither. Its files are uploaded by hand into `slowsundaygames/` on the server, in two folders the slowsunday repo's deploy leaves alone:
+
+- `downloads/<id>/<version>/`: `Mosaicus-Maximus-1.0.0-Windows.zip`, `...-Mac.zip` (signed and notarized) and `...-Linux.tar.gz`.
+- `updates/<id>.json` and `<id>.json.sig`: the newest version, each file's address, size and SHA-256, and the game's page, signed with the studio's update key. Every website copy reads this a little after it starts and every four hours, downloads a newer version in the background and offers "Update & restart".
+
+`https://slowsundaygames.com/download/<id>/<windows|mac|linux>` is the address the site's buttons and the store's emails use. The root `.htaccess` sends it to `api/slowsunday/download.php`, which reads `updates/<id>.json` and redirects to that version's file, so it always gives the newest version. It answers 404 while there is no version file, or when the file names a download outside `downloads/<id>/`.
+
+`tools/release_game.py` in the slowsunday repo makes a release: it runs the game repo's "Website builds" workflow on GitHub (tests, the three exports, and the Mac app signed and notarized), signs the Windows exe with Azure Trusted Signing on this computer, signs the version file with the update key in `%LOCALAPPDATA%\slowsunday-update\` and writes both folders to `Desktop\Slow Sunday Games versions\<Game>\<version>\`, ready to drag into `public_html/slowsundaygames/` with FileZilla: `downloads` first, then `updates`. Each game's `docs/Release-builds.md` has the steps.
 
 ## Endpoints
 
@@ -126,11 +137,11 @@ A test-mode webhook is optional: in sandbox, `status` asks Stripe directly, so a
 
 ## Routing
 
-slowsundaygames.com is a cPanel alias of the argorobots.com folder. The root `.htaccess` serves every slowsundaygames.com and www.slowsundaygames.com request from the `slowsundaygames/` folder, except `/api/slowsunday/` and `/webhooks/slowsunday-stripe.php`, and answers 404 for `/slowsundaygames/` on any other host. The folder is filled by the slowsunday repo's own deploy, so both deploy workflows here exclude it from the full mirror, which would otherwise delete it.
+slowsundaygames.com is a cPanel alias of the argorobots.com folder. The root `.htaccess` serves every slowsundaygames.com and www.slowsundaygames.com request from the `slowsundaygames/` folder, except `/api/slowsunday/`, `/webhooks/slowsunday-stripe.php` and `/download/<id>/<os>`, and answers 404 for `/slowsundaygames/` on any other host. The folder is filled by the slowsunday repo's own deploy, so both deploy workflows here exclude it from the full mirror, which would otherwise delete it.
 
 ## Testing
 
-`tests/Unit/SlowSunday/` covers the game table, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
+`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
 
 Locally, `checkout` makes a real test-mode Checkout Session with the store's sandbox key. Paying it in the browser with a Stripe test card and the email `delivered@resend.dev`, Resend's test inbox, and then calling `status` records the purchase and sends the receipt without reaching a real person.
 

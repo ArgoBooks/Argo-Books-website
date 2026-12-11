@@ -7,16 +7,16 @@ const SLOWSUNDAY_THREE_DECIMAL = ['BHD', 'JOD', 'KWD', 'OMR', 'TND'];
  * Every game the store sells. The price is in CAD cents and is the only price the server charges.
  */
 const SLOWSUNDAY_GAMES = [
-    'farmus' => ['name' => 'Farmus Maximus', 'price_cents' => 499, 'repo' => 'Evan260/farmus-maximus'],
-    'fishus' => ['name' => 'Fishus Maximus', 'price_cents' => 999, 'repo' => 'Evan260/Fishus-Maximus'],
-    'mosaicus' => ['name' => 'Mosaicus Maximus', 'price_cents' => 499, 'repo' => 'Evan260/Mosaicus-Maximus'],
-    'legionus' => ['name' => 'Legionus Maximus', 'price_cents' => 1299, 'repo' => 'Evan260/Legionus-Maximus'],
+    'farmus' => ['name' => 'Farmus Maximus', 'price_cents' => 499],
+    'fishus' => ['name' => 'Fishus Maximus', 'price_cents' => 999],
+    'mosaicus' => ['name' => 'Mosaicus Maximus', 'price_cents' => 499],
+    'legionus' => ['name' => 'Legionus Maximus', 'price_cents' => 1299],
 ];
 
 /**
  * The game with its download and page addresses, or null for an id the store does not sell.
  *
- * @return array{id:string, name:string, price_cents:int, repo:string, windows_url:string, mac_url:string, linux_url:string, page_url:string}|null
+ * @return array{id:string, name:string, price_cents:int, windows_url:string, mac_url:string, linux_url:string, page_url:string}|null
  */
 function slowsunday_game(mixed $id): ?array
 {
@@ -24,19 +24,40 @@ function slowsunday_game(mixed $id): ?array
         return null;
     }
     $game = SLOWSUNDAY_GAMES[$id];
-    $dashed = str_replace(' ', '-', $game['name']);
-    $release = 'https://github.com/' . $game['repo'] . '/releases/latest/download/' . $dashed;
+    $download = slowsunday_site_url() . '/download/' . $id . '/';
 
     return [
         'id' => $id,
         'name' => $game['name'],
         'price_cents' => $game['price_cents'],
-        'repo' => $game['repo'],
-        'windows_url' => $release . '-Windows.zip',
-        'mac_url' => $release . '-Mac.zip',
-        'linux_url' => $release . '-Linux.zip',
-        'page_url' => slowsunday_site_url() . '/' . strtolower($dashed) . '/',
+        'windows_url' => $download . 'windows',
+        'mac_url' => $download . 'mac',
+        'linux_url' => $download . 'linux',
+        'page_url' => slowsunday_site_url() . '/' . strtolower(str_replace(' ', '-', $game['name'])) . '/',
     ];
+}
+
+/**
+ * The newest version's file for one computer, as the uploaded updates/<game>.json names it, or null while there is none.
+ */
+function slowsunday_download_url(string $id, mixed $os, string $updatesDir): ?string
+{
+    $key = ['windows' => 'windows', 'mac' => 'macos', 'linux' => 'linux'][is_string($os) ? $os : ''] ?? null;
+    if ($key === null || !isset(SLOWSUNDAY_GAMES[$id])) {
+        return null;
+    }
+    $text = @file_get_contents($updatesDir . '/' . $id . '.json');
+    $version = is_string($text) ? json_decode($text, true) : null;
+    if (!is_array($version) || ($version['game'] ?? null) !== $id) {
+        return null;
+    }
+    $url = $version['files'][$key]['url'] ?? null;
+    $folder = slowsunday_site_url() . '/downloads/' . $id . '/';
+    // Only a file in the game's own downloads folder is offered, so a mistyped version file cannot send anyone elsewhere.
+    if (!is_string($url) || !str_starts_with($url, $folder) || !preg_match('#^[0-9][0-9.]*/[A-Za-z0-9._-]+$#', substr($url, strlen($folder)))) {
+        return null;
+    }
+    return $url;
 }
 
 function slowsunday_price_label(array $game): string

@@ -288,6 +288,10 @@ php_value upload_max_filesize 10M
     RewriteCond %{HTTP_HOST} ^(www\.)?slowsundaygames\.com$ [NC]
     RewriteRule ^(api/slowsunday/|webhooks/slowsunday-stripe\.php$) - [L]
 
+    # /download/<game>/<windows|mac|linux> always leads to the newest version, which the store's emails and the site link to.
+    RewriteCond %{HTTP_HOST} ^(www\.)?slowsundaygames\.com$ [NC]
+    RewriteRule ^download/([a-z]+)/(windows|mac|linux)/?$ api/slowsunday/download.php?game=$1&os=$2 [L]
+
     # A folder asked for without its slash gets the slash here, or Apache's own redirect would show /slowsundaygames/ in the address.
     RewriteCond %{HTTP_HOST} ^(www\.)?slowsundaygames\.com$ [NC]
     RewriteCond %{DOCUMENT_ROOT}/slowsundaygames/$1 -d

@@ -157,9 +157,9 @@ final class PurchaseTest extends StoreTestCase
             $this->assertStringContainsString($session['payment_intent'], $body);
             $this->assertStringContainsString(date('F j, Y'), $body);
             $this->assertStringContainsString('Restore purchase', $body);
-            $this->assertStringContainsString('Mosaicus-Maximus-Windows.zip', $body);
-            $this->assertStringContainsString('Mosaicus-Maximus-Mac.zip', $body);
-            $this->assertStringContainsString('Mosaicus-Maximus-Linux.zip', $body);
+            $this->assertStringContainsString('/download/mosaicus/windows', $body);
+            $this->assertStringContainsString('/download/mosaicus/mac', $body);
+            $this->assertStringContainsString('/download/mosaicus/linux', $body);
         }
     }
 
