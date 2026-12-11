@@ -85,6 +85,19 @@ final class RestoreCodeTest extends StoreTestCase
         $this->assertSame('owned', slowsunday_restore($this->pdo, self::EMAIL, $code, $game, $this->install()));
     }
 
+    public function test_the_right_code_spends_a_try_too(): void
+    {
+        $this->buy('fishus');
+        $code = slowsunday_issue_restore_code($this->pdo, self::EMAIL);
+        $wrong = $code === '000000' ? '000001' : '000000';
+
+        for ($i = 0; $i < 4; $i++) {
+            slowsunday_restore($this->pdo, self::EMAIL, $wrong, slowsunday_game('fishus'), $this->install());
+        }
+        $this->assertSame('not_owned', slowsunday_restore($this->pdo, self::EMAIL, $code, slowsunday_game('farmus'), $this->install()));
+        $this->assertSame('wrong_code', slowsunday_restore($this->pdo, self::EMAIL, $code, slowsunday_game('fishus'), $this->install()));
+    }
+
     public function test_an_expired_code_is_wrong(): void
     {
         $this->buy('fishus');

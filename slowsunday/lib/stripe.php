@@ -18,11 +18,21 @@ function slowsunday_stripe_fake(?callable $fn = null): void
 function slowsunday_stripe_secret_key(): string
 {
     if (current_environment() === 'production') {
-        return (string) ($_ENV['SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY'] ?? '');
+        $key = (string) ($_ENV['SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY'] ?? '');
+        // A production server must never give a game away for a test card, whatever was pasted into its .env.
+        return preg_match('/^(sk|rk)_live_/', $key) ? $key : '';
     }
     $key = (string) ($_ENV['SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY'] ?? '');
     // A sandbox server must never charge real cards, whatever was pasted into its .env.
     return preg_match('/^(sk|rk)_live_/', $key) ? '' : $key;
+}
+
+/**
+ * Whether a Stripe object was made with live money on a production server, or with test money on a sandbox one.
+ */
+function slowsunday_stripe_mode_matches(array $object): bool
+{
+    return ($object['livemode'] ?? null) === (current_environment() === 'production');
 }
 
 function slowsunday_stripe_webhook_secret(): string

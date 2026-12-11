@@ -42,7 +42,7 @@ abstract class StoreTestCase extends DatabaseTestCase
             if ($op === 'create') {
                 $id = 'cs_test_' . bin2hex(random_bytes(8));
                 $this->sessions[$id] = [
-                    'id' => $id, 'status' => 'open', 'payment_status' => 'unpaid', 'metadata' => $arg['metadata'],
+                    'id' => $id, 'status' => 'open', 'payment_status' => 'unpaid', 'livemode' => false, 'metadata' => $arg['metadata'],
                     'amount_total' => $arg['line_items'][0]['price_data']['unit_amount'], 'currency' => 'cad',
                 ];
                 return ['id' => $id, 'url' => 'https://checkout.stripe.com/c/pay/' . $id];

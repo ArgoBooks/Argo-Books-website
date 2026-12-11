@@ -125,8 +125,35 @@ final class PurchaseTest extends StoreTestCase
         $unpaid['payment_status'] = 'unpaid';
         $this->assertNull(slowsunday_record_paid_session($this->pdo, $unpaid));
 
+        $live = $session;
+        $live['livemode'] = true;
+        $this->assertNull(slowsunday_record_paid_session($this->pdo, $live));
+
         $this->assertSame(0, $this->countRows('SELECT COUNT(*) FROM slowsunday_purchases WHERE session_id = ?', [$session['id']]));
         $this->assertCount(0, $this->mails);
+    }
+
+    public function test_a_paid_session_with_an_unusable_email_still_unlocks_without_a_receipt(): void
+    {
+        $install = $this->install();
+        $session = $this->payAtStripe('fishus', $install, 'Not An Address');
+
+        $id = slowsunday_record_paid_session($this->pdo, $session);
+
+        $this->assertNotNull($id);
+        $this->assertTrue(slowsunday_status($this->pdo, slowsunday_game('fishus'), $install));
+        $this->assertSame(1, $this->countRows('SELECT COUNT(*) FROM slowsunday_purchases WHERE id = ? AND email = ?', [$id, 'Not An Address']));
+        $this->assertCount(0, $this->mails);
+        $this->assertFalse(slowsunday_receipt_pending($this->pdo, $id));
+    }
+
+    public function test_a_buyer_with_an_accented_email_gets_the_receipt(): void
+    {
+        $id = slowsunday_record_paid_session($this->pdo, $this->payAtStripe('fishus', $this->install(), 'José@Example.com'));
+
+        $this->assertCount(1, $this->mails);
+        $this->assertSame('josé@example.com', $this->mails[0]['to']);
+        $this->assertFalse(slowsunday_receipt_pending($this->pdo, $id));
     }
 
     public function test_a_receipt_that_failed_to_send_goes_out_on_the_next_call(): void
@@ -134,8 +161,8 @@ final class PurchaseTest extends StoreTestCase
         $session = $this->payAtStripe('fishus', $this->install());
 
         $this->mailWorks = false;
-        slowsunday_record_paid_session($this->pdo, $session);
-        $this->assertSame(1, $this->countRows('SELECT COUNT(*) FROM slowsunday_purchases WHERE session_id = ? AND receipt_sent_at IS NULL', [$session['id']]));
+        $id = slowsunday_record_paid_session($this->pdo, $session);
+        $this->assertTrue(slowsunday_receipt_pending($this->pdo, $id));
 
         $this->mailWorks = true;
         slowsunday_record_paid_session($this->pdo, $session);
@@ -170,10 +197,11 @@ final class PurchaseTest extends StoreTestCase
         slowsunday_record_paid_session($this->pdo, $session);
         $game = slowsunday_game('legionus');
 
-        $this->assertSame(0, slowsunday_record_refund($this->pdo, ['payment_intent' => $session['payment_intent'], 'refunded' => false, 'amount_refunded' => 100]));
+        $this->assertSame(0, slowsunday_record_refund($this->pdo, ['payment_intent' => $session['payment_intent'], 'livemode' => false, 'refunded' => false, 'amount_refunded' => 100]));
+        $this->assertSame(0, slowsunday_record_refund($this->pdo, ['payment_intent' => $session['payment_intent'], 'livemode' => true, 'refunded' => true]));
         $this->assertTrue(slowsunday_status($this->pdo, $game, $install));
 
-        $this->assertSame(1, slowsunday_record_refund($this->pdo, ['payment_intent' => $session['payment_intent'], 'refunded' => true]));
+        $this->assertSame(1, slowsunday_record_refund($this->pdo, ['payment_intent' => $session['payment_intent'], 'livemode' => false, 'refunded' => true]));
         $this->assertFalse(slowsunday_status($this->pdo, $game, $install));
         $this->assertSame([], slowsunday_purchases_for_email($this->pdo, 'player@example.test'));
     }

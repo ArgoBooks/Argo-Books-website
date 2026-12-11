@@ -57,6 +57,14 @@ final class InstallTest extends TestCase
         $this->assertNull(slowsunday_normalize_email(['a@b.co']));
     }
 
+    public function test_emails_with_accented_letters_are_accepted(): void
+    {
+        $this->assertSame('josé@example.com', slowsunday_normalize_email('José@Example.com'));
+        $this->assertSame('user@bücher.de', slowsunday_normalize_email('user@Bücher.de'));
+        $this->assertNull(slowsunday_normalize_email('josé@'));
+        $this->assertNull(slowsunday_normalize_email('josé example.com'));
+    }
+
     public function test_sandbox_uses_only_the_store_test_key(): void
     {
         $_ENV['APP_ENV'] = 'sandbox';
@@ -80,5 +88,20 @@ final class InstallTest extends TestCase
 
         $_ENV['SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY'] = 'sk_live_store';
         $this->assertSame('sk_live_store', slowsunday_stripe_secret_key());
+
+        $_ENV['SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY'] = 'sk_test_oops';
+        $this->assertSame('', slowsunday_stripe_secret_key());
+    }
+
+    public function test_an_object_counts_only_in_its_own_mode(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $this->assertTrue(slowsunday_stripe_mode_matches(['livemode' => true]));
+        $this->assertFalse(slowsunday_stripe_mode_matches(['livemode' => false]));
+        $this->assertFalse(slowsunday_stripe_mode_matches([]));
+
+        $_ENV['APP_ENV'] = 'sandbox';
+        $this->assertTrue(slowsunday_stripe_mode_matches(['livemode' => false]));
+        $this->assertFalse(slowsunday_stripe_mode_matches(['livemode' => true]));
     }
 }

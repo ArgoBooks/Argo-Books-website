@@ -4,6 +4,7 @@ require_once __DIR__ . '/_bootstrap.php';
 $body = slowsunday_body();
 slowsunday_rate_limit('slowsunday_restore_ip', get_client_ip());
 $email = slowsunday_require_email($body);
+slowsunday_rate_limit('slowsunday_restore_email', $email);
 $code = $body['code'] ?? null;
 if (!is_string($code) && !is_int($code)) {
     slowsunday_fail(400, 'BAD_REQUEST', 'A code is required.');

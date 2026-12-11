@@ -22,11 +22,21 @@ function slowsunday_normalize_email(mixed $email): ?string
     if (!is_string($email)) {
         return null;
     }
-    $email = strtolower(trim($email));
-    if (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+    $email = mb_strtolower(trim($email), 'UTF-8');
+    $at = strrpos($email, '@');
+    if ($at === false || strlen($email) > 254) {
         return null;
     }
-    return $email;
+    $domain = substr($email, $at + 1);
+    // PHP checks only ASCII domains, so an accented one such as bücher.de is checked in its ASCII form.
+    if (preg_match('/[^\x00-\x7F]/', $domain) === 1 && function_exists('idn_to_ascii')) {
+        $domain = idn_to_ascii($domain, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46);
+        if ($domain === false) {
+            return null;
+        }
+    }
+    $ascii = substr($email, 0, $at + 1) . $domain;
+    return filter_var($ascii, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE) === false ? null : $email;
 }
 
 function slowsunday_checkout_params(array $game): array
@@ -132,16 +142,22 @@ function slowsunday_record_paid_session(PDO $pdo, array $session): ?int
     $env = current_environment();
     $sessionId = $session['id'] ?? null;
     $game = slowsunday_game($session['metadata']['game'] ?? null);
-    $email = slowsunday_normalize_email($session['customer_details']['email'] ?? ($session['customer_email'] ?? null));
     if (!is_string($sessionId) || $game === null || ($session['metadata']['environment'] ?? null) !== $env) {
         return null;
     }
     if (($session['payment_status'] ?? null) !== 'paid') {
         return null;
     }
-    if ($email === null) {
-        error_log("slowsunday: paid session $sessionId has no usable email");
+    if (!slowsunday_stripe_mode_matches($session)) {
+        error_log("slowsunday: ignored paid session $sessionId, whose live or test mode does not match the $env server");
         return null;
+    }
+
+    $given = $session['customer_details']['email'] ?? ($session['customer_email'] ?? null);
+    $email = slowsunday_normalize_email($given);
+    if ($email === null) {
+        // The buyer paid, so the copy unlocks anyway, and the address Stripe gave is kept for support to find.
+        error_log("slowsunday: paid session $sessionId has no usable email, so no receipt is sent");
     }
 
     $intent = $session['payment_intent'] ?? null;
@@ -155,7 +171,7 @@ function slowsunday_record_paid_session(PDO $pdo, array $session): ?int
     )->execute([
         $env,
         $game['id'],
-        $email,
+        $email ?? (is_string($given) ? mb_substr(trim($given), 0, 255) : ''),
         $sessionId,
         is_string($intent) ? $intent : null,
         (int) ($session['amount_total'] ?? 0),
@@ -178,9 +194,22 @@ function slowsunday_record_paid_session(PDO $pdo, array $session): ?int
             ->execute([$sessionId, $env]);
     }
 
-    slowsunday_send_receipt_once($pdo, $purchase, $game);
+    if ($email !== null) {
+        slowsunday_send_receipt_once($pdo, $purchase, $game);
+    }
 
     return (int) $purchase['id'];
+}
+
+/**
+ * Whether the purchase still owes its buyer a receipt that can be sent.
+ */
+function slowsunday_receipt_pending(PDO $pdo, int $purchaseId): bool
+{
+    $stmt = $pdo->prepare('SELECT email, receipt_sent_at FROM slowsunday_purchases WHERE id = ?');
+    $stmt->execute([$purchaseId]);
+    $row = $stmt->fetch();
+    return $row !== false && $row['receipt_sent_at'] === null && slowsunday_normalize_email($row['email']) !== null;
 }
 
 function slowsunday_link_install(PDO $pdo, int $purchaseId, string $installHash): void
@@ -215,7 +244,7 @@ function slowsunday_record_refund(PDO $pdo, array $charge): int
     if (is_array($intent)) {
         $intent = $intent['id'] ?? null;
     }
-    if (!is_string($intent) || $intent === '') {
+    if (!is_string($intent) || $intent === '' || !slowsunday_stripe_mode_matches($charge)) {
         return 0;
     }
     if (($charge['refunded'] ?? false) !== true) {

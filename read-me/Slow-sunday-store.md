@@ -49,7 +49,7 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `price` | `{game}` | `{price: "CA$4.99"}` |
 | `checkout` | `{game, install}` | `{url}`, a Stripe Checkout page. |
 | `status` | `{game, install}` | `{owned}`: whether a paid, unrefunded purchase of that game is linked to that install. It first asks Stripe about this install's open checkouts for the game from the last 24 hours. |
-| `restore-code` | `{email}` | `{sent: true}`, always. When the email has a paid purchase, it gets a 6-digit code, valid 15 minutes, with 5 tries. A new code replaces the last one. |
+| `restore-code` | `{email}` | `{sent: true}`, always. When the email has a paid purchase, it gets a 6-digit code, valid 15 minutes, with 5 tries. Every guess spends a try, the right one included. A new code replaces the last one. |
 | `restore` | `{email, code, game, install}` | `{owned: true}`, and the install is linked to that email's purchase of the game. |
 | `links` | `{email}` | `{sent: true}`, always. When the email has paid purchases, it gets one email listing each game with its downloads and receipt details. Used by the website's "Lost your download links?" form. |
 
@@ -75,6 +75,7 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_SLOWSUNDAY_RESTORE_CODE_IP_*` | 10 per hour | `restore-code`, per IP |
 | `RL_SLOWSUNDAY_RESTORE_CODE_EMAIL_*` | 5 per hour | `restore-code`, per email |
 | `RL_SLOWSUNDAY_RESTORE_IP_*` | 30 per hour | `restore`, per IP |
+| `RL_SLOWSUNDAY_RESTORE_EMAIL_*` | 15 per hour | `restore`, per email |
 | `RL_SLOWSUNDAY_LINKS_IP_*` | 10 per hour | `links`, per IP |
 | `RL_SLOWSUNDAY_LINKS_EMAIL_*` | 3 per hour | `links`, per email |
 
@@ -85,11 +86,13 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 - `checkout.session.completed` and `checkout.session.async_payment_succeeded`: record the purchase and send the receipt, once per Checkout Session. A session whose payment is still pending is recorded by the second event.
 - `charge.refunded`: when the charge is fully refunded, mark its purchase refunded.
 
-A session whose `metadata.environment` is not this server's environment is ignored. If recording fails the webhook answers 500, and Stripe's retry is safe.
+A session whose `metadata.environment` is not this server's environment is ignored, and so is a session or charge whose `livemode` does not match it: live on production, test on sandbox. If recording fails the webhook answers 500, and Stripe's retry is safe.
+
+A paid session always unlocks the copy that opened it. When the email Stripe gives is not a usable address, the purchase keeps it as given, so support can still find the buyer, and no receipt is sent.
 
 ## Checkout Sessions
 
-Mode `payment`, one line item with `price_data` in CAD from the game table and the game's name as the product name and the tax code `txcd_10201000` (a downloaded video game with permanent rights, which Managed Payments requires), `customer_creation` `if_required` (no Stripe customer is made), `managed_payments` enabled, the email, name and billing address collected by Checkout, `metadata` of `game` and `environment` (also on the payment), `success_url` `https://slowsundaygames.com/thanks/?game=<id>` and `cancel_url` the game's page.
+Mode `payment`, one line item with `price_data` in CAD from the game table and the game's name as the product name and the tax code `txcd_10201000` (a downloaded video game with permanent rights, which Managed Payments requires), `customer_creation` `if_required` (no Stripe customer is made), `managed_payments` enabled (Checkout collects the email, and Managed Payments asks for what it needs to work out tax), `metadata` of `game` and `environment` (also on the payment), `success_url` `https://slowsundaygames.com/thanks/?game=<id>` and `cancel_url` the game's page.
 
 ## Emails
 
@@ -99,7 +102,7 @@ All three go through `create_smtp_mailer()` (Resend), with HTML and plain text, 
 - **Restore code**, "Your restore code: 123456".
 - **Links**, "Your Slow Sunday Games downloads": every game the email owns with its downloads and receipt details.
 
-A receipt that fails to send is sent again on the next `status` call or webhook delivery for that session.
+A receipt that fails to send goes out when Stripe retries the webhook: the webhook answers 500 while the receipt is unsent, and Stripe retries a live webhook for up to three days. `status` does not resend it, since it only asks about checkouts that are still open.
 
 ## Tables
 
@@ -108,7 +111,7 @@ All four have an `environment` column, and every query filters on it.
 | Table | What it holds |
 |---|---|
 | `slowsunday_checkouts` | Each Checkout Session opened: session id, game, the install's SHA-256, and `open`, `paid` or `expired`. |
-| `slowsunday_purchases` | Each paid session: game, lowercased email, session id (unique), payment id, amount and currency paid, `paid` or `refunded`, and when the receipt was sent. |
+| `slowsunday_purchases` | Each paid session: game, lowercased email (or the address as Stripe gave it, when it is not usable), session id (unique), payment id, amount and currency paid, `paid` or `refunded`, and when the receipt was sent. |
 | `slowsunday_unlocks` | Which installs a purchase unlocked, one row per purchase and install. |
 | `slowsunday_restore_codes` | Restore codes: email, SHA-256 of the code, tries, expiry and when it was used. |
 
@@ -118,7 +121,7 @@ Set in `.env`. `APP_ENV` decides which Stripe keys are used and which rows the c
 
 | Variable | Meaning |
 |---|---|
-| `SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY` | The Slow Sunday Games account's live secret key. Used when `APP_ENV` is `production`. |
+| `SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY` | The Slow Sunday Games account's live secret key. Used when `APP_ENV` is `production`, which refuses any key that is not live (`sk_live_` or `rk_live_`). |
 | `SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY` | Its sandbox's secret key, used otherwise. Sandbox refuses any live key. The Argo Books test key cannot stand in, since its account has no Managed Payments. |
 | `SLOWSUNDAY_STRIPE_LIVE_WEBHOOK_SECRET` | The live webhook's signing secret (`whsec_...`). |
 | `SLOWSUNDAY_STRIPE_SANDBOX_WEBHOOK_SECRET` | The test-mode webhook's signing secret, if one is set up. |

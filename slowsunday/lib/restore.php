@@ -40,7 +40,7 @@ function slowsunday_issue_restore_code(PDO $pdo, string $email): ?string
 }
 
 /**
- * The id of the address's live code when this is it, spending one of its tries when it is not.
+ * The id of the address's live code when this is it. Every guess spends one of the code's tries.
  */
 function slowsunday_check_restore_code(PDO $pdo, string $email, string $code): ?int
 {
@@ -55,8 +55,14 @@ function slowsunday_check_restore_code(PDO $pdo, string $email, string $code): ?
         return null;
     }
 
+    // The try is taken before the code is compared, so many guesses sent at once still get only the five tries.
+    $try = $pdo->prepare('UPDATE slowsunday_restore_codes SET tries = tries + 1 WHERE id = ? AND tries < ?');
+    $try->execute([$row['id'], SLOWSUNDAY_CODE_TRIES]);
+    if ($try->rowCount() !== 1) {
+        return null;
+    }
+
     if (preg_match('/^\d{6}\z/', $code) !== 1 || !hash_equals($row['code_hash'], slowsunday_code_hash($email, $code))) {
-        $pdo->prepare('UPDATE slowsunday_restore_codes SET tries = tries + 1 WHERE id = ?')->execute([$row['id']]);
         return null;
     }
     return (int) $row['id'];
