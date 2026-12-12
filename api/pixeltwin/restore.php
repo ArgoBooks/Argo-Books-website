@@ -23,8 +23,8 @@ if (!is_string($code) && !is_int($code)) {
     send_error_response(400, 'A code is required', 'BAD_REQUEST');
 }
 
-$pets = pixeltwin_is_web_player($player) ? pixeltwin_recover($pdo, $email, trim((string) $code), $player) : null;
-if ($pets === null) {
+$recovered = pixeltwin_is_web_player($player) ? pixeltwin_recover($pdo, $email, trim((string) $code), $player) : null;
+if ($recovered === null) {
     send_error_response(400, 'That code is not right, or it has expired. Please ask for a new one.', 'WRONG_CODE');
 }
-send_json_response(200, ['success' => true, 'pets' => $pets]);
+send_json_response(200, ['success' => true, 'pets' => $recovered['pets'], 'moved' => $recovered['moved']]);

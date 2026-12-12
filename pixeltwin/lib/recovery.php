@@ -3,6 +3,7 @@ require_once __DIR__ . '/pipeline.php';
 require_once __DIR__ . '/../../slowsunday/lib/restore.php';
 
 const PIXELTWIN_RECOVERY_SCOPE = 'pixeltwin';
+const PIXELTWIN_MOVABLE_ORDERS = "(status IN ('paid','drawing','drawn','animating','ready') OR (status = 'failed' AND error_code = 'animate_failed'))";
 
 function pixeltwin_kept_path(int $orderId): string
 {
@@ -46,6 +47,19 @@ function pixeltwin_kept_pets(PDO $pdo, string $email): array
     return $pets;
 }
 
+// Checks only that a kept file exists, so asking for a code never reads every pet's pixel art.
+function pixeltwin_has_pets_to_recover(PDO $pdo, string $email): bool
+{
+    $stmt = $pdo->prepare("SELECT id, status FROM pixeltwin_orders WHERE environment = ? AND email = ? AND (status = 'delivered' OR " . PIXELTWIN_MOVABLE_ORDERS . ')');
+    $stmt->execute([current_environment(), $email]);
+    foreach ($stmt->fetchAll() as $row) {
+        if ($row['status'] !== 'delivered' || is_file(pixeltwin_kept_path((int) $row['id']))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function pixeltwin_send_recovery_code(string $email, string $code): bool
 {
     $html = slowsunday_mail_html(
@@ -62,7 +76,7 @@ function pixeltwin_send_recovery_code(string $email, string $code): bool
 // A caller answers the same whether or not this returns a code, so the endpoint never shows who has bought.
 function pixeltwin_issue_recovery_code(PDO $pdo, string $email): ?string
 {
-    if (pixeltwin_kept_pets($pdo, $email) === []) {
+    if (!pixeltwin_has_pets_to_recover($pdo, $email)) {
         return null;
     }
     $code = slowsunday_new_code($pdo, $email, PIXELTWIN_RECOVERY_SCOPE);
@@ -70,6 +84,7 @@ function pixeltwin_issue_recovery_code(PDO $pdo, string $email): ?string
     return $code;
 }
 
+// Null for a wrong code, else the kept pets and how many unfinished orders moved to this player.
 function pixeltwin_recover(PDO $pdo, string $email, string $code, string $player): ?array
 {
     $codeId = slowsunday_check_restore_code($pdo, $email, $code, PIXELTWIN_RECOVERY_SCOPE);
@@ -77,10 +92,8 @@ function pixeltwin_recover(PDO $pdo, string $email, string $code, string $player
         return null;
     }
 
-    $pdo->prepare(
-        "UPDATE pixeltwin_orders SET steam_id = ? WHERE environment = ? AND email = ?
-           AND (status IN ('paid','drawing','drawn','animating','ready') OR (status = 'failed' AND error_code = 'animate_failed'))"
-    )->execute([$player, current_environment(), $email]);
+    $move = $pdo->prepare('UPDATE pixeltwin_orders SET steam_id = ? WHERE environment = ? AND email = ? AND ' . PIXELTWIN_MOVABLE_ORDERS);
+    $move->execute([$player, current_environment(), $email]);
 
-    return pixeltwin_kept_pets($pdo, $email);
+    return ['pets' => pixeltwin_kept_pets($pdo, $email), 'moved' => $move->rowCount()];
 }

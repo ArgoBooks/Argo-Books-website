@@ -50,12 +50,12 @@ final class RecoveryTest extends DatabaseTestCase
         parent::tearDown();
     }
 
-    private function makeOrder(string $player, string $status, ?string $email = self::EMAIL, bool $withFiles = false): int
+    private function makeOrder(string $player, string $status, ?string $email = self::EMAIL, bool $withFiles = false, string $environment = 'sandbox'): int
     {
         $this->pdo->prepare(
             "INSERT INTO pixeltwin_orders (environment, steam_id, status, species, short_name, description, email, last_used_at)
-             VALUES ('sandbox', ?, ?, 'dog', 'brown dog', 'A brown dog.', ?, '2020-01-01 00:00:00')"
-        )->execute([$player, $status, $email]);
+             VALUES (?, ?, ?, 'dog', 'brown dog', 'A brown dog.', ?, '2020-01-01 00:00:00')"
+        )->execute([$environment, $player, $status, $email]);
         $id = (int) $this->pdo->lastInsertId();
         $this->orderIds[] = $id;
         if ($withFiles) {
@@ -153,6 +153,46 @@ final class RecoveryTest extends DatabaseTestCase
         $this->assertCount(1, $this->mails);
     }
 
+    public function test_a_code_goes_to_an_email_whose_only_pet_is_unfinished(): void
+    {
+        $paid = $this->makeOrder($this->player, 'paid');
+
+        $code = pixeltwin_issue_recovery_code($this->pdo, self::EMAIL);
+
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $code);
+        $this->assertCount(1, $this->mails);
+        $this->assertSame(['pets' => [], 'moved' => 1], pixeltwin_recover($this->pdo, self::EMAIL, $code, $this->newPlayer));
+        $this->assertSame($this->newPlayer, $this->row($paid)['steam_id']);
+    }
+
+    public function test_no_code_for_orders_that_were_never_paid_or_belong_elsewhere(): void
+    {
+        $this->makeOrder($this->player, 'checked');
+        $this->makeOrder($this->player, 'paying');
+        $drawFailed = $this->makeOrder($this->player, 'failed');
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET error_code = 'draw_failed' WHERE id = ?")->execute([$drawFailed]);
+        $this->makeOrder($this->player, 'delivered');
+        $this->makeOrder($this->player, 'paid', 'other@example.com');
+        $this->makeOrder($this->player, 'paid', self::EMAIL, false, 'production');
+
+        $this->assertNull(pixeltwin_issue_recovery_code($this->pdo, self::EMAIL));
+        $this->assertSame([], $this->mails);
+    }
+
+    public function test_recovery_moves_only_this_emails_orders_in_this_environment(): void
+    {
+        $mine = $this->makeOrder($this->player, 'drawing');
+        $otherEmail = $this->makeOrder($this->player, 'drawing', 'other@example.com');
+        $otherEnvironment = $this->makeOrder($this->player, 'drawing', self::EMAIL, false, 'production');
+        $code = pixeltwin_issue_recovery_code($this->pdo, self::EMAIL);
+
+        $this->assertSame(1, pixeltwin_recover($this->pdo, self::EMAIL, $code, $this->newPlayer)['moved']);
+
+        $this->assertSame($this->newPlayer, $this->row($mine)['steam_id']);
+        $this->assertSame($this->player, $this->row($otherEmail)['steam_id']);
+        $this->assertSame($this->player, $this->row($otherEnvironment)['steam_id']);
+    }
+
     public function test_recovery_matches_the_email_however_it_is_typed(): void
     {
         $id = $this->deliveredPet();
@@ -168,8 +208,10 @@ final class RecoveryTest extends DatabaseTestCase
         $second = $this->deliveredPet();
         $code = pixeltwin_issue_recovery_code($this->pdo, self::EMAIL);
 
-        $pets = pixeltwin_recover($this->pdo, self::EMAIL, $code, $this->newPlayer);
+        $recovered = pixeltwin_recover($this->pdo, self::EMAIL, $code, $this->newPlayer);
+        $pets = $recovered['pets'];
 
+        $this->assertSame(0, $recovered['moved']);
         $this->assertSame([$first, $second], array_column($pets, 'id'));
         $this->assertSame('dog', $pets[0]['species']);
         $this->assertSame("east-$first", $pets[0]['character']);
@@ -198,7 +240,7 @@ final class RecoveryTest extends DatabaseTestCase
         $checked = $this->makeOrder($this->player, 'checked');
         $code = pixeltwin_issue_recovery_code($this->pdo, self::EMAIL);
 
-        $this->assertNotNull(pixeltwin_recover($this->pdo, self::EMAIL, $code, $this->newPlayer));
+        $this->assertSame(2, pixeltwin_recover($this->pdo, self::EMAIL, $code, $this->newPlayer)['moved']);
 
         $this->assertSame($this->newPlayer, $this->row($drawing)['steam_id']);
         $this->assertSame($this->newPlayer, $this->row($animateFailed)['steam_id']);
