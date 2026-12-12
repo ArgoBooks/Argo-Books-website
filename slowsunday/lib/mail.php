@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../../smtp_mailer.php';
 require_once __DIR__ . '/games.php';
 
-const SLOWSUNDAY_REPLY_TO = 'hello.slowsundaystudio@gmail.com';
+const SLOWSUNDAY_REPLY_TO = 'hello@slowsundaygames.com';
 
 /**
  * Install (or with null remove) a stand-in for sending, called as fn(string $to, string $subject, string $html, string $text) and returning whether it sent.

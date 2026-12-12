@@ -101,7 +101,7 @@ Mode `payment`, one line item with `price_data` in CAD from the game table and t
 
 ## Emails
 
-All three go through `create_smtp_mailer()` (Resend), with HTML and plain text, from `SLOWSUNDAY_MAIL_FROM`, with replies to `hello.slowsundaystudio@gmail.com`.
+All three go through `create_smtp_mailer()` (Resend), with HTML and plain text, from `SLOWSUNDAY_MAIL_FROM`, with replies to `hello@slowsundaygames.com`, which Porkbun forwards to the Gmail inbox.
 
 - **Receipt**, "Your copy of Mosaicus Maximus": the game, the amount and currency the buyer actually paid, the date, the payment reference (the Stripe payment id), how to restore on another computer, and the Windows, Mac and Linux downloads. Stripe also sends its own receipt as the seller.
 - **Restore code**, "Your restore code: 123456".
