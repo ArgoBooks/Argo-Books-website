@@ -26,6 +26,10 @@ function admin_login_destination(): string
     return 'index.php';
 }
 
+$admin_slowsunday = admin_site((string) ($_SERVER['HTTP_HOST'] ?? '')) === 'slowsunday';
+$admin_icon = $admin_slowsunday ? '/assets/icon-32.png' : '../resources/images/argo-logo/argo-icon.ico';
+$admin_brand = $admin_slowsunday ? 'Slow Sunday Games' : 'Argo Books';
+
 // Check if user is already logged in
 if (isset($_SESSION['admin_logged_in']) && $_SESSION['admin_logged_in'] === true) {
     header('Location: index.php');
@@ -167,8 +171,9 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="shortcut icon" type="image/x-icon" href="../resources/images/argo-logo/argo-icon.ico">
-    <title>Admin Login - Argo Books</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" href="<?php echo $admin_icon; ?>">
+    <title>Admin Login - <?php echo $admin_brand; ?></title>
 
     <link rel="stylesheet" href="common-style.css">
     <link rel="stylesheet" href="../resources/styles/button.css">
@@ -178,12 +183,12 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
 </head>
 
 <body>
-    <!-- Minimal header: Argo Books logo + theme toggle only (no nav) -->
+    <!-- Minimal header: the site's logo + theme toggle only (no nav) -->
     <header class="admin-header">
         <div class="header-container">
             <div class="header-left">
                 <a href="../" class="logo-section">
-                    <img src="../resources/images/argo-logo/argo-icon.ico" alt="Argo Logo" class="header-logo">
+                    <img src="<?php echo $admin_icon; ?>" alt="<?php echo $admin_brand; ?> logo" class="header-logo">
                     <span class="header-title">Admin Dashboard</span>
                 </a>
             </div>

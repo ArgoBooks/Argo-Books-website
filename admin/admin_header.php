@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/../resources/icons.php';
+require_once __DIR__ . '/admin_site.php';
+$admin_site = admin_site((string) ($_SERVER['HTTP_HOST'] ?? ''));
 // Get current page and directory for navigation highlighting
 $current_page = basename($_SERVER['PHP_SELF']);
 $current_dir = basename(dirname($_SERVER['PHP_SELF']));
@@ -7,6 +9,8 @@ $current_dir = basename(dirname($_SERVER['PHP_SELF']));
 // Determine base path for assets (different for subdirectories vs root)
 $in_subdir = ($current_dir !== 'admin');
 $base_path = $in_subdir ? '../' : '';
+$admin_icon = $admin_site === 'slowsunday' ? '/assets/icon-32.png' : $base_path . '../resources/images/argo-logo/argo-icon.ico';
+$admin_brand = $admin_site === 'slowsunday' ? 'Slow Sunday Games' : 'Argo Books';
 
 ?>
 <!DOCTYPE html>
@@ -22,8 +26,9 @@ $base_path = $in_subdir ? '../' : '';
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="shortcut icon" type="image/x-icon" href="<?php echo $base_path; ?>../resources/images/argo-logo/argo-icon.ico">
-    <title>Admin - Argo Books</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" href="<?php echo $admin_icon; ?>">
+    <title>Admin - <?php echo $admin_brand; ?></title>
 
     <!-- Preconnect hints -->
     <link rel="preconnect" href="https://cdnjs.cloudflare.com">
@@ -66,7 +71,7 @@ $base_path = $in_subdir ? '../' : '';
                     </a>
 
                     <a href="<?php echo $base_path; ?>index.php" class="logo-section">
-                        <img src="<?php echo $base_path; ?>../resources/images/argo-logo/argo-icon.ico" alt="Argo Logo" class="header-logo">
+                        <img src="<?php echo $admin_icon; ?>" alt="<?php echo $admin_brand; ?> logo" class="header-logo">
                         <span class="header-title">Admin Dashboard</span>
                     </a>
                 </div>
@@ -77,7 +82,10 @@ $base_path = $in_subdir ? '../' : '';
                     'Sales' => [
                         'license'  => 'Licenses',
                         'payments' => 'Payment Portal',
-                        'pixel-twin' => 'Pixel Twin',
+                    ],
+                    'Slow Sunday' => [
+                        'slowsunday-stats' => 'Stats',
+                        'pixel-twin'       => 'Pixel Twin',
                     ],
                     'Growth' => [
                         'marketing-funnel' => 'Funnel',
@@ -101,6 +109,12 @@ $base_path = $in_subdir ? '../' : '';
                         'settings' => 'Settings',
                     ],
                 ];
+                // Each site shows only its own pages, and dev and local copies show both.
+                if ($admin_site === 'slowsunday') {
+                    $nav_groups = array_map(fn ($text, $dir) => [$dir => $text], $nav_groups['Slow Sunday'], array_keys($nav_groups['Slow Sunday']));
+                } elseif ($admin_site === 'argo') {
+                    unset($nav_groups['Slow Sunday']);
+                }
                 ?>
                 <!-- Center: Desktop Navigation -->
                 <nav class="header-nav desktop-nav">

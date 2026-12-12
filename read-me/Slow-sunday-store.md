@@ -36,7 +36,7 @@ The copy sold on the site is each game's "website" export, which has the store a
 - `downloads/<id>/<version>/`: `Mosaicus-Maximus-1.0.1-Setup.exe` (the Windows installer, signed), `...-Windows.zip` (what the updater installs from on Windows), `...-Mac.zip` (signed and notarized) and `...-Linux.tar.gz`.
 - `updates/<id>.json` and `<id>.json.sig`: the newest version, the address, size and SHA-256 of each file under `files` and of the Windows setup under `installers`, and the game's page, signed with the studio's update key. Every website copy reads this a little after it starts and every four hours, downloads a newer version in the background and offers "Update & restart".
 
-`https://slowsundaygames.com/download/<id>/<windows|mac|linux>` is the address the site's buttons and the store's emails use. The root `.htaccess` sends it to `api/slowsunday/download.php`, which reads `updates/<id>.json` and redirects to that version's file, so it always gives the newest version. For Windows that is the setup when the version file lists one, and the zip otherwise. It answers 404 while there is no version file, or when the file names a download outside `downloads/<id>/`.
+`https://slowsundaygames.com/download/<id>/<windows|mac|linux>` is the address the site's buttons and the store's emails use. The root `.htaccess` sends it to `api/slowsunday/download.php`, which reads `updates/<id>.json` and redirects to that version's file, so it always gives the newest version. For Windows that is the setup when the version file lists one, and the zip otherwise. It answers 404 while there is no version file, or when the file names a download outside `downloads/<id>/`. Once the redirect is sent it records the download for the stats (see [Stats](#stats)), so a slow or missing database never holds the download up.
 
 Pixel Twin (`pixeltwin`, Windows and Mac only) is downloaded the same way but is not one of the games the store sells: it is listed in `SLOWSUNDAY_FREE_DOWNLOADS` in `slowsunday/lib/games.php`, not in `SLOWSUNDAY_GAMES`, so no checkout, price or restore can be made for it.
 
@@ -80,6 +80,8 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_SLOWSUNDAY_RESTORE_EMAIL_*` | 15 per hour | `restore`, per email |
 | `RL_SLOWSUNDAY_LINKS_IP_*` | 10 per hour | `links`, per IP |
 | `RL_SLOWSUNDAY_LINKS_EMAIL_*` | 3 per hour | `links`, per email |
+| `RL_SLOWSUNDAY_VISIT_IP_*` | 120 per 15 minutes | `visit`, per IP. Past it, visits are not counted. |
+| `RL_SLOWSUNDAY_DOWNLOAD_IP_*` | 20 per hour | Downloads counted per IP. Past it, the download still works but is not counted. |
 
 ## The webhook
 
@@ -107,9 +109,25 @@ All three go through `create_smtp_mailer()` (Resend), with HTML and plain text, 
 
 A receipt that fails to send goes out when Stripe retries the webhook: the webhook answers 500 while the receipt is unsent, and Stripe retries a live webhook for up to three days. `status` does not resend it, since it only asks about checkouts that are still open.
 
+## Stats
+
+The admin page at `https://slowsundaygames.com/admin/slowsunday-stats/` shows visitors, downloads, players and sales for a period (today, 7, 30 or 90 days, or all time): a row per game, visitors and downloads per day, and visitors and downloads by source, device and country, downloads by system, and the busiest pages. Nothing sets a cookie.
+
+- **Visits**: `assets/site.js` in the slowsunday repo posts each page view to `api/slowsunday/visit.php` with `navigator.sendBeacon`: the page's path, `document.referrer`, the link's `?from=` tag and the browser's time zone. It then takes `?from=` off the address. `visit.php` answers 204 at once and records afterwards. The 404 page reports itself as `/404`, so mistyped addresses do not fill the page list.
+- **Visitors**: each visit carries a code made from the IP and browser with a salt kept in `slowsunday_visitor_salts`. The salt is made by the first visit of the day and the older ones are deleted with it, so a visitor counts once a day and no code can be traced back to an address afterwards. A visitor's first page of the day is their landing, and only the landing carries the source and country.
+- **Sources**: the `?from=` tag when the link has one (letters, digits, `-` and `_`, up to 30), otherwise the site that sent the visit (youtube, tiktok, instagram, google and others by name, any other site by its address), otherwise `direct`. A link in a bio or description such as `https://slowsundaygames.com/?from=tiktok` shows as `tiktok` even when the app sends no referrer.
+- **Country**: from the browser's time zone, through PHP's time zone database, so no address is looked up anywhere. A browser in UTC counts as Unknown.
+- **Downloads**: recorded by `download.php` with the source, device and country of the same visitor's landing that day. The page counts a visitor's downloads of one game once a day.
+- **Players**: `status`, which every copy from the site calls when it starts, notes the copy's install hash with when it first and last started, so the page shows new players and how many played in the period. Pixel Twin does not call `status`, so it has no player count.
+- **Sales**: from `slowsunday_purchases` and, for Pixel Twin, from paid website orders in `pixeltwin_orders`. Revenue leaves out refunded purchases.
+
+Bots (`is_likely_bot()` in `bot_filters.php`), datacenter addresses and `EXCLUDED_TRACKING_IPS` are never counted, so add your own IP there to keep your visits and test starts out.
+
+The same admin answers on both sites, with a separate login on each. On slowsundaygames.com the menu holds only Stats and Pixel Twin, with the Slow Sunday logo; on argorobots.com it holds only the Argo Books pages. A page opened on the other site's address is sent to its own site (`admin/admin_site.php`). Dev and local copies show every page.
+
 ## Tables
 
-All four have an `environment` column, and every query filters on it.
+Every table but `slowsunday_visitor_salts` has an `environment` column, and every query filters on it.
 
 | Table | What it holds |
 |---|---|
@@ -117,6 +135,10 @@ All four have an `environment` column, and every query filters on it.
 | `slowsunday_purchases` | Each paid session: game, lowercased email (or the address as Stripe gave it, when it is not usable), session id (unique), payment id, amount and currency paid, `paid` or `refunded`, and when the receipt was sent. |
 | `slowsunday_unlocks` | Which installs a purchase unlocked, one row per purchase and install. |
 | `slowsunday_restore_codes` | Restore codes: email, scope (`games` for the store, `pixeltwin` for photo pets, so the two never replace or satisfy each other), SHA-256 of the code, tries, expiry and when it was used. |
+| `slowsunday_visitor_salts` | Today's salt for visitor codes. Older days are deleted. |
+| `slowsunday_visits` | Each page view: visitor code, page, source, device, country (landing only) and whether it was the landing. |
+| `slowsunday_downloads` | Each download: game, system, visitor code, source, device and country. |
+| `slowsunday_players` | Each copy that has started: game, install hash, first and last start. |
 
 ## Environment variables
 
@@ -143,11 +165,11 @@ A test-mode webhook is optional: in sandbox, `status` asks Stripe directly, so a
 
 ## Routing
 
-slowsundaygames.com is a cPanel alias of the argorobots.com folder. The root `.htaccess` serves every slowsundaygames.com and www.slowsundaygames.com request from the `slowsundaygames/` folder, except `/api/slowsunday/`, `/webhooks/slowsunday-stripe.php` and `/download/<id>/<os>`, and answers 404 for `/slowsundaygames/` on any other host. The folder is filled by the slowsunday repo's own deploy, so both deploy workflows here exclude it from the full mirror, which would otherwise delete it.
+slowsundaygames.com is a cPanel alias of the argorobots.com folder. The root `.htaccess` serves every slowsundaygames.com and www.slowsundaygames.com request from the `slowsundaygames/` folder, except `/api/slowsunday/`, `/webhooks/slowsunday-stripe.php`, `/download/<id>/<os>`, `/admin/` and the shared styles and scripts the admin loads from `/resources/`, and answers 404 for `/slowsundaygames/` on any other host. The folder is filled by the slowsunday repo's own deploy, so both deploy workflows here exclude it from the full mirror, which would otherwise delete it.
 
 ## Testing
 
-`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
+`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, and `AdminSiteTest` which admin pages open on which site. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
 
 Locally, `checkout` makes a real test-mode Checkout Session with the store's sandbox key. Paying it in the browser with a Stripe test card and the email `delivered@resend.dev`, Resend's test inbox, and then calling `status` records the purchase and sends the receipt without reaching a real person.
 
@@ -209,5 +231,48 @@ CREATE TABLE IF NOT EXISTS slowsunday_restore_codes (
     used_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_ssr_env_email (environment, email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_visitor_salts (
+    day DATE PRIMARY KEY,
+    salt CHAR(64) NOT NULL COMMENT 'Mixed into the day''s visitor hashes, and deleted the next day so a hash cannot be traced back to an address.'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_visits (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    visitor CHAR(64) NOT NULL COMMENT 'Hash of the address and browser with the day''s salt, so it changes every day.',
+    page VARCHAR(80) NOT NULL,
+    source VARCHAR(40) NOT NULL COMMENT 'The ?from= tag, the site that sent the visit, direct, or internal for a click between pages.',
+    device ENUM('phone','tablet','computer') NOT NULL,
+    country CHAR(2) DEFAULT NULL COMMENT 'Looked up on the landing only.',
+    landing TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 on the visitor''s first page of the day.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ssv_env_visitor (environment, visitor),
+    INDEX idx_ssv_env_created (environment, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_downloads (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    os ENUM('windows','mac','linux') NOT NULL,
+    visitor CHAR(64) NOT NULL,
+    source VARCHAR(40) NOT NULL COMMENT 'From the visitor''s landing that day when there is one.',
+    device ENUM('phone','tablet','computer') NOT NULL,
+    country CHAR(2) DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ssd_env_created (environment, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_players (
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    install_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the install secret, as in slowsunday_checkouts.',
+    first_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (environment, game, install_hash),
+    INDEX idx_sspl_env_first (environment, first_seen),
+    INDEX idx_sspl_env_last (environment, last_seen)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```

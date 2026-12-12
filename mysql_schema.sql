@@ -2046,3 +2046,45 @@ CREATE TABLE IF NOT EXISTS slowsunday_restore_codes (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_ssr_env_email (environment, email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS slowsunday_visitor_salts (
+    day DATE PRIMARY KEY,
+    salt CHAR(64) NOT NULL COMMENT 'Mixed into the day''s visitor hashes, and deleted the next day so a hash cannot be traced back to an address.'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_visits (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    visitor CHAR(64) NOT NULL COMMENT 'Hash of the address and browser with the day''s salt, so it changes every day.',
+    page VARCHAR(80) NOT NULL,
+    source VARCHAR(40) NOT NULL COMMENT 'The ?from= tag, the site that sent the visit, direct, or internal for a click between pages.',
+    device ENUM('phone','tablet','computer') NOT NULL,
+    country CHAR(2) DEFAULT NULL COMMENT 'Looked up on the landing only.',
+    landing TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 on the visitor''s first page of the day.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ssv_env_visitor (environment, visitor),
+    INDEX idx_ssv_env_created (environment, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_downloads (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    os ENUM('windows','mac','linux') NOT NULL,
+    visitor CHAR(64) NOT NULL,
+    source VARCHAR(40) NOT NULL COMMENT 'From the visitor''s landing that day when there is one.',
+    device ENUM('phone','tablet','computer') NOT NULL,
+    country CHAR(2) DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ssd_env_created (environment, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_players (
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    install_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the install secret, as in slowsunday_checkouts.',
+    first_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (environment, game, install_hash),
+    INDEX idx_sspl_env_first (environment, first_seen),
+    INDEX idx_sspl_env_last (environment, last_seen)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

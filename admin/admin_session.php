@@ -21,6 +21,15 @@
  * Include this before any output.
  */
 
+// Each admin page opens at its own site's address, and no admin page is ever indexed.
+require_once __DIR__ . '/admin_site.php';
+header('X-Robots-Tag: noindex, nofollow');
+$admin_site_target = admin_site_redirect(admin_site((string) ($_SERVER['HTTP_HOST'] ?? '')), (string) ($_SERVER['SCRIPT_NAME'] ?? ''), (string) ($_SERVER['REQUEST_URI'] ?? '/'));
+if ($admin_site_target !== null && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+    header('Location: ' . $admin_site_target, true, 302);
+    exit;
+}
+
 // Never double-start (some endpoints may be reached more than one way).
 if (session_status() === PHP_SESSION_ACTIVE) {
     return;

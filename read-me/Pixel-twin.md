@@ -178,7 +178,7 @@ Kept pixel art in `storage/pixeltwin/kept/` is never deleted by the cron.
 
 Production and dev share the database but each has its own `storage/pixeltwin/` folder, so each server's cron deletes only its own environment's photos and folders. If dev is ever used for Pixel Twin, give it its own cron entry, or its photos stay on its disk.
 
-The admin page is at `/admin/pixel-twin/`. It shows checks and rejections by reason (from `pixeltwin_checks`), paid and delivered orders, failures and the PixelLab jobs running now. It shows only the last four digits of a Steam ID and never the photo or description.
+The admin page is at `https://slowsundaygames.com/admin/pixel-twin/`. It shows checks and rejections by reason (from `pixeltwin_checks`), paid and delivered orders, failures and the PixelLab jobs running now. It shows only the last four digits of a Steam ID and never the photo or description.
 
 ## Costs
 

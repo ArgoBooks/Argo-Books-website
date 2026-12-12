@@ -19,7 +19,8 @@ PHP/MySQL website for [Argo Books](https://argorobots.com/) accounting software.
 | `db_connect.php` | Global `$pdo` + AES-256-GCM helpers + `current_environment()` |
 | `email_sender.php` / `smtp_mailer.php` | All transactional email goes through here |
 | `license_functions.php` | License key generation, validation, redemption |
-| `statistics.php` | Page-view tracking + bot detection (`is_likely_bot()`) |
+| `statistics.php` | Page-view tracking |
+| `bot_filters.php` | Bot and excluded-IP checks (`is_likely_bot()`, `is_nontracked_ip()`), with no session or cookie |
 | `track_referral.php` / `track_referral_event.php` | Referral attribution + full-funnel event log |
 | `mysql_schema.sql` | Source of truth for the schema. Update when adding tables |
 | `config/pricing.php` | Pricing config (reads `.env`) |
@@ -159,7 +160,7 @@ The `read-me/` directory has authoritative reference docs:
 - `read-me/Tool-page-standards.md`: conventions for the free tools under `/tools/`, including which currencies each tool offers and why
 - `read-me/Cron-jobs.md`: every scheduled cron and its frequency
 - `read-me/Pixel-twin.md`: the Pixel Twin game endpoints, env vars, dev bypass, Steam setup, costs and the HeidiSQL block
-- `read-me/Slow-sunday-store.md`: the slowsundaygames.com game store: purchase flow, downloads and updates, endpoints, webhook, tables, env vars, Stripe setup and the HeidiSQL block
+- `read-me/Slow-sunday-store.md`: the slowsundaygames.com game store: purchase flow, downloads and updates, endpoints, webhook, stats, the shared admin, tables, env vars, Stripe setup and the HeidiSQL block
 - `read-me/Exchange-rates.md`: where the app's exchange rates come from, how they are stored, and the Open Exchange Rates allowance
 - `read-me/Api-costs.md`: every paid outside service and the features that use it
 - `read-me/Deployment.md`: how `.github/workflows/deploy.yml` ships code to the server

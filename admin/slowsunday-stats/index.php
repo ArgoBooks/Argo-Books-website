@@ -1,0 +1,396 @@
+<?php
+require_once __DIR__ . '/../admin_session.php';
+require_once __DIR__ . '/../../db_connect.php';
+require_once __DIR__ . '/../../slowsunday/lib/games.php';
+require_once __DIR__ . '/../../slowsunday/lib/stats.php';
+
+if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
+    header('Location: ../login.php');
+    exit;
+}
+
+$page_title = 'Slow Sunday stats';
+$page_description = 'Visits, downloads, players and sales on slowsundaygames.com.';
+
+$rangeMap = [
+    'today' => ['label' => 'Today', 'days' => 0],
+    '7d' => ['label' => '7 days', 'days' => 6],
+    '30d' => ['label' => '30 days', 'days' => 29],
+    '90d' => ['label' => '90 days', 'days' => 89],
+    'all' => ['label' => 'All time', 'days' => null],
+];
+$range = isset($rangeMap[$_GET['range'] ?? '']) ? $_GET['range'] : '30d';
+
+function ss_rows(PDO $pdo, string $sql, array $params): array
+{
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+function ss_rate(int $part, int $whole): string
+{
+    if ($whole === 0) {
+        return '–';
+    }
+    $rate = 100 * $part / $whole;
+    return ($rate < 10 ? number_format($rate, 1) : number_format($rate)) . '%';
+}
+
+/**
+ * Visitors and downloads for each value of one column, busiest first. Only a visitor's landing carries their source and country.
+ */
+function ss_breakdown(PDO $pdo, string $column, array $params): array
+{
+    $rows = [];
+    foreach (ss_rows($pdo, "SELECT COALESCE($column, '') AS k, COUNT(*) AS n FROM slowsunday_visits WHERE environment = ? AND created_at >= ? AND landing = 1 GROUP BY k", $params) as $r) {
+        $rows[$r['k']] = ['visitors' => (int) $r['n'], 'downloads' => 0];
+    }
+    foreach (ss_rows($pdo, "SELECT COALESCE($column, '') AS k, COUNT(DISTINCT visitor, game) AS n FROM slowsunday_downloads WHERE environment = ? AND created_at >= ? GROUP BY k", $params) as $r) {
+        $rows[$r['k']] = ['visitors' => $rows[$r['k']]['visitors'] ?? 0, 'downloads' => (int) $r['n']];
+    }
+    uasort($rows, fn ($a, $b) => [$b['visitors'], $b['downloads']] <=> [$a['visitors'], $a['downloads']]);
+    return $rows;
+}
+
+function ss_money(array $byCurrency): string
+{
+    $parts = [];
+    foreach ($byCurrency as $currency => $minor) {
+        $parts[] = slowsunday_format_amount((int) $minor, (string) $currency);
+    }
+    return $parts ? implode(', ', $parts) : '–';
+}
+
+$env = current_environment();
+$tableMissing = false;
+$games = [];
+foreach (SLOWSUNDAY_STATS_GAMES as $id => $g) {
+    $games[$id] = $g + ['visitors' => 0, 'downloads' => 0, 'new' => 0, 'played' => 0, 'checkouts' => 0, 'sales' => 0, 'refunds' => 0, 'revenue' => []];
+}
+$visitors = $views = $downloads = $newPlayers = $played = $checkouts = $sales = $refunds = 0;
+$revenue = [];
+$sources = $devices = $countries = $systems = $pages = [];
+$chartLabels = $chartVisitors = $chartDownloads = [];
+
+try {
+    $today = (string) $pdo->query('SELECT CURDATE()')->fetchColumn();
+    $days = $rangeMap[$range]['days'];
+    if ($days === null) {
+        $stmt = $pdo->prepare('SELECT LEAST(COALESCE((SELECT MIN(created_at) FROM slowsunday_visits WHERE environment = ?), NOW()), COALESCE((SELECT MIN(created_at) FROM slowsunday_downloads WHERE environment = ?), NOW()))');
+        $stmt->execute([$env, $env]);
+        $from = substr((string) $stmt->fetchColumn(), 0, 10);
+    } else {
+        $from = date('Y-m-d', strtotime("$today -$days days"));
+    }
+    $p = [$env, $from];
+
+    $row = ss_rows($pdo, 'SELECT COALESCE(SUM(landing), 0) AS visitors, COUNT(*) AS views FROM slowsunday_visits WHERE environment = ? AND created_at >= ?', $p)[0];
+    $visitors = (int) $row['visitors'];
+    $views = (int) $row['views'];
+
+    foreach (ss_rows($pdo, 'SELECT page, COUNT(DISTINCT visitor) AS n FROM slowsunday_visits WHERE environment = ? AND created_at >= ? GROUP BY page', $p) as $r) {
+        foreach (SLOWSUNDAY_STATS_GAMES as $id => $g) {
+            if ($g['page'] === $r['page']) {
+                $games[$id]['visitors'] = (int) $r['n'];
+            }
+        }
+    }
+
+    foreach (ss_rows($pdo, 'SELECT game, COUNT(DISTINCT visitor) AS n FROM slowsunday_downloads WHERE environment = ? AND created_at >= ? GROUP BY game', $p) as $r) {
+        $downloads += (int) $r['n'];
+        if (isset($games[$r['game']])) {
+            $games[$r['game']]['downloads'] = (int) $r['n'];
+        }
+    }
+
+    foreach (ss_rows($pdo, 'SELECT game, SUM(first_seen >= ?) AS new_players, SUM(last_seen >= ?) AS played FROM slowsunday_players WHERE environment = ? GROUP BY game', [$from, $from, $env]) as $r) {
+        if (isset($games[$r['game']])) {
+            $games[$r['game']]['new'] = (int) $r['new_players'];
+            $games[$r['game']]['played'] = (int) $r['played'];
+            $newPlayers += (int) $r['new_players'];
+            $played += (int) $r['played'];
+        }
+    }
+
+    foreach (ss_rows($pdo, 'SELECT game, COUNT(*) AS n FROM slowsunday_checkouts WHERE environment = ? AND created_at >= ? GROUP BY game', $p) as $r) {
+        $checkouts += (int) $r['n'];
+        if (isset($games[$r['game']])) {
+            $games[$r['game']]['checkouts'] = (int) $r['n'];
+        }
+    }
+
+    // A refunded sale still counts as a sale in its period, and its money leaves the revenue.
+    $saleRows = ss_rows($pdo, "SELECT game, currency, COUNT(*) AS n, SUM(IF(status = 'paid', amount_minor, 0)) AS kept FROM slowsunday_purchases WHERE environment = ? AND created_at >= ? GROUP BY game, currency", $p);
+    $petRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, currency, COUNT(*) AS n, SUM(amount_cents) AS kept FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND paid_at >= ? GROUP BY currency", $p);
+    foreach (array_merge($saleRows, $petRows) as $r) {
+        $currency = strtoupper((string) $r['currency']);
+        $sales += (int) $r['n'];
+        $revenue[$currency] = ($revenue[$currency] ?? 0) + (int) $r['kept'];
+        if (isset($games[$r['game']])) {
+            $games[$r['game']]['sales'] += (int) $r['n'];
+            $games[$r['game']]['revenue'][$currency] = ($games[$r['game']]['revenue'][$currency] ?? 0) + (int) $r['kept'];
+        }
+    }
+    foreach (ss_rows($pdo, 'SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND refunded_at >= ? GROUP BY game', $p) as $r) {
+        $refunds += (int) $r['n'];
+        if (isset($games[$r['game']])) {
+            $games[$r['game']]['refunds'] = (int) $r['n'];
+        }
+    }
+
+    $sources = ss_breakdown($pdo, 'source', $p);
+    $devices = ss_breakdown($pdo, 'device', $p);
+    $countries = ss_breakdown($pdo, 'country', $p);
+    $countries = array_slice($countries, 0, 12, true);
+
+    foreach (ss_rows($pdo, 'SELECT os, COUNT(DISTINCT visitor, game) AS n FROM slowsunday_downloads WHERE environment = ? AND created_at >= ? GROUP BY os ORDER BY n DESC', $p) as $r) {
+        $systems[$r['os']] = (int) $r['n'];
+    }
+
+    $pages = ss_rows($pdo, 'SELECT page, COUNT(DISTINCT visitor) AS visitors, COUNT(*) AS views FROM slowsunday_visits WHERE environment = ? AND created_at >= ? GROUP BY page ORDER BY visitors DESC, views DESC LIMIT 12', $p);
+
+    if ($range !== 'today') {
+        $dailyVisitors = array_column(ss_rows($pdo, 'SELECT DATE(created_at) AS d, SUM(landing) AS n FROM slowsunday_visits WHERE environment = ? AND created_at >= ? GROUP BY d', $p), 'n', 'd');
+        $dailyDownloads = array_column(ss_rows($pdo, 'SELECT DATE(created_at) AS d, COUNT(DISTINCT visitor, game) AS n FROM slowsunday_downloads WHERE environment = ? AND created_at >= ? GROUP BY d', $p), 'n', 'd');
+        for ($d = $from; $d <= $today; $d = date('Y-m-d', strtotime("$d +1 day"))) {
+            $chartLabels[] = date('M j', strtotime($d));
+            $chartVisitors[] = (int) ($dailyVisitors[$d] ?? 0);
+            $chartDownloads[] = (int) ($dailyDownloads[$d] ?? 0);
+        }
+    }
+} catch (PDOException $e) {
+    $tableMissing = true;
+    error_log('admin slowsunday-stats: ' . $e->getMessage());
+}
+
+$deviceNames = ['phone' => 'Phone', 'tablet' => 'Tablet', 'computer' => 'Computer'];
+$osNames = ['windows' => 'Windows', 'mac' => 'Mac', 'linux' => 'Linux'];
+
+include __DIR__ . '/../admin_header.php';
+?>
+
+<link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+
+<div data-live-region>
+<div class="control-bar">
+    <div class="control-group">
+        <span class="control-label">Period:</span>
+        <div class="control-pills" data-live-filter>
+            <?php foreach ($rangeMap as $key => $r): ?>
+                <a href="?range=<?= $key ?>" class="control-pill <?= $range === $key ? 'active' : '' ?>"><?= htmlspecialchars($r['label']) ?></a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+
+<?php if ($tableMissing): ?>
+    <div class="empty-state">
+        <strong>Slow Sunday stats tables not found.</strong>
+        Run the CREATE TABLE statements in read-me/Slow-sunday-store.md. The page fills in with the first visit to slowsundaygames.com.
+    </div>
+<?php else: ?>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <h3>Visitors</h3>
+        <div class="value"><?= number_format($visitors) ?></div>
+        <div class="subtext"><?= number_format($views) ?> page views</div>
+    </div>
+    <div class="stat-card">
+        <h3>Downloads</h3>
+        <div class="value"><?= number_format($downloads) ?></div>
+        <div class="subtext"><?= ss_rate($downloads, $visitors) ?> of visitors</div>
+    </div>
+    <div class="stat-card">
+        <h3>New players</h3>
+        <div class="value"><?= number_format($newPlayers) ?></div>
+        <div class="subtext"><?= number_format($played) ?> played in this period</div>
+    </div>
+    <div class="stat-card">
+        <h3>Checkouts</h3>
+        <div class="value"><?= number_format($checkouts) ?></div>
+        <div class="subtext">opened in the games</div>
+    </div>
+    <div class="stat-card">
+        <h3>Sales</h3>
+        <div class="value"><?= number_format($sales) ?></div>
+        <div class="subtext"><?= htmlspecialchars(ss_money($revenue)) ?><?= $refunds ? ', ' . number_format($refunds) . ' refunded' : '' ?></div>
+    </div>
+</div>
+
+<?php if ($chartLabels): ?>
+<div class="chart-row">
+    <div class="chart-container">
+        <h3>Visitors per day</h3>
+        <div class="chart-canvas-box"><canvas id="ssVisitorsChart" role="img" aria-label="Visitors per day"></canvas></div>
+    </div>
+    <div class="chart-container">
+        <h3>Downloads per day</h3>
+        <div class="chart-canvas-box"><canvas id="ssDownloadsChart" role="img" aria-label="Downloads per day"></canvas></div>
+    </div>
+</div>
+<?php endif; ?>
+
+<div class="table-container">
+    <h2>Games</h2>
+    <div class="table-responsive">
+        <table class="ss-table">
+            <thead>
+                <tr>
+                    <th>Game</th>
+                    <th>Page visitors</th>
+                    <th>Downloads</th>
+                    <th title="Downloads divided by page visitors">Download rate</th>
+                    <th>New players</th>
+                    <th>Played</th>
+                    <th>Checkouts</th>
+                    <th>Sales</th>
+                    <th title="Sales divided by new players">Buy rate</th>
+                    <th>Refunds</th>
+                    <th>Revenue</th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($games as $id => $g): ?>
+                <?php $free = $id === 'pixeltwin'; ?>
+                <tr>
+                    <td><?= htmlspecialchars($g['name']) ?><?= $free ? ' <span class="ss-note">photo pets</span>' : '' ?></td>
+                    <td><?= number_format($g['visitors']) ?></td>
+                    <td><?= number_format($g['downloads']) ?></td>
+                    <td><?= ss_rate($g['downloads'], $g['visitors']) ?></td>
+                    <td><?= $free ? '–' : number_format($g['new']) ?></td>
+                    <td><?= $free ? '–' : number_format($g['played']) ?></td>
+                    <td><?= $free ? '–' : number_format($g['checkouts']) ?></td>
+                    <td><?= number_format($g['sales']) ?></td>
+                    <td><?= $free ? '–' : ss_rate($g['sales'], $g['new']) ?></td>
+                    <td><?= $free ? '–' : number_format($g['refunds']) ?></td>
+                    <td><?= htmlspecialchars(ss_money($g['revenue'])) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="ss-breakdowns">
+    <?php
+    $tables = [
+        'Sources' => [$sources, fn ($k) => $k === '' ? 'direct' : $k],
+        'Devices' => [$devices, fn ($k) => $deviceNames[$k] ?? $k],
+        'Countries' => [$countries, fn ($k) => $k === '' ? 'Unknown' : $k],
+    ];
+    foreach ($tables as $title => [$rows, $name]): ?>
+    <div class="table-container">
+        <h2><?= $title ?></h2>
+        <?php if (!$rows): ?>
+            <p class="ss-empty">No visits in this period.</p>
+        <?php else: ?>
+        <div class="table-responsive"><table class="ss-table">
+            <thead><tr><th></th><th>Visitors</th><th>Downloads</th><th>Rate</th></tr></thead>
+            <tbody>
+            <?php foreach ($rows as $k => $r): ?>
+                <tr>
+                    <td><?= htmlspecialchars($name((string) $k)) ?></td>
+                    <td><?= number_format($r['visitors']) ?></td>
+                    <td><?= number_format($r['downloads']) ?></td>
+                    <td><?= ss_rate($r['downloads'], $r['visitors']) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+    </div>
+    <?php endforeach; ?>
+
+    <div class="table-container">
+        <h2>Downloads by system</h2>
+        <?php if (!$systems): ?>
+            <p class="ss-empty">No downloads in this period.</p>
+        <?php else: ?>
+        <div class="table-responsive"><table class="ss-table">
+            <thead><tr><th></th><th>Downloads</th><th>Share</th></tr></thead>
+            <tbody>
+            <?php foreach ($systems as $os => $n): ?>
+                <tr><td><?= htmlspecialchars($osNames[$os] ?? $os) ?></td><td><?= number_format($n) ?></td><td><?= ss_rate($n, $downloads) ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+    </div>
+
+    <div class="table-container">
+        <h2>Pages</h2>
+        <?php if (!$pages): ?>
+            <p class="ss-empty">No visits in this period.</p>
+        <?php else: ?>
+        <div class="table-responsive"><table class="ss-table">
+            <thead><tr><th></th><th>Visitors</th><th>Views</th></tr></thead>
+            <tbody>
+            <?php foreach ($pages as $r): ?>
+                <tr><td><code class="ss-code"><?= htmlspecialchars((string) $r['page']) ?></code></td><td><?= number_format((int) $r['visitors']) ?></td><td><?= number_format((int) $r['views']) ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<p class="ss-footnote">
+    A visitor counts once a day. A link ending in <code class="ss-code">?from=tiktok</code> or any other short tag shows under that name in Sources.
+    A player is a copy from this site that has started at least once. Pixel Twin does not report starts.
+</p>
+
+<?php if ($chartLabels): ?>
+<script>
+(function () {
+    const labels = <?= json_encode($chartLabels) ?>;
+    const series = {ssVisitorsChart: ['Visitors', <?= json_encode($chartVisitors) ?>], ssDownloadsChart: ['Downloads', <?= json_encode($chartDownloads) ?>]};
+
+    function colors() {
+        const css = getComputedStyle(document.documentElement);
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        return {
+            line: css.getPropertyValue(dark ? '--blue-400' : '--blue-600').trim(),
+            fill: css.getPropertyValue(dark ? '--blue-400-alpha-20' : '--blue-600-alpha-10').trim(),
+            grid: css.getPropertyValue(dark ? '--gray-700' : '--gray-200').trim(),
+        };
+    }
+
+    const charts = Object.entries(series).map(([id, [label, data]]) => {
+        const c = colors();
+        return new Chart(document.getElementById(id), {
+            type: 'line',
+            data: {labels, datasets: [{label, data, borderColor: c.line, backgroundColor: c.fill, borderWidth: 2, cubicInterpolationMode: 'monotone', fill: true, pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 12}]},
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {mode: 'index', intersect: false},
+                plugins: {legend: {display: false}},
+                scales: {
+                    y: {beginAtZero: true, ticks: {precision: 0}, grid: {color: c.grid}, border: {display: false}},
+                    x: {ticks: {maxTicksLimit: 10, autoSkip: true}, grid: {display: false}},
+                },
+            },
+        });
+    });
+
+    // The header's theme switch only recolours text, so the lines follow the theme here.
+    if (window.ssThemeWatch) window.ssThemeWatch.disconnect();
+    window.ssThemeWatch = new MutationObserver(() => charts.forEach((chart) => {
+        const c = colors();
+        Object.assign(chart.data.datasets[0], {borderColor: c.line, backgroundColor: c.fill});
+        chart.options.scales.y.grid.color = c.grid;
+        chart.update();
+    }));
+    window.ssThemeWatch.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+})();
+</script>
+<?php endif; ?>
+
+<?php endif; ?>
+</div>
+
+</div>
+</body>
+</html>

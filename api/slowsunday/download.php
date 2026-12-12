@@ -17,3 +17,27 @@ if ($url === null) {
     exit;
 }
 header('Location: ' . $url, true, 302);
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+    exit;
+}
+try {
+    require_once __DIR__ . '/../../slowsunday/lib/stats.php';
+    slowsunday_finish_response();
+    require_once __DIR__ . '/../../db_connect.php';
+    require_once __DIR__ . '/../../rate_limit_helper.php';
+    $ip = get_client_ip();
+    $userAgent = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 500);
+    if ($pdo !== null && slowsunday_stats_trackable($ip, $userAgent) && !rate_limit_hit('slowsunday_download_ip', $ip)) {
+        slowsunday_record_download(
+            $pdo,
+            $id,
+            (string) $_GET['os'],
+            slowsunday_stats_visitor($pdo, $ip, $userAgent),
+            slowsunday_stats_source(null, $_SERVER['HTTP_REFERER'] ?? null),
+            slowsunday_stats_device($userAgent)
+        );
+    }
+} catch (Throwable $e) {
+    error_log('slowsunday download stats: ' . get_class($e) . ': ' . $e->getMessage());
+}

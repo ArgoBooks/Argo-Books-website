@@ -32,7 +32,7 @@ Internal analytics reports about 4.9k visitors all time (5.1k by 15 Sept), 82% o
 
 Those two pictures do not reconcile, and the internal one is the suspect one:
 
-- 4,206 direct visitors means "no referrer sent". This is a suspicion, not a measurement. Nobody has verified how much of it is bots, so do not state it as settled. For a site with essentially no brand awareness, almost nobody is typing the URL in. Bots, scrapers, uptime checks, and referrer-stripped traffic all land in this bucket. The site's bot filter (`is_likely_bot()` in `statistics.php`) is basic and probably not catching everything.
+- 4,206 direct visitors means "no referrer sent". This is a suspicion, not a measurement. Nobody has verified how much of it is bots, so do not state it as settled. For a site with essentially no brand awareness, almost nobody is typing the URL in. Bots, scrapers, uptime checks, and referrer-stripped traffic all land in this bucket. The site's bot filter (`is_likely_bot()` in `bot_filters.php`) is basic and probably not catching everything.
 - Average position in Search Console is very low. Organic search is indexed but barely being served to anyone.
 
 What **is** trustworthy is app telemetry, because it requires someone to actually install and run a desktop app: 133 devices. Work backwards from that number, not from the landing count.
