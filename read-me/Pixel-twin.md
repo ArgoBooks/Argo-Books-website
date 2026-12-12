@@ -106,7 +106,7 @@ The test pet passes when, judged against the cat and dog on the same sheet, it r
 
 ## Endpoints
 
-Every endpoint is a JSON `POST`. All but `session` need the session token as `Authorization: Bearer <token>`. Tokens last 12 hours.
+Every endpoint is a JSON `POST`. All but `session` and `restore-code` need the session token as `Authorization: Bearer <token>`. Tokens last 12 hours.
 
 | Endpoint | What it does |
 |---|---|

@@ -61,7 +61,7 @@ function pixeltwin_steam_call(string $httpMethod, string $method, array $fields)
 }
 
 /**
- * @return array{ok:bool, currency:?string, country:?string, status:?string}
+ * @return array{ok:bool, currency:?string, status:?string}
  */
 function pixeltwin_steam_user_info(string $steamId): array
 {
@@ -74,7 +74,6 @@ function pixeltwin_steam_user_info(string $steamId): array
     return [
         'ok' => $r['ok'],
         'currency' => $currency,
-        'country' => is_string($p['country'] ?? null) ? $p['country'] : null,
         'status' => is_string($p['status'] ?? null) ? $p['status'] : null,
     ];
 }
