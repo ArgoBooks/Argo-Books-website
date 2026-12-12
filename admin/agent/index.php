@@ -29,9 +29,36 @@ const AGENT_TABS = [
     'waiting' => 'Waiting', 'switches' => 'Switches', 'setup' => 'Setup', 'limits' => 'Limits', 'notes' => 'Notes',
     'runs' => 'Runs', 'decided' => 'Decided', 'journal' => 'Journal', 'actions' => 'Record',
 ];
+// The Waiting tab has a tab of its own for each of these, with the id "waiting-<key>".
+const AGENT_WAITING_KINDS = ['email' => 'Emails', 'youtube' => 'YouTube replies', 'reddit' => 'Reddit replies', 'post' => 'Posts'];
+// Send all pauses a random number of seconds in this range between emails, so they don't leave as one burst.
+const AGENT_SEND_ALL_GAP = [15, 30];
+
+/** Which Waiting tab a proposal belongs on. */
+function agent_waiting_kind(array $row): string
+{
+    return match ($row['kind']) {
+        'reply' => $row['platform'] === 'youtube' ? 'youtube' : 'reddit',
+        'post' => 'post',
+        default => 'email',
+    };
+}
+
+/** True for a tab name the page can open: a main tab, or one of the Waiting tab's own tabs. */
+function agent_known_tab(string $tab): bool
+{
+    return isset(AGENT_TABS[$tab]) || (str_starts_with($tab, 'waiting-') && isset(AGENT_WAITING_KINDS[substr($tab, 8)]));
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Send all posts each email in the background and reads the outcome as JSON instead of following a redirect.
+    $answerJson = ($_POST['ajax'] ?? '') === '1';
     if (!hash_equals($_SESSION['csrf_token'], (string) ($_POST['csrf_token'] ?? ''))) {
+        if ($answerJson) {
+            header('Content-Type: application/json');
+            echo json_encode(['ok' => false, 'send' => null, 'expired' => true, 'message' => 'Your session expired. Reload the page and try again.']);
+            exit;
+        }
         $_SESSION['agent_message'] = ['error', 'Your session expired. Reload the page and try again.'];
         header('Location: index.php');
         exit;
@@ -39,6 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $action = (string) ($_POST['action'] ?? '');
     $message = ['success', 'Saved.'];
+    $send = null;
     try {
         if ($action === 'switch' && in_array($_POST['key'] ?? '', AGENT_SWITCHES, true)) {
             agent_setting_set($pdo, $_POST['key'], ($_POST['value'] ?? '') === '1' ? '1' : '0');
@@ -61,7 +89,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $decided = $pdo->prepare('SELECT kind, result FROM agent_proposals WHERE id = ?');
             $decided->execute([(int) ($_POST['id'] ?? 0)]);
             $decided = $decided->fetch() ?: ['kind' => '', 'result' => null];
-            $send = json_decode((string) $decided['result'], true)['send'] ?? '';
+            $outcome = json_decode((string) $decided['result'], true) ?: [];
+            $send = $outcome['send'] ?? '';
             $done = match (true) {
                 $decided['kind'] === 'reply' => ['success', 'Marked as posted. The agent sees it on its next run.'],
                 $decided['kind'] !== 'email' => ['success', 'Approved and published.'],
@@ -74,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = match ($status) {
                 'done' => $done,
                 'rejected' => ['success', ($decided['kind'] === 'reply' ? 'Skipped.' : 'Rejected.') . ' The agent will be told why on its next run.'],
-                default => ['error', 'Approved, but it could not be carried out. The reason is on the Decided tab.'],
+                default => ['error', 'Approved, but it could not be carried out. ' . (($outcome['error'] ?? '') ?: 'The reason is on the Decided tab.')],
             };
         } elseif ($action === 'note') {
             agent_note_save($pdo, (string) ($_POST['name'] ?? ''), (string) ($_POST['body'] ?? ''), true);
@@ -86,8 +115,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = ['error', $e->getMessage()];
     }
 
+    if ($answerJson) {
+        header('Content-Type: application/json');
+        echo json_encode(['ok' => $message[0] === 'success', 'send' => $send, 'message' => $message[1]]);
+        exit;
+    }
     $_SESSION['agent_message'] = $message;
-    header('Location: index.php' . (isset(AGENT_TABS[$_POST['tab'] ?? '']) ? '?tab=' . $_POST['tab'] : ''));
+    $tab = (string) ($_POST['tab'] ?? '');
+    header('Location: index.php' . (agent_known_tab($tab) ? '?tab=' . $tab : ''));
     exit;
 }
 
@@ -122,7 +157,23 @@ $configured = [
     'Facts file (api/agent/facts.md)' => trim(agent_facts()) !== '',
 ];
 
-$activeTab = isset(AGENT_TABS[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'waiting';
+$requestedTab = (string) ($_GET['tab'] ?? '');
+$activeTab = isset(AGENT_TABS[$requestedTab]) ? $requestedTab : 'waiting';
+
+$waiting = [];
+foreach ($pending as $row) {
+    $waiting[agent_waiting_kind($row)][] = $row;
+}
+$waiting = array_filter(array_replace(array_fill_keys(array_keys(AGENT_WAITING_KINDS), []), $waiting));
+$requestedKind = str_starts_with($requestedTab, 'waiting-') ? substr($requestedTab, 8) : '';
+$activeKind = isset($waiting[$requestedKind]) ? $requestedKind : (array_key_first($waiting) ?? '');
+
+$sendAllBlocked = match (true) {
+    !agent_may_touch_outreach() => 'Emails go out only from the live site, because this one shares the outreach list with it.',
+    !agent_outreach_sending($pdo) => 'Outreach sending is switched off in Admin, Outreach, Settings, so nothing can go out.',
+    default => '',
+};
+$sendsLeftToday = max(0, outreach_daily_send_limit() - outreach_sent_today($pdo));
 
 $page_title = 'Marketing Agent';
 $page_description = 'Approve what the agent wants to send, and see what it has done.';
@@ -162,6 +213,9 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
     .agent-pre { white-space: pre-wrap; margin: 4px 0 0; }
     .agent-ok { color: var(--green-600); } .agent-bad { color: var(--red); }
     .agent-quote { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--gray-border); white-space: normal; }
+    .agent-kinds { justify-content: flex-start; margin-bottom: 16px; }
+    .agent-kinds .section-tab { padding: 8px 16px; font-size: .95rem; }
+    .agent-card.agent-sent { opacity: .6; }
 </style>
 
 <div class="section-tabs">
@@ -179,13 +233,37 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
     <div class="panel-content">
         <?php if (!$pending): ?>
             <p class="hint" style="margin:0;">Nothing is waiting. Posts and emails the agent writes appear here while approval is on, and so does every Reddit and YouTube reply, since you post those yourself.</p>
+        <?php else: ?>
+        <div class="section-tabs agent-kinds">
+            <?php foreach ($waiting as $kind => $rowsOfKind): ?>
+                <button class="section-tab<?= $kind === $activeKind ? ' active' : '' ?>" data-tab="waiting-<?= $kind ?>"><?= $h(AGENT_WAITING_KINDS[$kind]) ?> (<?= count($rowsOfKind) ?>)</button>
+            <?php endforeach; ?>
+        </div>
         <?php endif; ?>
-        <?php foreach ($pending as $row): $p = json_decode((string) $row['payload'], true) ?: []; ?>
-            <form method="POST" class="agent-card">
+        <?php foreach ($waiting as $kind => $rowsOfKind): ?>
+        <div id="waiting-<?= $kind ?>" class="tab-content<?= $kind === $activeKind ? ' active' : '' ?>">
+        <?php if ($kind === 'email'): ?>
+            <div class="agent-card agent-send-all">
+                <?php if ($sendAllBlocked !== ''): ?>
+                    <span class="agent-bad"><?= $h($sendAllBlocked) ?></span>
+                <?php else: ?>
+                    <div class="agent-row" style="margin-top:0;">
+                        <button type="button" class="btn btn-blue" data-send-all data-gap-min="<?= AGENT_SEND_ALL_GAP[0] ?>" data-gap-max="<?= AGENT_SEND_ALL_GAP[1] ?>">Send all (<?= count($rowsOfKind) ?>)</button>
+                        <button type="button" class="btn btn-neutral" data-send-all-stop style="display:none;">Stop</button>
+                        <span class="agent-meta" style="margin:0;" data-send-all-status>
+                            Sends each email as it stands here, your edits included, <?= AGENT_SEND_ALL_GAP[0] ?> to <?= AGENT_SEND_ALL_GAP[1] ?> seconds apart. Keep this page open until it finishes.
+                            <?= $sendsLeftToday < count($rowsOfKind) ? $h("Today's limit leaves room for {$sendsLeftToday}; the rest are approved and go out at 8:00 AM.") : '' ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+        <?php foreach ($rowsOfKind as $row): $p = json_decode((string) $row['payload'], true) ?: []; ?>
+            <form method="POST" class="agent-card"<?= $kind === 'email' ? ' data-email-card' : '' ?>>
                 <?= $csrf ?>
                 <input type="hidden" name="action" value="decide">
                 <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
-                <input type="hidden" name="tab" value="waiting">
+                <input type="hidden" name="tab" value="waiting-<?= $kind ?>">
                 <?php if ($row['kind'] === 'post'): ?>
                     <strong>Post on <?= $h(ucfirst((string) $row['platform'])) ?></strong>
                     <div class="agent-meta"><?= $h($p['about'] ?? '') ?> &middot; link: <?= $h(($p['link'] ?? '') ?: 'none') ?> &middot; limit <?= (int) (AGENT_PLATFORM_LIMITS[$row['platform']] ?? 0) ?> characters</div>
@@ -229,6 +307,8 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
                     <?php endif; ?>
                 </div>
             </form>
+        <?php endforeach; ?>
+        </div>
         <?php endforeach; ?>
     </div>
 </div></div>
@@ -440,6 +520,93 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
     });
     window.addEventListener('resize', fitDraftBoxes);
     fitDraftBoxes();
+
+    // Send all approves the waiting emails one at a time and pauses a random few seconds after each one that goes out.
+    (function () {
+        const start = document.querySelector('[data-send-all]');
+        if (!start) return;
+        const stop = document.querySelector('[data-send-all-stop]');
+        const status = document.querySelector('[data-send-all-status]');
+        const gapMin = Number(start.dataset.gapMin);
+        const gapMax = Number(start.dataset.gapMax);
+        let stopping = false;
+
+        function tally(counts) {
+            const parts = [counts.sent + ' sent'];
+            if (counts.queued) parts.push(counts.queued + ' approved for the 8:00 AM send');
+            if (counts.failed) parts.push(counts.failed + ' not sent, see the note on each');
+            return parts.join(', ') + '.';
+        }
+
+        function pause(seconds, before) {
+            return new Promise(function (resolve) {
+                let left = seconds;
+                (function tick() {
+                    if (stopping || left <= 0) { resolve(); return; }
+                    status.textContent = before + ' Next one in ' + left + ' s.';
+                    left--;
+                    setTimeout(tick, 1000);
+                })();
+            });
+        }
+
+        function markDone(card, result) {
+            card.removeAttribute('data-email-card');
+            card.classList.add('agent-sent');
+            card.querySelectorAll('input, textarea, button').forEach(function (el) { el.disabled = true; });
+            const line = document.createElement('div');
+            line.className = 'agent-meta ' + (result.ok ? 'agent-ok' : 'agent-bad');
+            line.textContent = result.message;
+            card.prepend(line);
+        }
+
+        stop.addEventListener('click', function () {
+            stopping = true;
+            stop.disabled = true;
+        });
+
+        start.addEventListener('click', async function () {
+            const cards = Array.from(document.querySelectorAll('form[data-email-card]'));
+            if (!cards.length || !confirm('Send all ' + cards.length + ' emails?')) return;
+            stopping = false;
+            start.disabled = true;
+            stop.style.display = '';
+            stop.disabled = false;
+            const counts = { sent: 0, queued: 0, failed: 0 };
+            let ending = 'Done: ';
+
+            for (let i = 0; i < cards.length; i++) {
+                if (stopping) { ending = 'Stopped: '; break; }
+                status.textContent = 'Sending ' + (i + 1) + ' of ' + cards.length + '...';
+                const data = new FormData(cards[i]);
+                data.set('decision', 'approve');
+                data.set('ajax', '1');
+                let result;
+                try {
+                    const response = await fetch('index.php', { method: 'POST', body: data, credentials: 'same-origin' });
+                    result = await response.json();
+                } catch (e) {
+                    ending = 'Stopped, because the site did not answer. Reload the page to see where it got to. ';
+                    break;
+                }
+                if (result.expired) { ending = 'Stopped: ' + result.message + ' '; break; }
+                markDone(cards[i], result);
+                if (result.send === 'sent') counts.sent++;
+                else if (result.ok) counts.queued++;
+                else counts.failed++;
+                if (result.send === 'sent' && i < cards.length - 1) {
+                    const seconds = gapMin + Math.floor(Math.random() * (gapMax - gapMin + 1));
+                    await pause(seconds, 'Sent ' + (i + 1) + ' of ' + cards.length + '.');
+                }
+            }
+
+            status.textContent = ending + tally(counts) + ' Reload the page to clear the list.';
+            stop.style.display = 'none';
+            const left = document.querySelectorAll('form[data-email-card]').length;
+            start.textContent = 'Send all (' + left + ')';
+            start.disabled = left === 0;
+        });
+    })();
 </script>
 
         </main>
