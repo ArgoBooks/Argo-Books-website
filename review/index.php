@@ -103,9 +103,9 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
             <div class="rise-sheet">
             <div class="feature-detail">
                 <div class="feature-detail-text">
-                    <h2>Why the review is on G2</h2>
+                    <h2>What G2 is</h2>
                     <p>
-                        G2 is a software review site where people compare business tools using reviews from verified users. In 2026 it bought Capterra, Software Advice and GetApp, and it now collects reviews for all four. That's why Capterra's review form opens on G2, and why one review counts toward Argo Books' rating on every one of those sites.
+                        G2 is a software review site where people compare business tools using reviews from verified users. Your review also counts on Capterra, Software Advice and GetApp, so it reaches more people researching accounting software.
                     </p>
                     <ul class="feature-checklist">
                         <li>
@@ -263,7 +263,7 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
                 <div class="step-card">
                     <div class="step-number">3</div>
                     <h3>Your review goes live</h3>
-                    <p>Once approved, it counts toward Argo Books' rating on G2, Capterra, Software Advice and GetApp. G2 shows the full text on one of those sites.</p>
+                    <p>Once approved, it counts toward Argo Books' rating on G2, Capterra, Software Advice and GetApp.</p>
                 </div>
             </div>
         </div>
