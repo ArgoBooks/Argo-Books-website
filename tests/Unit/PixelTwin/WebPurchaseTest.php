@@ -10,6 +10,7 @@ require_once PROJECT_ROOT . '/pixeltwin/lib/web_txn.php';
 final class WebPurchaseTest extends DatabaseTestCase
 {
     private const STEAM_ID = '76561198000000042';
+    private const WEB_POLL_EVERY = 3;
 
     private mixed $savedAppEnv;
     private string $player;
@@ -329,5 +330,31 @@ final class WebPurchaseTest extends DatabaseTestCase
         $this->assertSame(404, pixeltwin_finalize_web($this->pdo, $this->player, $steamOrder, true)['status']);
         $this->assertSame(404, pixeltwin_buy_web($this->pdo, self::STEAM_ID, $webOrder)['status']);
         $this->assertSame([], $this->creates);
+    }
+
+    public function test_a_buyer_waiting_thirty_minutes_stays_within_the_poll_budget(): void
+    {
+        $poll = rate_limit('pixeltwin_poll_steam');
+        $this->assertGreaterThanOrEqual($poll['window'] / self::WEB_POLL_EVERY, $poll['max']);
+
+        $ip = '192.0.2.' . random_int(1, 254);
+        $refused = 0;
+        for ($i = 0; $i < 600; $i++) {
+            $refused += pixeltwin_finalize_limit_hit($this->player, true, $ip) === null ? 0 : 1;
+        }
+        $this->assertSame(0, $refused);
+        $this->assertNull(pixeltwin_finalize_limit_hit($this->player, false, $ip));
+    }
+
+    public function test_cancelling_and_steam_finalize_still_count_against_the_buy_limit(): void
+    {
+        $max = rate_limit('pixeltwin_buy_steam')['max'];
+        foreach ([[self::STEAM_ID, true], [$this->player, false]] as [$player, $authorized]) {
+            $ip = '192.0.2.' . random_int(1, 254);
+            for ($i = 0; $i < $max; $i++) {
+                $this->assertNull(pixeltwin_finalize_limit_hit($player, $authorized, $ip));
+            }
+            $this->assertSame('pixeltwin_buy_steam', pixeltwin_finalize_limit_hit($player, $authorized, $ip));
+        }
     }
 }

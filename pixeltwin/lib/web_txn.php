@@ -2,6 +2,7 @@
 require_once __DIR__ . '/steam_txn.php';
 require_once __DIR__ . '/../../slowsunday/lib/stripe.php';
 require_once __DIR__ . '/../../slowsunday/lib/games.php';
+require_once __DIR__ . '/../../rate_limit_helper.php';
 
 const PIXELTWIN_WEB_PRICE_CENTS = 299;
 
@@ -178,6 +179,20 @@ function pixeltwin_resume_web_payment(PDO $pdo, string $player, array $order): ?
     if ($state === 'expired') {
         pixeltwin_free_web_order($pdo, $order);
         return pixeltwin_buy_web($pdo, $player, (int) $order['id']);
+    }
+    return null;
+}
+
+// The website copy asks finalize every few seconds while the buyer pays, so those asks share the status polling budget.
+function pixeltwin_finalize_limit_hit(string $player, mixed $authorized, string $ip): ?string
+{
+    $limits = pixeltwin_is_web_player($player) && $authorized === true
+        ? ['pixeltwin_poll_steam' => $player]
+        : ['pixeltwin_buy_steam' => $player, 'pixeltwin_buy_ip' => $ip];
+    foreach ($limits as $name => $who) {
+        if (rate_limit_hit($name, $who)) {
+            return $name;
+        }
     }
     return null;
 }
