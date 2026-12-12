@@ -21,6 +21,14 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Click "Export" and select a location to save your file</li>
             </ol>
 
+            <h2>Owner Money and Loans Sheets</h2>
+            <p>The export includes sheets for the money you put in or take out of the business and for your loans. Each covers the date range you chose:</p>
+            <ul>
+                <li><strong>Owner Money:</strong> ID, Date, Type (In or Out), Description, Amount, Currency and Notes. See <a class="link" href="owner-money.php">Owner Money</a>.</li>
+                <li><strong>Loans:</strong> ID, Name, Lender, Rate, Currency, the amount owed at the end of the date range, and Notes.</li>
+                <li><strong>Loan Entries:</strong> ID, Loan ID, Date, Type, Amount, Interest, Principal, Description and Notes. See <a class="link" href="loans.php">Loans</a>.</li>
+            </ul>
+
             <h2>Currency Conversion</h2>
             <p>When exporting, you can choose any of the <a class="link" href="../reference/supported-currencies.php">supported currencies</a>. The system will:</p>
             <ul>

@@ -51,7 +51,7 @@ include __DIR__ . '/../../docs-header.php';
                         </tr>
                         <tr>
                             <td>Why isn't my loan on the Balance Sheet?</td>
-                            <td>Argo Books doesn't record loans or money you put in or take out yourself. Equipment and other things you keep for years are recorded as fixed assets. See <a href="#balance-sheet" class="link">Balance Sheet</a> below.</td>
+                            <td>Record a loan on the <a href="../features/loans.php" class="link">Loans</a> page and it shows as a Loans liability on the Balance Sheet. Money you put in or take out yourself goes on the <a href="../features/owner-money.php" class="link">Owner Money</a> page. Equipment and other things you keep for years are recorded as fixed assets. See <a href="#balance-sheet" class="link">Balance Sheet</a> below.</td>
                         </tr>
                         <tr>
                             <td>Why does the Income Statement show less spending than the Dashboard?</td>
@@ -118,9 +118,9 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Tax Collected:</strong> the sales tax you charged customers on your invoices.</li>
                 <li><strong>Tax Paid:</strong> the sales tax you paid suppliers on your expenses (when you record it).</li>
             </ul>
-            <p><strong>Argo Books does not subtract one from the other for you.</strong> It reports the tax you collected, and shows the tax you paid separately. In many places the tax you paid suppliers can be deducted from the tax you owe, but the rules vary and the decision is yours, so Argo Books leaves that step to you or your advisor rather than guessing.</p>
+            <p>The <a href="../features/sales-tax.php" class="link">Sales Tax</a> page takes the tax you can claim back off the tax you collected, for each filing period, and shows what each return owes.</p>
 
-            <p>Argo Books also does not file or remit tax. It gives you the figures to hand to your accountant or filing service.</p>
+            <p>Argo Books does not file or send the return for you. Once you have paid a return, record it on the Sales Tax page so your reports show it as paid.</p>
 
             <h2 id="cash-vs-accrual">Cash basis (Dashboard) vs. accrual (Reports)</h2>
             <p>This is the single biggest source of "why does the dashboard say X but the Revenue page says Y?" confusion. The two views answer different questions:</p>
@@ -166,16 +166,26 @@ include __DIR__ . '/../../docs-header.php';
             <h2 id="balance-sheet">Balance Sheet</h2>
             <p>Argo Books doesn't use a chart of accounts. The Balance Sheet is worked out from your records as of the report date:</p>
             <ul>
-                <li><strong>Cash:</strong> estimated from the sales, invoice payments and expenses you've recorded. It starts from zero, because there's no way yet to enter a bank balance from before you began recording.</li>
+                <li><strong>Cash:</strong> estimated from the sales, invoice payments and expenses you've recorded. It also adds <a href="../features/owner-money.php" class="link">Owner Money</a> you put in and money you borrowed on a <a href="../features/loans.php" class="link">loan</a>, and takes off Owner Money you took out and the principal you've repaid on a loan.</li>
                 <li><strong>Accounts receivable:</strong> what customers still owed on their invoices on that date.</li>
                 <li><strong>Inventory:</strong> the stock you had on hand, explained <a href="#inventory-balance-sheet" class="link">below</a>.</li>
                 <li><strong>Fixed assets:</strong> what the land, buildings, vehicles and equipment you held on that date cost, less the depreciation so far, explained <a href="#fixed-assets" class="link">below</a>.</li>
-                <li><strong>Accounts payable:</strong> purchase orders sent to a supplier but not yet received. Drafts and cancelled orders are left out.</li>
-                <li><strong>Sales tax payable:</strong> tax you collected, less tax refunded to customers and tax you paid on expenses.</li>
+                <li><strong>Accounts payable:</strong> bills you still owed on that date, plus purchase orders sent to a supplier but not yet received or billed. Drafts and cancelled orders are left out.</li>
+                <li><strong>Loans:</strong> what you still owed on your loans on that date. A loan you already owed before your books started counts here but doesn't add to cash.</li>
+                <li><strong>Sales tax payable:</strong> tax you collected, less tax refunded to customers, tax you can claim back on expenses, and the sales tax returns you've paid.</li>
                 <li><strong>Security deposits:</strong> deposits on invoices that you're still holding.</li>
+                <li><strong>Owner Contributions and Owner Draws:</strong> the money you put into the business and took out of it, listed in the equity section. Owner Draws show as a negative.</li>
                 <li><strong>Retained earnings:</strong> the difference between your assets and your liabilities, which is what makes the two sides balance.</li>
             </ul>
-            <p>Loans, and money you put into or take out of the business yourself, aren't recorded in Argo Books, so they don't appear on it.</p>
+            <p>Owner Money and loans never count as revenue, expenses or profit. A loan's principal, and the money you borrow, stay out of the Income Statement. Only the interest counts, as a Loan Interest expense, and it counts once. See <a href="../features/owner-money.php" class="link">Owner Money</a> and <a href="../features/loans.php" class="link">Loans</a> for how to record them.</p>
+
+            <h2 id="cash-flow">Cash Flow statement</h2>
+            <p>The Cash Flow statement shows where your cash came from and went. Money you put in or take out yourself, and money you borrow or pay back on a loan, are listed under <strong>Financing Activities</strong>:</p>
+            <ul>
+                <li><strong>Owner Contributions</strong> and <strong>Owner Draws</strong> (shown as a negative)</li>
+                <li><strong>Loans Received</strong> and <strong>Loan Principal Repaid</strong> (shown as a negative)</li>
+            </ul>
+            <p>Net Change in Cash includes them. The interest you pay on a loan is not listed here, because it is an expense and sits with your other expenses.</p>
 
             <h2 id="inventory-balance-sheet">Inventory on the Balance Sheet</h2>
             <p>The Balance Sheet lists your stock on hand as a current asset. It values each item at its current unit cost (Argo Books doesn't keep a history of past costs) and works out how much stock you held as of the report date from your recorded stock movements.</p>
