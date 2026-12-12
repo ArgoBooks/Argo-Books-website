@@ -9,17 +9,27 @@ function pixeltwin_kept_path(int $orderId): string
     return pixeltwin_config()['storage_dir'] . '/kept/' . $orderId . '.json';
 }
 
-// Only the pixel art is kept, never the photo or the words about the pet, so the privacy policy still holds.
-function pixeltwin_keep_pixel_art(array $order): void
+// A per-request temp file lets a delivery that loses the race throw its copy away without touching the winner's.
+function pixeltwin_stage_pixel_art(array $order): ?string
 {
-    $result = pixeltwin_result($order);
-    $body = $result['body'];
-    pixeltwin_write_file(pixeltwin_kept_path((int) $order['id']), json_encode([
-        'species' => $body['species'], 'character' => $body['character'], 'clips' => $body['clips'],
-    ]));
+    if (!is_file(pixeltwin_order_dir((int) $order['id']) . '/east.png')) {
+        return null;
+    }
+    $body = pixeltwin_result($order)['body'];
+    $clips = $body['clips'] ?? [];
+    $whole = ($body['character'] ?? '') !== '' && $clips !== [];
+    foreach ($clips as $frames) {
+        $whole = $whole && $frames !== [] && !in_array('', $frames, true);
+    }
+    if (!$whole) {
+        return null;
+    }
+
+    $temp = pixeltwin_kept_path((int) $order['id']) . '.' . bin2hex(random_bytes(6)) . '.tmp';
+    pixeltwin_write_file($temp, json_encode(['species' => $body['species'], 'character' => $body['character'], 'clips' => $clips]));
+    return $temp;
 }
 
-// The kept pets of this email, oldest first.
 function pixeltwin_kept_pets(PDO $pdo, string $email): array
 {
     $stmt = $pdo->prepare("SELECT id FROM pixeltwin_orders WHERE environment = ? AND email = ? AND status = 'delivered' ORDER BY id");
@@ -49,7 +59,7 @@ function pixeltwin_send_recovery_code(string $email, string $code): bool
     return slowsunday_send_mail($email, 'Your Pixel Twin code: ' . $code, $html, $text);
 }
 
-// Null when the email has no kept pets, so the answer never shows whether an address has bought.
+// A caller answers the same whether or not this returns a code, so the endpoint never shows who has bought.
 function pixeltwin_issue_recovery_code(PDO $pdo, string $email): ?string
 {
     if (pixeltwin_kept_pets($pdo, $email) === []) {
@@ -60,7 +70,6 @@ function pixeltwin_issue_recovery_code(PDO $pdo, string $email): ?string
     return $code;
 }
 
-// The kept pets after the right code, or null for a wrong one.
 function pixeltwin_recover(PDO $pdo, string $email, string $code, string $player): ?array
 {
     $codeId = slowsunday_check_restore_code($pdo, $email, $code, PIXELTWIN_RECOVERY_SCOPE);

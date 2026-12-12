@@ -187,9 +187,9 @@ The admin page is at `/admin/pixel-twin/`. It shows checks and rejections by rea
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. It is safe to run again.
+The database is shared by production and dev, so run this once. The `CREATE TABLE` statements and the first `ALTER TABLE` are safe to run again. The last two `ALTER TABLE` statements, the website block, run once: a second run fails on the columns that already exist.
 
-The two website `ALTER TABLE` statements add the website columns and the restore code scope. Run them once, and run them after `slowsunday_restore_codes` exists. Unlike the rest of the block, running them a second time fails on the columns that already exist.
+The website block adds the website columns and the restore code scope, and needs `slowsunday_restore_codes` to exist first.
 
 The first `ALTER TABLE` line widens `species` on a table made when only cats and dogs were allowed, and running it again changes nothing. Run it once before deploying server code that allows the new animals, or an order for any other animal fails when it is saved.
 

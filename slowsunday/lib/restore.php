@@ -14,7 +14,7 @@ function slowsunday_code_hash(string $email, string $code): string
     return hash('sha256', $email . '|' . $code);
 }
 
-// Marks the email's live codes of this scope used, stores a new one and returns it.
+// Only codes of the same scope are retired, so a store code and a photo pet code for one email can both be live.
 function slowsunday_new_code(PDO $pdo, string $email, string $scope): string
 {
     $env = current_environment();
@@ -30,7 +30,7 @@ function slowsunday_new_code(PDO $pdo, string $email, string $scope): string
 }
 
 /**
- * Emails a fresh code when this address bought anything, replacing any earlier code.
+ * Emails a fresh store code when this address bought anything, replacing any earlier store code.
  *
  * @return string|null the code sent, or null when the address owns nothing
  */
@@ -77,8 +77,8 @@ function slowsunday_check_restore_code(PDO $pdo, string $email, string $code, st
 // Two requests with the same code at once must not both get through, so only the one that marks it used goes on.
 function slowsunday_use_code(PDO $pdo, int $codeId): bool
 {
-    $use = $pdo->prepare('UPDATE slowsunday_restore_codes SET used_at = NOW() WHERE id = ? AND used_at IS NULL');
-    $use->execute([$codeId]);
+    $use = $pdo->prepare('UPDATE slowsunday_restore_codes SET used_at = NOW() WHERE id = ? AND environment = ? AND used_at IS NULL');
+    $use->execute([$codeId, current_environment()]);
     return $use->rowCount() === 1;
 }
 

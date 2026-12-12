@@ -537,20 +537,19 @@ function pixeltwin_deliver(PDO $pdo, array $order): array
 {
     $id = (int) $order['id'];
     pixeltwin_touch_order($pdo, $id);
-    $kept = false;
-    if ($order['status'] === 'ready' && pixeltwin_is_web_player((string) $order['steam_id'])) {
-        pixeltwin_keep_pixel_art($order);
-        $kept = true;
-    }
+    $staged = $order['status'] === 'ready' && pixeltwin_is_web_player((string) $order['steam_id']) ? pixeltwin_stage_pixel_art($order) : null;
     if ($order['status'] !== 'delivered') {
         $stmt = $pdo->prepare("UPDATE pixeltwin_orders SET status = 'delivered', " . PIXELTWIN_CLEAR_PET_TEXT . " WHERE id = ? AND status = 'ready'");
         $stmt->execute([$id]);
         if ($stmt->rowCount() !== 1) {
-            if ($kept) {
-                unlink(pixeltwin_kept_path($id));
+            if ($staged !== null) {
+                unlink($staged);
             }
             return pixeltwin_pipeline_error(409, 'That pet is not ready yet', 'ORDER_STATE');
         }
+    }
+    if ($staged !== null) {
+        rename($staged, pixeltwin_kept_path($id));
     }
     pixeltwin_delete_dir(pixeltwin_order_dir($id));
     return ['status' => 200, 'body' => ['success' => true, 'status' => 'delivered']];

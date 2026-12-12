@@ -104,6 +104,19 @@ final class RecoveryTest extends DatabaseTestCase
         $this->assertDirectoryDoesNotExist(pixeltwin_order_dir($id));
     }
 
+    public function test_a_second_delivery_that_loses_the_race_leaves_the_kept_pet_alone(): void
+    {
+        $id = $this->makeOrder($this->player, 'ready', self::EMAIL, true);
+        $stale = $this->row($id);
+        pixeltwin_deliver($this->pdo, $stale);
+        $before = (string) file_get_contents(pixeltwin_kept_path($id));
+
+        $this->assertSame(409, pixeltwin_deliver($this->pdo, $stale)['status']);
+
+        $this->assertSame($before, (string) file_get_contents(pixeltwin_kept_path($id)));
+        $this->assertSame([], glob(dirname(pixeltwin_kept_path($id)) . '/*.tmp'));
+    }
+
     public function test_delivering_a_steam_pet_keeps_nothing(): void
     {
         $id = $this->makeOrder(self::STEAM_ID, 'ready', null, true);
@@ -182,7 +195,7 @@ final class RecoveryTest extends DatabaseTestCase
         $this->pdo->prepare("UPDATE pixeltwin_orders SET error_code = 'animate_failed' WHERE id = ?")->execute([$animateFailed]);
         $drawFailed = $this->makeOrder($this->player, 'failed');
         $this->pdo->prepare("UPDATE pixeltwin_orders SET error_code = 'draw_failed' WHERE id = ?")->execute([$drawFailed]);
-        $checked = $this->makeOrder($this->player, 'checked', null);
+        $checked = $this->makeOrder($this->player, 'checked');
         $code = pixeltwin_issue_recovery_code($this->pdo, self::EMAIL);
 
         $this->assertNotNull(pixeltwin_recover($this->pdo, self::EMAIL, $code, $this->newPlayer));

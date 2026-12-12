@@ -153,7 +153,7 @@ Locally, `checkout` makes a real test-mode Checkout Session with the store's san
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. It is safe to run again. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`.
+The database is shared by production and dev, so run this once. It is safe to run again. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
 
 ```sql
 CREATE TABLE IF NOT EXISTS slowsunday_checkouts (
