@@ -57,6 +57,11 @@ try {
             }
             break;
         case 'charge.refunded':
+            // The charge carries the metadata its Checkout Session gave the payment, which names a photo pet order.
+            if (isset($object['metadata']['pixeltwin_order'])) {
+                pixeltwin_record_stripe_refund($pdo, $object);
+                break;
+            }
             slowsunday_record_refund($pdo, $object);
             break;
     }

@@ -174,6 +174,30 @@ final class WebPurchaseTest extends DatabaseTestCase
         }
     }
 
+    public function test_a_full_refund_ends_the_unused_tries(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $sessionId = $this->sessionIdOf(pixeltwin_buy_web($this->pdo, $this->player, $id));
+        $this->pay($sessionId);
+        $this->assertTrue(pixeltwin_record_stripe_payment($this->pdo, $this->sessions[$sessionId]));
+        $this->pdo->exec("UPDATE pixeltwin_orders SET error_code = 'draw_failed' WHERE id = $id");
+        $charge = [
+            'refunded' => false, 'livemode' => false, 'payment_intent' => 'pi_test_1',
+            'metadata' => ['pixeltwin_order' => (string) $id, 'environment' => 'sandbox'],
+        ];
+
+        pixeltwin_record_stripe_refund($this->pdo, $charge);
+        $this->assertSame(3, (int) $this->row($id)['tries_left'], 'a partial refund keeps the tries');
+        pixeltwin_record_stripe_refund($this->pdo, ['refunded' => true, 'livemode' => true] + $charge);
+        $this->assertSame(3, (int) $this->row($id)['tries_left'], 'a live charge does not touch a sandbox order');
+        pixeltwin_record_stripe_refund($this->pdo, ['refunded' => true] + $charge);
+
+        $row = $this->row($id);
+        $this->assertSame(0, (int) $row['tries_left']);
+        $this->assertNull($row['error_code']);
+        $this->assertSame('paid', $row['status']);
+    }
+
     public function test_recording_twice_is_harmless(): void
     {
         $id = $this->makeOrder($this->player);

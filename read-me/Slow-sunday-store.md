@@ -87,7 +87,7 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 
 - `checkout.session.completed` and `checkout.session.async_payment_succeeded`: record the purchase and send the receipt, once per Checkout Session. A session whose payment is still pending is recorded by the second event.
 - The same two events for a Checkout Session whose metadata names a Pixel Twin photo pet (`metadata.pixeltwin_order`): mark that order `paid` with three tries instead of recording a store purchase. See `read-me/Pixel-twin.md`.
-- `charge.refunded`: when the charge is fully refunded, mark its purchase refunded.
+- `charge.refunded`: when the charge is fully refunded, mark its purchase refunded. A refunded photo pet, whose charge names its order in `metadata.pixeltwin_order`, ends that order's unused tries instead (see `read-me/Pixel-twin.md`).
 
 A session whose `metadata.environment` is not this server's environment is ignored, and so is a session or charge whose `livemode` does not match it: live on production, test on sandbox. If recording fails the webhook answers 500, and Stripe's retry is safe.
 

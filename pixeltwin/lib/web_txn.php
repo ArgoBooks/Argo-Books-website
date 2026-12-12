@@ -65,6 +65,22 @@ function pixeltwin_record_stripe_payment(PDO $pdo, array $session): bool
     return $check->fetchColumn() !== false;
 }
 
+// A full refund ends the order's unused tries, and a pet already drawn or kept stays the player's.
+function pixeltwin_record_stripe_refund(PDO $pdo, array $charge): void
+{
+    $meta = $charge['metadata'] ?? [];
+    $orderId = $meta['pixeltwin_order'] ?? null;
+    if (($meta['environment'] ?? null) !== current_environment()
+        || ($charge['refunded'] ?? false) !== true
+        || !slowsunday_stripe_mode_matches($charge)
+        || !is_string($orderId) || !ctype_digit($orderId)) {
+        return;
+    }
+    // A paid order loses its failed-draw note too, so the game stops asking the player to try again.
+    $pdo->prepare("UPDATE pixeltwin_orders SET tries_left = 0, error_code = IF(status = 'paid', NULL, error_code) WHERE id = ? AND environment = ?")
+        ->execute([(int) $orderId, current_environment()]);
+}
+
 // Null when the order has no Checkout Session or Stripe could not be asked.
 function pixeltwin_stripe_session(array $order): ?array
 {
