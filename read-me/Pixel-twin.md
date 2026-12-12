@@ -12,6 +12,20 @@ The website side of Pixel Twin, the desktop-pet game where a player pays \$2.99 
 
 Statuses: `checked`, `paying`, `paid`, `drawing`, `drawn`, `animating`, `ready`, `delivered`, `failed`, `expired`. A `failed` order with `animate_failed` can be kept again, which re-runs only the clips that failed.
 
+## Website players
+
+The free website copy of Pixel Twin has no Steam account. It signs in to `session` with `{key}`, a random key it keeps on one computer, and the server knows the player only as the SHA-256 of that key: 64 lowercase hex characters, kept in `pixeltwin_orders.steam_id`. A Steam ID is 17 digits, so the two never collide.
+
+### Buying through Stripe
+
+A website player pays \$2.99 CAD through Stripe Checkout, on the Slow Sunday Stripe account (the store's keys, see `read-me/Slow-sunday-store.md`). `buy` opens the Checkout Session and `finalize` is not used. The payment is settled by the store webhook (`webhooks/slowsunday-stripe.php`), which marks the photo pet `paid` with three tries, and by the Pixel Twin cron, which asks Stripe about checkouts left open, so a buyer who closes the page still gets the pet. The order keeps the Checkout Session id in `stripe_session_id` and the buyer's lowercased email in `email`.
+
+### Kept pixel art and recovery
+
+A website player has nothing to sign in with on another computer, so when the game confirms a website pet (`done`) the server keeps its pixel art in `storage/pixeltwin/kept/<orderId>.json`: the species, the character and every clip frame, exactly as `result` sends them. It never keeps the photo, the pet's name or the words describing it. The cron's folder cleanup only walks the numbered order folders, so `kept` survives it. Steam pets keep nothing.
+
+To get its pets back on another computer, a website player types the email they paid with (`restore-code`), gets a 6-digit code by email, valid 15 minutes with 5 tries, and types it (`restore`). The right code returns every kept pet of that email, oldest first, and moves the email's paid but unfinished orders (`paid`, `drawing`, `drawn`, `animating`, `ready`, and `failed` with `animate_failed`) to the new key. A code is used once. Pet codes live in `slowsunday_restore_codes` with `scope` `pixeltwin`, so a store code and a pet code for the same email never replace or satisfy each other. `restore-code` answers `{success: true, sent: true}` for any valid email, whether or not it has pets.
+
 ## Animals
 
 Each animal's profile is in `pixeltwin/lib/animals.php`: its body, its PixelLab template, its start view, the words for its drawing and clips, and whether players can make it yet. The photo check accepts only the animals switched on and turns away the rest, free, with "Pixel Twin can't make that animal yet."
@@ -105,6 +119,8 @@ Every endpoint is a JSON `POST`. All but `session` need the session token as `Au
 | `keep` | Keeps the drawn character and queues the nine clips, or ten for a bird, deleting the photo. On a failed order it re-queues only the failed clips. |
 | `result` | Returns the character and every clip frame as base64, for a `ready` order. |
 | `done` | The game confirms it saved the pet. Marks the order `delivered` and deletes its stored clips. |
+| `restore-code` | `{email}`, no session. Always `{success: true, sent: true}` for a valid email. An email with kept website pets gets a 6-digit code. |
+| `restore` | `{email, code}`, needs a website session. Returns `{success: true, pets: [{id, species, character, clips}]}`, or 400 `WRONG_CODE`. |
 | `orders` | Lists the signed-in player's orders worth showing in the game (checked and not yet bought, paid, in progress, ready, or failed and retryable). |
 
 ## Environment variables
@@ -136,6 +152,10 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_PIXELTWIN_BUY_STEAM_*` | 30 per day | `buy` and `finalize`, per Steam ID |
 | `RL_PIXELTWIN_BUY_IP_*` | 80 per day | `buy` and `finalize`, per IP |
 | `RL_PIXELTWIN_POLL_STEAM_*` | 900 per 15 minutes | `orders`, `order`, `draw`, `keep`, `result`, `done`, per Steam ID |
+| `RL_PIXELTWIN_RESTORE_CODE_IP_*` | 10 per hour | `restore-code`, per IP |
+| `RL_PIXELTWIN_RESTORE_CODE_EMAIL_*` | 5 per hour | `restore-code`, per email |
+| `RL_PIXELTWIN_RESTORE_IP_*` | 30 per hour | `restore`, per IP |
+| `RL_PIXELTWIN_RESTORE_EMAIL_*` | 15 per hour | `restore`, per email |
 
 ## Dev bypass for local testing
 
@@ -154,6 +174,8 @@ The bypass only works when all of these are true: `APP_ENV` is `sandbox`, the fl
 
 `cron/pixeltwin.php` runs every 5 minutes (see `read-me/Cron-jobs.md`). It advances orders nobody is polling, times out stuck jobs, asks Steam about purchases left unfinished for a day (a charged one becomes `paid`), expires unpaid orders after a day, and deletes photos a day after their last use and clip folders once an order is delivered or expired. A photo is also deleted as soon as the character is kept. Delivering an order, or expiring it, also clears its description, short name and correction note, as the privacy policy promises; the order keeps its Steam ID, species and payment.
 
+Kept pixel art in `storage/pixeltwin/kept/` is never deleted by the cron.
+
 Production and dev share the database but each has its own `storage/pixeltwin/` folder, so each server's cron deletes only its own environment's photos and folders. If dev is ever used for Pixel Twin, give it its own cron entry, or its photos stay on its disk.
 
 The admin page is at `/admin/pixel-twin/`. It shows checks and rejections by reason (from `pixeltwin_checks`), paid and delivered orders, failures and the PixelLab jobs running now. It shows only the last four digits of a Steam ID and never the photo or description.
@@ -167,7 +189,9 @@ The admin page is at `/admin/pixel-twin/`. It shows checks and rejections by rea
 
 The database is shared by production and dev, so run this once. It is safe to run again.
 
-The `ALTER TABLE` line widens `species` on a table made when only cats and dogs were allowed, and running it again changes nothing. Run it once before deploying server code that allows the new animals, or an order for any other animal fails when it is saved.
+The two website `ALTER TABLE` statements add the website columns and the restore code scope. Run them once, and run them after `slowsunday_restore_codes` exists. Unlike the rest of the block, running them a second time fails on the columns that already exist.
+
+The first `ALTER TABLE` line widens `species` on a table made when only cats and dogs were allowed, and running it again changes nothing. Run it once before deploying server code that allows the new animals, or an order for any other animal fails when it is saved.
 
 ```sql
 CREATE TABLE IF NOT EXISTS pixeltwin_orders (
@@ -198,6 +222,15 @@ CREATE TABLE IF NOT EXISTS pixeltwin_orders (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 ALTER TABLE pixeltwin_orders MODIFY species VARCHAR(20) NOT NULL;
+
+ALTER TABLE pixeltwin_orders
+    MODIFY steam_id VARCHAR(64) NOT NULL COMMENT 'Steam ID, or for the website copy the SHA-256 of its secret key.',
+    ADD COLUMN stripe_session_id VARCHAR(255) DEFAULT NULL COMMENT 'Stripe Checkout Session of a website purchase.' AFTER steam_order_id,
+    ADD COLUMN email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email of a website purchase, for getting photo pets back.' AFTER stripe_session_id,
+    ADD INDEX idx_pto_env_email (environment, email);
+
+ALTER TABLE slowsunday_restore_codes
+    ADD COLUMN scope VARCHAR(20) NOT NULL DEFAULT 'games' COMMENT 'games for the store, pixeltwin for photo pets.' AFTER email;
 
 CREATE TABLE IF NOT EXISTS pixeltwin_jobs (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,

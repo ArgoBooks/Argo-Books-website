@@ -6,6 +6,7 @@ require_once __DIR__ . '/photos.php';
 require_once __DIR__ . '/pixellab.php';
 require_once __DIR__ . '/steam_txn.php';
 require_once __DIR__ . '/vision.php';
+require_once __DIR__ . '/recovery.php';
 
 const PIXELTWIN_MAX_ATTEMPTS = 2;
 const PIXELTWIN_DRAW_STYLE = ', full body seen from the side, filling the frame, clean readable pixel art for a desktop pet, soft shading, light from the upper left, 1-pixel outline in a darker shade of each colour';
@@ -536,10 +537,18 @@ function pixeltwin_deliver(PDO $pdo, array $order): array
 {
     $id = (int) $order['id'];
     pixeltwin_touch_order($pdo, $id);
+    $kept = false;
+    if ($order['status'] === 'ready' && pixeltwin_is_web_player((string) $order['steam_id'])) {
+        pixeltwin_keep_pixel_art($order);
+        $kept = true;
+    }
     if ($order['status'] !== 'delivered') {
         $stmt = $pdo->prepare("UPDATE pixeltwin_orders SET status = 'delivered', " . PIXELTWIN_CLEAR_PET_TEXT . " WHERE id = ? AND status = 'ready'");
         $stmt->execute([$id]);
         if ($stmt->rowCount() !== 1) {
+            if ($kept) {
+                unlink(pixeltwin_kept_path($id));
+            }
             return pixeltwin_pipeline_error(409, 'That pet is not ready yet', 'ORDER_STATE');
         }
     }

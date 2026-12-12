@@ -14,6 +14,21 @@ function slowsunday_code_hash(string $email, string $code): string
     return hash('sha256', $email . '|' . $code);
 }
 
+// Marks the email's live codes of this scope used, stores a new one and returns it.
+function slowsunday_new_code(PDO $pdo, string $email, string $scope): string
+{
+    $env = current_environment();
+    $pdo->prepare('UPDATE slowsunday_restore_codes SET used_at = NOW() WHERE email = ? AND environment = ? AND scope = ? AND used_at IS NULL')
+        ->execute([$email, $env, $scope]);
+
+    $code = slowsunday_generate_code();
+    $pdo->prepare(
+        'INSERT INTO slowsunday_restore_codes (environment, email, scope, code_hash, expires_at)
+         VALUES (?, ?, ?, ?, NOW() + INTERVAL ' . SLOWSUNDAY_CODE_MINUTES . ' MINUTE)'
+    )->execute([$env, $email, $scope, slowsunday_code_hash($email, $code)]);
+    return $code;
+}
+
 /**
  * Emails a fresh code when this address bought anything, replacing any earlier code.
  *
@@ -25,16 +40,7 @@ function slowsunday_issue_restore_code(PDO $pdo, string $email): ?string
         return null;
     }
 
-    $env = current_environment();
-    $pdo->prepare('UPDATE slowsunday_restore_codes SET used_at = NOW() WHERE email = ? AND environment = ? AND used_at IS NULL')
-        ->execute([$email, $env]);
-
-    $code = slowsunday_generate_code();
-    $pdo->prepare(
-        'INSERT INTO slowsunday_restore_codes (environment, email, code_hash, expires_at)
-         VALUES (?, ?, ?, NOW() + INTERVAL ' . SLOWSUNDAY_CODE_MINUTES . ' MINUTE)'
-    )->execute([$env, $email, slowsunday_code_hash($email, $code)]);
-
+    $code = slowsunday_new_code($pdo, $email, 'games');
     slowsunday_send_restore_code($email, $code);
     return $code;
 }
@@ -42,14 +48,14 @@ function slowsunday_issue_restore_code(PDO $pdo, string $email): ?string
 /**
  * The id of the address's live code when this is it. Every guess spends one of the code's tries.
  */
-function slowsunday_check_restore_code(PDO $pdo, string $email, string $code): ?int
+function slowsunday_check_restore_code(PDO $pdo, string $email, string $code, string $scope = 'games'): ?int
 {
     $stmt = $pdo->prepare(
         'SELECT id, code_hash FROM slowsunday_restore_codes
-         WHERE email = ? AND environment = ? AND used_at IS NULL AND expires_at > NOW() AND tries < ?
+         WHERE email = ? AND environment = ? AND scope = ? AND used_at IS NULL AND expires_at > NOW() AND tries < ?
          ORDER BY id DESC LIMIT 1'
     );
-    $stmt->execute([$email, current_environment(), SLOWSUNDAY_CODE_TRIES]);
+    $stmt->execute([$email, current_environment(), $scope, SLOWSUNDAY_CODE_TRIES]);
     $row = $stmt->fetch();
     if ($row === false) {
         return null;
@@ -68,6 +74,14 @@ function slowsunday_check_restore_code(PDO $pdo, string $email, string $code): ?
     return (int) $row['id'];
 }
 
+// Two requests with the same code at once must not both get through, so only the one that marks it used goes on.
+function slowsunday_use_code(PDO $pdo, int $codeId): bool
+{
+    $use = $pdo->prepare('UPDATE slowsunday_restore_codes SET used_at = NOW() WHERE id = ? AND used_at IS NULL');
+    $use->execute([$codeId]);
+    return $use->rowCount() === 1;
+}
+
 /**
  * @return string 'owned', 'wrong_code' or 'not_owned'
  */
@@ -84,10 +98,7 @@ function slowsunday_restore(PDO $pdo, string $email, string $code, array $game, 
         return 'not_owned';
     }
 
-    // Two requests with the same code at once must not both get through, so only the one that marks it used goes on.
-    $use = $pdo->prepare('UPDATE slowsunday_restore_codes SET used_at = NOW() WHERE id = ? AND used_at IS NULL');
-    $use->execute([$codeId]);
-    if ($use->rowCount() !== 1) {
+    if (!slowsunday_use_code($pdo, $codeId)) {
         return 'wrong_code';
     }
 

@@ -86,6 +86,7 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 `webhooks/slowsunday-stripe.php`, verified with the webhook signing secret. It handles:
 
 - `checkout.session.completed` and `checkout.session.async_payment_succeeded`: record the purchase and send the receipt, once per Checkout Session. A session whose payment is still pending is recorded by the second event.
+- The same two events for a Checkout Session whose metadata names a Pixel Twin photo pet (`metadata.pixeltwin_order`): mark that order `paid` with three tries instead of recording a store purchase. See `read-me/Pixel-twin.md`.
 - `charge.refunded`: when the charge is fully refunded, mark its purchase refunded.
 
 A session whose `metadata.environment` is not this server's environment is ignored, and so is a session or charge whose `livemode` does not match it: live on production, test on sandbox. If recording fails the webhook answers 500, and Stripe's retry is safe.
@@ -115,7 +116,7 @@ All four have an `environment` column, and every query filters on it.
 | `slowsunday_checkouts` | Each Checkout Session opened: session id, game, the install's SHA-256, and `open`, `paid` or `expired`. |
 | `slowsunday_purchases` | Each paid session: game, lowercased email (or the address as Stripe gave it, when it is not usable), session id (unique), payment id, amount and currency paid, `paid` or `refunded`, and when the receipt was sent. |
 | `slowsunday_unlocks` | Which installs a purchase unlocked, one row per purchase and install. |
-| `slowsunday_restore_codes` | Restore codes: email, SHA-256 of the code, tries, expiry and when it was used. |
+| `slowsunday_restore_codes` | Restore codes: email, scope (`games` for the store, `pixeltwin` for photo pets, so the two never replace or satisfy each other), SHA-256 of the code, tries, expiry and when it was used. |
 
 ## Environment variables
 
@@ -152,7 +153,7 @@ Locally, `checkout` makes a real test-mode Checkout Session with the store's san
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. It is safe to run again.
+The database is shared by production and dev, so run this once. It is safe to run again. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`.
 
 ```sql
 CREATE TABLE IF NOT EXISTS slowsunday_checkouts (
@@ -201,6 +202,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_restore_codes (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
     email VARCHAR(255) NOT NULL,
+    scope VARCHAR(20) NOT NULL DEFAULT 'games' COMMENT 'games for the store, pixeltwin for photo pets.',
     code_hash CHAR(64) NOT NULL,
     tries TINYINT NOT NULL DEFAULT 0,
     expires_at DATETIME NOT NULL,
