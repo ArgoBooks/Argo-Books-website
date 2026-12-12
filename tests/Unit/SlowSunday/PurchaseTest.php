@@ -178,11 +178,13 @@ final class PurchaseTest extends StoreTestCase
         slowsunday_record_paid_session($this->pdo, $session);
 
         $mail = $this->mails[0];
+        // The receipt dates the purchase by the database's clock, which can already be on another day than PHP's.
+        $createdAt = $this->pdo->query('SELECT created_at FROM slowsunday_purchases ORDER BY id DESC LIMIT 1')->fetchColumn();
         $this->assertSame('Your copy of Mosaicus Maximus', $mail['subject']);
         foreach ([$mail['text'], $mail['html']] as $body) {
             $this->assertStringContainsString('3.62 USD', $body);
             $this->assertStringContainsString($session['payment_intent'], $body);
-            $this->assertStringContainsString(date('F j, Y'), $body);
+            $this->assertStringContainsString(date('F j, Y', strtotime((string) $createdAt)), $body);
             $this->assertStringContainsString('Restore purchase', $body);
             $this->assertStringContainsString('/download/mosaicus/windows', $body);
             $this->assertStringContainsString('/download/mosaicus/mac', $body);
