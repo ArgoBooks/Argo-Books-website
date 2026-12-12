@@ -8,7 +8,7 @@ class SlowSundayUnavailable extends RuntimeException
 }
 
 /**
- * Install (or with null remove) a stand-in for Stripe, called as fn('create', $params) or fn('retrieve', $sessionId), so tests never touch the network.
+ * Install (or with null remove) a stand-in for Stripe, called as fn('create', $params), fn('retrieve', $sessionId) or fn('expire', $sessionId), so tests never touch the network.
  */
 function slowsunday_stripe_fake(?callable $fn = null): void
 {
@@ -63,9 +63,11 @@ function slowsunday_stripe_call(string $op, mixed $arg): array
 
     try {
         $client = new \Stripe\StripeClient(['api_key' => $key, 'max_network_retries' => 1]);
-        $session = $op === 'create'
-            ? $client->checkout->sessions->create($arg)
-            : $client->checkout->sessions->retrieve($arg);
+        $session = match ($op) {
+            'create' => $client->checkout->sessions->create($arg),
+            'expire' => $client->checkout->sessions->expire($arg),
+            default => $client->checkout->sessions->retrieve($arg),
+        };
         return $session->toArray();
     } catch (\Stripe\Exception\ApiErrorException $e) {
         error_log("slowsunday: Stripe $op failed: " . $e->getMessage());

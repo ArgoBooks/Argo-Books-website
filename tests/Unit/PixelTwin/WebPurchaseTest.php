@@ -1,0 +1,291 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit\PixelTwin;
+
+use Tests\Helpers\DatabaseTestCase;
+
+require_once PROJECT_ROOT . '/pixeltwin/lib/web_txn.php';
+
+final class WebPurchaseTest extends DatabaseTestCase
+{
+    private const STEAM_ID = '76561198000000042';
+
+    private mixed $savedAppEnv;
+    private string $player;
+    /** @var array<string, array> Checkout Sessions Stripe knows, by id. */
+    private array $sessions = [];
+    private array $creates = [];
+    private array $expires = [];
+    private bool $stripeDown = false;
+    private ?\Closure $duringCreate = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->savedAppEnv = $_ENV['APP_ENV'] ?? null;
+        $_ENV['APP_ENV'] = 'sandbox';
+        $this->player = hash('sha256', 'web-player-key');
+
+        slowsunday_stripe_fake(function (string $op, mixed $arg): ?array {
+            if ($this->stripeDown) {
+                return null;
+            }
+            if ($op === 'create') {
+                $this->creates[] = $arg;
+                $id = 'cs_test_' . bin2hex(random_bytes(8));
+                $this->sessions[$id] = [
+                    'id' => $id, 'status' => 'open', 'payment_status' => 'unpaid', 'livemode' => false,
+                    'metadata' => $arg['metadata'], 'url' => 'https://checkout.stripe.com/c/pay/' . $id,
+                    'amount_total' => 299, 'currency' => 'cad',
+                ];
+                if ($this->duringCreate !== null) {
+                    ($this->duringCreate)();
+                }
+                return ['id' => $id, 'url' => $this->sessions[$id]['url']];
+            }
+            if ($op === 'expire') {
+                $this->expires[] = $arg;
+                $session = $this->sessions[$arg] ?? null;
+                if ($session === null || $session['status'] !== 'open') {
+                    return null;
+                }
+                $this->sessions[$arg]['status'] = 'expired';
+                return $this->sessions[$arg];
+            }
+            return $this->sessions[$arg] ?? null;
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        slowsunday_stripe_fake(null);
+        if ($this->savedAppEnv === null) {
+            unset($_ENV['APP_ENV']);
+        } else {
+            $_ENV['APP_ENV'] = $this->savedAppEnv;
+        }
+        parent::tearDown();
+    }
+
+    private function makeOrder(string $player, string $status = 'checked'): int
+    {
+        $stmt = $this->pdo->prepare(
+            "INSERT INTO pixeltwin_orders (environment, steam_id, status, species, short_name, description, last_used_at)
+             VALUES ('sandbox', ?, ?, 'dog', 'brown dog', 'A brown dog.', '2020-01-01 00:00:00')"
+        );
+        $stmt->execute([$player, $status]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    private function row(int $id): array
+    {
+        return $this->pdo->query('SELECT * FROM pixeltwin_orders WHERE id = ' . $id)->fetch();
+    }
+
+    private function pay(string $sessionId, string $email = 'Buyer@Example.test'): void
+    {
+        $this->sessions[$sessionId] = array_merge($this->sessions[$sessionId], [
+            'status' => 'complete', 'payment_status' => 'paid', 'customer_details' => ['email' => $email],
+        ]);
+    }
+
+    private function sessionIdOf(array $buy): string
+    {
+        return substr($buy['body']['checkoutUrl'], strrpos($buy['body']['checkoutUrl'], '/') + 1);
+    }
+
+    public function test_buy_opens_a_checkout_page_for_the_order(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $r = pixeltwin_buy_web($this->pdo, $this->player, $id);
+
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('paying', $r['body']['status']);
+        $sessionId = $this->sessionIdOf($r);
+        $this->assertSame($this->sessions[$sessionId]['url'], $r['body']['checkoutUrl']);
+        $row = $this->row($id);
+        $this->assertSame('paying', $row['status']);
+        $this->assertSame($sessionId, $row['stripe_session_id']);
+
+        $params = $this->creates[0];
+        $item = $params['line_items'][0]['price_data'];
+        $this->assertSame(299, $item['unit_amount']);
+        $this->assertSame('cad', $item['currency']);
+        $this->assertSame('Pixel Twin photo pet (3 tries)', $item['product_data']['name']);
+        $this->assertSame('txcd_10201000', $item['product_data']['tax_code']);
+        $this->assertSame((string) $id, $params['metadata']['pixeltwin_order']);
+        $this->assertSame((string) $id, $params['payment_intent_data']['metadata']['pixeltwin_order']);
+    }
+
+    public function test_buying_again_reuses_the_open_page(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $first = pixeltwin_buy_web($this->pdo, $this->player, $id);
+        $second = pixeltwin_buy_web($this->pdo, $this->player, $id);
+
+        $this->assertSame(200, $second['status']);
+        $this->assertSame($first['body']['checkoutUrl'], $second['body']['checkoutUrl']);
+        $this->assertCount(1, $this->creates);
+    }
+
+    public function test_buying_after_the_page_expired_opens_a_new_one(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $first = pixeltwin_buy_web($this->pdo, $this->player, $id);
+        $this->sessions[$this->sessionIdOf($first)]['status'] = 'expired';
+
+        $second = pixeltwin_buy_web($this->pdo, $this->player, $id);
+
+        $this->assertSame(200, $second['status']);
+        $this->assertSame('paying', $second['body']['status']);
+        $this->assertNotSame($first['body']['checkoutUrl'], $second['body']['checkoutUrl']);
+        $this->assertCount(2, $this->creates);
+        $this->assertSame($this->sessionIdOf($second), $this->row($id)['stripe_session_id']);
+    }
+
+    public function test_buying_after_paying_answers_paid(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $first = pixeltwin_buy_web($this->pdo, $this->player, $id);
+        $this->pay($this->sessionIdOf($first));
+
+        $r = pixeltwin_buy_web($this->pdo, $this->player, $id);
+
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('paid', $r['body']['status']);
+        $this->assertSame($id, $r['body']['order']['id']);
+        $this->assertSame(3, $r['body']['order']['triesLeft']);
+        $this->assertSame('paid', $this->row($id)['status']);
+    }
+
+    public function test_waiting_finalize_marks_a_paid_session_paid(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $buy = pixeltwin_buy_web($this->pdo, $this->player, $id);
+        $this->pay($this->sessionIdOf($buy));
+
+        $r = pixeltwin_finalize_web($this->pdo, $this->player, $id, true);
+
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('paid', $r['body']['status']);
+        $this->assertSame(3, $r['body']['order']['triesLeft']);
+        $row = $this->row($id);
+        $this->assertSame('paid', $row['status']);
+        $this->assertSame(3, (int) $row['tries_left']);
+        $this->assertSame('buyer@example.test', $row['email']);
+        $this->assertSame('CAD', $row['currency']);
+        $this->assertSame(299, (int) $row['amount_cents']);
+        $this->assertNotNull($row['paid_at']);
+    }
+
+    public function test_waiting_finalize_leaves_an_open_page_paying(): void
+    {
+        $id = $this->makeOrder($this->player);
+        pixeltwin_buy_web($this->pdo, $this->player, $id);
+
+        $r = pixeltwin_finalize_web($this->pdo, $this->player, $id, true);
+
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('paying', $r['body']['status']);
+        $this->assertSame('paying', $this->row($id)['status']);
+        $this->assertSame([], $this->expires);
+    }
+
+    public function test_giving_up_expires_the_page_and_frees_the_order(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $buy = pixeltwin_buy_web($this->pdo, $this->player, $id);
+        $sessionId = $this->sessionIdOf($buy);
+
+        $r = pixeltwin_finalize_web($this->pdo, $this->player, $id, false);
+
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('checked', $r['body']['status']);
+        $this->assertSame([$sessionId], $this->expires);
+        $this->assertSame('expired', $this->sessions[$sessionId]['status']);
+        $this->assertSame('checked', $this->row($id)['status']);
+    }
+
+    public function test_giving_up_after_the_payment_went_through_keeps_it_paid(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $buy = pixeltwin_buy_web($this->pdo, $this->player, $id);
+        $sessionId = $this->sessionIdOf($buy);
+        // The buyer pays between the check and the expire call, so Stripe refuses to expire a complete session.
+        $retrieves = 0;
+        $inner = $GLOBALS['slowsunday_stripe_fake'];
+        slowsunday_stripe_fake(function (string $op, mixed $arg) use (&$retrieves, $inner, $sessionId): ?array {
+            if ($op === 'retrieve' && ++$retrieves === 2) {
+                $this->pay($sessionId);
+            }
+            if ($op === 'expire') {
+                $this->pay($sessionId);
+            }
+            return $inner($op, $arg);
+        });
+
+        $r = pixeltwin_finalize_web($this->pdo, $this->player, $id, false);
+
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('paid', $r['body']['status']);
+        $this->assertSame('paid', $this->row($id)['status']);
+        $this->assertSame(3, (int) $this->row($id)['tries_left']);
+    }
+
+    public function test_stripe_down_answers_stripe_error(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $this->stripeDown = true;
+        $r = pixeltwin_buy_web($this->pdo, $this->player, $id);
+        $this->assertSame(502, $r['status']);
+        $this->assertSame('STRIPE_ERROR', $r['body']['errorCode']);
+        $this->assertSame("We couldn't open the payment page. Please try again in a minute.", $r['body']['message']);
+        $this->assertSame('checked', $this->row($id)['status']);
+
+        $this->stripeDown = false;
+        pixeltwin_buy_web($this->pdo, $this->player, $id);
+        $this->stripeDown = true;
+
+        foreach ([true, false] as $authorized) {
+            $f = pixeltwin_finalize_web($this->pdo, $this->player, $id, $authorized);
+            $this->assertSame(502, $f['status']);
+            $this->assertSame('STRIPE_ERROR', $f['body']['errorCode']);
+            $this->assertSame("We couldn't reach the payment page. Please try again in a minute.", $f['body']['message']);
+            $this->assertSame('paying', $this->row($id)['status']);
+        }
+    }
+
+    public function test_another_buy_winning_the_order_returns_its_page(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $this->duringCreate = function () use ($id): void {
+            $this->sessions['cs_test_winner'] = [
+                'id' => 'cs_test_winner', 'status' => 'open', 'payment_status' => 'unpaid', 'livemode' => false,
+                'metadata' => ['pixeltwin_order' => (string) $id, 'environment' => 'sandbox'],
+                'url' => 'https://checkout.stripe.com/c/pay/cs_test_winner',
+            ];
+            $this->pdo->prepare("UPDATE pixeltwin_orders SET status = 'paying', stripe_session_id = 'cs_test_winner' WHERE id = ?")->execute([$id]);
+        };
+
+        $r = pixeltwin_buy_web($this->pdo, $this->player, $id);
+
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('https://checkout.stripe.com/c/pay/cs_test_winner', $r['body']['checkoutUrl']);
+        $this->assertCount(1, $this->expires);
+        $this->assertNotSame('cs_test_winner', $this->expires[0]);
+        $this->assertSame('cs_test_winner', $this->row($id)['stripe_session_id']);
+    }
+
+    public function test_steam_and_web_players_cannot_use_each_others_orders(): void
+    {
+        $steamOrder = $this->makeOrder(self::STEAM_ID);
+        $webOrder = $this->makeOrder($this->player);
+
+        $r = pixeltwin_buy_web($this->pdo, $this->player, $steamOrder);
+        $this->assertSame(404, $r['status']);
+        $this->assertSame(404, pixeltwin_finalize_web($this->pdo, $this->player, $steamOrder, true)['status']);
+        $this->assertSame(404, pixeltwin_buy_web($this->pdo, self::STEAM_ID, $webOrder)['status']);
+        $this->assertSame([], $this->creates);
+    }
+}

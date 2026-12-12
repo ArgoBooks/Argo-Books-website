@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/_bootstrap.php';
-require_once __DIR__ . '/../../pixeltwin/lib/steam_txn.php';
+require_once __DIR__ . '/../../pixeltwin/lib/web_txn.php';
 
 require_method('POST');
 
@@ -20,5 +20,7 @@ if (!is_int($orderId) || $orderId < 1) {
 }
 $language = is_string($body['language'] ?? null) ? $body['language'] : 'english';
 
-$result = pixeltwin_buy($pdo, $steamId, $orderId, $language);
+$result = pixeltwin_is_web_player($steamId)
+    ? pixeltwin_buy_web($pdo, $steamId, $orderId)
+    : pixeltwin_buy($pdo, $steamId, $orderId, $language);
 send_json_response($result['status'], $result['body']);

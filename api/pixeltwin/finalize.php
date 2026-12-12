@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/_bootstrap.php';
-require_once __DIR__ . '/../../pixeltwin/lib/steam_txn.php';
+require_once __DIR__ . '/../../pixeltwin/lib/web_txn.php';
 
 require_method('POST');
 
@@ -22,5 +22,7 @@ if (!is_bool($body['authorized'] ?? null)) {
     send_error_response(400, 'authorized must be true or false', 'BAD_REQUEST');
 }
 
-$result = pixeltwin_finalize($pdo, $steamId, $orderId, $body['authorized']);
+$result = pixeltwin_is_web_player($steamId)
+    ? pixeltwin_finalize_web($pdo, $steamId, $orderId, $body['authorized'])
+    : pixeltwin_finalize($pdo, $steamId, $orderId, $body['authorized']);
 send_json_response($result['status'], $result['body']);
