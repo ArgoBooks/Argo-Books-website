@@ -8,8 +8,8 @@ Dotenv\Dotenv::createImmutable(__DIR__ . '/../..')->safeLoad();
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-$game = slowsunday_game($_GET['game'] ?? null);
-$url = $game === null ? null : slowsunday_download_url($game['id'], $_GET['os'] ?? null, __DIR__ . '/../../slowsundaygames/updates');
+$id = $_GET['game'] ?? null;
+$url = slowsunday_downloadable($id) ? slowsunday_download_url($id, $_GET['os'] ?? null, __DIR__ . '/../../slowsundaygames/updates') : null;
 if ($url === null) {
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');

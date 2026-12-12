@@ -14,6 +14,11 @@ const SLOWSUNDAY_GAMES = [
 ];
 
 /**
+ * Games offered only as free downloads, kept apart from SLOWSUNDAY_GAMES so no checkout can ever be made for one.
+ */
+const SLOWSUNDAY_FREE_DOWNLOADS = ['pixeltwin'];
+
+/**
  * The game with its download and page addresses, or null for an id the store does not sell.
  *
  * @return array{id:string, name:string, price_cents:int, windows_url:string, mac_url:string, linux_url:string, page_url:string}|null
@@ -43,7 +48,7 @@ function slowsunday_game(mixed $id): ?array
 function slowsunday_download_url(string $id, mixed $os, string $updatesDir): ?string
 {
     $key = ['windows' => 'windows', 'mac' => 'macos', 'linux' => 'linux'][is_string($os) ? $os : ''] ?? null;
-    if ($key === null || !isset(SLOWSUNDAY_GAMES[$id])) {
+    if ($key === null || !slowsunday_downloadable($id)) {
         return null;
     }
     $text = @file_get_contents($updatesDir . '/' . $id . '.json');
@@ -58,6 +63,14 @@ function slowsunday_download_url(string $id, mixed $os, string $updatesDir): ?st
         return null;
     }
     return $url;
+}
+
+/**
+ * Whether the site offers downloads of this id: a game the store sells, or a free download.
+ */
+function slowsunday_downloadable(mixed $id): bool
+{
+    return is_string($id) && (isset(SLOWSUNDAY_GAMES[$id]) || in_array($id, SLOWSUNDAY_FREE_DOWNLOADS, true));
 }
 
 function slowsunday_price_label(array $game): string

@@ -38,6 +38,8 @@ The copy sold on the site is each game's "website" export, which has the store a
 
 `https://slowsundaygames.com/download/<id>/<windows|mac|linux>` is the address the site's buttons and the store's emails use. The root `.htaccess` sends it to `api/slowsunday/download.php`, which reads `updates/<id>.json` and redirects to that version's file, so it always gives the newest version. It answers 404 while there is no version file, or when the file names a download outside `downloads/<id>/`.
 
+Pixel Twin (`pixeltwin`, Windows and Mac only) is downloaded the same way but is not one of the games the store sells: it is listed in `SLOWSUNDAY_FREE_DOWNLOADS` in `slowsunday/lib/games.php`, not in `SLOWSUNDAY_GAMES`, so no checkout, price or restore can be made for it.
+
 `tools/release_game.py` in the slowsunday repo makes a release: it runs the game repo's "Website builds" workflow on GitHub (tests, the three exports, and the Mac app signed and notarized), signs the Windows exe with Azure Trusted Signing on this computer, signs the version file with the update key in `%LOCALAPPDATA%\slowsunday-update\` and writes both folders to `Desktop\Slow Sunday Games versions\<Game>\<version>\`, ready to drag into `public_html/slowsundaygames/` with FileZilla: `downloads` first, then `updates`. Each game's `docs/Release-builds.md` has the steps.
 
 ## Endpoints

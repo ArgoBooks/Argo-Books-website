@@ -73,6 +73,25 @@ final class GamesTest extends TestCase
         $this->assertNull(slowsunday_download_url('fishus', 'windows', $dir));
     }
 
+    public function test_pixel_twin_is_a_free_download_the_store_never_sells(): void
+    {
+        $dir = $this->versionFile('pixeltwin', [
+            'game' => 'pixeltwin',
+            'version' => '1.0.0',
+            'files' => [
+                'windows' => ['url' => 'https://slowsundaygames.com/downloads/pixeltwin/1.0.0/Pixel-Twin-1.0.0-Windows.zip'],
+                'macos' => ['url' => 'https://slowsundaygames.com/downloads/pixeltwin/1.0.0/Pixel-Twin-1.0.0-Mac.zip'],
+            ],
+        ]);
+        $this->assertTrue(slowsunday_downloadable('pixeltwin'));
+        $this->assertNull(slowsunday_game('pixeltwin'));
+        $this->assertSame('https://slowsundaygames.com/downloads/pixeltwin/1.0.0/Pixel-Twin-1.0.0-Windows.zip', slowsunday_download_url('pixeltwin', 'windows', $dir));
+        $this->assertSame('https://slowsundaygames.com/downloads/pixeltwin/1.0.0/Pixel-Twin-1.0.0-Mac.zip', slowsunday_download_url('pixeltwin', 'mac', $dir));
+        $this->assertNull(slowsunday_download_url('pixeltwin', 'linux', $dir));
+        $this->assertFalse(slowsunday_downloadable('pixel-twin'));
+        $this->assertFalse(slowsunday_downloadable(null));
+    }
+
     public function test_a_download_is_refused_from_a_wrong_or_missing_version_file(): void
     {
         $file = fn (string $url): array => ['game' => 'farmus', 'files' => ['windows' => ['url' => $url]]];
