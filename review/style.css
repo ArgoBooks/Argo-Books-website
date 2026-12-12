@@ -4,7 +4,7 @@
 
 /* "Tell us first" notice inside the hero, softens the funnel by
    offering a contact path to anyone who's hit a problem, before they
-   click through to Capterra. Visible to every visitor (not gated). */
+   click through to G2. Visible to every visitor (not gated). */
 .review-prefer-contact {
   display: inline-flex;
   align-items: center;
@@ -66,7 +66,7 @@
   margin-top: 2px;
 }
 
-/* Note from Evan, paired with "What Capterra is" */
+/* Note from Evan, paired with "Why the review is on G2" */
 .review-note {
   background: var(--gray-50);
   border: 1px solid var(--gray-200);
@@ -88,9 +88,7 @@
 }
 
 /* ========================================
-   Screenshot frame (paired with "What to expect")
-   Renders the Capterra screenshot, with a graceful fallback
-   when the image is missing.
+   Verification card (paired with "What to expect")
    ======================================== */
 .review-screenshot-frame {
   position: relative;
@@ -102,16 +100,7 @@
   overflow: hidden;
 }
 
-.review-screenshot-frame img {
-  width: 100%;
-  height: auto;
-  display: block;
-  border-radius: var(--radius-md);
-  box-shadow: none;
-}
-
 .review-screenshot-fallback {
-  display: none;
   text-align: center;
   padding: 56px 32px;
 }
@@ -133,15 +122,6 @@
   color: var(--gray-600);
   margin: 0;
   line-height: 1.6;
-}
-
-/* When image fails to load, hide the broken img and show fallback. */
-.review-screenshot-frame-missing img {
-  display: none;
-}
-
-.review-screenshot-frame-missing .review-screenshot-fallback {
-  display: block;
 }
 
 /* ========================================
