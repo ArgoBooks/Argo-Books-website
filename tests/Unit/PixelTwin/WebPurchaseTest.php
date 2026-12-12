@@ -202,6 +202,17 @@ final class WebPurchaseTest extends DatabaseTestCase
         $this->assertNull($this->row($id)['email']);
     }
 
+    public function test_an_accented_email_is_kept_the_way_recovery_looks_it_up(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $sessionId = $this->sessionIdOf(pixeltwin_buy_web($this->pdo, $this->player, $id));
+        $this->pay($sessionId, ' Jöhn@Bücher.de ');
+
+        $this->assertTrue(pixeltwin_record_stripe_payment($this->pdo, $this->sessions[$sessionId]));
+        $this->assertSame('jöhn@bücher.de', $this->row($id)['email']);
+        $this->assertSame(slowsunday_normalize_email('JÖHN@BÜCHER.DE'), $this->row($id)['email']);
+    }
+
     public function test_waiting_finalize_marks_a_paid_session_paid(): void
     {
         $id = $this->makeOrder($this->player);

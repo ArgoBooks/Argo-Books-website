@@ -2,6 +2,7 @@
 require_once __DIR__ . '/steam_txn.php';
 require_once __DIR__ . '/../../slowsunday/lib/stripe.php';
 require_once __DIR__ . '/../../slowsunday/lib/games.php';
+require_once __DIR__ . '/../../slowsunday/lib/store.php';
 require_once __DIR__ . '/../../rate_limit_helper.php';
 
 const PIXELTWIN_WEB_PRICE_CENTS = 299;
@@ -43,8 +44,7 @@ function pixeltwin_record_stripe_payment(PDO $pdo, array $session): bool
         return false;
     }
 
-    $email = $session['customer_details']['email'] ?? null;
-    $email = is_string($email) && filter_var(trim($email), FILTER_VALIDATE_EMAIL) ? strtolower(trim($email)) : null;
+    $email = slowsunday_normalize_email($session['customer_details']['email'] ?? null);
     if ($email === null) {
         error_log("pixeltwin: paid session $sessionId has no usable email");
     }
