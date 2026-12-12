@@ -1940,7 +1940,7 @@ CREATE TABLE IF NOT EXISTS argo_books_sync_map (
 CREATE TABLE IF NOT EXISTS pixeltwin_orders (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
-    steam_id VARCHAR(20) NOT NULL,
+    steam_id VARCHAR(64) NOT NULL COMMENT 'Steam ID, or for the website copy the SHA-256 of its secret key.',
     status ENUM('checked','paying','paid','drawing','drawn','animating','ready','delivered','failed','expired') NOT NULL DEFAULT 'checked',
     species VARCHAR(20) NOT NULL,
     short_name VARCHAR(80) NOT NULL,
@@ -1952,6 +1952,8 @@ CREATE TABLE IF NOT EXISTS pixeltwin_orders (
     amount_cents INT DEFAULT NULL,
     steam_transid VARCHAR(32) DEFAULT NULL,
     steam_order_id BIGINT UNSIGNED DEFAULT NULL COMMENT 'Fresh per InitTxn, because Steam rejects a reused orderid.',
+    stripe_session_id VARCHAR(255) DEFAULT NULL COMMENT 'Stripe Checkout Session of a website purchase.',
+    email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email of a website purchase, for getting photo pets back.',
     paid_at DATETIME DEFAULT NULL,
     character_id VARCHAR(64) DEFAULT NULL,
     note VARCHAR(200) DEFAULT NULL,
@@ -1960,6 +1962,7 @@ CREATE TABLE IF NOT EXISTS pixeltwin_orders (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_pto_env_steam (environment, steam_id),
+    INDEX idx_pto_env_email (environment, email),
     UNIQUE KEY uq_pto_steam_order (steam_order_id),
     INDEX idx_pto_status_used (status, last_used_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2035,6 +2038,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_restore_codes (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
     email VARCHAR(255) NOT NULL,
+    scope VARCHAR(20) NOT NULL DEFAULT 'games' COMMENT 'games for the store, pixeltwin for photo pets.',
     code_hash CHAR(64) NOT NULL,
     tries TINYINT NOT NULL DEFAULT 0,
     expires_at DATETIME NOT NULL,

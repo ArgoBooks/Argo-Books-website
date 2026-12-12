@@ -49,19 +49,39 @@ function pixeltwin_verify_ticket(string $ticketHex): ?string
         return null;
     }
 
-    return pixeltwin_steam_id_refused($params['steamid']) ? null : $params['steamid'];
+    return pixeltwin_player_refused($params['steamid']) ? null : $params['steamid'];
+}
+
+function pixeltwin_is_web_player(string $player): bool
+{
+    return preg_match('/^[0-9a-f]{64}\z/', $player) === 1;
 }
 
 /**
- * Production refuses the dev Steam ID, and a sandbox server, which moves no money but still pays for Gemini and PixelLab, takes only listed testers.
+ * The website copy's player id is the hash of its secret key, so the key itself is never stored.
  */
-function pixeltwin_steam_id_refused(string $steamId): bool
+function pixeltwin_web_player(string $key): ?string
 {
+    if (!pixeltwin_is_web_player($key)) {
+        return null;
+    }
+    $player = hash('sha256', $key);
+    return pixeltwin_player_refused($player) ? null : $player;
+}
+
+/**
+ * Production refuses the dev Steam ID, and a sandbox server, which moves no money but still pays for Gemini and PixelLab, takes only listed testers and local web players.
+ */
+function pixeltwin_player_refused(string $player): bool
+{
+    if (pixeltwin_is_web_player($player)) {
+        return current_environment() !== 'production' && !pixeltwin_dev_bypass_allowed();
+    }
     if (current_environment() === 'production') {
-        return $steamId === PIXELTWIN_DEV_STEAM_ID;
+        return $player === PIXELTWIN_DEV_STEAM_ID;
     }
     $listed = array_map('trim', explode(',', (string) env('PIXELTWIN_SANDBOX_STEAM_IDS', '')));
-    return $steamId !== PIXELTWIN_DEV_STEAM_ID && !in_array($steamId, $listed, true);
+    return $player !== PIXELTWIN_DEV_STEAM_ID && !in_array($player, $listed, true);
 }
 
 /**
@@ -73,18 +93,18 @@ function pixeltwin_session_secret(): ?string
     return strlen($secret) >= 32 ? $secret : null;
 }
 
-function pixeltwin_issue_session(string $steamId): string
+function pixeltwin_issue_session(string $player): string
 {
     $secret = pixeltwin_session_secret();
-    if ($secret === null || !preg_match('/^\d{17}\z/', $steamId) || pixeltwin_steam_id_refused($steamId)) {
+    if ($secret === null || !(preg_match('/^\d{17}\z/', $player) || pixeltwin_is_web_player($player)) || pixeltwin_player_refused($player)) {
         throw new RuntimeException('Pixel Twin sessions are not configured');
     }
 
-    $payload = $steamId . '.' . (time() + PIXELTWIN_SESSION_SECONDS);
+    $payload = $player . '.' . (time() + PIXELTWIN_SESSION_SECONDS);
     return $payload . '.' . hash_hmac('sha256', $payload, $secret);
 }
 
-function pixeltwin_session_steam_id(string $token): ?string
+function pixeltwin_session_player(string $token): ?string
 {
     $secret = pixeltwin_session_secret();
     $parts = explode('.', $token);
@@ -92,27 +112,27 @@ function pixeltwin_session_steam_id(string $token): ?string
         return null;
     }
 
-    [$steamId, $expires, $mac] = $parts;
-    if (!preg_match('/^\d{17}\z/', $steamId) || !ctype_digit($expires) || pixeltwin_steam_id_refused($steamId)) {
+    [$player, $expires, $mac] = $parts;
+    if (!(preg_match('/^\d{17}\z/', $player) || pixeltwin_is_web_player($player)) || !ctype_digit($expires) || pixeltwin_player_refused($player)) {
         return null;
     }
-    if (!hash_equals(hash_hmac('sha256', "$steamId.$expires", $secret), $mac)) {
+    if (!hash_equals(hash_hmac('sha256', "$player.$expires", $secret), $mac)) {
         return null;
     }
 
-    return (int) $expires > time() ? $steamId : null;
+    return (int) $expires > time() ? $player : null;
 }
 
 /**
- * The signed-in Steam ID from the Bearer header; ends the request with 401 otherwise.
+ * The signed-in player id from the Bearer header; ends the request with 401 otherwise.
  */
 function pixeltwin_require_session(): string
 {
     $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     if (preg_match('/^Bearer\s+(\S+)\z/i', $header, $m)) {
-        $steamId = pixeltwin_session_steam_id($m[1]);
-        if ($steamId !== null) {
-            return $steamId;
+        $player = pixeltwin_session_player($m[1]);
+        if ($player !== null) {
+            return $player;
         }
     }
     send_error_response(401, 'Sign in again', 'UNAUTHORIZED');

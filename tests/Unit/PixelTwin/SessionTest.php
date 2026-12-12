@@ -57,31 +57,31 @@ final class SessionTest extends TestCase
     public function test_session_round_trip(): void
     {
         $token = pixeltwin_issue_session(self::STEAM_ID);
-        $this->assertSame(self::STEAM_ID, pixeltwin_session_steam_id($token));
+        $this->assertSame(self::STEAM_ID, pixeltwin_session_player($token));
     }
 
     public function test_tampered_session_rejected(): void
     {
         [$id, $exp, $mac] = explode('.', pixeltwin_issue_session(self::STEAM_ID));
-        $this->assertNull(pixeltwin_session_steam_id("76561198000000043.$exp.$mac"));
-        $this->assertNull(pixeltwin_session_steam_id("$id." . ($exp + 999) . ".$mac"));
-        $this->assertNull(pixeltwin_session_steam_id("$id.$exp." . strrev($mac)));
-        $this->assertNull(pixeltwin_session_steam_id('garbage'));
+        $this->assertNull(pixeltwin_session_player("76561198000000043.$exp.$mac"));
+        $this->assertNull(pixeltwin_session_player("$id." . ($exp + 999) . ".$mac"));
+        $this->assertNull(pixeltwin_session_player("$id.$exp." . strrev($mac)));
+        $this->assertNull(pixeltwin_session_player('garbage'));
     }
 
     public function test_expired_session_rejected(): void
     {
         $exp = time() - 10;
         $mac = hash_hmac('sha256', self::STEAM_ID . '.' . $exp, pixeltwin_config()['session_secret']);
-        $this->assertNull(pixeltwin_session_steam_id(self::STEAM_ID . ".$exp.$mac"));
+        $this->assertNull(pixeltwin_session_player(self::STEAM_ID . ".$exp.$mac"));
     }
 
     public function test_dev_session_refused_in_production(): void
     {
         $token = pixeltwin_issue_session('76561190000000001');
-        $this->assertSame('76561190000000001', pixeltwin_session_steam_id($token));
+        $this->assertSame('76561190000000001', pixeltwin_session_player($token));
         $_ENV['APP_ENV'] = 'production';
-        $this->assertNull(pixeltwin_session_steam_id($token));
+        $this->assertNull(pixeltwin_session_player($token));
         $this->expectException(\RuntimeException::class);
         pixeltwin_issue_session('76561190000000001');
     }
@@ -89,7 +89,7 @@ final class SessionTest extends TestCase
     public function test_empty_or_short_secret_refuses(): void
     {
         $_ENV['PIXELTWIN_SESSION_SECRET'] = 'short';
-        $this->assertNull(pixeltwin_session_steam_id('76561198000000042.9999999999.abc'));
+        $this->assertNull(pixeltwin_session_player('76561198000000042.9999999999.abc'));
         $this->expectException(\RuntimeException::class);
         pixeltwin_issue_session(self::STEAM_ID);
     }
@@ -176,11 +176,11 @@ final class SessionTest extends TestCase
 
         unset($_ENV['PIXELTWIN_SANDBOX_STEAM_IDS']);
         $this->assertNull(pixeltwin_verify_ticket('0A1b2C'));
-        $this->assertNull(pixeltwin_session_steam_id($token));
+        $this->assertNull(pixeltwin_session_player($token));
 
         $_ENV['APP_ENV'] = 'production';
         $this->assertSame($stranger, pixeltwin_verify_ticket('0A1b2C'));
-        $this->assertSame($stranger, pixeltwin_session_steam_id($token));
+        $this->assertSame($stranger, pixeltwin_session_player($token));
 
         $_ENV['APP_ENV'] = 'sandbox';
         $this->expectException(\RuntimeException::class);
@@ -193,6 +193,43 @@ final class SessionTest extends TestCase
         $_ENV['PIXELTWIN_DEV_BYPASS'] = '1';
         $this->assertSame('76561190000000001', pixeltwin_verify_ticket('dev'));
         $token = pixeltwin_issue_session('76561190000000001');
-        $this->assertSame('76561190000000001', pixeltwin_session_steam_id($token));
+        $this->assertSame('76561190000000001', pixeltwin_session_player($token));
+    }
+
+    public function test_a_web_key_signs_in_as_its_hash(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $key = str_repeat('ab', 32);
+        $player = pixeltwin_web_player($key);
+        $this->assertSame(hash('sha256', $key), $player);
+        $this->assertSame($player, pixeltwin_session_player(pixeltwin_issue_session($player)));
+    }
+
+    public function test_malformed_web_keys_are_refused(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $this->assertNull(pixeltwin_web_player(str_repeat('a', 63)));
+        $this->assertNull(pixeltwin_web_player(str_repeat('a', 65)));
+        $this->assertNull(pixeltwin_web_player(str_repeat('AB', 32)));
+        $this->assertNull(pixeltwin_web_player('not a key'));
+    }
+
+    public function test_sandbox_takes_web_players_only_where_the_dev_bypass_is_allowed(): void
+    {
+        $key = str_repeat('cd', 32);
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+        $this->assertNull(pixeltwin_web_player($key));
+        $_ENV['PIXELTWIN_DEV_BYPASS'] = '1';
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        $this->assertSame(hash('sha256', $key), pixeltwin_web_player($key));
+    }
+
+    public function test_a_forged_session_for_a_web_player_is_refused(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $player = hash('sha256', 'x');
+        $exp = time() + 600;
+        $mac = hash_hmac('sha256', "$player.$exp", str_repeat('other-secret-', 4));
+        $this->assertNull(pixeltwin_session_player("$player.$exp.$mac"));
     }
 }
