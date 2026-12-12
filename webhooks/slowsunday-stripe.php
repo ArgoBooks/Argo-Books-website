@@ -4,6 +4,7 @@
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../db_connect.php';
 require_once __DIR__ . '/../slowsunday/lib/store.php';
+require_once __DIR__ . '/../pixeltwin/lib/web_txn.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     http_response_code(405);
@@ -40,6 +41,13 @@ try {
     switch ($event->type) {
         case 'checkout.session.completed':
         case 'checkout.session.async_payment_succeeded':
+            if (isset($object['metadata']['pixeltwin_order'])) {
+                // A false answer is a session this store does not recognise or one not paid yet, which a retry would not change.
+                if (!pixeltwin_record_stripe_payment($pdo, $object)) {
+                    error_log('pixeltwin webhook: session ' . ($object['id'] ?? '?') . ' did not match a payable order');
+                }
+                break;
+            }
             $purchaseId = slowsunday_record_paid_session($pdo, $object);
             if ($purchaseId !== null && slowsunday_receipt_pending($pdo, $purchaseId)) {
                 // Stripe retries a failed webhook for days, which is how a receipt that failed to send goes out later.

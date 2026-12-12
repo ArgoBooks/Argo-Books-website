@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/pipeline.php';
+require_once __DIR__ . '/web_txn.php';
 
 const PIXELTWIN_ORDER_IDLE_HOURS = 24;
 const PIXELTWIN_POLL_GAP_SECONDS = 60;
@@ -44,7 +45,23 @@ function pixeltwin_time_out_stuck_jobs(PDO $pdo, array &$orderIds): int
 }
 
 /**
- * Asks Steam about this environment's purchases left unfinished for a day, so one whose answer was lost is paid and not dropped.
+ * @return string|null 'paid', 'unpaid' when the payer took nothing, or null when it could not tell; Stripe answers for a web order and Steam for the rest
+ */
+function pixeltwin_settle_payment(PDO $pdo, array $order): ?string
+{
+    if ($order['stripe_session_id'] === null) {
+        return pixeltwin_settle_with_steam($pdo, $order);
+    }
+    // A page still open may yet be paid, so it stays undecided like an answer Stripe could not give.
+    return match (pixeltwin_stripe_state($pdo, $order)) {
+        'paid' => 'paid',
+        'expired' => 'unpaid',
+        default => null,
+    };
+}
+
+/**
+ * Asks Steam or Stripe about this environment's purchases left unfinished for a day, so one whose answer was lost is paid and not dropped.
  *
  * @return array{recovered:int, unconfirmed:int, expired:int}
  */
@@ -56,12 +73,12 @@ function pixeltwin_settle_idle_payments(PDO $pdo): array
     );
     $stmt->execute([PIXELTWIN_PAYING_GIVE_UP_DAYS, current_environment(), PIXELTWIN_ORDER_IDLE_HOURS]);
     $expire = $pdo->prepare(
-        "UPDATE pixeltwin_orders SET status = 'expired', " . PIXELTWIN_CLEAR_PET_TEXT . " WHERE id = ? AND status = 'paying' AND steam_order_id <=> ?"
+        "UPDATE pixeltwin_orders SET status = 'expired', " . PIXELTWIN_CLEAR_PET_TEXT . " WHERE id = ? AND environment = ? AND status = 'paying' AND steam_order_id <=> ? AND stripe_session_id <=> ?"
     );
 
     $counts = ['recovered' => 0, 'unconfirmed' => 0, 'expired' => 0];
     foreach ($stmt->fetchAll() as $order) {
-        $settled = pixeltwin_settle_with_steam($pdo, $order);
+        $settled = pixeltwin_settle_payment($pdo, $order);
         if ($settled === 'paid') {
             $counts['recovered']++;
             continue;
@@ -69,12 +86,12 @@ function pixeltwin_settle_idle_payments(PDO $pdo): array
         if ($settled === null) {
             if ((int) $order['abandoned'] !== 1) {
                 $counts['unconfirmed']++;
-                error_log('pixeltwin cron: Steam could not say whether order ' . $order['id'] . ' was paid');
+                error_log('pixeltwin cron: the payer could not say whether order ' . $order['id'] . ' was paid');
                 continue;
             }
-            error_log('pixeltwin cron: giving up on order ' . $order['id'] . ' after Steam could not confirm its payment for a week');
+            error_log('pixeltwin cron: giving up on order ' . $order['id'] . ' after the payer could not confirm its payment for a week');
         }
-        $expire->execute([$order['id'], $order['steam_order_id']]);
+        $expire->execute([$order['id'], current_environment(), $order['steam_order_id'], $order['stripe_session_id']]);
         $counts['expired'] += $expire->rowCount();
     }
     return $counts;

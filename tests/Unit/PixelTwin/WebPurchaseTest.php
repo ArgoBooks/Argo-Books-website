@@ -159,6 +159,46 @@ final class WebPurchaseTest extends DatabaseTestCase
         $this->assertSame('paid', $this->row($id)['status']);
     }
 
+    public function test_a_session_from_the_wrong_mode_or_environment_is_ignored(): void
+    {
+        foreach ([['livemode', true], ['metadata', ['pixeltwin_order' => '0', 'environment' => 'production']]] as [$key, $value]) {
+            $id = $this->makeOrder($this->player);
+            $sessionId = $this->sessionIdOf(pixeltwin_buy_web($this->pdo, $this->player, $id));
+            $this->pay($sessionId);
+            $session = $this->sessions[$sessionId];
+            $session[$key] = $key === 'metadata' ? ['pixeltwin_order' => (string) $id, 'environment' => 'production'] : $value;
+
+            $this->assertFalse(pixeltwin_record_stripe_payment($this->pdo, $session));
+            $this->assertSame('paying', $this->row($id)['status']);
+        }
+    }
+
+    public function test_recording_twice_is_harmless(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $sessionId = $this->sessionIdOf(pixeltwin_buy_web($this->pdo, $this->player, $id));
+        $this->pay($sessionId);
+
+        $this->assertTrue(pixeltwin_record_stripe_payment($this->pdo, $this->sessions[$sessionId]));
+        $this->pdo->exec("UPDATE pixeltwin_orders SET tries_left = 1 WHERE id = $id");
+        $this->assertTrue(pixeltwin_record_stripe_payment($this->pdo, $this->sessions[$sessionId]));
+        $this->assertSame(1, (int) $this->row($id)['tries_left']);
+
+        $this->pdo->exec("UPDATE pixeltwin_orders SET status = 'drawing' WHERE id = $id");
+        $this->assertTrue(pixeltwin_record_stripe_payment($this->pdo, $this->sessions[$sessionId]));
+        $this->assertSame('drawing', $this->row($id)['status']);
+    }
+
+    public function test_an_email_too_long_for_the_column_is_treated_as_missing(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $sessionId = $this->sessionIdOf(pixeltwin_buy_web($this->pdo, $this->player, $id));
+        $this->pay($sessionId, str_repeat('a', 60) . '@' . str_repeat('b', 190) . '.test');
+
+        $this->assertTrue(pixeltwin_record_stripe_payment($this->pdo, $this->sessions[$sessionId]));
+        $this->assertNull($this->row($id)['email']);
+    }
+
     public function test_waiting_finalize_marks_a_paid_session_paid(): void
     {
         $id = $this->makeOrder($this->player);

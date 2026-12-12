@@ -7,6 +7,7 @@ use Tests\Helpers\DatabaseTestCase;
 
 require_once PROJECT_ROOT . '/pixeltwin/lib/pipeline.php';
 require_once PROJECT_ROOT . '/pixeltwin/lib/cron.php';
+require_once PROJECT_ROOT . '/pixeltwin/lib/web_txn.php';
 
 final class CronTest extends DatabaseTestCase
 {
@@ -22,6 +23,8 @@ final class CronTest extends DatabaseTestCase
     private ?string $steamStatus = null;
     /** @var array<int, string> the Steam methods the cron called */
     private array $steamCalls = [];
+    /** @var array<string, array>|null the Checkout Sessions Stripe knows, by id; null when Stripe cannot be reached */
+    private ?array $stripeSessions = [];
 
     protected function setUp(): void
     {
@@ -33,6 +36,7 @@ final class CronTest extends DatabaseTestCase
         $_ENV['PIXELLAB_TOKEN'] = 'test-token';
         $_ENV['PIXELTWIN_MAX_PIXELLAB_JOBS'] = '20';
 
+        slowsunday_stripe_fake(fn (string $op, mixed $arg): ?array => $this->stripeSessions[$arg] ?? null);
         pixeltwin_http_fake(function (string $method, string $url): array {
             if (str_contains($url, 'partner.steam-api.com')) {
                 $this->steamCalls[] = preg_replace('#^.*/(ISteamMicroTxn\w*/\w+)/.*$#', '$1', $url);
@@ -50,6 +54,7 @@ final class CronTest extends DatabaseTestCase
     protected function tearDown(): void
     {
         pixeltwin_http_fake(null);
+        slowsunday_stripe_fake(null);
         foreach ($this->savedEnv as $k => $v) {
             if ($v === null) {
                 unset($_ENV[$k]);
@@ -334,6 +339,80 @@ final class CronTest extends DatabaseTestCase
         $after = $this->job($job);
         $this->assertSame('running', $after['status']);
         $this->assertSame(2, (int) $after['attempts']);
+    }
+
+    private function makeWebPaying(array $session): int
+    {
+        $id = $this->makeOrder('paying', 'NOW() - INTERVAL 25 HOUR', false);
+        $this->pdo->prepare('UPDATE pixeltwin_orders SET stripe_session_id = ?, tries_left = 0 WHERE id = ?')->execute(['cs_test_web', $id]);
+        $this->stripeSessions = $session === [] ? null : ['cs_test_web' => $session + [
+            'id' => 'cs_test_web', 'livemode' => false, 'metadata' => ['pixeltwin_order' => (string) $id, 'environment' => 'sandbox'],
+            'amount_total' => 299, 'currency' => 'cad',
+        ]];
+        return $id;
+    }
+
+    public function test_cron_recovers_an_idle_web_payment_stripe_took(): void
+    {
+        $id = $this->makeWebPaying(['status' => 'complete', 'payment_status' => 'paid', 'customer_details' => ['email' => 'buyer@example.test']]);
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $row = $this->order($id);
+        $this->assertSame('paid', $row['status']);
+        $this->assertSame(3, (int) $row['tries_left']);
+        $this->assertSame('A brown dog.', $row['description']);
+        $this->assertSame([], $this->steamCalls);
+        $this->assertSame(1, $r['payments_recovered']);
+        $this->assertSame(0, $r['expired']);
+    }
+
+    public function test_cron_expires_an_idle_web_order_whose_page_expired(): void
+    {
+        $id = $this->makeWebPaying(['status' => 'expired', 'payment_status' => 'unpaid']);
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('expired', $this->order($id)['status']);
+        $this->assertSame(1, $r['expired']);
+        $this->assertSame(0, $r['payments_recovered']);
+    }
+
+    public function test_cron_leaves_an_idle_web_order_when_stripe_is_down(): void
+    {
+        $id = $this->makeWebPaying([]);
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('paying', $this->order($id)['status']);
+        $this->assertSame('A brown dog.', $this->order($id)['description']);
+        $this->assertSame(1, $r['payments_unconfirmed']);
+        $this->assertSame(0, $r['expired']);
+    }
+
+    public function test_cron_leaves_an_idle_web_order_whose_page_is_still_open(): void
+    {
+        $id = $this->makeWebPaying(['status' => 'open', 'payment_status' => 'unpaid']);
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('paying', $this->order($id)['status']);
+        $this->assertSame(1, $r['payments_unconfirmed']);
+    }
+
+    public function test_a_web_order_that_changed_session_meanwhile_is_not_expired_by_the_cron(): void
+    {
+        $id = $this->makeWebPaying(['status' => 'expired', 'payment_status' => 'unpaid']);
+        $sessions = $this->stripeSessions;
+        slowsunday_stripe_fake(function (string $op, mixed $arg) use ($id, $sessions): ?array {
+            $this->pdo->exec("UPDATE pixeltwin_orders SET stripe_session_id = 'cs_test_new' WHERE id = $id");
+            return $sessions[$arg] ?? null;
+        });
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertSame('paying', $this->order($id)['status']);
+        $this->assertSame(0, $r['expired']);
     }
 
     public function test_the_cron_reports_every_count(): void

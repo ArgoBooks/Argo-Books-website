@@ -29,11 +29,7 @@ function pixeltwin_web_checkout_params(int $orderId): array
     ];
 }
 
-/**
- * Marks the order of a paid Checkout Session paid, once.
- *
- * @return bool whether that order is now paid by this session
- */
+// True when this session's order is paid by it, including an order that has moved on since.
 function pixeltwin_record_stripe_payment(PDO $pdo, array $session): bool
 {
     $meta = $session['metadata'] ?? [];
@@ -47,7 +43,7 @@ function pixeltwin_record_stripe_payment(PDO $pdo, array $session): bool
     }
 
     $email = $session['customer_details']['email'] ?? null;
-    $email = is_string($email) && filter_var(trim($email), FILTER_VALIDATE_EMAIL) ? strtolower(trim($email)) : null;
+    $email = is_string($email) && strlen(trim($email)) <= 254 && filter_var(trim($email), FILTER_VALIDATE_EMAIL) ? strtolower(trim($email)) : null;
     if ($email === null) {
         error_log("pixeltwin: paid session $sessionId has no usable email");
     }
@@ -63,14 +59,12 @@ function pixeltwin_record_stripe_payment(PDO $pdo, array $session): bool
         return true;
     }
 
-    $check = $pdo->prepare("SELECT 1 FROM pixeltwin_orders WHERE id = ? AND environment = ? AND status = 'paid' AND stripe_session_id = ?");
+    $check = $pdo->prepare("SELECT 1 FROM pixeltwin_orders WHERE id = ? AND environment = ? AND paid_at IS NOT NULL AND stripe_session_id = ?");
     $check->execute([(int) $orderId, current_environment(), $sessionId]);
     return $check->fetchColumn() !== false;
 }
 
-/**
- * The Checkout Session of a paying order, or null when the order has none or Stripe could not be asked.
- */
+// Null when the order has no Checkout Session or Stripe could not be asked.
 function pixeltwin_stripe_session(array $order): ?array
 {
     if (!is_string($order['stripe_session_id'] ?? null) || $order['stripe_session_id'] === '') {
@@ -83,9 +77,7 @@ function pixeltwin_stripe_session(array $order): ?array
     }
 }
 
-/**
- * @return string|null 'paid' once recorded, 'open', 'expired', or null when Stripe could not tell
- */
+// 'paid' once recorded, 'open', 'expired', or null when Stripe could not tell.
 function pixeltwin_stripe_state(PDO $pdo, array $order): ?string
 {
     return pixeltwin_state_of_session($pdo, pixeltwin_stripe_session($order));
@@ -120,9 +112,6 @@ function pixeltwin_web_state(PDO $pdo, string $player, int $orderId): array
     ]];
 }
 
-/**
- * @return array{status:int, body:array}
- */
 function pixeltwin_buy_web(PDO $pdo, string $player, int $orderId): array
 {
     $stripeError = pixeltwin_purchase_error(502, "We couldn't open the payment page. Please try again in a minute.", 'STRIPE_ERROR');
@@ -175,11 +164,7 @@ function pixeltwin_buy_web(PDO $pdo, string $player, int $orderId): array
     return pixeltwin_resume_web_payment($pdo, $player, $current) ?? $stripeError;
 }
 
-/**
- * Answers a buy for an order that already has a Checkout page: its open page, a recorded payment, or a new buy after the page expired.
- *
- * @return array{status:int, body:array}|null null when Stripe could not tell
- */
+// Null when Stripe could not tell, else the answer for an order that already has a Checkout page.
 function pixeltwin_resume_web_payment(PDO $pdo, string $player, array $order): ?array
 {
     $session = pixeltwin_stripe_session($order);
@@ -197,9 +182,6 @@ function pixeltwin_resume_web_payment(PDO $pdo, string $player, array $order): ?
     return null;
 }
 
-/**
- * @return array{status:int, body:array}
- */
 function pixeltwin_finalize_web(PDO $pdo, string $player, int $orderId, bool $authorized): array
 {
     $order = pixeltwin_order_for($pdo, $orderId, $player);
