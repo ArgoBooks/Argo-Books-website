@@ -268,10 +268,23 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
 
     <?php if ($show_2fa_form): ?>
         <script>
-            // Simple function to submit the verification form
+            // The code is sent once, because a second send would arrive with the session the first one just replaced and sign you out.
+            var verificationSent = false;
             function submitVerificationForm() {
+                if (verificationSent) {
+                    return;
+                }
+                verificationSent = true;
+                document.getElementById('submit-button').disabled = true;
                 document.getElementById('verification-form').submit();
             }
+            // A page brought back with the browser's Back button can send a code again.
+            window.addEventListener('pageshow', function(e) {
+                if (e.persisted) {
+                    verificationSent = false;
+                    document.getElementById('submit-button').disabled = false;
+                }
+            });
 
             document.addEventListener('DOMContentLoaded', function() {
                 var codeInput = document.getElementById('verification_code');
