@@ -56,7 +56,8 @@ function slowsunday_download_url(string $id, mixed $os, string $updatesDir): ?st
     if (!is_array($version) || ($version['game'] ?? null) !== $id) {
         return null;
     }
-    $url = $version['files'][$key]['url'] ?? null;
+    // A new player gets the version's installer where it has one; "files" are what the games' own updater installs from.
+    $url = $version['installers'][$key]['url'] ?? $version['files'][$key]['url'] ?? null;
     $folder = slowsunday_site_url() . '/downloads/' . $id . '/';
     // Only a file in the game's own downloads folder is offered, so a mistyped version file cannot send anyone elsewhere.
     if (!is_string($url) || !str_starts_with($url, $folder) || !preg_match('#^[0-9][0-9.]*/[A-Za-z0-9._-]+$#', substr($url, strlen($folder)))) {

@@ -73,6 +73,30 @@ final class GamesTest extends TestCase
         $this->assertNull(slowsunday_download_url('fishus', 'windows', $dir));
     }
 
+    public function test_a_windows_download_gives_the_setup_when_the_version_has_one(): void
+    {
+        $dir = $this->versionFile('farmus', [
+            'game' => 'farmus',
+            'version' => '1.0.1',
+            'files' => [
+                'windows' => ['url' => 'https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Windows.zip'],
+                'macos' => ['url' => 'https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Mac.zip'],
+            ],
+            'installers' => [
+                'windows' => ['url' => 'https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Setup.exe'],
+            ],
+        ]);
+        $this->assertSame('https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Setup.exe', slowsunday_download_url('farmus', 'windows', $dir));
+        $this->assertSame('https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Mac.zip', slowsunday_download_url('farmus', 'mac', $dir));
+
+        $elsewhere = $this->versionFile('farmus', [
+            'game' => 'farmus',
+            'files' => ['windows' => ['url' => 'https://slowsundaygames.com/downloads/farmus/1.0.1/Farmus-Maximus-1.0.1-Windows.zip']],
+            'installers' => ['windows' => ['url' => 'https://example.com/downloads/farmus/1.0.1/Setup.exe']],
+        ]);
+        $this->assertNull(slowsunday_download_url('farmus', 'windows', $elsewhere));
+    }
+
     public function test_pixel_twin_is_a_free_download_the_store_never_sells(): void
     {
         $dir = $this->versionFile('pixeltwin', [
