@@ -147,11 +147,11 @@ function slowsunday_send_links(string $email, array $purchases): bool
 
     $restore = 'To open the full game on a new computer, choose Restore purchase in the game\'s settings and enter this email address.';
     $html = slowsunday_mail_html(
-        '<p>Here are the games you bought with this email, with their downloads.</p>' . $html
+        '<p>Here is your receipt for the games you bought with this email, with their downloads.</p>' . $html
         . '<p>' . slowsunday_h($restore) . '</p>'
     );
-    $text = "Here are the games you bought with this email, with their downloads.\n" . $text
+    $text = "Here is your receipt for the games you bought with this email, with their downloads.\n" . $text
         . "\n$restore\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail($email, 'Your Slow Sunday Games downloads', $html, $text);
+    return slowsunday_send_mail($email, 'Your Slow Sunday Games receipt', $html, $text);
 }
