@@ -167,6 +167,14 @@ A test-mode webhook is optional: in sandbox, `status` asks Stripe directly, so a
 
 slowsundaygames.com is a cPanel alias of the argorobots.com folder. The root `.htaccess` serves every slowsundaygames.com and www.slowsundaygames.com request from the `slowsundaygames/` folder, except `/api/slowsunday/`, `/webhooks/slowsunday-stripe.php`, `/download/<id>/<os>`, `/admin/` and the shared styles and scripts the admin loads from `/resources/`, and answers 404 for `/slowsundaygames/` on any other host. The folder is filled by the slowsunday repo's own deploy, so both deploy workflows here exclude it from the full mirror, which would otherwise delete it.
 
+## Search engines
+
+The slowsunday repo's `tools/make_pages.py` writes `sitemap.xml` with the home page, the five game pages, press, privacy, support and terms. `robots.txt` points to it and keeps crawlers out of `/admin/`, `/api/`, `/webhooks/`, `/download/`, `/downloads/` and `/updates/`.
+
+After each upload, that repo's deploy runs `tools/indexnow.py`, which sends the sitemap pages the push changed to IndexNow (Bing and the other engines that take part). It sends every page when the sitemap or the key file changed. The key file is `272eea55a84b0fd3e8da461880a707df.txt` at the site root, and the result is in the deploy's "Tell Bing about changed pages" step.
+
+Google does not take part in IndexNow. The site is a URL-prefix property in Search Console under hello.slowsundaystudio@gmail.com, verified by `google68389c32950a5554.html` at the site root, which has to stay there.
+
 ## Testing
 
 `tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, and `AdminSiteTest` which admin pages open on which site. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
