@@ -193,7 +193,9 @@ final class WebPurchaseTest extends DatabaseTestCase
     {
         $id = $this->makeOrder($this->player);
         $sessionId = $this->sessionIdOf(pixeltwin_buy_web($this->pdo, $this->player, $id));
-        $this->pay($sessionId, str_repeat('a', 60) . '@' . str_repeat('b', 190) . '.test');
+        $long = str_repeat('a', 59) . '@' . implode('.', array_fill(0, 3, str_repeat('b', 63))) . '.com';
+        $this->assertSame(255, strlen($long));
+        $this->pay($sessionId, $long);
 
         $this->assertTrue(pixeltwin_record_stripe_payment($this->pdo, $this->sessions[$sessionId]));
         $this->assertNull($this->row($id)['email']);

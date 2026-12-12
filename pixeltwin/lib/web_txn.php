@@ -43,7 +43,7 @@ function pixeltwin_record_stripe_payment(PDO $pdo, array $session): bool
     }
 
     $email = $session['customer_details']['email'] ?? null;
-    $email = is_string($email) && strlen(trim($email)) <= 254 && filter_var(trim($email), FILTER_VALIDATE_EMAIL) ? strtolower(trim($email)) : null;
+    $email = is_string($email) && filter_var(trim($email), FILTER_VALIDATE_EMAIL) ? strtolower(trim($email)) : null;
     if ($email === null) {
         error_log("pixeltwin: paid session $sessionId has no usable email");
     }
