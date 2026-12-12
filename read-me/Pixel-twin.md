@@ -4,9 +4,9 @@ The website side of Pixel Twin, the desktop-pet game where a player pays \$2.99 
 
 ## How an order moves
 
-1. The game signs in with a Steam ticket and gets a session token (`session`).
+1. The game signs in with a Steam ticket, or the website copy with its key, and gets a session token (`session`).
 2. The player chooses a photo. The photo check (`check`) asks Gemini whether it is one real animal of a kind on the list (see Animals), and on a pass opens a `checked` order.
-3. The player pays through Steam (`buy`, then `finalize`). The order becomes `paid` with three tries.
+3. The player pays through Steam, or through Stripe Checkout on the website copy (`buy`, then `finalize`). The order becomes `paid` with three tries.
 4. Each try draws the character (`draw`). A failed drawing gives the try back. A drawn character is previewed and either redrawn or kept (`keep`).
 5. Keeping the character queues nine animation clips, or ten for a bird. When all of them are done the order is `ready`, the game downloads it (`result`) and confirms (`done`), and the order is `delivered`.
 
@@ -18,13 +18,13 @@ The free website copy of Pixel Twin has no Steam account. It signs in to `sessio
 
 ### Buying through Stripe
 
-A website player pays \$2.99 CAD through Stripe Checkout, on the Slow Sunday Stripe account (the store's keys, see `read-me/Slow-sunday-store.md`). `buy` opens the Checkout Session and `finalize` is not used. The payment is settled by the store webhook (`webhooks/slowsunday-stripe.php`), which marks the photo pet `paid` with three tries, and by the Pixel Twin cron, which asks Stripe about checkouts left open, so a buyer who closes the page still gets the pet. The order keeps the Checkout Session id in `stripe_session_id` and the buyer's lowercased email in `email`.
+A website player pays \$2.99 CAD through Stripe Checkout, on the Slow Sunday Stripe account (the store's keys, see `read-me/Slow-sunday-store.md`). `buy` opens the Checkout Session and the game opens its page in the browser. While the page is open the game sends `finalize` with `authorized: true` every 3 seconds, for up to 30 minutes, and each one asks Stripe whether the session is paid. When the player gives up or the wait runs out, the game sends `finalize` with `authorized: false`, which expires the page and puts the order back to `checked`, unless Stripe says it was paid. The store webhook (`webhooks/slowsunday-stripe.php`) also marks the photo pet `paid` with three tries, and the Pixel Twin cron asks Stripe about checkouts left open, so a buyer who closes the game still gets the pet. The order keeps the Checkout Session id in `stripe_session_id` and the buyer's email, trimmed and lowercased, in `email`.
 
 ### Kept pixel art and recovery
 
 A website player has nothing to sign in with on another computer, so when the game confirms a website pet (`done`) the server keeps its pixel art in `storage/pixeltwin/kept/<orderId>.json`: the species, the character and every clip frame, exactly as `result` sends them. It never keeps the photo, the pet's name or the words describing it. The cron's folder cleanup only walks the numbered order folders, so `kept` survives it. Steam pets keep nothing.
 
-To get its pets back on another computer, a website player types the email they paid with (`restore-code`), gets a 6-digit code by email, valid 15 minutes with 5 tries, and types it (`restore`). The right code returns every kept pet of that email, oldest first, and moves the email's paid but unfinished orders (`paid`, `drawing`, `drawn`, `animating`, `ready`, and `failed` with `animate_failed`) to the new key. A code is used once. Pet codes live in `slowsunday_restore_codes` with `scope` `pixeltwin`, so a store code and a pet code for the same email never replace or satisfy each other. `restore-code` answers `{success: true, sent: true}` for any valid email, whether or not it has pets.
+To get its pets back on another computer, a website player types the email they paid with (`restore-code`), gets a 6-digit code by email, valid 15 minutes with 5 tries, and types it (`restore`). The right code returns every kept pet of that email, oldest first, and moves the email's paid but unfinished orders (`paid`, `drawing`, `drawn`, `animating`, `ready`, and `failed` with `animate_failed`) to the new key. A code is sent when the email has a kept pet or an order that can move, so a buyer who changes computers before the pet is finished can still bring it over. `restore` answers how many orders it moved in `moved`. A code is used once. Pet codes live in `slowsunday_restore_codes` with `scope` `pixeltwin`, so a store code and a pet code for the same email never replace or satisfy each other. `restore-code` answers `{success: true, sent: true}` for any valid email, whether or not it has pets.
 
 ## Animals
 
@@ -110,17 +110,17 @@ Every endpoint is a JSON `POST`. All but `session` need the session token as `Au
 
 | Endpoint | What it does |
 |---|---|
-| `session` | Checks a Steam auth ticket with Steam's publisher Web API and returns a signed session token and the Steam ID. |
+| `session` | Checks a Steam auth ticket with Steam's publisher Web API and returns a signed session token and the Steam ID. The website copy sends `{key}` instead: the player id is the key's SHA-256, the key itself is never stored, and only the token comes back. Outside production a key signs in only where the dev bypass is allowed. |
 | `check` | Takes a base64 PNG, runs the free photo check and, when it passes, stores the photo encrypted and opens a `checked` order. A rejected photo returns the reason and a message and creates nothing. Returns 503 `CHECK_UNAVAILABLE` when Gemini cannot be reached or gives no answer. |
-| `buy` | Starts the Steam purchase for an order (`InitTxn`) in the player's currency. The price table is in `pixeltwin/lib/prices.php`. |
-| `finalize` | Completes the purchase after the player approves it in the Steam overlay, or cancels it when `authorized` is false. Marks the order `paid` and sets three tries. When `FinalizeTxn` fails, and before a cancel, it asks Steam (`QueryTxn`) whether the money was taken: an approved purchase is finished and a charged one is marked `paid`, so a lost answer never leads to a second charge. If Steam cannot be asked, a cancel answers `STEAM_ERROR` and the order stays `paying`. |
+| `buy` | Starts the Steam purchase for an order (`InitTxn`) in the player's currency. The price table is in `pixeltwin/lib/prices.php`. For a website player it opens a Stripe Checkout Session for \$2.99 CAD and answers `{status: "paying", checkoutUrl}`, the same page again while it is still open, or `{status: "paid", order}` once it is paid. |
+| `finalize` | Completes the purchase after the player approves it in the Steam overlay, or cancels it when `authorized` is false. Marks the order `paid` and sets three tries. When `FinalizeTxn` fails, and before a cancel, it asks Steam (`QueryTxn`) whether the money was taken: an approved purchase is finished and a charged one is marked `paid`, so a lost answer never leads to a second charge. If Steam cannot be asked, a cancel answers `STEAM_ERROR` and the order stays `paying`. For a website player it asks Stripe about the order's Checkout Session instead: with `authorized: true` a paid session marks the order `paid` with three tries and an open one leaves it `paying`; with `authorized: false` it expires the page and puts the order back to `checked`, unless the session was paid. If Stripe cannot be asked it answers `STRIPE_ERROR` and the order stays `paying`. |
 | `draw` | Spends a try and queues the character drawing, with an optional correction note. If the photo was cleared after a day away, the game can send it again with this call; a photo sent again goes through the same animal check, which still accepts the order's own animal if it has been switched off since, counts against the check limits, and on a rejection answers `PHOTO_REJECTED` without spending a try. |
 | `order` | The polling call. Polls PixelLab for the order's running jobs, starts queued ones and returns the order, its progress (clips done of nine, or ten for a bird) and, while drawn, a preview of the character. |
 | `keep` | Keeps the drawn character and queues the nine clips, or ten for a bird, deleting the photo. On a failed order it re-queues only the failed clips. |
 | `result` | Returns the character and every clip frame as base64, for a `ready` order. |
 | `done` | The game confirms it saved the pet. Marks the order `delivered` and deletes its stored clips. |
-| `restore-code` | `{email}`, no session. Always `{success: true, sent: true}` for a valid email. An email with kept website pets gets a 6-digit code. |
-| `restore` | `{email, code}`, needs a website session. Returns `{success: true, pets: [{id, species, character, clips}]}`, or 400 `WRONG_CODE`. |
+| `restore-code` | `{email}`, no session. Always `{success: true, sent: true}` for a valid email. An email with kept website pets, or with paid orders not yet delivered, gets a 6-digit code. |
+| `restore` | `{email, code}`, needs a website session. Returns `{success: true, pets: [{id, species, character, clips}], moved}`, where `moved` counts the unfinished orders moved to this key, or 400 `WRONG_CODE`. |
 | `orders` | Lists the signed-in player's orders worth showing in the game (checked and not yet bought, paid, in progress, ready, or failed and retryable). |
 
 ## Environment variables
@@ -149,9 +149,9 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_PIXELTWIN_CHECK_STEAM_*` | 12 per day | `check`, per Steam ID |
 | `RL_PIXELTWIN_CHECK_IP_*` | 40 per day | `check`, per IP |
 | `RL_PIXELTWIN_CHECK_GLOBAL_*` | 3000 per day | `check`, every player together, so a script over many free accounts shows up as refusals and not as a bill |
-| `RL_PIXELTWIN_BUY_STEAM_*` | 30 per day | `buy` and `finalize`, per Steam ID |
-| `RL_PIXELTWIN_BUY_IP_*` | 80 per day | `buy` and `finalize`, per IP |
-| `RL_PIXELTWIN_POLL_STEAM_*` | 900 per 15 minutes | `orders`, `order`, `draw`, `keep`, `result`, `done`, per Steam ID |
+| `RL_PIXELTWIN_BUY_STEAM_*` | 30 per day | `buy` and `finalize`, per Steam ID or website player. The website copy's `finalize` with `authorized: true`, sent every 3 seconds while the payment page is open, counts against `RL_PIXELTWIN_POLL_STEAM_*` instead |
+| `RL_PIXELTWIN_BUY_IP_*` | 80 per day | `buy` and `finalize`, per IP, apart from the website copy's `finalize` with `authorized: true` |
+| `RL_PIXELTWIN_POLL_STEAM_*` | 900 per 15 minutes | `orders`, `order`, `draw`, `keep`, `result`, `done`, and the website copy's `finalize` with `authorized: true`, per Steam ID or website player |
 | `RL_PIXELTWIN_RESTORE_CODE_IP_*` | 10 per hour | `restore-code`, per IP |
 | `RL_PIXELTWIN_RESTORE_CODE_EMAIL_*` | 5 per hour | `restore-code`, per email |
 | `RL_PIXELTWIN_RESTORE_IP_*` | 30 per hour | `restore`, per IP |
@@ -172,7 +172,7 @@ The bypass only works when all of these are true: `APP_ENV` is `sandbox`, the fl
 
 ## Cleanup
 
-`cron/pixeltwin.php` runs every 5 minutes (see `read-me/Cron-jobs.md`). It advances orders nobody is polling, times out stuck jobs, asks Steam about purchases left unfinished for a day (a charged one becomes `paid`), expires unpaid orders after a day, and deletes photos a day after their last use and clip folders once an order is delivered or expired. A photo is also deleted as soon as the character is kept. Delivering an order, or expiring it, also clears its description, short name and correction note, as the privacy policy promises; the order keeps its Steam ID, species and payment.
+`cron/pixeltwin.php` runs every 5 minutes (see `read-me/Cron-jobs.md`). It advances orders nobody is polling, times out stuck jobs, asks Steam about Steam purchases, and Stripe about website Checkout Sessions, left unfinished for a day (a charged one becomes `paid`, so a website buyer who closed the game before the payment went through still gets the pet), expires unpaid orders after a day, and deletes photos a day after their last use and clip folders once an order is delivered or expired. A photo is also deleted as soon as the character is kept. Delivering an order, or expiring it, also clears its description, short name and correction note, as the privacy policy promises; the order keeps its Steam ID, species and payment.
 
 Kept pixel art in `storage/pixeltwin/kept/` is never deleted by the cron.
 
