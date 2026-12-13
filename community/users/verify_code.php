@@ -37,7 +37,7 @@ if (!isset($_SESSION['temp_user_id'])) {
 $user_id = $_SESSION['temp_user_id'];
 
 // Check if the user exists in the database
-$stmt = $pdo->prepare('SELECT id, verification_code FROM community_users WHERE id = ?');
+$stmt = $pdo->prepare('SELECT id, email FROM community_users WHERE id = ?');
 $stmt->execute([$user_id]);
 $user = $stmt->fetch();
 
@@ -186,6 +186,10 @@ if ($success) {
             outline: none;
         }
 
+        .sent-to {
+            overflow-wrap: anywhere;
+        }
+
         .verification-hint {
             text-align: center;
             margin-top: 10px;
@@ -203,7 +207,7 @@ if ($success) {
     <div class="auth-container">
         <div class="auth-card">
             <h1>Verify Your Email</h1>
-            <p class="auth-subtitle">Please enter the 6-digit verification code sent to your email</p>
+            <p class="auth-subtitle">Enter the 6-digit code we sent to <strong class="sent-to"><?php echo htmlspecialchars($user['email']); ?></strong></p>
 
             <?php if ($error): ?>
             <div class="error-message">

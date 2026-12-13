@@ -83,6 +83,21 @@ a:hover {
     text-align: center;
 }
 
+/* Sign-up verification code */
+.verification-code {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-family: monospace;
+    font-size: 36px;
+    font-weight: bold;
+    letter-spacing: 8px;
+    margin: 25px auto;
+    max-width: 300px;
+    padding: 18px 16px 18px 24px;
+    text-align: center;
+}
+
 /* Button styles */
 .button {
     background-color: #2f4fd6;
