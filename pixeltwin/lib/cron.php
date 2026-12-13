@@ -151,7 +151,7 @@ function pixeltwin_delete_finished_folders(PDO $pdo): int
 }
 
 /**
- * Advances this environment's orders in progress that no player has polled for a minute, and collects clips still running for a failed order.
+ * Advances this environment's orders in progress that no player has polled for a minute, and collects clips still running for a failed or delivered order.
  *
  * @return array{advanced:int, failed:int}
  */
@@ -161,7 +161,7 @@ function pixeltwin_advance_idle_orders(PDO $pdo): array
         "SELECT o.id FROM pixeltwin_orders o
          WHERE o.environment = ? AND o.last_used_at < NOW() - INTERVAL ? SECOND
            AND (o.status IN ('drawing','animating')
-                OR (o.status = 'failed' AND EXISTS (SELECT 1 FROM pixeltwin_jobs j WHERE j.order_id = o.id AND j.status = 'running')))
+                OR (o.status IN ('failed','delivered') AND EXISTS (SELECT 1 FROM pixeltwin_jobs j WHERE j.order_id = o.id AND j.status = 'running')))
          ORDER BY o.id"
     );
     $stmt->execute([current_environment(), PIXELTWIN_POLL_GAP_SECONDS]);

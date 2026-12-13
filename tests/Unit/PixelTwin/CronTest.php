@@ -575,4 +575,18 @@ final class CronTest extends DatabaseTestCase
         $this->assertSame(1, $r['advanced']);
         $this->assertSame('failed', $this->order($order)['status']);
     }
+
+    public function test_running_new_clips_of_a_delivered_pet_are_collected(): void
+    {
+        $order = $this->makeOrder('delivered', 'NOW() - INTERVAL 2 MINUTE', false);
+        $this->makeJob($order, 'head_in', 'running', 1, 'pl-shell', 'NOW()');
+        $quiet = $this->makeOrder('delivered', 'NOW() - INTERVAL 2 MINUTE', false);
+        $this->makeJob($quiet, 'walk', 'done', 1, 'pl-old', 'NOW()');
+
+        $r = pixeltwin_cron_run($this->pdo);
+
+        $this->assertContains('GET /background-jobs/pl-shell', $this->polled);
+        $this->assertNotContains('GET /background-jobs/pl-old', $this->polled);
+        $this->assertSame(1, $r['advanced']);
+    }
 }

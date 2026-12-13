@@ -181,6 +181,9 @@ const PIXELTWIN_ANIMAL_WORDS = [
         'sit' => 'pulls its legs in close and settles its shell onto the ground, then holds still',
         'liedown' => 'lowers its shell onto the ground, slowly pulls its head and legs part way into its shell, and closes its eyes to sleep',
         'sleep_pose' => 'resting on the ground with its head and legs pulled part way into its shell, asleep with its eyes closed',
+        'head_in' => 'pulls its head and neck slowly back into the front of its shell until the head is hidden inside, its legs and shell staying still',
+        'shell' => 'pulls its four legs and tail inside its shell, lowering the shell straight down until it rests on the ground; the shell keeps exactly the same size, shape and colours the whole time',
+        'shell_pose' => 'standing on four short legs with its head pulled inside its shell',
     ],
     'snake' => [
         'pose' => 'lying stretched out along the ground with its head raised a little',

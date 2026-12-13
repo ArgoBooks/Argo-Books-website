@@ -68,7 +68,7 @@ Calls Gemini once for every photo a player submits at `/api/pixeltwin/check.php`
 Draws and animates the Pixel Twin pets, with `PIXELLAB_TOKEN`, from `cron/pixeltwin.php` and the order polling endpoint. It is one shared account across production and dev, and `PIXELTWIN_MAX_PIXELLAB_JOBS` caps how many jobs run at once.
 
 - **Drawing:** about \$0.22 of PixelLab credit per photo pet, and about \$0.45 if the player uses all three tries.
-- **Animations:** only made for the pet the player keeps, so redraws never pay for clips.
+- **Animations:** only made for the pet the player keeps, so redraws never pay for clips. A turtle's two shell clips add about \$0.03 CAD, and turtles made before those clips existed get them once, at the same cost.
 
 The game sells for \$2.99 CAD. See `read-me/Pixel-twin.md`.
 

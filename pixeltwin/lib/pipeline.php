@@ -11,6 +11,8 @@ require_once __DIR__ . '/recovery.php';
 const PIXELTWIN_MAX_ATTEMPTS = 2;
 const PIXELTWIN_DRAW_STYLE = ', full body seen from the side, filling the frame, clean readable pixel art for a desktop pet, soft shading, light from the upper left, 1-pixel outline in a darker shade of each colour';
 const PIXELTWIN_TEMPLATE_ACTIONS = ['idle' => 'idle breathing', 'walk' => 'walking', 'run' => 'running'];
+/** Clips added to an animal's plan after its first pets were made, which a pet delivered without them can still be drawn. */
+const PIXELTWIN_LATER_CLIPS = ['head_in', 'shell'];
 
 /** The end of the drawing prompt, after the pet's description and any correction. */
 function pixeltwin_draw_suffix(string $species): string
@@ -19,11 +21,15 @@ function pixeltwin_draw_suffix(string $species): string
 }
 
 /**
- * @return array<int, array{kind:string, endpoint:string, depends_on:?string, body:array}> the clips in start order: nine, or ten for a bird
+ * @return array<int, array{kind:string, endpoint:string, depends_on:?string, body:array}> the clips in start order: nine, ten for a bird, eleven for a turtle
  */
 function pixeltwin_clip_plan(string $species, string $shortName): array
 {
     $words = pixeltwin_animal($species)['words'];
+    // A delivered pet's words are cleared, so a clip drawn for it later names only its animal.
+    if ($shortName === '') {
+        $shortName = str_replace('_', ' ', $species);
+    }
     $animate = static fn(string $kind, array $motion): array => [
         'kind' => $kind, 'endpoint' => '/animate-character', 'depends_on' => null,
         'body' => ['directions' => ['east'], 'mode' => 'pixminimax', 'keep_first_frame' => true, 'animation_name' => $kind] + $motion,
@@ -45,11 +51,18 @@ function pixeltwin_clip_plan(string $species, string $shortName): array
     if (isset($words['fly'])) {
         $kinds[] = 'fly';
     }
-    return [
+    if (isset($words['head_in'])) {
+        $kinds[] = 'head_in';
+    }
+    $plan = [
         ...array_map($clip, $kinds),
         $followUp('sleep_loop', 'liedown', $words['sleep'], $words['sleep_pose']),
         $followUp('pounce_land', 'pounce', $words['land'], $words['land_pose']),
     ];
+    if (isset($words['shell'])) {
+        $plan[] = $followUp('shell', 'head_in', $words['shell'], $words['shell_pose']);
+    }
+    return $plan;
 }
 
 function pixeltwin_clip_count(string $species): int
@@ -419,7 +432,7 @@ function pixeltwin_start_within_cap(PDO $pdo): void
     $stmt = $pdo->prepare(
         "SELECT j.*, o.species, o.short_name, o.description, o.note, o.photo_file, o.character_id AS order_character_id
          FROM pixeltwin_jobs j JOIN pixeltwin_orders o ON o.id = j.order_id
-         WHERE j.status = 'queued' AND o.environment = ? AND o.status IN ('drawing','animating')
+         WHERE j.status = 'queued' AND o.environment = ? AND o.status IN ('drawing','animating','delivered')
          ORDER BY j.kind = 'character' DESC, o.id, j.id"
     );
     $stmt->execute([current_environment()]);
@@ -461,7 +474,8 @@ function pixeltwin_settle_order(PDO $pdo, int $orderId): void
         $statuses = array_column($jobs, 'status');
         if (in_array('failed', $statuses, true)) {
             $pdo->prepare("UPDATE pixeltwin_orders SET status = 'failed', error_code = 'animate_failed' WHERE id = ? AND status = 'animating'")->execute([$orderId]);
-        } elseif (count(array_filter($statuses, static fn($s) => $s === 'done')) === pixeltwin_clip_count($order['species'])) {
+        // The order's own clips decide, so one kept before its animal's plan grew still finishes.
+        } elseif ($statuses !== [] && count(array_filter($statuses, static fn($s) => $s === 'done')) === count($statuses)) {
             $pdo->prepare("UPDATE pixeltwin_orders SET status = 'ready' WHERE id = ? AND status = 'animating'")->execute([$orderId]);
         }
     }
@@ -488,11 +502,92 @@ function pixeltwin_advance(PDO $pdo, int $orderId): array
     }
 
     $done = 0;
+    $clips = 0;
     foreach (pixeltwin_jobs_of($pdo, $orderId) as $job) {
+        $clips += $job['kind'] !== 'character' ? 1 : 0;
         $done += $job['kind'] !== 'character' && $job['status'] === 'done' ? 1 : 0;
     }
     $order = pixeltwin_order_row($pdo, $orderId);
-    return ['order' => $order, 'progress' => ['done' => $done, 'total' => pixeltwin_clip_count($order['species'])]];
+    return ['order' => $order, 'progress' => ['done' => $done, 'total' => $clips > 0 ? $clips : pixeltwin_clip_count($order['species'])]];
+}
+
+/** @return string[] the clips of the animal's plan that came after its first pets were made */
+function pixeltwin_later_kinds(string $species): array
+{
+    return array_values(array_intersect(array_column(pixeltwin_clip_plan($species, ''), 'kind'), PIXELTWIN_LATER_CLIPS));
+}
+
+/**
+ * Draws for a delivered pet the clips its animal gained since it was made, and returns them once they are all done.
+ *
+ * @return array{status:int, body:array}
+ */
+function pixeltwin_extras(PDO $pdo, array $order): array
+{
+    $id = (int) $order['id'];
+    $kinds = pixeltwin_later_kinds($order['species']);
+    if ($order['status'] !== 'delivered' || $kinds === [] || $order['character_id'] === null) {
+        return pixeltwin_pipeline_error(409, 'That pet has nothing new to learn', 'NO_EXTRAS');
+    }
+    pixeltwin_touch_order($pdo, $id);
+
+    $own = !$pdo->inTransaction();
+    $own && $pdo->beginTransaction();
+    try {
+        // Locking the order lets only one of two calls at once queue the clips.
+        $pdo->prepare('SELECT id FROM pixeltwin_orders WHERE id = ? FOR UPDATE')->execute([$id]);
+        $have = array_column(pixeltwin_jobs_of($pdo, $id), 'status', 'kind');
+        $insert = $pdo->prepare('INSERT INTO pixeltwin_jobs (order_id, kind, depends_on) VALUES (?, ?, ?)');
+        $redo = $pdo->prepare("UPDATE pixeltwin_jobs SET status = 'queued', attempts = 0, error = NULL, pixellab_job_id = NULL, frames = NULL WHERE order_id = ? AND kind = ? AND status = 'done'");
+        foreach (pixeltwin_clip_plan($order['species'], '') as $clip) {
+            if (!in_array($clip['kind'], $kinds, true)) {
+                continue;
+            }
+            if (!isset($have[$clip['kind']])) {
+                $insert->execute([$id, $clip['kind'], $clip['depends_on']]);
+            // The folder of a delivered order is cleared after a day, so clips finished that long ago are drawn again.
+            } elseif ($have[$clip['kind']] === 'done' && pixeltwin_clip_files($id, $clip['kind']) === []) {
+                $redo->execute([$id, $clip['kind']]);
+            }
+        }
+        $own && $pdo->commit();
+    } catch (Throwable $e) {
+        $own && $pdo->inTransaction() && $pdo->rollBack();
+        throw $e;
+    }
+
+    foreach (pixeltwin_jobs_of($pdo, $id) as $job) {
+        if ($job['status'] === 'running' && in_array($job['kind'], $kinds, true)) {
+            pixeltwin_poll_job($pdo, $job);
+        }
+    }
+    pixeltwin_start_queued($pdo);
+
+    $status = array_intersect_key(array_column(pixeltwin_jobs_of($pdo, $id), 'status', 'kind'), array_flip($kinds));
+    if (in_array('failed', $status, true)) {
+        return pixeltwin_pipeline_error(409, 'The new animations could not be drawn', 'EXTRAS_FAILED');
+    }
+    $done = count(array_filter($status, static fn($s, $kind) => $s === 'done' && pixeltwin_clip_files($id, $kind) !== [], ARRAY_FILTER_USE_BOTH));
+    if ($done < count($kinds)) {
+        return ['status' => 200, 'body' => ['success' => true, 'status' => 'drawing', 'progress' => ['done' => $done, 'total' => count($kinds)]]];
+    }
+    $clips = [];
+    foreach ($kinds as $kind) {
+        $clips[$kind] = array_map(static fn($f) => base64_encode((string) file_get_contents($f)), pixeltwin_clip_files($id, $kind));
+    }
+    // A website pet is brought back from its kept copy, so the new clips go into that copy too.
+    $kept = pixeltwin_kept_path($id);
+    $saved = is_file($kept) ? json_decode((string) file_get_contents($kept), true) : null;
+    if (is_array($saved) && array_diff_key($clips, $saved['clips'] ?? []) !== []) {
+        $saved['clips'] = array_merge($saved['clips'] ?? [], $clips);
+        pixeltwin_write_file($kept, json_encode($saved));
+    }
+    // The first frame of a clip drawn from the character is the character's own side view, which the game lines the frames up with.
+    $first = pixeltwin_clip_files($id, $kinds[0])[0];
+    return ['status' => 200, 'body' => [
+        'success' => true, 'status' => 'done', 'species' => $order['species'],
+        'character' => base64_encode((string) file_get_contents($first)), 'clips' => $clips,
+    ]];
 }
 
 function pixeltwin_order_view(array $advanced): array

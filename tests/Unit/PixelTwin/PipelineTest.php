@@ -625,6 +625,156 @@ final class PipelineTest extends DatabaseTestCase
         $this->assertCount(2, $r['body']['clips']['idle']);
     }
 
+    public function test_a_turtle_plan_ends_with_pulling_into_its_shell(): void
+    {
+        $plan = array_column(pixeltwin_clip_plan('turtle', 'green turtle'), null, 'kind');
+        $this->assertSame(11, pixeltwin_clip_count('turtle'));
+        $this->assertSame('/animate-character', $plan['head_in']['endpoint']);
+        $this->assertNull($plan['head_in']['depends_on']);
+        $this->assertSame(pixeltwin_animal('turtle')['words']['head_in'], $plan['head_in']['body']['action_description']);
+        $this->assertSame('green turtle', $plan['head_in']['body']['subject_description']);
+        $this->assertSame('/animate-pixminimax', $plan['shell']['endpoint']);
+        $this->assertSame('head_in', $plan['shell']['depends_on']);
+        $this->assertSame(['head_in', 'shell'], pixeltwin_later_kinds('turtle'));
+        $this->assertSame([], pixeltwin_later_kinds('snake'));
+        $this->assertSame(9, pixeltwin_clip_count('snake'));
+    }
+
+    public function test_a_turtle_kept_before_the_shell_clips_still_becomes_ready(): void
+    {
+        $id = (int) $this->makeOrder('animating', 0, false, 'sandbox', 'turtle')['id'];
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET character_id = 'char-old' WHERE id = ?")->execute([$id]);
+        $insert = $this->pdo->prepare('INSERT INTO pixeltwin_jobs (order_id, kind, depends_on) VALUES (?, ?, ?)');
+        foreach (['idle', 'walk', 'run', 'sit', 'pounce', 'happy', 'liedown'] as $kind) {
+            $insert->execute([$id, $kind, null]);
+        }
+        $insert->execute([$id, 'sleep_loop', 'liedown']);
+        $insert->execute([$id, 'pounce_land', 'pounce']);
+        $advanced = null;
+        for ($i = 0; $i < 6 && $this->row($id)['status'] === 'animating'; $i++) {
+            pixeltwin_advance($this->pdo, $id);
+            $this->finishRunning($id);
+            $advanced = pixeltwin_advance($this->pdo, $id);
+        }
+        $this->assertSame('ready', $this->row($id)['status']);
+        $this->assertSame(['done' => 9, 'total' => 9], $advanced['progress']);
+    }
+
+    private function deliveredTurtle(): int
+    {
+        $id = (int) $this->makeOrder('delivered', 0, false, 'sandbox', 'turtle')['id'];
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET character_id = 'char-t', short_name = '', description = '' WHERE id = ?")->execute([$id]);
+        return $id;
+    }
+
+    public function test_a_delivered_turtle_is_drawn_its_shell_clips_and_gets_them(): void
+    {
+        $id = $this->deliveredTurtle();
+
+        $first = pixeltwin_extras($this->pdo, $this->row($id));
+        $this->assertSame(200, $first['status']);
+        $this->assertSame(['done' => 0, 'total' => 2], $first['body']['progress']);
+        $this->assertSame(['head_in' => 'running', 'shell' => 'queued'], $this->statuses($id));
+        $post = $this->postsTo('/animate-character')[0]['body'];
+        $this->assertSame('char-t', $post['character_id']);
+        $this->assertSame('turtle', $post['subject_description']);
+
+        $headJob = $this->finishJob('head_in', $id, 3);
+        $second = pixeltwin_extras($this->pdo, $this->row($id));
+        $this->assertSame(['done' => 1, 'total' => 2], $second['body']['progress']);
+        $shell = $this->postsTo('/animate-pixminimax');
+        $this->assertCount(1, $shell);
+        $this->assertSame(base64_encode("frame-$headJob-2"), $shell[0]['body']['first_frame']['base64']);
+
+        $this->finishJob('shell', $id, 2);
+        $done = pixeltwin_extras($this->pdo, $this->row($id));
+        $this->assertSame(200, $done['status']);
+        $this->assertSame('done', $done['body']['status']);
+        $this->assertSame(['head_in', 'shell'], array_keys($done['body']['clips']));
+        $this->assertCount(3, $done['body']['clips']['head_in']);
+        $this->assertCount(2, $done['body']['clips']['shell']);
+        $this->assertSame($done['body']['clips']['head_in'][0], $done['body']['character']);
+        $this->assertSame('delivered', $this->row($id)['status']);
+    }
+
+    public function test_a_kept_website_turtle_gets_its_new_clips_too(): void
+    {
+        $id = $this->deliveredTurtle();
+        $kept = pixeltwin_kept_path($id);
+        pixeltwin_write_file($kept, json_encode(['species' => 'turtle', 'character' => 'east', 'clips' => ['idle' => ['idle-0']]]));
+        try {
+            pixeltwin_extras($this->pdo, $this->row($id));
+            $this->finishJob('head_in', $id, 2);
+            pixeltwin_extras($this->pdo, $this->row($id));
+            $this->finishJob('shell', $id, 1);
+            $done = pixeltwin_extras($this->pdo, $this->row($id));
+
+            $saved = json_decode((string) file_get_contents($kept), true);
+            $this->assertSame(['idle', 'head_in', 'shell'], array_keys($saved['clips']));
+            $this->assertSame($done['body']['clips']['shell'], $saved['clips']['shell']);
+            $this->assertSame('east', $saved['character']);
+        } finally {
+            @unlink($kept);
+        }
+    }
+
+    public function test_only_a_delivered_turtle_with_a_drawing_gets_new_clips(): void
+    {
+        $dog = (int) $this->makeOrder('delivered', 0, false)['id'];
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET character_id = 'char-d' WHERE id = ?")->execute([$dog]);
+        $ready = (int) $this->makeOrder('ready', 0, false, 'sandbox', 'turtle')['id'];
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET character_id = 'char-r' WHERE id = ?")->execute([$ready]);
+        $undrawn = (int) $this->makeOrder('delivered', 0, false, 'sandbox', 'turtle')['id'];
+
+        foreach ([$dog, $ready, $undrawn] as $id) {
+            $r = pixeltwin_extras($this->pdo, $this->row($id));
+            $this->assertSame(409, $r['status']);
+            $this->assertSame('NO_EXTRAS', $r['body']['errorCode']);
+            $this->assertSame([], $this->statuses($id));
+        }
+        $this->assertSame([], $this->postsTo('/animate-character'));
+    }
+
+    public function test_asking_twice_queues_the_new_clips_once(): void
+    {
+        $id = $this->deliveredTurtle();
+        pixeltwin_extras($this->pdo, $this->row($id));
+        pixeltwin_extras($this->pdo, $this->row($id));
+        $this->assertCount(2, pixeltwin_jobs_of($this->pdo, $id));
+        $this->assertCount(1, $this->postsTo('/animate-character'));
+    }
+
+    public function test_new_clips_whose_folder_was_cleared_are_drawn_again(): void
+    {
+        $id = $this->deliveredTurtle();
+        pixeltwin_extras($this->pdo, $this->row($id));
+        $this->finishJob('head_in', $id);
+        pixeltwin_extras($this->pdo, $this->row($id));
+        $this->finishJob('shell', $id);
+        $this->assertSame('done', pixeltwin_extras($this->pdo, $this->row($id))['body']['status']);
+
+        pixeltwin_delete_dir(pixeltwin_order_dir($id));
+        $again = pixeltwin_extras($this->pdo, $this->row($id));
+
+        $this->assertSame('drawing', $again['body']['status']);
+        $this->assertSame(['head_in' => 'running', 'shell' => 'queued'], $this->statuses($id));
+        $this->assertCount(2, $this->postsTo('/animate-character'));
+    }
+
+    public function test_a_new_clip_that_fails_twice_ends_the_asking(): void
+    {
+        $id = $this->deliveredTurtle();
+        pixeltwin_extras($this->pdo, $this->row($id));
+        $this->failJob('head_in', $id);
+        pixeltwin_extras($this->pdo, $this->row($id));
+        $this->failJob('head_in', $id);
+
+        $r = pixeltwin_extras($this->pdo, $this->row($id));
+
+        $this->assertSame(409, $r['status']);
+        $this->assertSame('EXTRAS_FAILED', $r['body']['errorCode']);
+    }
+
     public function test_result_refused_until_ready(): void
     {
         $this->assertSame(409, pixeltwin_result($this->makeOrder('animating'))['status']);

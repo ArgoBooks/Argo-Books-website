@@ -455,7 +455,7 @@ function pt_redo(PDO $pdo, string $animal, array $options, float $cap): void
         pt_fail('--clips must name clips of this animal, from ' . implode(', ', $plan) . '.');
     }
     // Each follow-up clip starts from the last frame of the clip before it, so it is made again with it.
-    foreach (['liedown' => 'sleep_loop', 'pounce' => 'pounce_land'] as $from => $followUp) {
+    foreach (['liedown' => 'sleep_loop', 'pounce' => 'pounce_land', 'head_in' => 'shell'] as $from => $followUp) {
         if (in_array($from, $kinds, true)) {
             $kinds[] = $followUp;
         }

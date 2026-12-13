@@ -8,7 +8,7 @@ The website side of Pixel Twin, the desktop-pet game where a player pays \$2.99 
 2. The player chooses a photo. The photo check (`check`) asks Gemini whether it is one real animal of a kind on the list (see Animals), and on a pass opens a `checked` order.
 3. The player pays through Steam, or through Stripe Checkout on the website copy (`buy`, then `finalize`). The order becomes `paid` with three tries.
 4. Each try draws the character (`draw`). A failed drawing gives the try back. A drawn character is previewed and either redrawn or kept (`keep`).
-5. Keeping the character queues nine animation clips, or ten for a bird. When all of them are done the order is `ready`, the game downloads it (`result`) and confirms (`done`), and the order is `delivered`.
+5. Keeping the character queues nine animation clips, ten for a bird or eleven for a turtle. When all of them are done the order is `ready`, the game downloads it (`result`) and confirms (`done`), and the order is `delivered`.
 
 Statuses: `checked`, `paying`, `paid`, `drawing`, `drawn`, `animating`, `ready`, `delivered`, `failed`, `expired`. A `failed` order with `animate_failed` can be kept again, which re-runs only the clips that failed.
 
@@ -22,7 +22,7 @@ A website player pays \$2.99 CAD through Stripe Checkout, on the Slow Sunday Str
 
 ### Kept pixel art and recovery
 
-A website player has nothing to sign in with on another computer, so when the game confirms a website pet (`done`) the server keeps its pixel art in `storage/pixeltwin/kept/<orderId>.json`: the species, the character and every clip frame, exactly as `result` sends them. It never keeps the photo, the pet's name or the words describing it. The cron's folder cleanup only walks the numbered order folders, so `kept` survives it. Steam pets keep nothing.
+A website player has nothing to sign in with on another computer, so when the game confirms a website pet (`done`) the server keeps its pixel art in `storage/pixeltwin/kept/<orderId>.json`: the species, the character and every clip frame, exactly as `result` sends them, plus any clips `extras` adds later. It never keeps the photo, the pet's name or the words describing it. The cron's folder cleanup only walks the numbered order folders, so `kept` survives it. Steam pets keep nothing.
 
 To get its pets back on another computer, a website player types the email they paid with (`restore-code`), gets a 6-digit code by email, valid 15 minutes with 5 tries, and types it (`restore`). The right code returns every kept pet of that email, oldest first, and moves the email's paid but unfinished orders (`paid`, `drawing`, `drawn`, `animating`, `ready`, and `failed` with `animate_failed`) to the new key. A code is sent when the email has a kept pet or an order that can move, so a buyer who changes computers before the pet is finished can still bring it over. `restore` answers how many orders it moved in `moved`. A code is used once. Pet codes live in `slowsunday_restore_codes` with `scope` `pixeltwin`, so a store code and a pet code for the same email never replace or satisfy each other. `restore-code` answers `{success: true, sent: true}` for any valid email, whether or not it has pets.
 
@@ -67,6 +67,7 @@ What each body changes:
 - **Drawing pose:** the drawing prompt ends with the body's pose, from `pixeltwin_draw_suffix()`: "standing on all four legs" for walkers, "perched upright on two feet" for birds and "low to the ground, stretched out" for crawlers.
 - **Written clips:** walkers use PixelLab's template actions for idle, walk and run and written actions for the rest, as the cat and dog always have. A walker's own words can replace a template action where its test pet needs it: the guinea pig's run is written, because the cat template's run gives it a tail. Birds and crawlers use written actions for every clip, and each one also names the pet and how it stands.
 - **`fly`:** birds get a tenth clip, `fly`, so a bird order is ready only when all ten clips are done.
+- **Turtle shell clips:** turtles get `head_in`, the head pulled into the shell, drawn from the character, and `shell`, the legs and tail pulled in too, drawn on from the last frame of `head_in`. The game plays them when the mouse shakes near the turtle. A turtle order is ready only when all eleven clips are done. Turtles delivered before these clips existed get them through `extras`.
 - **The snake's start view:** its east view comes out as a coil, so the snake is taken from its north-east view, a clean right-facing profile. That view is the drawing the player sees and the first frame of every clip that starts from the character, and each new try replaces it.
 
 An animal is switched on only after its test pet passes this bar: judged against the cat and dog in `game/pets/`, the test pet reads as that animal, keeps its colours and shape in every frame, and every clip loops or settles cleanly.
@@ -115,10 +116,11 @@ Every endpoint is a JSON `POST`. All but `session` and `restore-code` need the s
 | `buy` | Starts the Steam purchase for an order (`InitTxn`) in the player's currency. The price table is in `pixeltwin/lib/prices.php`. For a website player it opens a Stripe Checkout Session for \$2.99 CAD and answers `{status: "paying", checkoutUrl}`, the same page again while it is still open, or `{status: "paid", order}` once it is paid. |
 | `finalize` | Completes the purchase after the player approves it in the Steam overlay, or cancels it when `authorized` is false. Marks the order `paid` and sets three tries. When `FinalizeTxn` fails, and before a cancel, it asks Steam (`QueryTxn`) whether the money was taken: an approved purchase is finished and a charged one is marked `paid`, so a lost answer never leads to a second charge. If Steam cannot be asked, a cancel answers `STEAM_ERROR` and the order stays `paying`. For a website player it asks Stripe about the order's Checkout Session instead: with `authorized: true` a paid session marks the order `paid` with three tries and an open one leaves it `paying`; with `authorized: false` it expires the page and puts the order back to `checked`, unless the session was paid. If Stripe cannot be asked it answers `STRIPE_ERROR` and the order stays `paying`. |
 | `draw` | Spends a try and queues the character drawing, with an optional correction note. If the photo was cleared after a day away, the game can send it again with this call; a photo sent again goes through the same animal check, which still accepts the order's own animal if it has been switched off since, counts against the check limits, and on a rejection answers `PHOTO_REJECTED` without spending a try. |
-| `order` | The polling call. Polls PixelLab for the order's running jobs, starts queued ones and returns the order, its progress (clips done of nine, or ten for a bird) and, while drawn, a preview of the character. |
-| `keep` | Keeps the drawn character and queues the nine clips, or ten for a bird, deleting the photo. On a failed order it re-queues only the failed clips. |
+| `order` | The polling call. Polls PixelLab for the order's running jobs, starts queued ones and returns the order, its progress (clips done of nine, ten for a bird or eleven for a turtle) and, while drawn, a preview of the character. |
+| `keep` | Keeps the drawn character and queues the nine clips, ten for a bird or eleven for a turtle, deleting the photo. On a failed order it re-queues only the failed clips. |
 | `result` | Returns the character and every clip frame as base64, for a `ready` order. |
 | `done` | The game confirms it saved the pet. Marks the order `delivered` and deletes its stored clips. |
+| `extras` | `{orderId}`, for a `delivered` turtle drawn before its shell clips. Queues `head_in` and `shell` the first time, and again if the order's folder has been cleared, then answers `{status: "drawing", progress}` or `{status: "done", species, character, clips}`, where `character` is the first frame of `head_in`. A website pet's kept copy gets the clips too. Answers 409 `NO_EXTRAS` for any other order and 409 `EXTRAS_FAILED` when PixelLab fails a clip twice. The game asks once each start, and every 20 seconds while the clips are drawn. |
 | `restore-code` | `{email}`, no session. Always `{success: true, sent: true}` for a valid email. An email with kept website pets, or with paid orders not yet delivered, gets a 6-digit code. |
 | `restore` | `{email, code}`, needs a website session. Returns `{success: true, pets: [{id, species, character, clips}], moved}`, where `moved` counts the unfinished orders moved to this key, or 400 `WRONG_CODE`. |
 | `orders` | Lists the signed-in player's orders worth showing in the game (checked and not yet bought, paid, in progress, ready, or failed and retryable). |
@@ -172,7 +174,7 @@ The bypass only works when all of these are true: `APP_ENV` is `sandbox`, the fl
 
 ## Cleanup
 
-`cron/pixeltwin.php` runs every 5 minutes (see `read-me/Cron-jobs.md`). It advances orders nobody is polling, times out stuck jobs, asks Steam about Steam purchases, and Stripe about website Checkout Sessions, left unfinished for a day (a charged one becomes `paid`, so a website buyer who closed the game before the payment went through still gets the pet), expires unpaid orders after a day, and deletes photos a day after their last use and clip folders once an order is delivered or expired. A photo is also deleted as soon as the character is kept. Delivering an order, or expiring it, also clears its description, short name and correction note, as the privacy policy promises; the order keeps its Steam ID, species and payment.
+`cron/pixeltwin.php` runs every 5 minutes (see `read-me/Cron-jobs.md`). It advances orders nobody is polling, including the shell clips of a delivered turtle, times out stuck jobs, asks Steam about Steam purchases, and Stripe about website Checkout Sessions, left unfinished for a day (a charged one becomes `paid`, so a website buyer who closed the game before the payment went through still gets the pet), expires unpaid orders after a day, and deletes photos a day after their last use and clip folders once an order is delivered or expired. A photo is also deleted as soon as the character is kept. Delivering an order, or expiring it, also clears its description, short name and correction note, as the privacy policy promises; the order keeps its Steam ID, species and payment.
 
 Kept pixel art in `storage/pixeltwin/kept/` is never deleted by the cron.
 
@@ -183,7 +185,7 @@ The admin page is at `https://slowsundaygames.com/admin/pixel-twin/`. It shows c
 ## Costs
 
 - **Photo check:** one Gemini call per check, with the photo, at low thinking, about \$0.01 CAD. Rejected photos cost the same as passed ones, which is why `check` is rate limited. See `read-me/Api-costs.md`.
-- **PixelLab:** about \$0.22 of PixelLab credit per photo pet, and about \$0.45 if all three tries are used. Animations are only made for the pet the player keeps.
+- **PixelLab:** about \$0.22 of PixelLab credit per photo pet, and about \$0.45 if all three tries are used. Animations are only made for the pet the player keeps. A turtle's two shell clips add about \$0.03 CAD.
 
 ## HeidiSQL block
 
