@@ -187,9 +187,9 @@ The admin page is at `https://slowsundaygames.com/admin/pixel-twin/`. It shows c
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. The `CREATE TABLE` statements and the first `ALTER TABLE` are safe to run again. The last two `ALTER TABLE` statements, the website block, run once: a second run fails on the columns that already exist.
+The database is shared by production and dev, so run this once. The `CREATE TABLE` statements and the first `ALTER TABLE` are safe to run again. The other `ALTER TABLE` statements run once: a second run fails on the columns that already exist.
 
-The website block adds the website columns and the restore code scope, and needs `slowsunday_restore_codes` to exist first.
+The website block, the next two `ALTER TABLE` statements, adds the website columns and the restore code scope, and needs `slowsunday_restore_codes` to exist first. The last one adds `refunded_at`, which the Slow Sunday stats page uses to take a refunded photo pet out of the revenue. Run it before deploying the code that writes it, or a refund fails to record.
 
 The first `ALTER TABLE` line widens `species` on a table made when only cats and dogs were allowed, and running it again changes nothing. Run it once before deploying server code that allows the new animals, or an order for any other animal fails when it is saved.
 
@@ -231,6 +231,9 @@ ALTER TABLE pixeltwin_orders
 
 ALTER TABLE slowsunday_restore_codes
     ADD COLUMN scope VARCHAR(20) NOT NULL DEFAULT 'games' COMMENT 'games for the store, pixeltwin for photo pets.' AFTER email;
+
+ALTER TABLE pixeltwin_orders
+    ADD COLUMN refunded_at DATETIME DEFAULT NULL COMMENT 'When Stripe fully refunded a website purchase.' AFTER paid_at;
 
 CREATE TABLE IF NOT EXISTS pixeltwin_jobs (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,

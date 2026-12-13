@@ -77,7 +77,7 @@ function pixeltwin_record_stripe_refund(PDO $pdo, array $charge): void
         return;
     }
     // A paid order loses its failed-draw note too, so the game stops asking the player to try again.
-    $pdo->prepare("UPDATE pixeltwin_orders SET tries_left = 0, error_code = IF(status = 'paid', NULL, error_code) WHERE id = ? AND environment = ?")
+    $pdo->prepare("UPDATE pixeltwin_orders SET tries_left = 0, refunded_at = COALESCE(refunded_at, NOW()), error_code = IF(status = 'paid', NULL, error_code) WHERE id = ? AND environment = ?")
         ->execute([(int) $orderId, current_environment()]);
 }
 

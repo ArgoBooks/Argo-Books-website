@@ -122,7 +122,7 @@ try {
 
     // A refunded sale still counts as a sale in its period, and its money leaves the revenue.
     $saleRows = ss_rows($pdo, "SELECT game, currency, COUNT(*) AS n, SUM(IF(status = 'paid', amount_minor, 0)) AS kept FROM slowsunday_purchases WHERE environment = ? AND created_at >= ? GROUP BY game, currency", $p);
-    $petRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, currency, COUNT(*) AS n, SUM(amount_cents) AS kept FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND paid_at >= ? GROUP BY currency", $p);
+    $petRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, currency, COUNT(*) AS n, SUM(IF(refunded_at IS NULL, amount_cents, 0)) AS kept FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND paid_at >= ? GROUP BY currency", $p);
     foreach (array_merge($saleRows, $petRows) as $r) {
         $currency = strtoupper((string) $r['currency']);
         $sales += (int) $r['n'];
@@ -132,7 +132,9 @@ try {
             $games[$r['game']]['revenue'][$currency] = ($games[$r['game']]['revenue'][$currency] ?? 0) + (int) $r['kept'];
         }
     }
-    foreach (ss_rows($pdo, 'SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND refunded_at >= ? GROUP BY game', $p) as $r) {
+    $refundRows = ss_rows($pdo, 'SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND refunded_at >= ? GROUP BY game', $p);
+    $petRefundRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, COUNT(*) AS n FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND refunded_at >= ?", $p);
+    foreach (array_merge($refundRows, $petRefundRows) as $r) {
         $refunds += (int) $r['n'];
         if (isset($games[$r['game']])) {
             $games[$r['game']]['refunds'] = (int) $r['n'];
@@ -264,7 +266,7 @@ include __DIR__ . '/../admin_header.php';
                     <td><?= $free ? '–' : number_format($g['checkouts']) ?></td>
                     <td><?= number_format($g['sales']) ?></td>
                     <td><?= $free ? '–' : ss_rate($g['sales'], $g['new']) ?></td>
-                    <td><?= $free ? '–' : number_format($g['refunds']) ?></td>
+                    <td><?= number_format($g['refunds']) ?></td>
                     <td><?= htmlspecialchars(ss_money($g['revenue'])) ?></td>
                 </tr>
             <?php endforeach; ?>

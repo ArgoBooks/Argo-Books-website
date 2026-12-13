@@ -188,6 +188,7 @@ final class WebPurchaseTest extends DatabaseTestCase
 
         pixeltwin_record_stripe_refund($this->pdo, $charge);
         $this->assertSame(3, (int) $this->row($id)['tries_left'], 'a partial refund keeps the tries');
+        $this->assertNull($this->row($id)['refunded_at'], 'a partial refund is not a refunded sale');
         pixeltwin_record_stripe_refund($this->pdo, ['refunded' => true, 'livemode' => true] + $charge);
         $this->assertSame(3, (int) $this->row($id)['tries_left'], 'a live charge does not touch a sandbox order');
         pixeltwin_record_stripe_refund($this->pdo, ['refunded' => true] + $charge);
@@ -196,6 +197,11 @@ final class WebPurchaseTest extends DatabaseTestCase
         $this->assertSame(0, (int) $row['tries_left']);
         $this->assertNull($row['error_code']);
         $this->assertSame('paid', $row['status']);
+        $this->assertNotNull($row['refunded_at']);
+
+        $this->pdo->exec("UPDATE pixeltwin_orders SET refunded_at = '2026-01-01 00:00:00' WHERE id = $id");
+        pixeltwin_record_stripe_refund($this->pdo, ['refunded' => true] + $charge);
+        $this->assertSame('2026-01-01 00:00:00', $this->row($id)['refunded_at'], 'a repeated refund keeps the first date');
     }
 
     public function test_recording_twice_is_harmless(): void

@@ -1955,6 +1955,7 @@ CREATE TABLE IF NOT EXISTS pixeltwin_orders (
     stripe_session_id VARCHAR(255) DEFAULT NULL COMMENT 'Stripe Checkout Session of a website purchase.',
     email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email of a website purchase, for getting photo pets back.',
     paid_at DATETIME DEFAULT NULL,
+    refunded_at DATETIME DEFAULT NULL COMMENT 'When Stripe fully refunded a website purchase.',
     character_id VARCHAR(64) DEFAULT NULL,
     note VARCHAR(200) DEFAULT NULL,
     error_code VARCHAR(40) DEFAULT NULL,
