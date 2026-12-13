@@ -251,11 +251,8 @@ if (empty($dataDirs)) {
         // an upload was retried or its "uploaded" flag was lost. See telemetry-dedupe.php.
         $seenEventIds = [];
 
-        // Track per-tier unique users (from ALL files, regardless of $tierFilter)
-        $tierUsers = [
-            'free' => ['all' => [], 'mau' => []],
-            'premium' => ['all' => [], 'mau' => []],
-        ];
+        // Each person's latest upload from ALL files, so the free and premium counts place everyone once, under the tier they are on now.
+        $userLatest = [];
         $mauThreshold = time() - 30 * 86400;
 
         // Tier-filtered like the rest of the page but never date-filtered, so the Active Users cards keep measuring against today.
@@ -338,10 +335,9 @@ if (empty($dataDirs)) {
                     // Tier-stats accounting uses ALL events (not filter-gated)
                     $userKey = !empty($data['hashedIP']) ? $data['hashedIP'] : ($fileAuthId ?: null);
                     if ($userKey !== null) {
-                        $tierUsers[$fileTier]['all'][$userKey] = true;
-                        $eventTime = strtotime($data['timestamp'] ?? '1970-01-01');
-                        if ($eventTime !== false && $eventTime >= $mauThreshold) {
-                            $tierUsers[$fileTier]['mau'][$userKey] = true;
+                        $eventTime = strtotime($data['timestamp'] ?? '') ?: 0;
+                        if (!isset($userLatest[$userKey]) || $eventTime >= $userLatest[$userKey]['ts']) {
+                            $userLatest[$userKey] = ['ts' => $eventTime, 'tier' => $fileTier];
                         }
                     }
 
@@ -400,15 +396,14 @@ if (empty($dataDirs)) {
         // Counted as the subscription from here on, as the User Activity list does, so an upgrade is one person rather than a new free user and a new premium one.
         if ($identityLinks) {
             $resolveUser = static fn($key) => $identityLinks[$key] ?? $key;
-            foreach (['free', 'premium'] as $t) {
-                foreach (['all', 'mau'] as $window) {
-                    $merged = [];
-                    foreach ($tierUsers[$t][$window] as $key => $_) {
-                        $merged[$resolveUser($key)] = true;
-                    }
-                    $tierUsers[$t][$window] = $merged;
+            $merged = [];
+            foreach ($userLatest as $key => $latest) {
+                $person = $resolveUser($key);
+                if (!isset($merged[$person]) || $latest['ts'] >= $merged[$person]['ts']) {
+                    $merged[$person] = $latest;
                 }
             }
+            $userLatest = $merged;
             foreach ($identityLinks as $deviceId => $subscriptionId) {
                 if (isset($kpiLastSeen[$deviceId])) {
                     $kpiLastSeen[$subscriptionId] = max($kpiLastSeen[$subscriptionId] ?? 0, $kpiLastSeen[$deviceId]);
@@ -431,9 +426,11 @@ if (empty($dataDirs)) {
         }
 
         // Finalize per-tier user counts
-        foreach (['free', 'premium'] as $t) {
-            $aggregatedData['tierStats'][$t]['totalUsers'] = count($tierUsers[$t]['all']);
-            $aggregatedData['tierStats'][$t]['mauUsers'] = count($tierUsers[$t]['mau']);
+        foreach ($userLatest as $latest) {
+            $aggregatedData['tierStats'][$latest['tier']]['totalUsers']++;
+            if ($latest['ts'] >= $mauThreshold) {
+                $aggregatedData['tierStats'][$latest['tier']]['mauUsers']++;
+            }
         }
 
         // Finalize the fixed-window Active Users KPIs
