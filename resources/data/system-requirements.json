@@ -5,6 +5,7 @@
     "available": true,
     "requirements": [
       "Windows 10 or later (64-bit)",
+      "Processor with SSE4.2 (most made since 2011)",
       "4 GB RAM minimum",
       "500 MB available disk space",
       "1280x720 screen resolution or higher"
@@ -28,7 +29,7 @@
     "available": true,
     "requirements": [
       "Ubuntu 22.04+, Debian 12+, Fedora 42+, or equivalent",
-      "64-bit processor",
+      "64-bit processor with SSE4.2 (most made since 2011)",
       "4 GB RAM minimum",
       "500 MB available disk space",
       "1280x720 screen resolution or higher"
