@@ -38,7 +38,7 @@ final class WebPurchaseTest extends DatabaseTestCase
                 $this->sessions[$id] = [
                     'id' => $id, 'status' => 'open', 'payment_status' => 'unpaid', 'livemode' => false,
                     'metadata' => $arg['metadata'], 'url' => 'https://checkout.stripe.com/c/pay/' . $id,
-                    'amount_total' => 299, 'currency' => 'cad',
+                    'amount_total' => $arg['line_items'][0]['price_data']['unit_amount'], 'currency' => 'cad',
                 ];
                 if ($this->duringCreate !== null) {
                     ($this->duringCreate)();
@@ -117,6 +117,125 @@ final class WebPurchaseTest extends DatabaseTestCase
         $this->assertSame('txcd_10201000', $item['product_data']['tax_code']);
         $this->assertSame((string) $id, $params['metadata']['pixeltwin_order']);
         $this->assertSame((string) $id, $params['payment_intent_data']['metadata']['pixeltwin_order']);
+    }
+
+    private function credits(string $player): int
+    {
+        return pixeltwin_web_credits($this->pdo, $player);
+    }
+
+    private function paidPack(string $email = 'Buyer@Example.test'): int
+    {
+        $id = $this->makeOrder($this->player);
+        $sessionId = $this->sessionIdOf(pixeltwin_buy_web($this->pdo, $this->player, $id, true));
+        $this->pay($sessionId, $email);
+        $this->assertTrue(pixeltwin_record_stripe_payment($this->pdo, $this->sessions[$sessionId]));
+        return $id;
+    }
+
+    public function test_a_pack_opens_a_checkout_page_for_three_pets(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $r = pixeltwin_buy_web($this->pdo, $this->player, $id, true);
+
+        $this->assertSame('paying', $r['body']['status']);
+        $params = $this->creates[0];
+        $item = $params['line_items'][0]['price_data'];
+        $this->assertSame(699, $item['unit_amount']);
+        $this->assertSame('cad', $item['currency']);
+        $this->assertSame('Pixel Twin photo pets, pack of 3 (3 tries each)', $item['product_data']['name']);
+        $this->assertSame('txcd_10201000', $item['product_data']['tax_code']);
+        $this->assertSame('3', $params['metadata']['pixeltwin_pack']);
+        $this->assertSame('3', $params['payment_intent_data']['metadata']['pixeltwin_pack']);
+        $this->assertArrayNotHasKey('pixeltwin_pack', pixeltwin_web_checkout_params($id)['metadata']);
+    }
+
+    public function test_a_paid_pack_leaves_two_pets_to_make(): void
+    {
+        $id = $this->paidPack();
+
+        $row = $this->row($id);
+        $this->assertSame('paid', $row['status']);
+        $this->assertSame(3, (int) $row['tries_left']);
+        $this->assertSame(699, (int) $row['amount_cents']);
+        $this->assertSame(2, $this->credits($this->player));
+        $state = pixeltwin_web_state($this->pdo, $this->player, $id);
+        $this->assertSame(2, $state['body']['credits']);
+
+        $sessionId = $row['stripe_session_id'];
+        $this->assertTrue(pixeltwin_record_stripe_payment($this->pdo, $this->sessions[$sessionId]));
+        $this->assertSame(2, $this->credits($this->player), 'recording the payment again adds no pets');
+    }
+
+    public function test_a_single_pet_leaves_none_to_make(): void
+    {
+        $id = $this->makeOrder($this->player);
+        $sessionId = $this->sessionIdOf(pixeltwin_buy_web($this->pdo, $this->player, $id));
+        $this->pay($sessionId);
+        $this->assertTrue(pixeltwin_record_stripe_payment($this->pdo, $this->sessions[$sessionId]));
+
+        $this->assertSame(0, $this->credits($this->player));
+        $this->assertSame(0, pixeltwin_web_state($this->pdo, $this->player, $id)['body']['credits']);
+    }
+
+    public function test_the_next_photos_are_paid_from_the_pack_without_a_payment_page(): void
+    {
+        $this->paidPack();
+        $second = $this->makeOrder($this->player);
+        $third = $this->makeOrder($this->player);
+        $fourth = $this->makeOrder($this->player);
+
+        $r = pixeltwin_buy_web($this->pdo, $this->player, $second);
+        $this->assertSame(200, $r['status']);
+        $this->assertSame('paid', $r['body']['status']);
+        $this->assertSame(3, $r['body']['order']['triesLeft']);
+        $this->assertSame(1, $r['body']['credits']);
+        $row = $this->row($second);
+        $this->assertSame('buyer@example.test', $row['email'], 'the pet comes back with the email the pack was paid with');
+        $this->assertNull($row['amount_cents']);
+        $this->assertNull($row['stripe_session_id']);
+
+        $this->assertSame(0, pixeltwin_buy_web($this->pdo, $this->player, $third, true)['body']['credits'], 'a pet left over is used even when a pack is asked for');
+        $this->assertCount(1, $this->creates);
+
+        $r = pixeltwin_buy_web($this->pdo, $this->player, $fourth);
+        $this->assertSame('paying', $r['body']['status']);
+        $this->assertCount(2, $this->creates);
+    }
+
+    public function test_a_pack_belongs_to_the_player_who_bought_it(): void
+    {
+        $this->paidPack();
+        $other = hash('sha256', 'other-web-player');
+        $id = $this->makeOrder($other);
+
+        $r = pixeltwin_buy_web($this->pdo, $other, $id);
+
+        $this->assertSame('paying', $r['body']['status']);
+        $this->assertSame(2, $this->credits($this->player));
+    }
+
+    public function test_a_refunded_pack_takes_back_the_pets_not_yet_made(): void
+    {
+        $pack = $this->paidPack();
+        $made = $this->makeOrder($this->player);
+        pixeltwin_buy_web($this->pdo, $this->player, $made);
+        $this->pdo->exec("UPDATE pixeltwin_orders SET status = 'drawn', tries_left = 2 WHERE id = $made");
+        $single = $this->makeOrder($this->player);
+        $this->pdo->exec("UPDATE pixeltwin_orders SET status = 'paid', tries_left = 3 WHERE id = $single");
+
+        pixeltwin_record_stripe_refund($this->pdo, [
+            'refunded' => true, 'livemode' => false,
+            'metadata' => ['pixeltwin_order' => (string) $pack, 'environment' => 'sandbox', 'pixeltwin_pack' => '3'],
+        ]);
+
+        $this->assertSame(0, $this->credits($this->player));
+        $this->assertSame(0, (int) $this->row($pack)['tries_left']);
+        $this->assertSame(0, (int) $this->row($made)['tries_left'], 'a pet made from the pack keeps its drawing but not its tries');
+        $this->assertSame('drawn', $this->row($made)['status']);
+        $this->assertSame(3, (int) $this->row($single)['tries_left'], 'a pet bought on its own is untouched');
+        $next = $this->makeOrder($this->player);
+        $this->assertSame('paying', pixeltwin_buy_web($this->pdo, $this->player, $next)['body']['status']);
     }
 
     public function test_buying_again_reuses_the_open_page(): void

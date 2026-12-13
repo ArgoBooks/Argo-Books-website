@@ -6,19 +6,25 @@ require_once __DIR__ . '/../../slowsunday/lib/store.php';
 require_once __DIR__ . '/../../rate_limit_helper.php';
 
 const PIXELTWIN_WEB_PRICE_CENTS = 299;
+const PIXELTWIN_WEB_PACK_CENTS = 699;
+const PIXELTWIN_PACK_SIZE = 3;
+const PIXELTWIN_PACK_DESCRIPTION = 'Pixel Twin photo pets, pack of 3 (3 tries each)';
 
-function pixeltwin_web_checkout_params(int $orderId): array
+function pixeltwin_web_checkout_params(int $orderId, bool $pack = false): array
 {
     $meta = ['pixeltwin_order' => (string) $orderId, 'environment' => current_environment()];
+    if ($pack) {
+        $meta['pixeltwin_pack'] = (string) PIXELTWIN_PACK_SIZE;
+    }
     return [
         'mode' => 'payment',
         'line_items' => [[
             'quantity' => 1,
             'price_data' => [
                 'currency' => 'cad',
-                'unit_amount' => PIXELTWIN_WEB_PRICE_CENTS,
+                'unit_amount' => $pack ? PIXELTWIN_WEB_PACK_CENTS : PIXELTWIN_WEB_PRICE_CENTS,
                 // Stripe sells as merchant of record only for products with an eligible tax code, here a digital item delivered at once.
-                'product_data' => ['name' => PIXELTWIN_ITEM_DESCRIPTION, 'tax_code' => 'txcd_10201000'],
+                'product_data' => ['name' => $pack ? PIXELTWIN_PACK_DESCRIPTION : PIXELTWIN_ITEM_DESCRIPTION, 'tax_code' => 'txcd_10201000'],
             ],
         ]],
         'customer_creation' => 'if_required',
@@ -56,13 +62,68 @@ function pixeltwin_record_stripe_payment(PDO $pdo, array $session): bool
          WHERE id = ? AND environment = ? AND status = 'paying' AND stripe_session_id = ?"
     );
     $stmt->execute([PIXELTWIN_TRIES_PER_PURCHASE, $email, $currency, $amount, (int) $orderId, current_environment(), $sessionId]);
-    if ($stmt->rowCount() === 1) {
-        return true;
+    $paid = $stmt->rowCount() === 1;
+    if (!$paid) {
+        $check = $pdo->prepare("SELECT 1 FROM pixeltwin_orders WHERE id = ? AND environment = ? AND paid_at IS NOT NULL AND stripe_session_id = ?");
+        $check->execute([(int) $orderId, current_environment(), $sessionId]);
+        $paid = $check->fetchColumn() !== false;
     }
+    if ($paid && ($meta['pixeltwin_pack'] ?? null) === (string) PIXELTWIN_PACK_SIZE) {
+        pixeltwin_grant_pack_credits($pdo, (int) $orderId);
+    }
+    return $paid;
+}
 
-    $check = $pdo->prepare("SELECT 1 FROM pixeltwin_orders WHERE id = ? AND environment = ? AND paid_at IS NOT NULL AND stripe_session_id = ?");
-    $check->execute([(int) $orderId, current_environment(), $sessionId]);
-    return $check->fetchColumn() !== false;
+// The order that paid for a pack is its first pet, so the pack leaves one credit for each of the others.
+function pixeltwin_grant_pack_credits(PDO $pdo, int $orderId): void
+{
+    $grant = $pdo->prepare(
+        'INSERT IGNORE INTO pixeltwin_credits (environment, steam_id, email, pack_order_id, slot)
+         SELECT environment, steam_id, email, id, ? FROM pixeltwin_orders WHERE id = ? AND environment = ?'
+    );
+    for ($slot = 1; $slot < PIXELTWIN_PACK_SIZE; $slot++) {
+        $grant->execute([$slot, $orderId, current_environment()]);
+    }
+}
+
+/** The photo pets this website player has left to make from the packs they bought. */
+function pixeltwin_web_credits(PDO $pdo, string $player): int
+{
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM pixeltwin_credits WHERE environment = ? AND steam_id = ? AND used_by_order_id IS NULL AND refunded_at IS NULL');
+    $stmt->execute([current_environment(), $player]);
+    return (int) $stmt->fetchColumn();
+}
+
+// True when a pet left from a pack paid for the order, which then needs no payment page.
+function pixeltwin_spend_credit(PDO $pdo, string $player, int $orderId): bool
+{
+    $own = !$pdo->inTransaction();
+    $own && $pdo->beginTransaction();
+    try {
+        // Locking the credit stops two orders bought at once from both spending it.
+        $find = $pdo->prepare(
+            'SELECT id, email FROM pixeltwin_credits WHERE environment = ? AND steam_id = ? AND used_by_order_id IS NULL AND refunded_at IS NULL ORDER BY id LIMIT 1 FOR UPDATE'
+        );
+        $find->execute([current_environment(), $player]);
+        $credit = $find->fetch();
+        $spent = false;
+        if ($credit !== false) {
+            $pay = $pdo->prepare(
+                "UPDATE pixeltwin_orders SET status = 'paid', tries_left = ?, paid_at = NOW(), last_used_at = NOW(), email = ?
+                 WHERE id = ? AND environment = ? AND steam_id = ? AND status = 'checked'"
+            );
+            $pay->execute([PIXELTWIN_TRIES_PER_PURCHASE, $credit['email'], $orderId, current_environment(), $player]);
+            if ($pay->rowCount() === 1) {
+                $pdo->prepare('UPDATE pixeltwin_credits SET used_by_order_id = ?, used_at = NOW() WHERE id = ?')->execute([$orderId, $credit['id']]);
+                $spent = true;
+            }
+        }
+        $own && $pdo->commit();
+        return $spent;
+    } catch (Throwable $e) {
+        $own && $pdo->inTransaction() && $pdo->rollBack();
+        throw $e;
+    }
 }
 
 // A full refund ends the order's unused tries, and a pet already drawn or kept stays the player's.
@@ -79,6 +140,14 @@ function pixeltwin_record_stripe_refund(PDO $pdo, array $charge): void
     // A paid order loses its failed-draw note too, so the game stops asking the player to try again.
     $pdo->prepare("UPDATE pixeltwin_orders SET tries_left = 0, refunded_at = COALESCE(refunded_at, NOW()), error_code = IF(status = 'paid', NULL, error_code) WHERE id = ? AND environment = ?")
         ->execute([(int) $orderId, current_environment()]);
+    // A refunded pack takes back the pets not made yet, and the unused tries of the ones made from it.
+    $pdo->prepare('UPDATE pixeltwin_credits SET refunded_at = COALESCE(refunded_at, NOW()) WHERE pack_order_id = ? AND environment = ? AND used_by_order_id IS NULL')
+        ->execute([(int) $orderId, current_environment()]);
+    $pdo->prepare(
+        "UPDATE pixeltwin_orders o JOIN pixeltwin_credits c ON c.used_by_order_id = o.id
+         SET o.tries_left = 0, o.refunded_at = COALESCE(o.refunded_at, NOW()), o.error_code = IF(o.status = 'paid', NULL, o.error_code)
+         WHERE c.pack_order_id = ? AND c.environment = ?"
+    )->execute([(int) $orderId, current_environment()]);
 }
 
 // Null when the order has no Checkout Session or Stripe could not be asked.
@@ -126,10 +195,11 @@ function pixeltwin_web_state(PDO $pdo, string $player, int $orderId): array
     $row = pixeltwin_order_for($pdo, $orderId, $player);
     return ['status' => 200, 'body' => [
         'success' => true, 'status' => $row['status'], 'order' => pixeltwin_order_public($row),
+        'credits' => pixeltwin_web_credits($pdo, $player),
     ]];
 }
 
-function pixeltwin_buy_web(PDO $pdo, string $player, int $orderId): array
+function pixeltwin_buy_web(PDO $pdo, string $player, int $orderId, bool $pack = false): array
 {
     $stripeError = pixeltwin_purchase_error(502, "We couldn't open the payment page. Please try again in a minute.", 'STRIPE_ERROR');
     $order = pixeltwin_order_for($pdo, $orderId, $player);
@@ -147,9 +217,12 @@ function pixeltwin_buy_web(PDO $pdo, string $player, int $orderId): array
     if ($order['status'] !== 'checked') {
         return pixeltwin_purchase_error(409, 'That order cannot be bought right now', 'ORDER_STATE');
     }
+    if (pixeltwin_spend_credit($pdo, $player, $orderId)) {
+        return pixeltwin_web_state($pdo, $player, $orderId);
+    }
 
     try {
-        $created = slowsunday_stripe_call('create', pixeltwin_web_checkout_params($orderId));
+        $created = slowsunday_stripe_call('create', pixeltwin_web_checkout_params($orderId, $pack));
     } catch (SlowSundayUnavailable) {
         return $stripeError;
     }
@@ -194,7 +267,7 @@ function pixeltwin_resume_web_payment(PDO $pdo, string $player, array $order): ?
     }
     if ($state === 'expired') {
         pixeltwin_free_web_order($pdo, $order);
-        return pixeltwin_buy_web($pdo, $player, (int) $order['id']);
+        return pixeltwin_buy_web($pdo, $player, (int) $order['id'], ($session['metadata']['pixeltwin_pack'] ?? null) !== null);
     }
     return null;
 }

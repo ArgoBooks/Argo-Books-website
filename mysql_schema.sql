@@ -1979,6 +1979,23 @@ CREATE TABLE IF NOT EXISTS pixeltwin_jobs (
     INDEX idx_ptj_order (order_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS pixeltwin_credits (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    steam_id VARCHAR(64) NOT NULL COMMENT 'The website player who can spend it: the SHA-256 of their key.',
+    email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email the pack was paid with, for moving it to another computer.',
+    pack_order_id BIGINT NOT NULL COMMENT 'The order whose payment bought the pack.',
+    slot TINYINT NOT NULL COMMENT 'Which extra pet of the pack this is, so a payment recorded twice adds none.',
+    used_by_order_id BIGINT DEFAULT NULL COMMENT 'The order it paid for.',
+    used_at DATETIME DEFAULT NULL,
+    refunded_at DATETIME DEFAULT NULL COMMENT 'When a full refund of the pack cancelled it unused.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ptcr_pack_slot (pack_order_id, slot),
+    UNIQUE KEY uq_ptcr_used_by (used_by_order_id),
+    INDEX idx_ptcr_env_steam (environment, steam_id),
+    INDEX idx_ptcr_env_email (environment, email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS pixeltwin_checks (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',

@@ -21,6 +21,6 @@ if (!is_int($orderId) || $orderId < 1) {
 $language = is_string($body['language'] ?? null) ? $body['language'] : 'english';
 
 $result = pixeltwin_is_web_player($steamId)
-    ? pixeltwin_buy_web($pdo, $steamId, $orderId)
+    ? pixeltwin_buy_web($pdo, $steamId, $orderId, ($body['pack'] ?? false) === true)
     : pixeltwin_buy($pdo, $steamId, $orderId, $language);
 send_json_response($result['status'], $result['body']);

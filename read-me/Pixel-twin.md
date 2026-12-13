@@ -1,6 +1,6 @@
 # Pixel Twin
 
-The website side of Pixel Twin, the desktop-pet game where a player pays \$2.99 CAD to turn a photo of their pet into an animated pixel pet. The game talks to the endpoints under `api/pixeltwin/`; the code lives in `pixeltwin/lib/`. All prices to players are in CAD.
+The website side of Pixel Twin, the desktop-pet game where a player pays \$2.99 CAD, or \$6.99 CAD for three in the website copy, to turn a photo of their pet into an animated pixel pet. The game talks to the endpoints under `api/pixeltwin/`; the code lives in `pixeltwin/lib/`. All prices to players are in CAD.
 
 ## How an order moves
 
@@ -20,11 +20,15 @@ The free website copy of Pixel Twin has no Steam account. It signs in to `sessio
 
 A website player pays \$2.99 CAD through Stripe Checkout, on the Slow Sunday Stripe account (the store's keys, see `read-me/Slow-sunday-store.md`). `buy` opens the Checkout Session and the game opens its page in the browser. While the page is open the game sends `finalize` with `authorized: true` every 3 seconds, for up to 30 minutes, and each one asks Stripe whether the session is paid. When the player gives up or the wait runs out, the game sends `finalize` with `authorized: false`, which expires the page and puts the order back to `checked`, unless Stripe says it was paid. The store webhook (`webhooks/slowsunday-stripe.php`) also marks the photo pet `paid` with three tries, and the Pixel Twin cron asks Stripe about checkouts left open, so a buyer who closes the game still gets the pet. A full refund in Stripe ends the order's unused tries, through the same webhook; a pet already drawn or kept stays the player's, and a partial refund changes nothing. The order keeps the Checkout Session id in `stripe_session_id` and the buyer's email, trimmed and lowercased, in `email`.
 
+### Packs of three
+
+A website player can also buy three photo pets for \$6.99 CAD: `buy` with `pack: true` opens a Checkout Session for the pack, with `pixeltwin_pack` in its metadata. The order that paid is the first pet, and the payment adds two rows to `pixeltwin_credits`, one per pet left to make, keyed on the order and a slot so recording the payment twice adds none. When the player buys the next photo, `buy` spends one of those credits before it would open a page: the order becomes `paid` with three tries and the pack's email, with no Checkout Session and no amount, so the store stats count the pack once. Each answer about a website purchase carries `credits`, the pets left, and the game shows them on the buy page in place of the prices. A full refund of the pack cancels the credits not yet spent and ends the unused tries of the pets made from it. Steam sells one pet at a time.
+
 ### Kept pixel art and recovery
 
 A website player has nothing to sign in with on another computer, so when the game confirms a website pet (`done`) the server keeps its pixel art in `storage/pixeltwin/kept/<orderId>.json`: the species, the character and every clip frame, exactly as `result` sends them, plus any clips `extras` adds later. It never keeps the photo, the pet's name or the words describing it. The cron's folder cleanup only walks the numbered order folders, so `kept` survives it. Steam pets keep nothing.
 
-To get its pets back on another computer, a website player types the email they paid with (`restore-code`), gets a 6-digit code by email, valid 15 minutes with 5 tries, and types it (`restore`). The right code returns every kept pet of that email, oldest first, and moves the email's paid but unfinished orders (`paid`, `drawing`, `drawn`, `animating`, `ready`, and `failed` with `animate_failed`) to the new key. A code is sent when the email has a kept pet or an order that can move, so a buyer who changes computers before the pet is finished can still bring it over. `restore` answers how many orders it moved in `moved`. A code is used once. Pet codes live in `slowsunday_restore_codes` with `scope` `pixeltwin`, so a store code and a pet code for the same email never replace or satisfy each other. `restore-code` answers `{success: true, sent: true}` for any valid email, whether or not it has pets.
+To get its pets back on another computer, a website player types the email they paid with (`restore-code`), gets a 6-digit code by email, valid 15 minutes with 5 tries, and types it (`restore`). The right code returns every kept pet of that email, oldest first, and moves the email's paid but unfinished orders (`paid`, `drawing`, `drawn`, `animating`, `ready`, and `failed` with `animate_failed`) and its unspent pack credits to the new key. A code is sent when the email has a kept pet, an order that can move or a pack credit left, so a buyer who changes computers before the pet is finished can still bring it over. `restore` answers how many orders it moved in `moved`. A code is used once. Pet codes live in `slowsunday_restore_codes` with `scope` `pixeltwin`, so a store code and a pet code for the same email never replace or satisfy each other. `restore-code` answers `{success: true, sent: true}` for any valid email, whether or not it has pets.
 
 ## Animals
 
@@ -113,7 +117,7 @@ Every endpoint is a JSON `POST`. All but `session` and `restore-code` need the s
 |---|---|
 | `session` | Checks a Steam auth ticket with Steam's publisher Web API and returns a signed session token and the Steam ID. The website copy sends `{key}` instead: the player id is the key's SHA-256, the key itself is never stored, and only the token comes back. Outside production a key signs in only where the dev bypass is allowed. |
 | `check` | Takes a base64 PNG, runs the free photo check and, when it passes, stores the photo encrypted and opens a `checked` order. A rejected photo returns the reason and a message and creates nothing. Returns 503 `CHECK_UNAVAILABLE` when Gemini cannot be reached or gives no answer. |
-| `buy` | Starts the Steam purchase for an order (`InitTxn`) in the player's currency. The price table is in `pixeltwin/lib/prices.php`. For a website player it opens a Stripe Checkout Session for \$2.99 CAD and answers `{status: "paying", checkoutUrl}`, the same page again while it is still open, or `{status: "paid", order}` once it is paid. |
+| `buy` | Starts the Steam purchase for an order (`InitTxn`) in the player's currency. The price table is in `pixeltwin/lib/prices.php`. For a website player it first spends a pet left from a pack, answering `{status: "paid", order, credits}`; otherwise it opens a Stripe Checkout Session for \$2.99 CAD, or \$6.99 CAD with `pack: true`, and answers `{status: "paying", checkoutUrl}`, the same page again while it is still open, or `{status: "paid", order, credits}` once it is paid. |
 | `finalize` | Completes the purchase after the player approves it in the Steam overlay, or cancels it when `authorized` is false. Marks the order `paid` and sets three tries. When `FinalizeTxn` fails, and before a cancel, it asks Steam (`QueryTxn`) whether the money was taken: an approved purchase is finished and a charged one is marked `paid`, so a lost answer never leads to a second charge. If Steam cannot be asked, a cancel answers `STEAM_ERROR` and the order stays `paying`. For a website player it asks Stripe about the order's Checkout Session instead: with `authorized: true` a paid session marks the order `paid` with three tries and an open one leaves it `paying`; with `authorized: false` it expires the page and puts the order back to `checked`, unless the session was paid. If Stripe cannot be asked it answers `STRIPE_ERROR` and the order stays `paying`. |
 | `draw` | Spends a try and queues the character drawing, with an optional correction note. If the photo was cleared after a day away, the game can send it again with this call; a photo sent again goes through the same animal check, which still accepts the order's own animal if it has been switched off since, counts against the check limits, and on a rejection answers `PHOTO_REJECTED` without spending a try. |
 | `order` | The polling call. Polls PixelLab for the order's running jobs, starts queued ones and returns the order, its progress (clips done of nine, ten for a bird or eleven for a turtle) and, while drawn, a preview of the character. |
@@ -123,7 +127,7 @@ Every endpoint is a JSON `POST`. All but `session` and `restore-code` need the s
 | `extras` | `{orderId}`, for a `delivered` turtle drawn before its shell clips. Queues `head_in` and `shell` the first time, and again if the order's folder has been cleared, then answers `{status: "drawing", progress}` or `{status: "done", species, character, clips}`, where `character` is the first frame of `head_in`. A website pet's kept copy gets the clips too. Answers 409 `NO_EXTRAS` for any other order and 409 `EXTRAS_FAILED` when PixelLab fails a clip twice. The game asks once each start, and every 20 seconds while the clips are drawn. |
 | `restore-code` | `{email}`, no session. Always `{success: true, sent: true}` for a valid email. An email with kept website pets, or with paid orders not yet delivered, gets a 6-digit code. |
 | `restore` | `{email, code}`, needs a website session. Returns `{success: true, pets: [{id, species, character, clips}], moved}`, where `moved` counts the unfinished orders moved to this key, or 400 `WRONG_CODE`. |
-| `orders` | Lists the signed-in player's orders worth showing in the game (checked and not yet bought, paid, in progress, ready, or failed and retryable). |
+| `orders` | Lists the signed-in player's orders worth showing in the game (checked and not yet bought, paid, in progress, ready, or failed and retryable). For a website player it also returns `credits`, the pets left from packs. |
 
 ## Environment variables
 
@@ -252,6 +256,23 @@ CREATE TABLE IF NOT EXISTS pixeltwin_jobs (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_ptj_status (status),
     INDEX idx_ptj_order (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pixeltwin_credits (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    steam_id VARCHAR(64) NOT NULL COMMENT 'The website player who can spend it: the SHA-256 of their key.',
+    email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email the pack was paid with, for moving it to another computer.',
+    pack_order_id BIGINT NOT NULL COMMENT 'The order whose payment bought the pack.',
+    slot TINYINT NOT NULL COMMENT 'Which extra pet of the pack this is, so a payment recorded twice adds none.',
+    used_by_order_id BIGINT DEFAULT NULL COMMENT 'The order it paid for.',
+    used_at DATETIME DEFAULT NULL,
+    refunded_at DATETIME DEFAULT NULL COMMENT 'When a full refund of the pack cancelled it unused.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ptcr_pack_slot (pack_order_id, slot),
+    UNIQUE KEY uq_ptcr_used_by (used_by_order_id),
+    INDEX idx_ptcr_env_steam (environment, steam_id),
+    INDEX idx_ptcr_env_email (environment, email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS pixeltwin_checks (

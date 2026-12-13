@@ -219,6 +219,47 @@ final class RecoveryTest extends DatabaseTestCase
         $this->assertNull(pixeltwin_recover($this->pdo, self::EMAIL, $code, $this->newPlayer));
     }
 
+    private function packCredits(string $player, string $email, int $used = 0): int
+    {
+        $pack = $this->makeOrder($player, 'delivered', $email);
+        foreach ([1, 2] as $slot) {
+            $this->pdo->prepare("INSERT INTO pixeltwin_credits (environment, steam_id, email, pack_order_id, slot, used_by_order_id) VALUES ('sandbox', ?, ?, ?, ?, ?)")
+                ->execute([$player, $email, $pack, $slot, $slot <= $used ? 9000000 + $pack * 10 + $slot : null]);
+        }
+        return $pack;
+    }
+
+    private function creditsOf(string $player): int
+    {
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM pixeltwin_credits WHERE steam_id = ? AND used_by_order_id IS NULL AND refunded_at IS NULL');
+        $stmt->execute([$player]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function test_recovery_moves_the_pets_left_from_a_pack(): void
+    {
+        $this->packCredits($this->player, self::EMAIL, 1);
+        $this->packCredits($this->player, 'other@example.com');
+        $code = pixeltwin_issue_recovery_code($this->pdo, self::EMAIL);
+
+        pixeltwin_recover($this->pdo, self::EMAIL, $code, $this->newPlayer);
+
+        $this->assertSame(1, $this->creditsOf($this->newPlayer));
+        $this->assertSame(2, $this->creditsOf($this->player), 'another email keeps its pets');
+        $used = $this->pdo->query("SELECT steam_id FROM pixeltwin_credits WHERE used_by_order_id IS NOT NULL")->fetchColumn();
+        $this->assertSame($this->player, $used, 'a spent pet stays where it was');
+    }
+
+    public function test_a_code_goes_to_an_email_whose_only_pets_are_left_in_a_pack(): void
+    {
+        $pack = $this->packCredits($this->player, self::EMAIL);
+        $this->pdo->prepare("UPDATE pixeltwin_orders SET status = 'expired' WHERE id = ?")->execute([$pack]);
+
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) pixeltwin_issue_recovery_code($this->pdo, self::EMAIL));
+        $this->pdo->exec('UPDATE pixeltwin_credits SET refunded_at = NOW()');
+        $this->assertNull(pixeltwin_issue_recovery_code($this->pdo, self::EMAIL), 'refunded pets do not count');
+    }
+
     public function test_a_wrong_code_returns_nothing_and_uses_a_try(): void
     {
         $this->deliveredPet();

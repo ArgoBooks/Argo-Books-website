@@ -50,6 +50,11 @@ function pixeltwin_kept_pets(PDO $pdo, string $email): array
 // Checks only that a kept file exists, so asking for a code never reads every pet's pixel art.
 function pixeltwin_has_pets_to_recover(PDO $pdo, string $email): bool
 {
+    $credits = $pdo->prepare('SELECT 1 FROM pixeltwin_credits WHERE environment = ? AND email = ? AND used_by_order_id IS NULL AND refunded_at IS NULL LIMIT 1');
+    $credits->execute([current_environment(), $email]);
+    if ($credits->fetchColumn() !== false) {
+        return true;
+    }
     $stmt = $pdo->prepare("SELECT id, status FROM pixeltwin_orders WHERE environment = ? AND email = ? AND (status = 'delivered' OR " . PIXELTWIN_MOVABLE_ORDERS . ')');
     $stmt->execute([current_environment(), $email]);
     foreach ($stmt->fetchAll() as $row) {
@@ -94,6 +99,8 @@ function pixeltwin_recover(PDO $pdo, string $email, string $code, string $player
 
     $move = $pdo->prepare('UPDATE pixeltwin_orders SET steam_id = ? WHERE environment = ? AND email = ? AND ' . PIXELTWIN_MOVABLE_ORDERS);
     $move->execute([$player, current_environment(), $email]);
+    $pdo->prepare('UPDATE pixeltwin_credits SET steam_id = ? WHERE environment = ? AND email = ? AND used_by_order_id IS NULL AND refunded_at IS NULL')
+        ->execute([$player, current_environment(), $email]);
 
     return ['pets' => pixeltwin_kept_pets($pdo, $email), 'moved' => $move->rowCount()];
 }
