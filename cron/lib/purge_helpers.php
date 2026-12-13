@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../premium_stripe.php';
+
 /**
  * Helpers extracted from account_purge.php so the per-account purge logic
  * can be exercised without running the cron's top-level dispatch loop.
@@ -46,6 +48,22 @@ function find_accounts_due_for_purge(PDO $pdo): array
  */
 function purge_pending_account(PDO $pdo, int $userId): array
 {
+    // Stripe keeps billing until it is told to stop, so a renewal that cannot be stopped there leaves the account for the next run.
+    $stmt = $pdo->prepare(
+        "SELECT stripe_subscription_id, status FROM premium_subscriptions
+         WHERE user_id = ? AND environment = ? AND status IN ('active', 'past_due')
+           AND stripe_subscription_id IS NOT NULL"
+    );
+    $stmt->execute([$userId, current_environment()]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $sub) {
+        try {
+            // Paid time runs out as usual, while a renewal that never got paid stops retrying now.
+            premium_stripe($sub['status'] === 'active' ? 'subscription.cancel_at_period_end' : 'subscription.cancel', $sub['stripe_subscription_id']);
+        } catch (PremiumStripeUnavailable $e) {
+            return ['success' => false, 'error' => 'Could not cancel Stripe subscription ' . $sub['stripe_subscription_id']];
+        }
+    }
+
     try {
         $pdo->beginTransaction();
 
@@ -56,7 +74,7 @@ function purge_pending_account(PDO $pdo, int $userId): array
                  cancelled_at = NOW(),
                  updated_at = NOW()
              WHERE user_id = ?
-               AND status = 'active'"
+               AND status IN ('active', 'past_due')"
         );
         $stmt->execute([$userId]);
         $cancelledSubs = $stmt->rowCount();

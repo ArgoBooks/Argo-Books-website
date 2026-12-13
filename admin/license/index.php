@@ -628,66 +628,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
     } elseif (isset($_POST['bulk_subscription_action'])) {
-        // Handle bulk actions for Premium subscriptions (Give Credit)
+        // Handle bulk actions for Premium subscriptions
         $action = $_POST['bulk_subscription_action'];
         $subscription_ids = $_POST['selected_subscriptions'] ?? [];
-        $credit_amount = floatval($_POST['credit_amount'] ?? 0);
-        $credit_note = trim($_POST['credit_note'] ?? '');
 
-        if (!empty($subscription_ids) && $action === 'give_credit' && $credit_amount > 0) {
-            $count = count($subscription_ids);
-            $placeholders = implode(',', array_fill(0, $count, '?'));
-            $success_count = 0;
-            $email_success = 0;
-
-            try {
-                // Filtered by environment so a stale form submit cannot change the other environment's subscriptions.
-                $stmt = $pdo->prepare("
-                    UPDATE premium_subscriptions
-                    SET credit_balance = credit_balance + ?
-                    WHERE id IN ($placeholders)
-                      AND environment = ?
-                ");
-                $params = array_merge([$credit_amount], $subscription_ids, [current_environment()]);
-                $stmt->execute($params);
-                $success_count = $stmt->rowCount();
-
-                // Log the credit addition for debugging
-                error_log("Bulk credit: Added \$$credit_amount to " . count($subscription_ids) . " subscriptions. IDs: " . implode(',', $subscription_ids) . ". Rows affected: $success_count");
-
-                // Send emails to affected users and verify credit was saved.
-                // Env filter prevents a stale form submit from touching subs from a different environment.
-                $stmt = $pdo->prepare("
-                    SELECT id, email, subscription_id, credit_balance
-                    FROM premium_subscriptions
-                    WHERE id IN ($placeholders)
-                      AND environment = ?
-                ");
-                $stmt->execute(array_merge($subscription_ids, [current_environment()]));
-                $subscriptions = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-                // Log the actual credit balances after update
-                foreach ($subscriptions as $s) {
-                    error_log("Bulk credit verify: Subscription {$s['subscription_id']} now has credit_balance = {$s['credit_balance']}");
-                }
-
-                foreach ($subscriptions as $sub) {
-                    if (send_free_credit_email($sub['email'], $credit_amount, $credit_note, $sub['subscription_id'])) {
-                        $email_success++;
-                    }
-                }
-
-                $_SESSION['message'] = "\$$credit_amount credit added to $success_count subscription(s). $email_success email(s) sent.";
-                $_SESSION['message_type'] = 'success';
-            } catch (PDOException $e) {
-                error_log("Error adding bulk credit: " . $e->getMessage());
-                $_SESSION['message'] = "Error adding credit to subscriptions.";
-                $_SESSION['message_type'] = 'error';
-            }
-
-            header('Location: index.php#premium-subscriptions');
-            exit;
-        } elseif (!empty($subscription_ids) && $action === 'resend_email') {
+        if (!empty($subscription_ids) && $action === 'resend_email') {
             $count = count($subscription_ids);
             $placeholders = implode(',', array_fill(0, $count, '?'));
 
@@ -719,7 +664,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: index.php#premium-subscriptions');
             exit;
         } else {
-            $_SESSION['message'] = "Please select subscriptions and enter a valid credit amount.";
+            $_SESSION['message'] = "Please select subscriptions first.";
             $_SESSION['message_type'] = 'error';
             header('Location: index.php#premium-subscriptions');
             exit;
@@ -907,9 +852,6 @@ include __DIR__ . '/../admin_header.php';
                     <span id="subscription-selected-count">0</span> selected
                 </div>
                 <div class="bulk-buttons">
-                    <button type="button" class="btn btn-bulk btn-premium" id="open-credit-modal" disabled>
-                        Give Credit
-                    </button>
                     <button type="button" class="btn btn-bulk btn-blue" id="subscription-bulk-resend" disabled>
                         Resend Email
                     </button>
@@ -924,9 +866,7 @@ include __DIR__ . '/../admin_header.php';
             <?php else: ?>
                 <form id="subscription-bulk-form" method="post">
                     <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
-                    <input type="hidden" name="bulk_subscription_action" id="bulk_subscription_action_input" value="give_credit">
-                    <input type="hidden" name="credit_amount" id="credit_amount_input">
-                    <input type="hidden" name="credit_note" id="credit_note_input">
+                    <input type="hidden" name="bulk_subscription_action" id="bulk_subscription_action_input" value="resend_email">
                     <div class="table-responsive">
                         <table data-paginate="25">
                             <thead>
@@ -948,7 +888,6 @@ include __DIR__ . '/../admin_header.php';
                                     <th>Receipt Scans</th>
                                     <th>AI Imports</th>
                                     <th>Total Spent</th>
-                                    <th>Credit</th>
                                 </tr>
                             </thead>
                             <tbody id="subscription-table-body">
@@ -993,7 +932,6 @@ include __DIR__ . '/../admin_header.php';
                                         <td><span class="usage-count <?php echo $scans >= $receipt_limit ? 'usage-maxed' : ''; ?>"><?php echo $scans; ?> / <?php echo $receipt_limit; ?></span></td>
                                         <td><span class="usage-count <?php echo $imports >= $ai_import_limit ? 'usage-maxed' : ''; ?>"><?php echo $imports; ?> / <?php echo $ai_import_limit; ?></span></td>
                                         <td>$<?php echo number_format((float) ($sub['total_spent'] ?? 0), 2); ?></td>
-                                        <td>$<?php echo number_format($sub['credit_balance'] ?? 0, 2); ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
@@ -1001,32 +939,6 @@ include __DIR__ . '/../admin_header.php';
                     </div>
                 </form>
             <?php endif; ?>
-        </div>
-    </div>
-
-    <!-- Credit Modal -->
-    <div id="credit-modal" class="modal-overlay" style="display: none;">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>Give Free Credit</h3>
-                <button type="button" class="modal-close" id="close-credit-modal">&times;</button>
-            </div>
-            <div class="modal-body">
-                <p>Add free credit to <strong><span id="modal-selected-count">0</span></strong> selected subscription(s).</p>
-                <div class="form-group">
-                    <label for="modal-credit-amount">Credit Amount ($)</label>
-                    <input type="number" id="modal-credit-amount" min="0.01" step="0.01" placeholder="e.g., 5.00" required>
-                </div>
-                <div class="form-group">
-                    <label for="modal-credit-note">Note (optional)</label>
-                    <textarea id="modal-credit-note" rows="3" placeholder="e.g., Thank you for being a loyal customer!"></textarea>
-                </div>
-                <p class="modal-note">An email will be sent to each user notifying them of the free credit.</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" id="cancel-credit-modal">Cancel</button>
-                <button type="button" class="btn btn-premium" id="confirm-give-credit">Give Credit</button>
-            </div>
         </div>
     </div>
 
@@ -1476,30 +1388,15 @@ document.addEventListener('DOMContentLoaded', function() {
     const subscriptionSelectAll = document.getElementById('subscription-select-all');
     const subscriptionCheckboxes = document.querySelectorAll('.subscription-checkbox');
     const subscriptionSelectedCount = document.getElementById('subscription-selected-count');
-    const openCreditModalBtn = document.getElementById('open-credit-modal');
     const subscriptionBulkResend = document.getElementById('subscription-bulk-resend');
     const subscriptionBulkResetUsage = document.getElementById('subscription-bulk-reset-usage');
     const subscriptionBulkForm = document.getElementById('subscription-bulk-form');
     const bulkSubscriptionActionInput = document.getElementById('bulk_subscription_action_input');
-    const creditAmountInput = document.getElementById('credit_amount_input');
-    const creditNoteInput = document.getElementById('credit_note_input');
-
-    // Modal elements
-    const creditModal = document.getElementById('credit-modal');
-    const closeCreditModalBtn = document.getElementById('close-credit-modal');
-    const cancelCreditModalBtn = document.getElementById('cancel-credit-modal');
-    const confirmGiveCreditBtn = document.getElementById('confirm-give-credit');
-    const modalSelectedCount = document.getElementById('modal-selected-count');
-    const modalCreditAmount = document.getElementById('modal-credit-amount');
-    const modalCreditNote = document.getElementById('modal-credit-note');
 
     function updateSubscriptionSelection() {
         const checked = document.querySelectorAll('.subscription-checkbox:checked');
         const count = checked.length;
         subscriptionSelectedCount.textContent = count;
-        if (openCreditModalBtn) {
-            openCreditModalBtn.disabled = count === 0;
-        }
         if (subscriptionBulkResend) {
             subscriptionBulkResend.disabled = count === 0;
         }
@@ -1528,25 +1425,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Modal functionality
-    function openModal() {
-        const count = document.querySelectorAll('.subscription-checkbox:checked').length;
-        if (count === 0) return;
-        modalSelectedCount.textContent = count;
-        modalCreditAmount.value = '';
-        modalCreditNote.value = '';
-        creditModal.style.display = 'flex';
-        modalCreditAmount.focus();
-    }
-
-    function closeModal() {
-        creditModal.style.display = 'none';
-    }
-
-    if (openCreditModalBtn) {
-        openCreditModalBtn.addEventListener('click', openModal);
-    }
-
     if (subscriptionBulkResend) {
         subscriptionBulkResend.addEventListener('click', function() {
             const checked = document.querySelectorAll('.subscription-checkbox:checked');
@@ -1554,67 +1432,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (confirm(`Resend license key email to ${checked.length} recipient(s)?`)) {
                 bulkSubscriptionActionInput.value = 'resend_email';
-                creditAmountInput.value = '0';
                 subscriptionBulkForm.submit();
-            }
-        });
-    }
-
-    if (closeCreditModalBtn) {
-        closeCreditModalBtn.addEventListener('click', closeModal);
-    }
-
-    if (cancelCreditModalBtn) {
-        cancelCreditModalBtn.addEventListener('click', closeModal);
-    }
-
-    // Close modal on overlay click (only if mousedown also started on backdrop)
-    let modalMouseDownTarget = null;
-    if (creditModal) {
-        creditModal.addEventListener('mousedown', function(e) {
-            modalMouseDownTarget = e.target;
-        });
-        creditModal.addEventListener('click', function(e) {
-            if (e.target === creditModal && modalMouseDownTarget === creditModal) {
-                closeModal();
-            }
-        });
-    }
-
-    // Close modal on Escape key
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape' && creditModal && creditModal.style.display === 'flex') {
-            closeModal();
-        }
-    });
-
-    if (confirmGiveCreditBtn) {
-        confirmGiveCreditBtn.addEventListener('click', function() {
-            const amount = parseFloat(modalCreditAmount.value);
-            const note = modalCreditNote.value.trim();
-            const checkedCount = document.querySelectorAll('.subscription-checkbox:checked').length;
-
-            if (isNaN(amount) || amount <= 0) {
-                alert('Please enter a valid credit amount greater than 0.');
-                modalCreditAmount.focus();
-                return;
-            }
-
-            if (confirm(`Are you sure you want to give $${amount.toFixed(2)} credit to ${checkedCount} subscription(s)?`)) {
-                bulkSubscriptionActionInput.value = 'give_credit';
-                creditAmountInput.value = amount;
-                creditNoteInput.value = note;
-                subscriptionBulkForm.submit();
-            }
-        });
-    }
-
-    // Allow Enter key in credit amount field to submit
-    if (modalCreditAmount) {
-        modalCreditAmount.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                confirmGiveCreditBtn.click();
             }
         });
     }

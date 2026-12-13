@@ -95,8 +95,8 @@
             <p>When you subscribe to Argo Books Premium, we store:</p>
             <ul>
                 <li>Subscription status and billing cycle.</li>
-                <li>Payment method type (Stripe, PayPal, or Square).</li>
-                <li>Transaction IDs for payment processing.</li>
+                <li>Your Stripe customer and subscription IDs.</li>
+                <li>The invoice ID and amount of each payment.</li>
                 <li>Subscription start and end dates.</li>
             </ul>
             <p>We do not store credit card numbers. Payment processing is handled securely by our payment providers.</p>
@@ -330,7 +330,7 @@
             <ul>
                 <li><strong>Google</strong>: receipt images and imported spreadsheets, so that they can be read,
                     and your Google Drive only when you use Export to Google Sheets.</li>
-                <li><strong>Stripe, PayPal and Square</strong>: paying for Premium, and running the
+                <li><strong>Stripe</strong>: paying for Premium, collecting sales tax on it, and running the
                     subscription afterwards.</li>
                 <li><strong>Stripe and Square</strong>: invoice payments your own customers make through the
                     payment portal.</li>
@@ -344,7 +344,7 @@
             <h2>Where Your Data Is Held</h2>
             <p>Our website, our database and the usage data described above are held on servers in Canada.</p>
             <p>The services listed above operate internationally, so some data is processed outside Canada. A
-                receipt you scan is read by Google, a payment you make is handled by Stripe, PayPal or Square,
+                receipt you scan is read by Google, a payment you make is handled by Stripe,
                 and email is sent through Resend, each under that provider's own safeguards. Your company file
                 is not sent to any of them.</p>
 
@@ -375,7 +375,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: November 6, 2026</p>
+            <p class="last-updated">Last updated: December 13, 2026</p>
         </div>
     </div>
 

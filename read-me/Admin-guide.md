@@ -2,16 +2,14 @@
 
 ## Payment Processor Fees
 
-Every online payment, whether it's a customer paying an invoice through the Payment Portal or a customer buying an Argo Books Premium subscription adds **2.9% + \$0.30 CAD** on top of the base amount. That's the same number no matter which provider (Stripe, PayPal, or Square), no matter the country. It's hardcoded in `.env` via `PROCESSING_FEE_PERCENT` and `PROCESSING_FEE_FIXED`.
+Invoices paid through the Payment Portal can add **2.9% + \$0.30 CAD** on top of the invoice total, set in `.env` via `PROCESSING_FEE_PERCENT` and `PROCESSING_FEE_FIXED`. The merchant decides per invoice via the "pass processing fee" toggle:
 
-Who actually pays the fee depends on the flow:
+- **Toggle on** → the merchant passes the cost on to the customer. Customer pays invoice total + 2.9% + \$0.30.
+- **Toggle off** → customer pays just the invoice total. The merchant absorbs the cost.
 
-- **Argo Books Premium subscriptions:** the customer always pays it. They see `$10.00 + $0.59` (or whatever the base price + fee works out to) at checkout.
-- **Invoices sent through the Payment Portal:** the merchant decides per invoice via the "pass processing fee" toggle:
-  - **Toggle on** → the merchant passes the cost on to the customer. Customer pays invoice total + 2.9% + \$0.30.
-  - **Toggle off** → customer pays just the invoice total. The merchant absorbs the cost.
+Argo Books Premium has no added fee. Customers pay the plan price plus any sales tax, and Stripe takes its fee out of what Argo Books receives: the standard Stripe rate below plus 3.5% for Managed Payments, which covers collecting and filing sales tax.
 
-Argo Books, and the companies using Argo Books pay these fees when they move the money out of their Stripe/PayPal/Square account and into their normal bank account. Below are the rates that the payment providers charge:
+Argo Books, and the companies using Argo Books pay these fees when they move the money out of their Stripe or Square account and into their normal bank account. Below are the rates that the payment providers charge:
 
 ### Stripe
 
@@ -21,7 +19,7 @@ Argo Books, and the companies using Argo Books pay these fees when they move the
 
 ### PayPal
 
-> **Note:** PayPal is currently **not supported** as a payment provider in the customer-facing Payment Portal. Merchants cannot connect their PayPal Business account through Argo Books, and customers paying invoices will only see Stripe and Square as options. PayPal is still used for the Argo Books Premium subscription (the merchant paying Argo Books for their plan).
+> **Note:** PayPal is currently **not supported** as a payment provider in the customer-facing Payment Portal. Merchants cannot connect their PayPal Business account through Argo Books, and customers paying invoices will only see Stripe and Square as options.
 >
 > The reason: PayPal's "Log in with PayPal" OAuth flow refuses to return merchant identity for Business accounts, so the Connect flow can't onboard real merchants. Proper onboarding requires PayPal **Partner Referrals API**, which is gated behind their **Platforms & Marketplaces** partner program. To re-enable PayPal in the portal, Argo Books needs to:
 > 1. Form a registered business entity (e.g., a Canadian-Controlled Private Corporation. See "Forming a business entity" below if needed).

@@ -1,6 +1,6 @@
 # Payment Provider Setup
 
-Full setup for Stripe, PayPal, and Square, both the **payment portal** and the **SaaS subscription billing**.
+Full setup for Stripe, PayPal, and Square on the **payment portal**, and for Stripe's **Argo Books Premium billing**.
 
 Each provider has two completely separate apps: **sandbox** and **live**. They have separate client IDs, secrets, webhook IDs, and redirect-URI allowlists. Configuring one does not carry over to the other. Repeat every step below twice, once per environment.
 
@@ -23,17 +23,17 @@ SITE_URL=https://argorobots.com
 
 ## What each provider handles
 
-For all three providers, the website uses the same three integration points. Provider-specific quirks are called out in the respective sections below.
+The website has three integration points. The first two apply to every provider; Premium billing is Stripe only. Provider-specific quirks are called out in the respective sections below.
 
 1. **Portal Connect**: Argo Books desktop users authorize the website to receive invoice payments through their own provider account (OAuth / Connect onboarding).
 2. **Portal payment webhooks**: backup confirmation when a portal invoice captures or refunds. The primary path is synchronous via `process-payment.php`; the webhook covers the case where the customer closes their browser before the success page loads.
-3. **SaaS subscription billing**: argorobots.com customers paying for Argo Books Premium subscriptions.
+3. **Premium billing**: argorobots.com customers paying for Argo Books Premium, through Stripe Managed Payments.
 
 ---
 
 ## Stripe
 
-The portal Connect flow uses Stripe Connect Express. Stripe Account Links generate one-time onboarding URLs, so there's **no redirect-URI allowlist** to maintain (unlike PayPal / Square). Subscription billing goes through Stripe Checkout / Subscriptions.
+The portal Connect flow uses Stripe Connect Express. Stripe Account Links generate one-time onboarding URLs, so there's **no redirect-URI allowlist** to maintain (unlike PayPal / Square). Premium billing goes through Stripe Checkout with Managed Payments.
 
 ### A. Create / enable the platform account
 
@@ -71,21 +71,34 @@ In the Stripe Dashboard (Test mode for sandbox, Live mode for live):
    STRIPE_LIVE_PORTAL_WEBHOOK_SECRET=whsec_...
    ```
 
-### D. SaaS subscription billing
+### D. Premium billing (Managed Payments)
 
-Nothing to set up; `cron/subscription_renewal.php` handles renewals against the stored PaymentMethod, using prices from `config/pricing.php`.
+Stripe sells Premium as the merchant of record: it runs the checkout page, collects and files sales tax, renews subscriptions, handles plan switches and cancellations, and emails receipts. Do this once per environment.
+
+1. **Turn on Managed Payments.** Search "Managed Payments" in the top search bar and apply. Stripe reviews the account before it is switched on, and the checkout page refuses to open until it is.
+2. **Webhook.** Add a destination the same way as section C:
+   - Sandbox: `https://dev.argorobots.com/webhooks/stripe-premium.php`
+   - Live:    `https://argorobots.com/webhooks/stripe-premium.php`
+   - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `customer.subscription.updated`, `customer.subscription.deleted`, `charge.refunded`
+
+   Copy its signing secret into `.env`:
+   ```
+   STRIPE_SANDBOX_PREMIUM_WEBHOOK_SECRET=whsec_...
+   STRIPE_LIVE_PREMIUM_WEBHOOK_SECRET=whsec_...
+   ```
+3. **Failed renewals.** Search "Revenue recovery" and set how long Stripe retries a declined card, then set the subscription to be **cancelled** once every retry has failed. A cancelled subscription ends Premium on the site; one left unpaid keeps the row in "Payment due" for good. Turn on the customer emails for failed payments and expiring cards in the same place.
+
+Nothing else to create by hand. The first checkout creates the `argo_books_premium` product, the monthly and yearly prices (lookup keys `argo_premium_monthly` and `argo_premium_yearly`, at the prices in `config/pricing.php`), and the settings for the customer billing page. When a price in `config/pricing.php` changes, the next checkout creates a new price and moves the lookup key to it; existing subscribers stay on the price they signed up at.
 
 ---
 
 ## PayPal
 
-> **Status:** Only the SaaS subscription billing side of PayPal is active. The portal Connect flow (merchants accepting invoice payments through their own PayPal) is **currently disabled**, because PayPal's OAuth identity endpoint doesn't support Business-account onboarding, so the flow can't actually connect real merchants. Re-enabling requires migrating to PayPal Partner Referrals API after approval into PayPal Platforms & Marketplaces (see Admin guide for the application process). Until then, the portal runs on Stripe and Square only.
-
-Subscription billing goes through PayPal Subscriptions; Plan records live in PayPal and the site stores their IDs.
+> **Status:** PayPal is not in use. Premium is billed through Stripe, and the portal Connect flow (merchants accepting invoice payments through their own PayPal) is **currently disabled**, because PayPal's OAuth identity endpoint doesn't support Business-account onboarding, so the flow can't actually connect real merchants. Re-enabling requires migrating to PayPal Partner Referrals API after approval into PayPal Platforms & Marketplaces (see Admin guide for the application process). Until then, the portal runs on Stripe and Square only.
 
 ### A. Create the apps
 
-Still required for the SaaS subscription side. Do this once per environment.
+Only needed when the portal Connect flow is re-enabled. Do this once per environment.
 
 1. Sandbox: https://developer.paypal.com/dashboard/applications/sandbox
 2. Live:    https://developer.paypal.com/dashboard/applications/live
@@ -112,59 +125,7 @@ Historical steps (do not action):
 6. Fill in **Privacy Policy URL** and **User Agreement URL**.
 7. **Save** at the bottom of the sub-form.
 
-### C. Subscription plans (SaaS billing)
-
-PayPal needs Plan records to exist before the site can sell Premium subscriptions through it. A CLI script creates them via the PayPal API:
-
-```
-php setup-paypal-plans.php
-```
-
-It uses `APP_ENV` to decide whether to create plans in sandbox or live PayPal, so it must be run **twice**: once with `APP_ENV=sandbox` to create the sandbox plans, and again with `APP_ENV=production` for the live plans. Each run prints two Plan IDs (Monthly and Yearly):
-
-```
-PAYPAL_SANDBOX_MONTHLY_PLAN_ID=...
-PAYPAL_SANDBOX_YEARLY_PLAN_ID=...
-PAYPAL_LIVE_MONTHLY_PLAN_ID=...
-PAYPAL_LIVE_YEARLY_PLAN_ID=...
-```
-
-The script does **not** write to `.env`. Copy the printed IDs into `.env` manually.
-
-### D. Webhooks
-
-PayPal pings two separate endpoints, with **two separate webhook IDs**. The setup steps are identical for each, just different URLs / events / env keys.
-
-#### D1. SaaS subscription webhook
-
-1. Go to the PayPal app list for the environment you're configuring:
-   - Sandbox: https://developer.paypal.com/dashboard/applications/sandbox
-   - Live:    https://developer.paypal.com/dashboard/applications/live
-2. Click on the app.
-3. Scroll to the bottom and click the blue **Add Webhook** button.
-4. Fill in:
-
-- **Webhook URL:**
-  - Sandbox app: `https://dev.argorobots.com/webhooks/paypal-subscription.php`
-  - Live app:    `https://argorobots.com/webhooks/paypal-subscription.php`
-- **Event types**, check these:
-  - `BILLING.SUBSCRIPTION.ACTIVATED`
-  - `BILLING.SUBSCRIPTION.CANCELLED`
-  - `BILLING.SUBSCRIPTION.EXPIRED`
-  - `BILLING.SUBSCRIPTION.SUSPENDED`
-  - `BILLING.SUBSCRIPTION.PAYMENT.FAILED`
-  - `PAYMENT.SALE.COMPLETED`
-  - `PAYMENT.SALE.DENIED`
-  - `PAYMENT.SALE.REFUNDED`
-
-Click **Save**. After saving, copy the **Webhook ID** into the `.env`:
-
-```
-PAYPAL_SANDBOX_WEBHOOK_ID=...
-PAYPAL_LIVE_WEBHOOK_ID=...
-```
-
-#### D2. Portal payment webhook: NOT CURRENTLY ACTIVE
+### C. Portal payment webhook: NOT CURRENTLY ACTIVE
 
 > **Skip this section.** The portal Connect flow for PayPal is disabled, so this webhook will never fire. Steps retained for reference only. When migrating to Partner Referrals API, this webhook will be re-added with additional merchant-lifecycle events (`MERCHANT.ONBOARDING.COMPLETED`, `MERCHANT.PARTNER-CONSENT.REVOKED`, etc.) on top of the capture events listed below.
 
@@ -186,7 +147,7 @@ PAYPAL_PORTAL_LIVE_WEBHOOK_ID=...
 
 ## Square
 
-The portal Connect flow uses standard Square OAuth with the `PAYMENTS_WRITE`, `PAYMENTS_READ`, and `MERCHANT_PROFILE_READ` scopes. Subscription billing uses Square's Card-on-File API.
+The portal Connect flow uses standard Square OAuth with the `PAYMENTS_WRITE`, `PAYMENTS_READ`, and `MERCHANT_PROFILE_READ` scopes.
 
 ### A. Create the app
 
@@ -249,7 +210,7 @@ Square calls webhooks **Webhook subscriptions** (same idea, different name). In 
 
 ---
 
-## Recap: full `.env` block for portal payments
+## Recap: full `.env` block
 
 ```
 # environment
@@ -260,21 +221,17 @@ SITE_URL=https://dev.argorobots.com
 STRIPE_LIVE_SECRET_KEY=sk_live_...
 STRIPE_LIVE_PUBLISHABLE_KEY=pk_live_...
 STRIPE_LIVE_PORTAL_WEBHOOK_SECRET=whsec_...
+STRIPE_LIVE_PREMIUM_WEBHOOK_SECRET=whsec_...
 STRIPE_SANDBOX_SECRET_KEY=sk_test_...
 STRIPE_SANDBOX_PUBLISHABLE_KEY=pk_test_...
 STRIPE_SANDBOX_PORTAL_WEBHOOK_SECRET=whsec_...
+STRIPE_SANDBOX_PREMIUM_WEBHOOK_SECRET=whsec_...
 
-# PayPal
+# PayPal (portal only, currently disabled)
 PAYPAL_LIVE_CLIENT_ID=...
 PAYPAL_LIVE_CLIENT_SECRET=...
-PAYPAL_LIVE_WEBHOOK_ID=...
-PAYPAL_LIVE_MONTHLY_PLAN_ID=...
-PAYPAL_LIVE_YEARLY_PLAN_ID=...
 PAYPAL_SANDBOX_CLIENT_ID=...
 PAYPAL_SANDBOX_CLIENT_SECRET=...
-PAYPAL_SANDBOX_WEBHOOK_ID=...
-PAYPAL_SANDBOX_MONTHLY_PLAN_ID=...
-PAYPAL_SANDBOX_YEARLY_PLAN_ID=...
 PAYPAL_PORTAL_LIVE_WEBHOOK_ID=...
 PAYPAL_PORTAL_SANDBOX_WEBHOOK_ID=...
 

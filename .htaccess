@@ -482,8 +482,7 @@ php_value upload_max_filesize 10M
     # decided to buy, so it goes straight to checkout, which independently
     # enforces the login gate and the existing-subscription check. The URL has
     # to keep working: it is baked into already-sent transactional email, the
-    # docs version-comparison page, the portal subscription screens, and the
-    # PayPal plan home_url in setup-paypal-plans.php.
+    # docs version-comparison page and the portal subscription screens.
     #
     # Built from %{REQUEST_URI} rather than a root-absolute path (unlike the
     # rules above) so it resolves under the local Laragon subfolder mount as

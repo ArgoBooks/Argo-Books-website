@@ -1,0 +1,423 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Integration\Premium;
+
+use Tests\Helpers\IntegrationTestCase;
+
+require_once PROJECT_ROOT . '/premium_stripe.php';
+
+/**
+ * Premium bought through Stripe: the checkout it starts, the rows a paid checkout creates, and what renewals, plan changes, cancellations and refunds do to them.
+ * The functions under test open their own transactions, so rows are cleaned up by hand.
+ */
+final class StripePremiumTest extends IntegrationTestCase
+{
+    /** @var array<int, array{0: string, 1: mixed}> */
+    private array $stripeCalls = [];
+    /** @var array<int, array{0: string, 1: array}> */
+    private array $mails = [];
+    /** @var array<string, array> */
+    private array $stripeSubscriptions = [];
+    private array $invoicePayments = [];
+    private int $userId;
+    private string $email;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $suffix = bin2hex(random_bytes(4));
+        $this->email = "premium_{$suffix}@example.test";
+        $this->pdo->prepare(
+            "INSERT INTO community_users (username, email, password_hash, role, email_verified, created_at)
+             VALUES (?, ?, 'fake_hash', 'user', 1, NOW())"
+        )->execute(["premium_test_{$suffix}", $this->email]);
+        $this->userId = (int) $this->pdo->lastInsertId();
+
+        premium_stripe_fake(function (string $op, mixed $arg): ?array {
+            $this->stripeCalls[] = [$op, $arg];
+            return match ($op) {
+                'price.for_cycle' => ['id' => "price_$arg"],
+                'checkout.create' => ['id' => 'cs_test_1', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1'],
+                'subscription.retrieve' => $this->stripeSubscriptions[$arg] ?? null,
+                'invoice_payments.for_payment_intent' => ['data' => $this->invoicePayments[$arg] ?? []],
+                default => ['id' => is_string($arg) ? $arg : 'ok'],
+            };
+        });
+        premium_mail_fake(function (string $function, array $args): bool {
+            $this->mails[] = [$function, $args];
+            return true;
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        premium_stripe_fake(null);
+        premium_mail_fake(null);
+
+        $keys = $this->pdo->prepare('SELECT subscription_id FROM premium_subscriptions WHERE user_id = ?');
+        $keys->execute([$this->userId]);
+        $keys = $keys->fetchAll(\PDO::FETCH_COLUMN);
+        if ($keys !== []) {
+            $in = implode(',', array_fill(0, count($keys), '?'));
+            foreach (['premium_subscription_payments', 'referral_events', 'premium_subscription_keys', 'premium_subscriptions'] as $table) {
+                $column = $table === 'premium_subscription_keys' ? 'subscription_key' : 'subscription_id';
+                $this->pdo->prepare("DELETE FROM $table WHERE $column IN ($in)")->execute($keys);
+            }
+        }
+        $this->pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$this->userId]);
+        parent::tearDown();
+    }
+
+    private function stripeSubscription(string $id, string $interval = 'month', int $unitAmount = 1500, array $extra = []): array
+    {
+        return $extra + [
+            'id' => $id,
+            'object' => 'subscription',
+            'livemode' => false,
+            'status' => 'active',
+            'cancel_at_period_end' => false,
+            'cancel_at' => null,
+            'ended_at' => null,
+            'items' => ['data' => [[
+                'current_period_end' => strtotime('+1 month'),
+                'price' => ['unit_amount' => $unitAmount, 'recurring' => ['interval' => $interval]],
+            ]]],
+            'latest_invoice' => ['id' => "in_first_$id", 'total_excluding_tax' => $unitAmount, 'currency' => 'cad'],
+        ];
+    }
+
+    private function checkoutSession(string $subscriptionId, array $metadata = []): array
+    {
+        return [
+            'id' => 'cs_test_' . $subscriptionId,
+            'livemode' => false,
+            'mode' => 'subscription',
+            'status' => 'complete',
+            'payment_status' => 'paid',
+            'subscription' => $subscriptionId,
+            'customer' => 'cus_test_1',
+            'client_reference_id' => (string) $this->userId,
+            'metadata' => $metadata + [
+                'argo_product' => 'premium',
+                'argo_user_id' => (string) $this->userId,
+                'environment' => current_environment(),
+                'billing_cycle' => 'monthly',
+            ],
+        ];
+    }
+
+    private function buy(string $subscriptionId, string $interval = 'month', int $unitAmount = 1500): array
+    {
+        $this->stripeSubscriptions[$subscriptionId] = $this->stripeSubscription($subscriptionId, $interval, $unitAmount);
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession($subscriptionId));
+        $this->assertNotNull($row);
+        return $row;
+    }
+
+    private function row(string $licenseKey): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM premium_subscriptions WHERE subscription_id = ?');
+        $stmt->execute([$licenseKey]);
+        return $stmt->fetch(\PDO::FETCH_ASSOC);
+    }
+
+    private function payments(string $licenseKey): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM premium_subscription_payments WHERE subscription_id = ? ORDER BY id');
+        $stmt->execute([$licenseKey]);
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    private function mailNames(): array
+    {
+        return array_column($this->mails, 0);
+    }
+
+    private function entitled(string $licenseKey): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT ' . premium_entitlement_columns() . ' FROM premium_subscriptions WHERE subscription_id = ?');
+        $stmt->execute([$licenseKey]);
+        return premium_subscription_entitled($stmt->fetch(\PDO::FETCH_ASSOC));
+    }
+
+    public function test_checkout_goes_to_stripe_with_managed_payments_and_the_price_before_tax(): void
+    {
+        $url = premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['visitor_id' => 'v1', 'source_code' => null, 'ip' => '203.0.113.5']);
+
+        $this->assertSame('https://checkout.stripe.com/c/pay/cs_test_1', $url);
+        $params = array_values(array_filter($this->stripeCalls, fn($call) => $call[0] === 'checkout.create'))[0][1];
+        $this->assertSame('subscription', $params['mode']);
+        $this->assertSame(['enabled' => true], $params['managed_payments']);
+        $this->assertSame([['price' => 'price_yearly', 'quantity' => 1]], $params['line_items']);
+        $this->assertSame($this->email, $params['customer_email']);
+        $this->assertSame('yearly', $params['metadata']['billing_cycle']);
+        $this->assertSame('203.0.113.5', $params['subscription_data']['metadata']['buyer_ip']);
+        $this->assertArrayNotHasKey('source_code', $params['metadata']);
+        $this->assertStringContainsString('session_id={CHECKOUT_SESSION_ID}', $params['success_url']);
+    }
+
+    public function test_a_returning_customer_checks_out_as_the_same_stripe_customer(): void
+    {
+        $this->buy('sub_returning');
+
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', []);
+
+        $params = array_values(array_filter($this->stripeCalls, fn($call) => $call[0] === 'checkout.create'))[0][1];
+        $this->assertSame('cus_test_1', $params['customer']);
+        $this->assertArrayNotHasKey('customer_email', $params);
+    }
+
+    public function test_a_paid_checkout_creates_the_key_its_payment_and_its_redeemable_row(): void
+    {
+        $row = $this->buy('sub_paid', 'year', 15000);
+
+        $this->assertMatchesRegularExpression('/^PREM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/', $row['subscription_id']);
+        $this->assertSame('yearly', $row['billing_cycle']);
+        $this->assertSame('150.00', $row['amount']);
+        $this->assertSame('active', $row['status']);
+        $this->assertSame('stripe', $row['payment_method']);
+        $this->assertSame('cus_test_1', $row['stripe_customer_id']);
+        $this->assertTrue($this->entitled($row['subscription_id']));
+
+        $payments = $this->payments($row['subscription_id']);
+        $this->assertCount(1, $payments);
+        $this->assertSame('150.00', $payments[0]['amount']);
+        $this->assertSame('initial', $payments[0]['payment_type']);
+        $this->assertSame('in_first_sub_paid', $payments[0]['transaction_id']);
+
+        $key = $this->pdo->prepare('SELECT * FROM premium_subscription_keys WHERE subscription_key = ?');
+        $key->execute([$row['subscription_id']]);
+        $key = $key->fetch(\PDO::FETCH_ASSOC);
+        $this->assertSame(12, (int) $key['duration_months']);
+        $this->assertNull($key['device_id']);
+
+        $this->assertSame(['send_premium_welcome_email', 'send_premium_new_customer_admin_notification'], $this->mailNames());
+    }
+
+    public function test_the_success_page_and_stripes_notice_create_only_one_key(): void
+    {
+        $first = $this->buy('sub_twice');
+        $second = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_twice'));
+
+        $this->assertSame($first['subscription_id'], $second['subscription_id']);
+        $this->assertCount(1, $this->payments($first['subscription_id']));
+        $this->assertCount(2, $this->mails);
+    }
+
+    public function test_a_checkout_for_another_environment_or_not_yet_paid_is_ignored(): void
+    {
+        $this->stripeSubscriptions['sub_other'] = $this->stripeSubscription('sub_other');
+        $other = current_environment() === 'production' ? 'sandbox' : 'production';
+
+        $this->assertNull(premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_other', ['environment' => $other])));
+        $this->assertNull(premium_fulfil_checkout($this->pdo, ['livemode' => true] + $this->checkoutSession('sub_other')));
+        $this->assertNull(premium_fulfil_checkout($this->pdo, ['payment_status' => 'unpaid'] + $this->checkoutSession('sub_other')));
+        $this->assertNull(premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_other', ['argo_product' => 'game'])));
+        $this->assertSame([], $this->mails);
+    }
+
+    public function test_a_paid_renewal_records_the_payment_once_and_moves_the_end_date(): void
+    {
+        $row = $this->buy('sub_renew');
+        $nextEnd = strtotime('+2 months');
+        $invoice = [
+            'id' => 'in_renewal_1',
+            'livemode' => false,
+            'billing_reason' => 'subscription_cycle',
+            'total_excluding_tax' => 1500,
+            'currency' => 'cad',
+            'parent' => ['subscription_details' => ['subscription' => 'sub_renew']],
+            'lines' => ['data' => [['period' => ['end' => $nextEnd]]]],
+        ];
+
+        premium_record_invoice_paid($this->pdo, $invoice);
+        premium_record_invoice_paid($this->pdo, $invoice);
+
+        $payments = $this->payments($row['subscription_id']);
+        $this->assertCount(2, $payments);
+        $this->assertSame('renewal', $payments[1]['payment_type']);
+        $end = $this->pdo->prepare('SELECT UNIX_TIMESTAMP(end_date) FROM premium_subscriptions WHERE id = ?');
+        $end->execute([$row['id']]);
+        $this->assertSame($nextEnd, (int) $end->fetchColumn());
+    }
+
+    public function test_the_first_invoice_is_left_to_the_checkout(): void
+    {
+        $row = $this->buy('sub_first');
+
+        premium_record_invoice_paid($this->pdo, [
+            'id' => 'in_other_first',
+            'livemode' => false,
+            'billing_reason' => 'subscription_create',
+            'total_excluding_tax' => 1500,
+            'parent' => ['subscription_details' => ['subscription' => 'sub_first']],
+            'lines' => ['data' => [['period' => ['end' => strtotime('+1 month')]]]],
+        ]);
+
+        $this->assertCount(1, $this->payments($row['subscription_id']));
+    }
+
+    public function test_a_declined_renewal_keeps_premium_for_the_grace_days_and_a_late_payment_restores_it(): void
+    {
+        $row = $this->buy('sub_declined');
+        $this->pdo->prepare('UPDATE premium_subscriptions SET end_date = NOW() - INTERVAL 1 DAY WHERE id = ?')->execute([$row['id']]);
+
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_declined', extra: ['status' => 'past_due']));
+
+        $this->assertSame('past_due', $this->row($row['subscription_id'])['status']);
+        $this->assertTrue($this->entitled($row['subscription_id']));
+
+        $this->pdo->prepare('UPDATE premium_subscriptions SET end_date = NOW() - INTERVAL 5 DAY WHERE id = ?')->execute([$row['id']]);
+        $this->assertFalse($this->entitled($row['subscription_id']));
+        $stmt = $this->pdo->prepare('SELECT ' . premium_entitlement_columns() . ' FROM premium_subscriptions WHERE id = ?');
+        $stmt->execute([$row['id']]);
+        $this->assertFalse(premium_subscription_may_expire($stmt->fetch(\PDO::FETCH_ASSOC)));
+
+        premium_record_invoice_paid($this->pdo, [
+            'id' => 'in_late',
+            'livemode' => false,
+            'billing_reason' => 'subscription_cycle',
+            'total_excluding_tax' => 1500,
+            'currency' => 'cad',
+            'parent' => ['subscription_details' => ['subscription' => 'sub_declined']],
+            'lines' => ['data' => [['period' => ['end' => strtotime('+25 days')]]]],
+        ]);
+
+        $this->assertSame('active', $this->row($row['subscription_id'])['status']);
+        $this->assertTrue($this->entitled($row['subscription_id']));
+    }
+
+    public function test_cancelling_keeps_premium_to_the_end_and_renewing_again_turns_it_back_on(): void
+    {
+        $row = $this->buy('sub_cancel');
+        $this->mails = [];
+
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_cancel', extra: ['cancel_at_period_end' => true]));
+
+        $after = $this->row($row['subscription_id']);
+        $this->assertSame('cancelled', $after['status']);
+        $this->assertSame(0, (int) $after['auto_renew']);
+        $this->assertTrue($this->entitled($row['subscription_id']));
+        $this->assertSame(['send_premium_subscription_cancelled_email', 'send_premium_subscription_cancelled_admin_notification'], $this->mailNames());
+
+        $this->mails = [];
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_cancel'));
+
+        $this->assertSame('active', $this->row($row['subscription_id'])['status']);
+        $this->assertNull($this->row($row['subscription_id'])['cancelled_at']);
+        $this->assertSame(['send_premium_subscription_reactivated_email'], $this->mailNames());
+    }
+
+    public function test_a_cancelled_subscription_that_runs_out_expires_quietly(): void
+    {
+        $row = $this->buy('sub_runs_out');
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_runs_out', extra: ['cancel_at_period_end' => true]));
+        $this->mails = [];
+
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_runs_out', extra: ['status' => 'canceled', 'ended_at' => time()]));
+
+        $this->assertSame('expired', $this->row($row['subscription_id'])['status']);
+        $this->assertFalse($this->entitled($row['subscription_id']));
+        $this->assertSame([], $this->mails);
+    }
+
+    public function test_switching_to_yearly_updates_the_plan_and_the_paid_period(): void
+    {
+        $row = $this->buy('sub_switch');
+
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_switch', 'year', 15000));
+        premium_record_invoice_paid($this->pdo, [
+            'id' => 'in_switch',
+            'livemode' => false,
+            'billing_reason' => 'subscription_update',
+            'total_excluding_tax' => 13700,
+            'currency' => 'cad',
+            'parent' => ['subscription_details' => ['subscription' => 'sub_switch']],
+            'lines' => ['data' => [['period' => ['end' => strtotime('+1 year')]]]],
+        ]);
+
+        $after = $this->row($row['subscription_id']);
+        $this->assertSame('yearly', $after['billing_cycle']);
+        $this->assertSame('150.00', $after['amount']);
+        $this->assertSame('cycle_change', $this->payments($row['subscription_id'])[1]['payment_type']);
+        $this->assertGreaterThan(strtotime('+11 months'), strtotime($after['end_date']));
+    }
+
+    public function test_switching_to_monthly_moves_the_paid_period_back_to_the_new_month(): void
+    {
+        $row = $this->buy('sub_down', 'year', 15000);
+        $this->pdo->prepare('UPDATE premium_subscriptions SET end_date = NOW() + INTERVAL 11 MONTH WHERE subscription_id = ?')
+            ->execute([$row['subscription_id']]);
+        $monthEnd = strtotime('+1 month');
+
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_down', 'month', 1500));
+        premium_record_invoice_paid($this->pdo, [
+            'id' => 'in_down',
+            'livemode' => false,
+            'billing_reason' => 'subscription_update',
+            'total_excluding_tax' => -12250,
+            'currency' => 'cad',
+            'parent' => ['subscription_details' => ['subscription' => 'sub_down']],
+            'lines' => ['data' => [
+                ['amount' => -13750, 'period' => ['end' => strtotime('+11 months')]],
+                ['amount' => 1500, 'period' => ['end' => $monthEnd]],
+            ]],
+        ]);
+
+        $stmt = $this->pdo->prepare('SELECT billing_cycle, UNIX_TIMESTAMP(end_date) FROM premium_subscriptions WHERE subscription_id = ?');
+        $stmt->execute([$row['subscription_id']]);
+        [$cycle, $endDate] = $stmt->fetch(\PDO::FETCH_NUM);
+        $this->assertSame('monthly', $cycle);
+        $this->assertSame($monthEnd, (int) $endDate);
+        $this->assertCount(1, $this->payments($row['subscription_id']));
+    }
+
+    public function test_a_full_refund_ends_premium_now_and_cancels_the_stripe_subscription(): void
+    {
+        $row = $this->buy('sub_refund');
+        $this->invoicePayments['pi_refund'] = [['invoice' => 'in_first_sub_refund']];
+
+        premium_record_refund($this->pdo, ['livemode' => false, 'amount' => 1695, 'amount_refunded' => 1695, 'payment_intent' => 'pi_refund']);
+
+        $this->assertSame('refunded', $this->payments($row['subscription_id'])[0]['status']);
+        $this->assertSame('expired', $this->row($row['subscription_id'])['status']);
+        $this->assertFalse($this->entitled($row['subscription_id']));
+        $this->assertContains(['subscription.cancel', 'sub_refund'], $this->stripeCalls);
+    }
+
+    public function test_a_partial_refund_changes_nothing(): void
+    {
+        $row = $this->buy('sub_partial');
+        $this->invoicePayments['pi_partial'] = [['invoice' => 'in_first_sub_partial']];
+
+        premium_record_refund($this->pdo, ['livemode' => false, 'amount' => 1695, 'amount_refunded' => 500, 'payment_intent' => 'pi_partial']);
+
+        $this->assertSame('completed', $this->payments($row['subscription_id'])[0]['status']);
+        $this->assertSame('active', $this->row($row['subscription_id'])['status']);
+    }
+
+    public function test_deleting_the_account_stops_the_stripe_renewal(): void
+    {
+        $row = $this->buy('sub_purge');
+
+        $result = purge_pending_account($this->pdo, $this->userId);
+
+        $this->assertTrue($result['success']);
+        $this->assertContains(['subscription.cancel_at_period_end', 'sub_purge'], $this->stripeCalls);
+        $this->assertSame('cancelled', $this->row($row['subscription_id'])['status']);
+    }
+
+    public function test_an_account_is_kept_when_stripe_cannot_stop_its_renewal(): void
+    {
+        $this->buy('sub_purge_fails');
+        premium_stripe_fake(fn(string $op, mixed $arg): ?array => null);
+
+        $result = purge_pending_account($this->pdo, $this->userId);
+
+        $this->assertFalse($result['success']);
+        $exists = $this->pdo->prepare('SELECT COUNT(*) FROM community_users WHERE id = ?');
+        $exists->execute([$this->userId]);
+        $this->assertSame(1, (int) $exists->fetchColumn());
+    }
+}

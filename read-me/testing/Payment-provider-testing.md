@@ -1,10 +1,10 @@
 # Payment Provider Testing
 
-Test procedures for Stripe, PayPal, and Square, both the **payment portal** and the **SaaS subscription billing**.
+Test procedures for Stripe, PayPal, and Square on the **payment portal**, and for Stripe's **Argo Books Premium billing**.
 
-Two completely separate flows go through each provider:
+Two completely separate flows go through the providers:
 
-- **SaaS subscription payments**: argorobots.com customers paying for Argo Books Premium.
+- **Premium billing** (Stripe only): argorobots.com customers paying for Argo Books Premium.
 - **Portal Connect**: Argo Books desktop users authorizing the website to accept invoice payments through their own provider account.
 
 All testing below runs against the sandbox environment of each provider. To switch the website to sandbox, set `APP_ENV=sandbox` in `.env`. Production testing instructions are in the **Switch to Production** section at the bottom.
@@ -13,29 +13,22 @@ All testing below runs against the sandbox environment of each provider. To swit
 
 ## Stripe
 
-### SaaS subscription payment
+### Premium subscription
 
-1. Go to checkout page with Stripe selected:
+Needs Managed Payments turned on in the Stripe sandbox and the Premium webhook set up (see `read-me/setup/Payment-provider-setup.md`, Stripe section D).
 
-```
-https://dev.argorobots.com/pricing/checkout/index.php?method=stripe
-```
+1. Log in to a test account on `https://dev.argorobots.com`, open `https://dev.argorobots.com/pricing/`, pick Monthly or Yearly and click the Premium button. You land on Stripe's checkout page.
+2. Pay with card `4242 4242 4242 4242`, any future expiry, any CVC, and a real address. Stripe adds sales tax for that address.
+3. Check results:
+   - Redirects to the thank-you page with the license key
+   - The license key email arrives, and Stripe's own receipt arrives separately
+   - The account page (`/community/users/subscription.php`) shows Active, the next billing date and the payment
+4. Click **Manage Billing** on the account page. On Stripe's billing page:
+   - Switch to the other plan. The difference is charged or credited, and the account page shows the new plan
+   - Cancel. The account page shows Cancelled with the date access ends. Renew from the same page and it shows Active again
+5. Refund the payment in full from the Stripe dashboard. The account page shows Expired and the payment as refunded.
 
-2. Fill in the form:
-
-   - **Cardholder Name**: Any name
-   - **Card Number**: `4242 4242 4242 4242`
-   - **Expiry**: Any future date (e.g., 12/28)
-   - **CVC**: Any 3 digits (e.g., 123)
-   - **Email**: Your email address
-
-3. Click "Pay"
-
-4. Check results:
-   - Should redirect to thank you page with license key
-   - Check email for license key
-
-#### Other test cards
+#### Test cards
 
 - **Success**: `4242 4242 4242 4242`
 - **Requires 3D Secure**: `4000 0025 0000 3155`
@@ -77,36 +70,7 @@ Unlike Square and PayPal (OAuth flows), Stripe portal Connect uses **Stripe Conn
 
 ## PayPal
 
-> **Status:** Only the SaaS subscription billing side of PayPal is testable. The portal Connect flow is disabled. See the **Portal Connect** subsection below.
-
-### SaaS subscription payment
-
-1. Go to checkout page with PayPal selected:
-
-```
-https://dev.argorobots.com/pricing/checkout/index.php?method=paypal
-```
-
-2. Click the PayPal button
-
-3. Log in with a PayPal sandbox **Personal (buyer)** test account:
-
-   - Go to [PayPal Developer Dashboard - Sandbox Accounts](https://developer.paypal.com/dashboard/accounts)
-   - Use the auto-created `sb-...@personal.example.com` account, or click **Create account** -> **Personal** to make a new one
-   - Get the password: click the **...** menu next to the account -> **View/edit account** -> copy the system-generated password
-   - **If it asks for a verification code:** Click "Use a different method" and choose "Password" instead
-
-4. Complete the payment in the PayPal popup
-
-5. Check results:
-   - Should redirect to thank you page with license key
-   - Check email for license key
-
-#### Verify in PayPal Dashboard
-
-1. Go to [PayPal Sandbox](https://www.sandbox.paypal.com/)
-2. Make sure you're in **Sandbox Mode**
-3. Check the Payments section for your test payment
+> **Status:** PayPal is not in use. Premium is billed through Stripe, and the portal Connect flow is disabled. See the **Portal Connect** subsection below.
 
 ### Portal Connect: NOT CURRENTLY SUPPORTED
 
@@ -118,30 +82,9 @@ Re-enabling requires migrating to **PayPal Partner Referrals API** after approva
 
 ## Square
 
-### SaaS subscription payment
+### Test cards
 
-1. Go to checkout page with Square selected:
-
-```
-https://dev.argorobots.com/pricing/checkout/index.php?method=square
-```
-
-2. Fill in the form:
-
-   - **Cardholder Name**: Any name
-   - **Card Number**: `4111 1111 1111 1111` (Visa)
-   - **Expiry**: Any future date (e.g., 12/28)
-   - **CVV**: Any 3 digits (e.g., 111)
-   - **Postal Code**: Any valid postal code
-   - **Email**: Your email address
-
-3. Click "Pay"
-
-4. Check results:
-   - Should redirect to thank you page with license key
-   - Check email for license key
-
-#### Other test cards
+For portal invoice payments made through a connected Square sandbox account.
 
 **Success:**
 

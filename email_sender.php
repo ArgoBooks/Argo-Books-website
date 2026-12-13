@@ -804,77 +804,90 @@ function send_new_report_notification($email, $report_id, $content_type, $violat
 }
 
 /**
- * Send Premium subscription confirmation/receipt email
- *
- * @param string $email User's email address
- * @param string $subscriptionId Subscription ID
- * @param string $billing Billing cycle (monthly/yearly)
- * @param float $amount Payment amount
- * @param string $endDate Next renewal date
- * @param string $transactionId Transaction ID
- * @param string $paymentMethod Payment method used
- * @return bool Success status
+ * Welcome a new Premium subscriber with their license key; Stripe sends the payment receipt itself.
  */
-function send_premium_subscription_receipt($email, $subscriptionId, $billing, $amount, $endDate, $transactionId, $paymentMethod)
+function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate)
 {
-    $billingText = $billing === 'yearly' ? 'yearly' : 'monthly';
+    $billingText = $billing === 'yearly' ? 'Yearly' : 'Monthly';
     $renewalDate = date('F j, Y', strtotime($endDate));
-    $paymentDate = date('F j, Y');
-    $paymentMethodText = ucfirst($paymentMethod);
     $site_url = site_url();
     $featureList = _premium_feature_list_items('✓ ');
 
     $body = <<<HTML
-        <h1>Payment receipt</h1>
-        <p>Thank you for subscribing to Argo Books Premium!</p>
+        <h1>Welcome to Argo Books Premium</h1>
+        <p>Thank you for subscribing! Here is your license key:</p>
 
-        <div class="payment-box">
-            <h3>Payment details</h3>
-            <table class="details-table">
-                <tr>
-                    <td><strong>Date</strong></td>
-                    <td>{$paymentDate}</td>
-                </tr>
-                <tr>
-                    <td><strong>Description</strong></td>
-                    <td>Premium Subscription ({$billingText})</td>
-                </tr>
-                <tr>
-                    <td><strong>Amount</strong></td>
-                    <td>\${$amount} CAD</td>
-                </tr>
-                <tr>
-                    <td><strong>Payment Method</strong></td>
-                    <td>{$paymentMethodText}</td>
-                </tr>
-                <tr>
-                    <td><strong>Transaction ID</strong></td>
-                    <td class="monospace">{$transactionId}</td>
-                </tr>
-                <tr>
-                    <td><strong>Next Renewal</strong></td>
-                    <td>{$renewalDate}</td>
-                </tr>
-            </table>
-        </div>
+        <div class="license-key">{$subscriptionId}</div>
+
+        <h2>How to turn on Premium</h2>
+        <ol>
+            <li>Open Argo Books on your computer</li>
+            <li>Click the blue <strong>Upgrade</strong> button in the top right corner</li>
+            <li>Click <strong>Enter a Key</strong> and enter your license key</li>
+            <li>Click <strong>Verify Key</strong></li>
+        </ol>
+
+        <table class="details-table">
+            <tr>
+                <td><strong>Plan</strong></td>
+                <td>{$billingText}</td>
+            </tr>
+            <tr>
+                <td><strong>Next renewal</strong></td>
+                <td>{$renewalDate}</td>
+            </tr>
+        </table>
 
         <h3>What's included</h3>
         <ul class="feature-list">
             {$featureList}
         </ul>
 
-        <p>You can manage your subscription anytime from your <a href="{$site_url}/community/users/subscription.php">account settings</a>.</p>
+        <p>Your receipt comes in a separate email from Stripe. You can change your card, switch plans or cancel anytime from your <a href="{$site_url}/community/users/subscription.php">account settings</a>.</p>
 
         <p>Have a question or some feedback? Just reply to this email or reach me at <a href="mailto:contact@argorobots.com">contact@argorobots.com</a>. I read every message, and I'm always looking for ways to make Argo Books better.</p>
-
-        <div class="receipt-footer">
-            <p>License Key: {$subscriptionId}</p>
-            <p>Thank you for using Argo Books!</p>
-            <p><a href="{$site_url}">argorobots.com</a></p>
-        </div>
         HTML;
 
-    return send_styled_email($email, 'Payment Receipt - Argo Books Premium Subscription', $body, 'premium');
+    return send_styled_email($email, 'Your Argo Books Premium License Key', $body, 'premium');
+}
+
+/**
+ * Tell the team about a new paying Premium customer, if the admin's notification settings allow it.
+ */
+function send_premium_new_customer_admin_notification($email, $subscriptionId, $billing, $amount, $currency)
+{
+    if (!admin_notification_enabled('notify_new_customer')) {
+        return true;
+    }
+
+    $custEmail = htmlspecialchars((string) $email);
+    $planSafe = htmlspecialchars(ucfirst((string) $billing));
+    $amtSafe = htmlspecialchars(number_format((float) $amount, 2));
+    $curSafe = htmlspecialchars((string) $currency);
+    $subSafe = htmlspecialchars((string) $subscriptionId);
+    $envLabel = htmlspecialchars(current_environment());
+
+    $body = <<<HTML
+        <h2>You have a new paying customer 🎉</h2>
+        <p>A new Premium subscription was just created.</p>
+        <ul>
+            <li><strong>Customer:</strong> $custEmail</li>
+            <li><strong>Plan:</strong> $planSafe</li>
+            <li><strong>Amount (before tax):</strong> \$$amtSafe $curSafe</li>
+            <li><strong>Subscription ID:</strong> $subSafe</li>
+            <li><strong>Environment:</strong> $envLabel</li>
+        </ul>
+        HTML;
+
+    return send_styled_email(
+        admin_notification_email(),
+        "[Argo Books] New paying customer: $custEmail",
+        $body,
+        'premium',
+        null,
+        null,
+        $email
+    );
 }
 
 /**
@@ -904,10 +917,10 @@ function send_premium_subscription_cancelled_email($email, $subscriptionId, $end
         <p>After this date, these Premium features will no longer be available:</p>
         <ul>{$featureList}</ul>
 
-        <p>Changed your mind? You can resubscribe anytime from your account settings.</p>
+        <p>Changed your mind? You can turn renewal back on from your billing page any time before then.</p>
 
         <div class="button-container">
-            <a href="{$site_url}/pricing/premium/" class="button button-premium">Resubscribe</a>
+            <a href="{$site_url}/community/users/subscription.php" class="button button-premium">Manage Billing</a>
         </div>
 
         <p>If you have any questions, please <a href="{$site_url}/contact-us/">contact support</a>.</p>
@@ -924,14 +937,14 @@ function send_premium_subscription_cancelled_email($email, $subscriptionId, $end
 
 /**
  * Notify the team when a Premium subscription is cancelled. Mirrors the
- * new-customer alert sent from process-subscription.php. Best-effort: callers
+ * new-customer alert. Best-effort: callers
  * must wrap this in try/catch so a failed notification never affects the
  * customer-facing cancellation flow.
  *
  * @param string $email          Customer's email address
  * @param string $subscriptionId Subscription (license) ID
  * @param string $endDate        Date Premium access ends
- * @param string $source         Where the cancellation came from (e.g. 'account settings', 'PayPal')
+ * @param string $source         Where the cancellation came from (e.g. 'Stripe billing page')
  * @return bool Success status
  */
 function send_premium_subscription_cancelled_admin_notification($email, $subscriptionId, $endDate, $source = '')
@@ -1035,111 +1048,6 @@ function send_premium_subscription_reactivated_email($email, $subscriptionId, $e
 }
 
 /**
- * Send notification email when a user changes their subscription billing cycle.
- *
- * @param string $email                User's email address
- * @param string $subscriptionId       Subscription ID (license key)
- * @param string $oldCycle             Previous billing cycle ('monthly' or 'yearly')
- * @param string $newCycle             New billing cycle
- * @param float  $proratedCredit       Credit value of the unused old period
- * @param float  $existingCreditUsed   Pre-existing credit_balance consumed today (0 if none)
- * @param float  $immediateCharge      Amount charged to the gateway today (0 if covered by credit)
- * @param string $newEndDate           New end_date (Y-m-d H:i:s)
- * @param float  $creditBalanceAfter   Remaining credit_balance after the switch
- * @param float  $monthlyBase          Monthly base price (for "covers N months" hint)
- * @param float  $refundAmount         PayPal-only: prorated refund issued to the user's PayPal account (0 for Stripe/Square)
- * @param string|null $refundProvider  PayPal-only: name of the refund provider rendered in the breakdown row (e.g. 'PayPal')
- * @return bool  Success status
- */
-function send_premium_subscription_cycle_changed_email(
-    $email,
-    $subscriptionId,
-    $oldCycle,
-    $newCycle,
-    $proratedCredit,
-    $existingCreditUsed,
-    $immediateCharge,
-    $newEndDate,
-    $creditBalanceAfter,
-    $monthlyBase,
-    $refundAmount = 0.0,
-    $refundProvider = null
-) {
-    $site_url        = site_url();
-    $oldCycleLabel   = ucfirst($oldCycle);
-    $newCycleLabel   = ucfirst($newCycle);
-    $nextBillingDate = date('F j, Y', strtotime($newEndDate));
-    $isUpgrade       = ($newCycle === 'yearly');
-
-    $subject = $isUpgrade
-        ? "You've upgraded to Argo Books Premium Yearly"
-        : "Your Argo Books Premium plan changed to Monthly";
-
-    $headline = $isUpgrade
-        ? 'Subscription upgraded to Yearly'
-        : 'Subscription changed to Monthly';
-
-    $intro = "Your Argo Books Premium subscription has been switched from <strong>{$oldCycleLabel}</strong> to <strong>{$newCycleLabel}</strong>. The full breakdown is below.";
-
-    // Build breakdown table rows conditionally
-    $rows = '';
-    $rows .= '<tr><td class="label">Prorated credit (unused ' . htmlspecialchars($oldCycleLabel) . ' period)</td>'
-          . '<td class="value">$' . number_format($proratedCredit, 2) . ' CAD</td></tr>';
-
-    if ($existingCreditUsed > 0) {
-        $rows .= '<tr><td class="label">Existing account credit applied</td>'
-              . '<td class="value">$' . number_format($existingCreditUsed, 2) . ' CAD</td></tr>';
-    }
-
-    $rows .= '<tr><td class="label">Charged today</td>'
-          . '<td class="value">$' . number_format($immediateCharge, 2) . ' CAD</td></tr>';
-
-    if ($creditBalanceAfter > 0) {
-        $monthsCovered = ($monthlyBase > 0) ? (int) floor($creditBalanceAfter / $monthlyBase) : 0;
-        $monthsHint = ($monthsCovered > 0)
-            ? ' (covers about ' . $monthsCovered . ' future renewal' . ($monthsCovered === 1 ? '' : 's') . ')'
-            : '';
-        $rows .= '<tr><td class="label">Remaining credit balance</td>'
-              . '<td class="value">$' . number_format($creditBalanceAfter, 2) . ' CAD' . $monthsHint . '</td></tr>';
-    }
-
-    // PayPal-only: prorated refund line. Refund processes asynchronously
-    // and shows up in the user's PayPal account within 5–10 business days.
-    if ($refundAmount > 0) {
-        $providerLabel = $refundProvider ? ' via ' . htmlspecialchars($refundProvider) : '';
-        $rows .= '<tr><td class="label">Prorated refund (5–10 business days)</td>'
-              . '<td class="value">$' . number_format($refundAmount, 2) . ' CAD' . $providerLabel . '</td></tr>';
-    }
-
-    $rows .= '<tr><td class="label">Next billing date</td>'
-          . '<td class="value">' . htmlspecialchars($nextBillingDate) . '</td></tr>';
-    $rows .= '<tr><td class="label">License Key</td>'
-          . '<td class="value">' . htmlspecialchars($subscriptionId) . '</td></tr>';
-
-    $body = <<<HTML
-        <h1>{$headline}</h1>
-        <p>{$intro}</p>
-
-        <table class="details-table">
-            {$rows}
-        </table>
-
-        <div class="button-container">
-            <a href="{$site_url}/community/users/subscription.php" class="button button-premium">View Subscription</a>
-        </div>
-
-        <p>If you have any questions, please <a href="{$site_url}/contact-us/">contact support</a>.</p>
-
-        <div class="receipt-footer">
-            <p>Thank you for being part of Argo Books Premium!</p>
-            <p><a href="{$site_url}">argorobots.com</a></p>
-        </div>
-        HTML;
-
-    return send_styled_email($email, $subject, $body, 'premium');
-}
-
-/**
  * Send free subscription key notification email
  *
  * @param string $email User's email address
@@ -1190,108 +1098,6 @@ function send_free_subscription_key_email($email, $subscriptionKey, $durationMon
         HTML;
 
     return send_styled_email($email, 'Your Free Argo Books Premium Key', $body, 'premium');
-}
-
-/**
- * Send payment failed notification email
- *
- * @param string $email User's email address
- * @param string $subscriptionId Subscription ID
- * @param string $errorMessage Description of the failure
- * @return bool Success status
- */
-function send_payment_failed_email($email, $subscriptionId, $errorMessage = '')
-{
-    $site_url = site_url();
-    $errorDetail = '';
-    if (!empty($errorMessage)) {
-        $safeMessage = htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8');
-        $errorDetail = "<p><strong>Details:</strong> {$safeMessage}</p>";
-    }
-
-    $body = <<<HTML
-        <h1>Payment failed</h1>
-        <p>We were unable to process your subscription renewal payment.</p>
-
-        <div class="info-box info-box-warning">
-            <p><strong>License Key:</strong> {$subscriptionId}</p>
-            {$errorDetail}
-        </div>
-
-        <p><strong>What to do next:</strong></p>
-        <ul>
-            <li>Check that your payment method is up to date</li>
-            <li>Ensure there are sufficient funds available</li>
-            <li>Update your payment information in your account settings</li>
-        </ul>
-
-        <p>If the payment continues to fail, your subscription may be suspended. Please update your payment method to avoid interruption of service.</p>
-
-        <div class="button-container">
-            <a href="{$site_url}/community/users/subscription.php" class="button button-premium">Update Payment Method</a>
-        </div>
-
-        <p>If you need assistance, please <a href="{$site_url}/contact-us/">contact support</a>.</p>
-        HTML;
-
-    return send_styled_email($email, 'Payment Failed - Argo Books Premium Subscription', $body, 'premium');
-}
-
-/**
- * Send free credit notification email
- *
- * @param string $email User's email address
- * @param float $creditAmount Amount of credit given
- * @param string $note Optional note from admin
- * @param string $subscriptionId Subscription ID
- * @return bool Success status
- */
-function send_free_credit_email($email, $creditAmount, $note = '', $subscriptionId = '')
-{
-    $formattedAmount = number_format($creditAmount, 2);
-    $site_url = site_url();
-    $noteSection = '';
-    if (!empty($note)) {
-        $noteSection = "
-            <div class=\"info-box info-box-note\">
-                <p><strong>Note from Argo:</strong> " . htmlspecialchars($note) . "</p>
-            </div>";
-    }
-
-    $body = <<<HTML
-        <h1>Credit added to your subscription</h1>
-        <p>Free credit has been added to your Argo Books Premium subscription.</p>
-
-        <div class="credit-display">
-            <p class="label">Credit Added</p>
-            <p class="amount">\${$formattedAmount} CAD</p>
-        </div>
-
-        {$noteSection}
-
-        <p>This credit will be automatically applied to your future subscription renewals, saving you money on upcoming payments.</p>
-
-        <h3>How credit works</h3>
-        <ul class="styled-list">
-            <li>Credit is applied automatically at renewal time</li>
-            <li>If your credit covers the full renewal amount, you won't be charged</li>
-            <li>Any remaining credit carries over to future renewals</li>
-            <li>You can view your credit balance in your subscription settings</li>
-        </ul>
-
-        <div class="button-container">
-            <a href="{$site_url}/community/users/subscription.php" class="button button-premium">View Your Subscription</a>
-        </div>
-
-        <p>If you have any questions about your credit or subscription, please <a href="{$site_url}/contact-us/">contact support</a>.</p>
-
-        <div class="receipt-footer">
-            <p>Thank you for being an Argo Books Premium subscriber!</p>
-            <p><a href="{$site_url}">argorobots.com</a></p>
-        </div>
-        HTML;
-
-    return send_styled_email($email, "You've Received Free Credit - Argo Books Premium", $body, 'premium');
 }
 
 /**

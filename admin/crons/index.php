@@ -135,21 +135,6 @@ $cronConfig = [
         ],
         'expected_interval_hours' => 48,
     ],
-    'subscription_renewal' => [
-        'label'     => 'Subscription Renewal',
-        'frequency' => 'daily',
-        'description' => "Charges every Argo Books Premium subscriber whose billing date is today, sends them a receipt, and emails anyone whose card just declined. After three failed attempts in a row, the subscription is suspended so we don't keep retrying a bad card.",
-        'metrics'   => [
-            'renewals_succeeded'      => 'Renewals successful',
-            'renewals_failed'         => 'Renewals failed',
-            'subscriptions_suspended' => 'Subscriptions suspended',
-            'subscriptions_expired'   => 'Subscriptions expired',
-            'renewals_recovered'      => 'Earlier charges recorded',
-            'renewals_charged_not_recorded' => 'Charged but not saved',
-            'renewal_lookup_failed'   => 'Earlier-charge check failed',
-        ],
-        'expected_interval_hours' => 48,
-    ],
     'account_purge' => [
         'label'     => 'Account Purge',
         'frequency' => 'daily',

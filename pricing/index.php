@@ -84,7 +84,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
                     "name": "Can I cancel or change my plan anytime?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "Yes. You can cancel your Premium subscription at any time from your customer portal. No phone calls, no hoops to jump through. Your Premium features stay active until the end of your current billing period. You can also switch between monthly and yearly billing whenever it suits you."
+                        "text": "Yes. You can cancel your Premium subscription at any time from your account. No phone calls, no hoops to jump through. Your Premium features stay active until the end of your current billing period. You can also switch between monthly and yearly billing whenever it suits you."
                     }
                 },
                 {
@@ -100,7 +100,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
                     "name": "Is my payment information secure?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "Absolutely. All payments are processed through Stripe, PayPal, or Square. We never see or store your card details. These are PCI-compliant payment processors trusted by millions of businesses worldwide. Your Argo Books business data is also encrypted locally with AES-256-GCM, the same standard used by banks."
+                        "text": "Absolutely. Premium payments are processed by Stripe. We never see or store your card details. Stripe is a PCI-compliant payment processor trusted by millions of businesses worldwide. Your Argo Books business data is also encrypted locally with AES-256-GCM, the same standard used by banks."
                     }
                 },
                 {
@@ -155,7 +155,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
         </div>
     </section>
 
-    <section class="pricing-section">
+    <section class="pricing-section" id="plans">
         <div class="container">
             <?php
             $pricingCardsOptions = [
@@ -388,8 +388,8 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
             ob_start(); ?>Can I cancel or change my plan anytime?<?php $q = ob_get_clean();
             ob_start(); ?>
 
-                            <p>Yes. You can cancel your Premium subscription at any time from your <a href="../portal/">customer portal</a>. No phone calls, no hoops to jump through. Your Premium features stay active until the end of your current billing period.</p>
-                            <p>You can also switch between monthly and yearly billing whenever it suits you. If you believe you're entitled to a refund, <a href="../contact.php">get in touch</a> and we'll review your request. <a href="../legal/refund.php">View full refund policy</a></p>
+                            <p>Yes. You can cancel your Premium subscription at any time from your <a href="../community/users/subscription.php">account</a>. No phone calls, no hoops to jump through. Your Premium features stay active until the end of your current billing period.</p>
+                            <p>You can also switch between monthly and yearly billing whenever it suits you. If you believe you're entitled to a refund, <a href="../contact-us/">get in touch</a> and we'll review your request. <a href="../legal/refund.php">View full refund policy</a></p>
                         
             <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];
             ob_start(); ?>Do I need to install anything?<?php $q = ob_get_clean();
@@ -402,7 +402,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
             ob_start(); ?>Is my payment information secure?<?php $q = ob_get_clean();
             ob_start(); ?>
 
-                            <p>Absolutely. All payments are processed through Stripe, PayPal, or Square. We never see or store your card details. These are PCI-compliant payment processors trusted by millions of businesses worldwide.</p>
+                            <p>Absolutely. Premium payments are processed by Stripe. We never see or store your card details. Stripe is a PCI-compliant payment processor trusted by millions of businesses worldwide.</p>
                             <p>Your Argo Books business data is also encrypted locally with AES-256-GCM, the same standard used by banks.</p>
                         
             <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];
@@ -467,7 +467,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
                     <h2>Premium for $<?php echo number_format($monthlyPrice, 0); ?>/month</h2>
                     <p>Everything in Free, plus AI receipt scanning, predictive analytics, unlimited invoices, and biometric login.</p>
                     <div class="cta-buttons">
-                        <a href="premium/" class="btn-cta btn-cta-primary">
+                        <a href="premium/?billing=monthly" class="btn-cta btn-cta-primary" data-premium-cta data-base-url="premium/">
                             <span>Get Premium</span>
                             <?= svg_icon('arrow-right', 18) ?>
                         </a>

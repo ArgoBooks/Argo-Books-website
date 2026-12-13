@@ -48,7 +48,6 @@ final class PremiumEntitlementTest extends DatabaseTestCase
         return [
             'active'                    => ['active', true, true],
             'cancelled runs out its term' => ['cancelled', true, true],
-            'failed payment keeps it'   => ['payment_failed', true, true],
             'expired'                   => ['expired', true, false],
             'past due'                  => ['past_due', true, false],
             'active but ended'          => ['active', false, false],
@@ -72,11 +71,10 @@ final class PremiumEntitlementTest extends DatabaseTestCase
         premium_subscription_entitled(['status' => 'active', 'end_date' => '2099-01-01 00:00:00']);
     }
 
-    public function test_a_failed_payment_still_inside_its_term_gets_premium_features_as_well_as_the_launch_check(): void
+    public function test_a_renewal_stripe_is_retrying_gets_premium_features_as_well_as_the_launch_check(): void
     {
         $id = 'PREM-ENTL-FAIL-AAAA-0001';
-        $this->seedSubscription($id, $this->future(), 'payment_failed');
-        $key = $this->seedRedeemedKey(self::DEVICE, $id);
+        $key = $this->autoRenewing($id, $this->databaseTime(-71), 'past_due');
 
         $this->assertSame('valid', validate_license($key, self::DEVICE)['status']);
         $this->assertSame('premium', receipt_scan_quota_identity($this->pdo, $key, null)['tier'] ?? null);
@@ -126,14 +124,14 @@ final class PremiumEntitlementTest extends DatabaseTestCase
         $this->assertSame('expired', $this->statusOf($id));
     }
 
-    public function test_a_failed_payment_past_its_term_loses_premium_but_can_still_be_retried(): void
+    public function test_a_renewal_stripe_is_retrying_past_its_grace_loses_premium_but_stays_past_due(): void
     {
         $id = 'PREM-ENTL-GONE-AAAA-0005';
-        $key = $this->autoRenewing($id, $this->past(), 'payment_failed');
+        $key = $this->autoRenewing($id, $this->databaseTime(-73), 'past_due');
 
         $this->assertSame('expired', validate_license($key, self::DEVICE)['status']);
         $this->assertFalse($this->sqlSaysEntitled($id));
-        $this->assertSame('payment_failed', $this->statusOf($id));
+        $this->assertSame('past_due', $this->statusOf($id));
     }
 
     public function test_a_subscription_that_does_not_renew_is_marked_expired_once_it_ends(): void

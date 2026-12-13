@@ -49,8 +49,8 @@ When a line here and the live site disagree, do not use either. Say so in your s
 27. Signing in with Windows Hello, Touch ID, or the Linux login. (Pricing page.)
 28. The API. (`config/plans.json`.)
 29. Priority support. (`config/plans.json`.)
-30. It is billed monthly or yearly, in Canadian dollars. The prices are in `plans_and_prices`. (Pricing page.)
-31. It can be cancelled at any time from the customer portal, and stays active until the end of the period already paid for. (Pricing page.)
+30. It is billed monthly or yearly, in Canadian dollars, plus any sales tax that applies. Payment is by card through Stripe. The prices are in `plans_and_prices`. (Pricing page, Terms of Service.)
+31. It can be cancelled at any time from the customer's account, and stays active until the end of the period already paid for. (Pricing page.)
 
 ## Your data
 

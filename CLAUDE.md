@@ -19,6 +19,7 @@ PHP/MySQL website for [Argo Books](https://argorobots.com/) accounting software.
 | `db_connect.php` | Global `$pdo` + AES-256-GCM helpers + `current_environment()` |
 | `email_sender.php` / `smtp_mailer.php` | All transactional email goes through here |
 | `license_functions.php` | License key generation, validation, redemption |
+| `premium_stripe.php` | Premium billing: Stripe checkout, fulfilment, and the webhook handlers that keep `premium_subscriptions` in step |
 | `statistics.php` | Page-view tracking |
 | `bot_filters.php` | Bot and excluded-IP checks (`is_likely_bot()`, `is_nontracked_ip()`), with no session or cookie |
 | `track_referral.php` / `track_referral_event.php` | Referral attribution + full-funnel event log |
@@ -59,7 +60,7 @@ For local dev, set up MailHog so the fallback path doesn't try to hit a real MTA
 
 **PayPal portal Connect is disabled.** The "Log in with PayPal" OAuth endpoint refuses to return identity for Business-account tokens, and proper merchant onboarding requires the Partner Referrals API (gated behind Platforms & Marketplaces partner enrollment). All portal-side PayPal handlers (`api/portal/connect.php`, `connect-callback.php`, `checkout.php` `handle_paypal_checkout()`, `process-payment.php` `process_paypal_payment()`) return 503 `PROVIDER_UNSUPPORTED`, and `get_available_payment_methods()` in `api/portal/portal-helper.php` deliberately omits PayPal even when `paypal_merchant_id` is set. The desktop app hides the PayPal Connect button.
 
-**PayPal is still used for the SaaS subscription flow** (Argo Books Premium billing on argorobots.com): separate, working integration with its own webhook handler (`webhooks/paypal-subscription.php`), plan IDs, and checkout. Do not touch SaaS-subscription PayPal code when working on portal features.
+**Argo Books Premium is billed through Stripe Managed Payments only** (`premium_stripe.php`, `webhooks/stripe-premium.php`). Stripe runs the checkout page, renewals, plan switches, cancellations, receipts and sales tax; the site mirrors each subscription into `premium_subscriptions` from the webhook. It is separate from the portal Connect flow, so changes to one never touch the other.
 
 ## Header / footer loading
 

@@ -8,13 +8,9 @@ use PHPUnit\Framework\TestCase;
 require_once PROJECT_ROOT . '/community/affiliate/affiliate_functions.php';
 
 /**
- * Pure commission math: 50% of the subscription price (processing fee stripped)
- * on completed payments within each subscription's 12-month window, env-scoped.
- * compute_commission() takes plain arrays so it needs no database.
- *
- * Amounts here are the fee-inclusive figures actually charged: a $15.00
- * subscription plus a 2.9% + $0.30 processing fee = $15.74. Commission is 50%
- * of the $15.00 base = $7.50.
+ * Pure commission math: 50% of the subscription price on completed payments
+ * within each subscription's 12-month window, env-scoped. Payments are recorded
+ * at the price before tax, so a $15.00 payment earns $7.50.
  */
 final class AffiliateCommissionTest extends TestCase
 {
@@ -22,9 +18,7 @@ final class AffiliateCommissionTest extends TestCase
     private const RATE = 0.5;
     private const WINDOW = 12;
     private const ENV = 'production';
-    private const FEE_PCT = 2.9;
-    private const FEE_FIXED = 0.30;
-    private const CHARGED = 15.74; // $15.00 base + $0.74 fee
+    private const CHARGED = 15.00;
     private const BASE_COMMISSION = 7.50; // 50% of the $15.00 base
 
     private function payment(string $created_at, string $status = 'completed', string $env = 'production', float $amount = self::CHARGED): array
@@ -34,18 +28,12 @@ final class AffiliateCommissionTest extends TestCase
 
     private function earned(array $payments): float
     {
-        return compute_commission($payments, self::START, self::RATE, self::WINDOW, self::ENV, self::FEE_PCT, self::FEE_FIXED);
+        return compute_commission($payments, self::START, self::RATE, self::WINDOW, self::ENV);
     }
 
     public function test_initial_payment_counts_on_base_price(): void
     {
         $this->assertSame(self::BASE_COMMISSION, $this->earned([$this->payment('2026-01-20 09:00:00')]));
-    }
-
-    public function test_processing_fee_is_stripped(): void
-    {
-        // Without stripping this would be 0.5 * 15.74 = 7.87; on the base it's 7.50.
-        $this->assertSame(7.50, $this->earned([$this->payment('2026-01-20 09:00:00')]));
     }
 
     public function test_renewal_inside_window_counts(): void
@@ -81,9 +69,8 @@ final class AffiliateCommissionTest extends TestCase
         $this->assertSame(0.00, $this->earned([$this->payment('2026-02-01 09:00:00', 'completed', 'sandbox')]));
     }
 
-    public function test_zero_dollar_credit_charge_earns_nothing(): void
+    public function test_zero_dollar_charge_earns_nothing(): void
     {
-        // A fully credit-covered $0.00 charge must not go negative from the fee math.
         $this->assertSame(0.00, $this->earned([$this->payment('2026-02-01 09:00:00', 'completed', 'production', 0.00)]));
     }
 

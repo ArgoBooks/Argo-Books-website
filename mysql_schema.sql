@@ -323,23 +323,16 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
     email VARCHAR(100) DEFAULT NULL,
     billing_cycle ENUM('monthly', 'yearly') NOT NULL DEFAULT 'monthly',
     amount DECIMAL(10,2) NOT NULL,
-    signup_base_price DECIMAL(10,2) DEFAULT NULL COMMENT 'Base price (pre-processing-fee) locked at signup/cycle-switch. Renewals charge this so raising the env price never re-prices existing customers. NULL falls back to the current env price.',
     currency VARCHAR(3) NOT NULL DEFAULT 'CAD',
     start_date DATETIME NOT NULL,
     end_date DATETIME NOT NULL,
     status ENUM('active', 'cancelled', 'expired', 'past_due', 'payment_failed') NOT NULL DEFAULT 'active',
     payment_method VARCHAR(50),
     transaction_id VARCHAR(100),
-    payment_token VARCHAR(255) COMMENT 'Stored payment method token for recurring billing',
     stripe_customer_id VARCHAR(255) COMMENT 'Stripe customer ID for recurring billing',
+    stripe_subscription_id VARCHAR(255) DEFAULT NULL COMMENT 'Stripe subscription that bills this row; Stripe runs renewals, plan changes and cancellations',
     auto_renew TINYINT(1) DEFAULT 1 COMMENT 'Whether to auto-renew the subscription',
-    paypal_subscription_id VARCHAR(100) COMMENT 'PayPal subscription ID for recurring billing',
-    previous_paypal_subscription_id VARCHAR(100) DEFAULT NULL COMMENT 'Old PayPal sub-id during in-flight cycle switch; cancel webhook for this ID is ignored',
-    discount_applied TINYINT(1) DEFAULT 0,
-    credit_balance DECIMAL(10,2) DEFAULT 0 COMMENT 'Remaining credit balance from premium discount',
-    original_credit DECIMAL(10,2) DEFAULT 0 COMMENT 'Original credit amount (to track if credit was used)',
     cancelled_at DATETIME DEFAULT NULL,
-    last_cycle_change_at DATETIME DEFAULT NULL COMMENT 'Timestamp of most recent billing-cycle switch (used for cooldown + audit)',
     environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'Which environment created this row (APP_ENV at insert time). Admin dashboards filter by current env so dev test data does not pollute prod stats.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -348,7 +341,8 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
     INDEX idx_email (email),
     INDEX idx_status (status),
     INDEX idx_end_date (end_date),
-    INDEX idx_renewal (status, end_date, auto_renew)
+    INDEX idx_renewal (status, end_date, auto_renew),
+    UNIQUE KEY uq_stripe_subscription_id (stripe_subscription_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Premium Subscription Payments table

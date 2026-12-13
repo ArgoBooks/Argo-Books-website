@@ -78,7 +78,7 @@ Signs the Windows build for each release, $9.99 a month on the Basic plan.
 
 ## Payment processors
 
-Stripe, Square and PayPal charge per transaction, not per API call: Premium subscriptions and renewals are charged to Argo Books, and invoice payments through the portal are charged to the business's own account.
+Stripe and Square charge per transaction, not per API call. Premium subscriptions and renewals go through Stripe Managed Payments, which takes the standard Stripe rate plus 3.5% from each sale and in return collects and files the sales tax. Invoice payments through the portal are charged to the business's own Stripe or Square account.
 
 ## Free plans
 

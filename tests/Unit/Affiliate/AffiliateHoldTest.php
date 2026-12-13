@@ -19,11 +19,9 @@ final class AffiliateHoldTest extends TestCase
     private const RATE = 0.5;
     private const WINDOW = 12;
     private const ENV = 'production';
-    private const FEE_PCT = 2.9;
-    private const FEE_FIXED = 0.30;
     private const HOLD = 30;
     private const NOW = '2026-03-01 00:00:00'; // cutoff = 2026-01-30 00:00:00
-    private const CHARGED = 15.74;             // $15.00 base + $0.74 fee
+    private const CHARGED = 15.00;
 
     private function payment(string $created_at, string $status = 'completed', string $env = 'production', float $amount = self::CHARGED): array
     {
@@ -32,7 +30,7 @@ final class AffiliateHoldTest extends TestCase
 
     private function split(array $payments): array
     {
-        return compute_commission_split($payments, self::START, self::RATE, self::WINDOW, self::ENV, self::FEE_PCT, self::FEE_FIXED, self::HOLD, self::NOW);
+        return compute_commission_split($payments, self::START, self::RATE, self::WINDOW, self::ENV, self::HOLD, self::NOW);
     }
 
     public function test_old_payment_is_eligible(): void

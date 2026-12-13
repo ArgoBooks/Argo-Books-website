@@ -76,7 +76,7 @@
                 <li>You earn <strong>50% of the subscription price</strong> on every completed payment made by a
                     customer you refer, for the <strong>first 12 months</strong> of that customer's subscription.
                     This includes the initial payment and renewals within that window.</li>
-                <li>Commission is calculated on the subscription price, before payment processing fees, in
+                <li>Commission is calculated on the subscription price, before sales tax, in
                     Canadian dollars (CAD).</li>
                 <li>Commission is earned only on genuine, completed payments. Payments that are pending, failed,
                     or refunded do not earn commission.</li>
@@ -194,7 +194,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: July 7, 2026</p>
+            <p class="last-updated">Last updated: December 13, 2026</p>
         </div>
     </div>
 

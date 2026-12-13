@@ -65,20 +65,13 @@
             <h2>Premium Subscription Cancellations</h2>
             <p>For Argo Books Premium subscriptions:</p>
             <ul>
-                <li>You can cancel your subscription at any time from your account settings.</li>
+                <li>You can cancel your subscription at any time from the Manage Billing page in your account.</li>
                 <li>After cancellation, you retain access to Premium features until the end of your current billing period.</li>
-                <li>Cancellations are not automatically refunded. If you believe you are entitled to a refund, you may request one separately. (Note: switching to a different billing cycle is handled separately; see "Plan Changes" below.)</li>
-                <li>Cancellation forfeits any account credit balance on your subscription.</li>
+                <li>Cancellations are not automatically refunded. If you believe you are entitled to a refund, you may request one separately.</li>
             </ul>
 
             <h2>Plan Changes</h2>
-            <p>You may switch your Argo Books Premium subscription between monthly and yearly billing at any time from your account settings. Plan changes are not refunds; they are handled automatically:</p>
-            <ul>
-                <li><strong>Upgrade (monthly to yearly)</strong>: You are charged the yearly amount immediately, less the prorated value of your current unused monthly period and any existing account credit. The new yearly billing period begins on the date of upgrade.</li>
-                <li><strong>Downgrade (yearly to monthly)</strong>: The prorated value of your unused yearly subscription is applied to reduce or fully cover the first new monthly charge. If the prorated value exceeds one month, the leftover remains as account credit and is automatically applied to future monthly renewals until depleted. No cash refund is issued.</li>
-                <li><strong>Account credit</strong>: Account credit is non-refundable, has no cash value, and cannot be transferred. It is forfeited if you cancel your subscription. Account credit is consumed automatically by future renewal charges and does not expire while your subscription remains active.</li>
-                <li><strong>Plan changes for PayPal subscribers</strong>: The new subscription is billed by PayPal on activation, and the prorated value of your unused old period (plus any account credit) is refunded to your PayPal account within 5&ndash;10 business days.</li>
-            </ul>
+            <p>You may switch your Argo Books Premium subscription between monthly and yearly billing at any time from the Manage Billing page in your account. Plan changes are not refunds. The switch takes effect right away: the unused value of your current billing period is credited toward the new plan, any difference is charged immediately, and the new billing period begins on the day you switch.</p>
 
             <h2>Refund Eligibility</h2>
             <p>We offer refunds in the following situations:</p>
@@ -90,7 +83,6 @@
             <p>The following are not refundable:</p>
             <ul>
                 <li>Requests made outside the windows above, except for unresolved technical issues.</li>
-                <li>Account credit, which has no cash value and is forfeited on cancellation.</li>
                 <li>Subscriptions where the licence has been revoked for a breach of our <a class="link" href="terms.php">Terms of Service</a>.</li>
             </ul>
             <p>When a refund is issued, your subscription is cancelled, Premium features end immediately, and the associated licence key is deactivated.</p>
@@ -143,7 +135,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: August 13, 2026</p>
+            <p class="last-updated">Last updated: December 13, 2026</p>
         </div>
     </div>
 

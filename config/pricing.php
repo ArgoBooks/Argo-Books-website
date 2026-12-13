@@ -9,9 +9,8 @@
  * Environment variables:
  *   PREMIUM_MONTHLY_PRICE       - Premium monthly subscription (default: 15.00)
  *   PREMIUM_YEARLY_PRICE        - Premium yearly subscription (default: 150.00)
- *   PREMIUM_DISCOUNT            - Standard premium discount applied to credited subscriptions (default: 20.00)
- *   PROCESSING_FEE_PERCENT      - Payment processing fee percentage (default: 2.90)
- *   PROCESSING_FEE_FIXED        - Payment processing fixed fee in CAD (default: 0.30)
+ *   PROCESSING_FEE_PERCENT      - Processing fee percentage added to portal invoice payments (default: 2.90)
+ *   PROCESSING_FEE_FIXED        - Fixed processing fee in CAD added to portal invoice payments (default: 0.30)
  *   RECEIPT_SCAN_MONTHLY_LIMIT       - Monthly receipt scan limit for premium tier (default: 500)
  *   FREE_RECEIPT_SCAN_MONTHLY_LIMIT  - Monthly receipt scan limit for free tier (default: 10)
  *   AI_IMPORT_MONTHLY_LIMIT          - Monthly AI spreadsheet import limit for free tier (default: 10)
@@ -44,7 +43,6 @@ function get_pricing_config() {
     $config = [
         'premium_monthly_price' => _pricing_parse_env('PREMIUM_MONTHLY_PRICE', 15.00),
         'premium_yearly_price'  => _pricing_parse_env('PREMIUM_YEARLY_PRICE', 150.00),
-        'premium_discount'       => _pricing_parse_env('PREMIUM_DISCOUNT', 20.00),
         'processing_fee_percent' => _pricing_parse_env('PROCESSING_FEE_PERCENT', 2.90),
         'processing_fee_fixed'   => _pricing_parse_env('PROCESSING_FEE_FIXED', 0.30),
         'receipt_scan_monthly_limit'      => _pricing_parse_int_env('RECEIPT_SCAN_MONTHLY_LIMIT', 500),
@@ -270,21 +268,6 @@ function _pricing_format_amount($amount, $forceDecimals = null) {
         return number_format($amount, 0, '.', ',');
     }
     return number_format($amount, 2, '.', ',');
-}
-
-/**
- * Calculate the processing fee for a given subtotal.
- * Returns 0 if subtotal is zero or negative (e.g. credit-covered payments).
- *
- * @param float $subtotal The pre-fee charge amount
- * @return float Fee amount rounded to 2 decimal places
- */
-function calculate_processing_fee($subtotal) {
-    if ($subtotal <= 0) {
-        return 0.00;
-    }
-    $config = get_pricing_config();
-    return round(($subtotal * $config['processing_fee_percent'] / 100) + $config['processing_fee_fixed'], 2);
 }
 
 /**

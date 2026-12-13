@@ -127,13 +127,11 @@
                     require_once __DIR__ . '/../config/pricing.php';
                     $pricing = get_pricing_config();
                 ?>
-                <li><strong>Billing</strong>: Subscriptions are billed monthly ($<?php echo number_format($pricing['premium_monthly_price'], 0); ?> CAD) or yearly ($<?php echo number_format($pricing['premium_yearly_price'], 0); ?> CAD).</li>
+                <li><strong>Billing</strong>: Subscriptions are billed monthly ($<?php echo number_format($pricing['premium_monthly_price'], 0); ?> CAD) or yearly ($<?php echo number_format($pricing['premium_yearly_price'], 0); ?> CAD), plus any sales tax that applies where you live.</li>
                 <li><strong>Auto-Renewal</strong>: Subscriptions automatically renew unless cancelled before the billing date.</li>
-                <li><strong>Cancellation</strong>: You may cancel at any time. Access continues until the end of your billing period. Cancellation forfeits any account credit balance on your subscription.</li>
-                <li><strong>Plan Changes (Upgrade)</strong>: When upgrading from monthly to yearly billing, you will be charged the yearly amount immediately, less the prorated value of your current unused billing period and any existing account credit. The new yearly billing period begins on the date of upgrade.</li>
-                <li><strong>Plan Changes (Downgrade)</strong>: When downgrading from yearly to monthly billing, the prorated value of your unused yearly subscription is applied to reduce or fully cover the first new monthly charge. Any leftover value remains as account credit and is automatically applied to future monthly renewals until depleted.</li>
-                <li><strong>Account Credit</strong>: Account credit is non-refundable, has no cash value, and is forfeited upon cancellation. Credit is consumed automatically by future renewal charges and does not expire while your subscription remains active.</li>
-                <li><strong>Payment Methods</strong>: We accept payments via Stripe, PayPal, and Square. PayPal plan changes are refunded to your PayPal account; Stripe and Square plan changes apply credits or partial charges directly.</li>
+                <li><strong>Cancellation</strong>: You may cancel at any time from the Manage Billing page in your account. Access continues until the end of your billing period.</li>
+                <li><strong>Plan Changes</strong>: You may switch between monthly and yearly billing from the Manage Billing page. The switch takes effect right away: the unused value of your current billing period is credited toward the new plan, any difference is charged immediately, and the new billing period begins on the day you switch.</li>
+                <li><strong>Payments</strong>: Premium payments are processed by Stripe, which acts as the merchant of record for your purchase, collects any sales tax that applies, and sends your receipts and invoices.</li>
             </ul>
             <p>We reserve the right to modify subscription pricing with 30 days notice to existing subscribers.</p>
 
@@ -228,7 +226,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: August 13, 2026</p>
+            <p class="last-updated">Last updated: December 13, 2026</p>
         </div>
     </div>
 

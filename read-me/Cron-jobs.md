@@ -17,55 +17,11 @@ The table had no cleanup at all before this. A cron on a one minute schedule add
 
 ## Log file retention
 
-`cron_logs_prune()`, in the same file and on the same one in five hundred sampling, deletes `.log` files in `/cron/logs/` and `/logs/` older than 30 days. The logs hold email addresses, usernames of deleted accounts and PayPal webhook payloads, and nothing reads one after the day it covers. Every writer starts a new file each day, including the invoice and purchase order email logs in `/logs/`, so a file stops changing once its day is over. Lock files and `indexnow_last_submit` do not end in `.log`, so they are never touched.
+`cron_logs_prune()`, in the same file and on the same one in five hundred sampling, deletes `.log` files in `/cron/logs/` and `/logs/` older than 30 days. The logs hold email addresses, usernames of deleted accounts and webhook payloads, and nothing reads one after the day it covers. Every writer starts a new file each day, including the invoice and purchase order email logs in `/logs/`, so a file stops changing once its day is over. Lock files and `indexnow_last_submit` do not end in `.log`, so they are never touched.
 
 ---
 
-## 1. Subscription Renewal
-
-**Script:** `cron/subscription_renewal.php` **Schedule:** Daily at 3:00 PM
-
-```bash
-0 15 * * * /usr/bin/php /home/argorobots/public_html/cron/subscription_renewal.php
-```
-
-### What It Does
-
-1. Finds active Premium subscriptions due for renewal within 24 hours
-2. Processes credit-based renewals first (no charge if credit covers it)
-3. Charges payment methods (Stripe/Square) for remaining balance
-4. Sends email receipts for successful renewals
-5. Sends failure notifications for failed payments
-6. Suspends subscriptions after 3 consecutive failures
-7. Marks non-auto-renew subscriptions as expired (this environment's only)
-
-### Overlap Protection
-
-Takes an exclusive lock on `cron/logs/subscription_renewal.lock` and exits immediately if a previous run still holds it, recording the skip in `cron_runs`. Both the charged path and the fully-credit-covered path also check for a completed renewal payment in the last 23 hours before doing anything, so a manual re-run cannot charge a card or spend credit twice.
-
-### Charged But Not Saved
-
-A renewal names its billing period by the subscription's current `end_date`, which only moves once the renewal is saved. Every charge carries that period: Stripe charges in their `renewal_period` metadata, Square charges in their `reference_id` (a hash of the subscription and period, from `square_renewal_reference()`).
-
-Before charging, the cron asks the provider whether a charge for this subscription and period already went through. If one did, it records that charge, at the amount the provider took, instead of charging again, and counts it under **Earlier charges recorded**. A charge refunded in full does not count. If the provider cannot be asked, the cron charges anyway and counts it under **Earlier-charge check failed**, since a missed renewal is worse than the rare double charge this check exists for.
-
-If a charge succeeds but saving it fails, the run counts it under **Charged but not saved**, writes no failed payment row, sends no failure email and takes no step towards suspension. The next run finds the charge and records it. Stripe's search takes up to about a minute to see a new charge, and a same-day re-run is covered by the idempotency key instead, which includes the date.
-
-Square refuses an idempotency key longer than 45 characters, so every Square key goes through `square_idempotency_key()`.
-
-### Manual Execution
-
-```bash
-php /home/argorobots/public_html/cron/subscription_renewal.php
-```
-
-### Logs
-
-`/cron/logs/subscription_renewal_YYYY-MM-DD.log`
-
----
-
-## 2. Account Purge
+## 1. Account Purge
 
 **Script:** `cron/account_purge.php` **Schedule:** Daily at 4:00 AM
 
@@ -76,7 +32,7 @@ php /home/argorobots/public_html/cron/subscription_renewal.php
 ### What It Does
 
 1. Finds user accounts whose 30-day deletion grace period has expired (users schedule deletion from their profile; logging back in cancels the request)
-2. Cancels any active Premium subscriptions for the account
+2. Tells Stripe to stop renewing the account's Premium subscription (one with an unpaid renewal is cancelled outright). If Stripe can't be reached, the account is kept and the next run tries again
 3. Deletes the user record (foreign key cascades handle related community data)
 4. Logs each deletion or failure
 
@@ -92,7 +48,7 @@ php /home/argorobots/public_html/cron/account_purge.php
 
 ---
 
-## 3. Outreach Pipeline
+## 2. Outreach Pipeline
 
 **Script:** `cron/outreach_pipeline.php` **Schedule:** Daily at 8:00 AM
 
@@ -137,7 +93,7 @@ A lock file (`/cron/logs/outreach_pipeline.lock`) prevents overlapping runs.
 
 ---
 
-## 4. Outreach Reply Checker
+## 3. Outreach Reply Checker
 
 **Script:** `cron/reply_checker.php` **Schedule:** Hourly
 
@@ -190,7 +146,7 @@ A lock file (`/cron/logs/reply_checker.lock`) prevents overlapping runs.
 
 ---
 
-## 5. Refund Cooling-Off Promoter
+## 4. Refund Cooling-Off Promoter
 
 **Script:** `cron/refund_cooling_off_promoter.php` **Schedule:** Every 1 minute
 
@@ -204,7 +160,7 @@ Promotes refund requests from `cooling_off` to `processing` once their cooling-o
 
 ---
 
-## 6. Refund Stale Processing Reconcile
+## 5. Refund Stale Processing Reconcile
 
 **Script:** `cron/refund_stale_processing_reconcile.php` **Schedule:** Every 5 minutes
 
@@ -218,7 +174,7 @@ Queries Stripe for refund requests stuck in `processing` for more than 30 minute
 
 ---
 
-## 7. Refund Stale Request Cleanup
+## 6. Refund Stale Request Cleanup
 
 **Script:** `cron/refund_stale_request_cleanup.php` **Schedule:** Hourly
 
@@ -233,7 +189,7 @@ Queries Stripe for refund requests stuck in `processing` for more than 30 minute
 
 ---
 
-## 8. Refund Velocity Baseline Recompute
+## 7. Refund Velocity Baseline Recompute
 
 **Script:** `cron/refund_velocity_baseline_recompute.php` **Schedule:** Nightly at 2:00 AM
 
@@ -247,7 +203,7 @@ Refreshes `refund_velocity_baselines` per company so the established-account har
 
 ---
 
-## 9. Marketing Broadcast Sender
+## 8. Marketing Broadcast Sender
 
 **Script:** `cron/marketing_broadcast.php` **Schedule:** Every 5 minutes
 
@@ -279,7 +235,7 @@ A lock file (`/cron/logs/marketing_broadcast.lock`) prevents overlapping runs.
 
 ---
 
-## 10. IndexNow Submit
+## 9. IndexNow Submit
 
 **Script:** `cron/indexnow_submit.php` **Schedule:** Daily at 5:00 AM
 
@@ -324,7 +280,7 @@ A lock file (`/cron/logs/indexnow_submit.lock`) prevents overlapping runs.
 
 ---
 
-## 11. Portal Invoice Reminders
+## 10. Portal Invoice Reminders
 
 **Script:** `cron/portal_invoice_reminders.php` **Schedule:** Daily at 9:00 AM
 
@@ -367,7 +323,7 @@ A lock file (`/cron/logs/portal_invoice_reminders.lock`) prevents overlapping ru
 
 ---
 
-## 12. Payroll Rate Reminder
+## 11. Payroll Rate Reminder
 
 **Script:** `cron/payroll_rate_reminder.php`  
 **Frequency:** daily
@@ -398,7 +354,7 @@ Full instructions for actually doing the update are in `docs/PayrollRateUpdates.
 
 ---
 
-## 13. API Webhook Delivery
+## 12. API Webhook Delivery
 
 **Script:** `cron/api_webhook_delivery.php` **Schedule:** Every minute
 
@@ -443,7 +399,7 @@ No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log
 
 ---
 
-## 14. Argo Books Books Sync
+## 13. Argo Books Books Sync
 
 **Script:** `cron/argo_books_sync.php` **Schedule:** Daily at 4:25 AM
 
@@ -513,7 +469,7 @@ Daily file at `cron/logs/argo_books_sync-YYYY-MM-DD.log`, plus metrics on `/admi
 
 ---
 
-## 15. API Retention
+## 14. API Retention
 
 **Script:** `cron/api_retention.php` **Schedule:** Daily at 4:30 AM
 
@@ -545,7 +501,7 @@ Like API Webhook Delivery, it does not filter on `environment`. Only production 
 
 No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.
 
-## 16. Purge Import Files
+## 15. Purge Import Files
 
 **Script:** `cron/purge_import_files.php` **Schedule:** Hourly
 
@@ -579,7 +535,7 @@ No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log
 
 ---
 
-## 17. Marketing Agent Watch
+## 16. Marketing Agent Watch
 
 **Script:** `cron/agent_watch.php` **Schedule:** Daily at 9:30 AM
 
@@ -600,7 +556,7 @@ It records how long since the last run and how many posts and emails are waiting
 
 ---
 
-## 18. CCA Rate Reminder
+## 17. CCA Rate Reminder
 
 **Script:** `cron/cca_rate_reminder.php`
 **Frequency:** daily
@@ -629,7 +585,7 @@ Full instructions are in `docs/AssetRateUpdates.md` in the desktop repository.
 
 ---
 
-## 19. Pixel Twin
+## 18. Pixel Twin
 
 **Script:** `cron/pixeltwin.php`
 **Frequency:** every 5 minutes

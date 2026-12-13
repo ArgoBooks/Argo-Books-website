@@ -183,6 +183,7 @@ function lookup_country_for_ip(?string $ip): ?string
  *                             - subscription_id (string)
  *                             - user_id         (int)
  *                             - page_url        (string)   defaults to REQUEST_URI
+ *                             - ip_address      (string)   defaults to REMOTE_ADDR, for calls made on the buyer's behalf
  *                             - allow_bot       (bool)     skip bot filter (CLI / desktop app)
  *                             - allow_admin     (bool)     skip admin-session filter
  * @return bool True on success
@@ -219,7 +220,7 @@ function track_referral_event(string $event_type, array $opts = []): bool
     }
 
     $source_code = $opts['source_code'] ?? ($_SESSION['referral_source'] ?? null);
-    $ip_address  = $_SERVER['REMOTE_ADDR'] ?? null;
+    $ip_address  = $opts['ip_address'] ?? ($_SERVER['REMOTE_ADDR'] ?? null);
     $page_url    = $opts['page_url'] ?? ($_SERVER['REQUEST_URI'] ?? null);
 
     $geo = lookup_geo_for_ip($ip_address);
@@ -272,8 +273,8 @@ function track_referral_event(string $event_type, array $opts = []): bool
 
 /**
  * Backfill prior events for the given visitor with subscription_id + user_id
- * once a Premium signup commits. Called from process-subscription.php and
- * the free-key redemption path.
+ * once a Premium signup commits. Called from the Premium checkout fulfilment
+ * in premium_stripe.php and the free-key redemption path.
  */
 function backfill_visitor_events(string $visitor_id, string $subscription_id, ?int $user_id = null): void
 {
