@@ -76,6 +76,9 @@ const PIXELTWIN_SMALL_BIRD_WORDS = [
     'run' => 'hops forward quickly in big hops, its wings staying folded against its body',
 ];
 
+// A bird that hops high leaves the ground for half its run, so these hop low.
+const PIXELTWIN_LOW_HOP_RUN = 'hops forward quickly in low quick hops, its feet staying close to the ground and its wings staying folded against its body';
+
 // A small pet's high leap can end its pounce still in the air, so these leap low.
 const PIXELTWIN_SMALL_PET_POUNCE = 'crouches low, wiggles, then hops forward in a quick low playful leap and lands on its front paws';
 
@@ -114,7 +117,7 @@ const PIXELTWIN_ANIMAL_WORDS = [
     'ferret' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE],
     'chinchilla' => [
         'idle' => 'breathes slowly while standing in place: its body gently rises and falls with each breath, otherwise completely still',
-        'run' => 'scurries forward fast on its short legs in quick little steps, its round body keeping the same shape',
+        'run' => PIXELTWIN_SMALL_PET_RUN,
     ],
     'rat' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE],
     'hedgehog' => [
@@ -123,10 +126,10 @@ const PIXELTWIN_ANIMAL_WORDS = [
         'pounce' => PIXELTWIN_SMALL_PET_HOP,
     ],
     'gerbil' => ['pounce' => PIXELTWIN_SMALL_PET_POUNCE],
-    'mouse' => ['pounce' => PIXELTWIN_SMALL_PET_HOP],
+    'mouse' => ['pounce' => PIXELTWIN_SMALL_PET_HOP, 'run' => PIXELTWIN_SMALL_PET_RUN],
     'horse' => ['run' => PIXELTWIN_HOOFED_RUN],
     'donkey' => [
-        'run' => 'trots forward quickly in fast short steps, its back staying level, its hooves staying close to the ground and its tail hanging down behind it',
+        'run' => 'walks forward quickly in brisk even steps, its back staying level, its hooves staying close to the ground and its tail hanging still behind it',
         'happy' => PIXELTWIN_HOOFED_HAPPY,
         'sleep' => 'sleeping peacefully, breathing slowly: the body gently rises and falls with each breath, its legs staying tucked out of sight under its body, otherwise completely still',
     ],
@@ -137,7 +140,7 @@ const PIXELTWIN_ANIMAL_WORDS = [
     ],
     'goat' => [
         'run' => 'trots forward quickly in fast short steps without pausing, its back staying level and its hooves staying close to the ground',
-        'happy' => 'bobs its head and flicks its tail with excitement while standing in place, its hooves staying on the ground',
+        'happy' => 'nods its head twice with excitement while standing in place, its hooves, body and horns staying still',
     ],
     'sheep' => [
         'run' => PIXELTWIN_HOOFED_RUN,
@@ -155,7 +158,10 @@ const PIXELTWIN_ANIMAL_WORDS = [
     ] + PIXELTWIN_SMALL_BIRD_WORDS,
     'cockatiel' => PIXELTWIN_SMALL_BIRD_WORDS,
     'parrot' => ['walk' => 'waddles forward on its two feet, its body rocking gently from side to side with each step'],
-    'canary' => PIXELTWIN_SMALL_BIRD_WORDS,
+    'canary' => [
+        'run' => PIXELTWIN_LOW_HOP_RUN,
+        'happy' => 'flaps its wings with excitement and bobs its head while standing in place, its feet staying on the ground',
+    ],
     // Chickens stay on the ground, so they get no flying clip.
     'chicken' => [
         'pose' => 'standing on two feet',
@@ -167,17 +173,17 @@ const PIXELTWIN_ANIMAL_WORDS = [
     'duck' => [
         'pose' => 'standing on two webbed feet',
         'walk' => 'waddles forward on its two webbed feet in short flat steps, its body rocking from side to side, its feet staying close to the ground',
-        'run' => 'runs forward fast on its two webbed feet in quick short steps, leaning forward, its wings staying folded against its body and its feet staying close to the ground',
+        'run' => 'waddles forward quickly in short fast steps, its body rocking from side to side and a webbed foot touching the ground in every step',
         'happy' => 'flaps its wings with excitement and bobs its head while standing in place, its feet staying on the ground',
     ] + PIXELTWIN_CHICKEN_WORDS,
     'raven' => [
         'walk' => 'walks forward on its two feet in a steady strut, its head bobbing slightly with each step and its wings folded against its body',
-        'run' => 'hops forward quickly in low quick hops, its feet staying close to the ground and its wings staying folded against its body',
+        'run' => PIXELTWIN_LOW_HOP_RUN,
         'happy' => 'bobs its head, fluffs its throat feathers and flicks its wings with excitement while standing in place, its feet staying on the ground',
     ],
     'lizard' => [
         'idle' => 'flicks its tongue in and out a few times and breathes gently, its body, legs and tail staying still',
-        'walk' => 'walks forward on its four short legs, stepping one leg at a time, its body staying low and the same length, its long tail trailing behind it through every step',
+        'walk' => 'creeps forward slowly, moving one short leg at a time, its belly staying flat on the ground and its body and long tail keeping the same shape',
         'run' => 'scurries forward fast on its four short legs in quick little steps, its body staying low and the same length, its tail trailing behind',
     ],
     'turtle' => [
@@ -195,7 +201,7 @@ const PIXELTWIN_ANIMAL_WORDS = [
     'snake' => [
         'pose' => 'lying stretched out along the ground with its head raised a little',
         'idle' => 'flicks its forked tongue in and out a few times, its body staying still',
-        'walk' => 'slithers forward, its body rippling in quick little waves from head to tail',
+        'walk' => 'glides slowly forward along the ground without changing the shape of its body',
         'run' => 'slithers forward fast, its body rippling in quick waves from head to tail',
         'sit' => 'coils its body into a loose round coil with its head raised on top, then holds still',
         'liedown' => 'coils its body up into a neat round pile lying flat on the ground, rests its head on top of its coils with its mouth closed, and closes its eyes to sleep',
@@ -211,27 +217,27 @@ const PIXELTWIN_ANIMALS = [
     'guinea_pig' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'hamster' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'ferret' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
-    'chinchilla' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'chinchilla' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'rat' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'hedgehog' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
-    'gerbil' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
+    'gerbil' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => true],
     'mouse' => ['body' => 'walker', 'template' => 'cat', 'style' => 'small', 'on' => false],
     'horse' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
     'donkey' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
     'llama' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
-    'goat' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => false],
+    'goat' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
     'sheep' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
     'pig' => ['body' => 'walker', 'template' => 'horse', 'style' => 'hoofed', 'on' => true],
     'budgie' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'cockatiel' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'parrot' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
-    'canary' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
+    'canary' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'chicken' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
-    'duck' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
+    'duck' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'raven' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'lizard' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
     'turtle' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => true],
-    'snake' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
+    'snake' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => true],
 ];
 
 /** @return string[] */
