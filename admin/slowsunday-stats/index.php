@@ -261,8 +261,8 @@ include __DIR__ . '/../admin_header.php';
                     <td><?= number_format($g['visitors']) ?></td>
                     <td><?= number_format($g['downloads']) ?></td>
                     <td><?= ss_rate($g['downloads'], $g['visitors']) ?></td>
-                    <td><?= $free ? '–' : number_format($g['new']) ?></td>
-                    <td><?= $free ? '–' : number_format($g['played']) ?></td>
+                    <td><?= number_format($g['new']) ?></td>
+                    <td><?= number_format($g['played']) ?></td>
                     <td><?= $free ? '–' : number_format($g['checkouts']) ?></td>
                     <td><?= number_format($g['sales']) ?></td>
                     <td><?= $free ? '–' : ss_rate($g['sales'], $g['new']) ?></td>
@@ -340,7 +340,7 @@ include __DIR__ . '/../admin_header.php';
 
 <p class="ss-footnote">
     A visitor counts once a day. A link ending in <code class="ss-code">?from=tiktok</code> or any other short tag shows under that name in Sources.
-    A player is a copy from this site that has started at least once. Pixel Twin does not report starts.
+    A player is a copy from this site that has started at least once. Played counts the copies that ran in the period.
 </p>
 
 <?php if ($chartLabels): ?>

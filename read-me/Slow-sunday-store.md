@@ -51,6 +51,7 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `price` | `{game}` | `{price: "CA$4.99"}` |
 | `checkout` | `{game, install}` | `{url}`, a Stripe Checkout page. |
 | `status` | `{game, install}` | `{owned}`: whether a paid, unrefunded purchase of that game is linked to that install. It first asks Stripe about this install's open checkouts for the game from the last 24 hours. |
+| `started` | `{game, install}` | `{ok: true}`. Only for Pixel Twin, which is free: it notes the copy as a player for the stats. |
 | `restore-code` | `{email}` | `{sent: true}`, always. When the email has a paid purchase, it gets a 6-digit code, valid 15 minutes, with 5 tries. Every guess spends a try, the right one included. A new code replaces the last one. |
 | `restore` | `{email, code, game, install}` | `{owned: true}`, and the install is linked to that email's purchase of the game. |
 | `links` | `{email}` | `{sent: true}`, always. When the email has paid purchases, it gets one email listing each game with its downloads and receipt details. Used by the website's "Lost your receipt?" form. |
@@ -72,8 +73,8 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 |---|---|---|
 | `RL_SLOWSUNDAY_PRICE_IP_*` | 300 per 15 minutes | `price`, per IP |
 | `RL_SLOWSUNDAY_CHECKOUT_IP_*` | 30 per hour | `checkout`, per IP |
-| `RL_SLOWSUNDAY_STATUS_INSTALL_*` | 600 per 15 minutes | `status`, per install. Polling every 3 seconds is 300. |
-| `RL_SLOWSUNDAY_STATUS_IP_*` | 1800 per 15 minutes | `status`, per IP |
+| `RL_SLOWSUNDAY_STATUS_INSTALL_*` | 600 per 15 minutes | `status` and `started`, per install. Polling every 3 seconds is 300. |
+| `RL_SLOWSUNDAY_STATUS_IP_*` | 1800 per 15 minutes | `status` and `started`, per IP |
 | `RL_SLOWSUNDAY_RESTORE_CODE_IP_*` | 10 per hour | `restore-code`, per IP |
 | `RL_SLOWSUNDAY_RESTORE_CODE_EMAIL_*` | 5 per hour | `restore-code`, per email |
 | `RL_SLOWSUNDAY_RESTORE_IP_*` | 30 per hour | `restore`, per IP |
@@ -118,7 +119,7 @@ The admin page at `https://slowsundaygames.com/admin/slowsunday-stats/` shows vi
 - **Sources**: the `?from=` tag when the link has one (letters, digits, `-` and `_`, up to 30), otherwise the site that sent the visit (youtube, tiktok, instagram, google and others by name, any other site by its address), otherwise `direct`. A link in a bio or description such as `https://slowsundaygames.com/?from=tiktok` shows as `tiktok` even when the app sends no referrer.
 - **Country**: from the browser's time zone, through PHP's time zone database, so no address is looked up anywhere. A browser in UTC counts as Unknown.
 - **Downloads**: recorded by `download.php` with the source, device and country of the same visitor's landing that day. The page counts a visitor's downloads of one game once a day.
-- **Players**: `status`, which every copy from the site calls when it starts, notes the copy's install hash with when it first and last started, so the page shows new players and how many played in the period. Pixel Twin does not call `status`, so it has no player count.
+- **Players**: `status`, which every copy from the site calls when it starts, notes the copy's install hash with when it first and last started, so the page shows new players and how many played in the period. Pixel Twin is free and has nothing to check at the store, so its website copy calls `started` instead, at the start and every six hours while it runs, which notes the copy the same way.
 - **Sales**: from `slowsunday_purchases` and, for Pixel Twin, from paid website orders in `pixeltwin_orders`. Revenue leaves out refunded purchases.
 
 Bots (`is_likely_bot()` in `bot_filters.php`), datacenter addresses and `EXCLUDED_TRACKING_IPS` are never counted, so add your own IP there to keep your visits and test starts out.
