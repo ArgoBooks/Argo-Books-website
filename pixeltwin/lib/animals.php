@@ -156,8 +156,10 @@ const PIXELTWIN_ANIMAL_WORDS = [
     'cockatiel' => PIXELTWIN_SMALL_BIRD_WORDS,
     'parrot' => ['walk' => 'waddles forward on its two feet, its body rocking gently from side to side with each step'],
     'canary' => PIXELTWIN_SMALL_BIRD_WORDS,
+    // Chickens stay on the ground, so they get no flying clip.
     'chicken' => [
         'pose' => 'standing on two feet',
+        'fly' => null,
         'idle' => 'bobs its head forward and back a few times while standing in place, its feet staying still',
         'walk' => 'waddles forward on its two feet, bobbing its head forward and back with each step',
         'happy' => 'flaps its wings with excitement and bobs its head while standing in place, its feet staying on the ground',
@@ -168,6 +170,11 @@ const PIXELTWIN_ANIMAL_WORDS = [
         'run' => 'runs forward fast on its two webbed feet in quick short steps, leaning forward, its wings staying folded against its body and its feet staying close to the ground',
         'happy' => 'flaps its wings with excitement and bobs its head while standing in place, its feet staying on the ground',
     ] + PIXELTWIN_CHICKEN_WORDS,
+    'raven' => [
+        'walk' => 'walks forward on its two feet in a steady strut, its head bobbing slightly with each step and its wings folded against its body',
+        'run' => 'hops forward quickly in low quick hops, its feet staying close to the ground and its wings staying folded against its body',
+        'happy' => 'bobs its head, fluffs its throat feathers and flicks its wings with excitement while standing in place, its feet staying on the ground',
+    ],
     'lizard' => [
         'idle' => 'flicks its tongue in and out a few times and breathes gently, its body, legs and tail staying still',
         'walk' => 'walks forward on its four short legs, stepping one leg at a time, its body staying low and the same length, its long tail trailing behind it through every step',
@@ -221,6 +228,7 @@ const PIXELTWIN_ANIMALS = [
     'canary' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
     'chicken' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'duck' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => false],
+    'raven' => ['body' => 'bird', 'template' => 'custom', 'style' => null, 'on' => true],
     'lizard' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],
     'turtle' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => true],
     'snake' => ['body' => 'crawler', 'template' => 'custom', 'style' => null, 'on' => false],

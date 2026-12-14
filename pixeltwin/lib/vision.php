@@ -41,7 +41,7 @@ function pixeltwin_vision_schema(): array
             'species' => [
                 'type' => 'string',
                 'enum' => array_merge(pixeltwin_animal_ids(), ['other', 'none']),
-                'description' => 'The kind of animal. Use horse for ponies too, llama for alpacas too, turtle for tortoises too, lizard for any pet lizard such as a bearded dragon, gecko or iguana, parrot for larger parrots such as macaws, African greys, amazons and conures, budgie for budgerigars, and other for an animal not in this list.',
+                'description' => 'The kind of animal. Use horse for ponies too, llama for alpacas too, turtle for tortoises too, lizard for any pet lizard such as a bearded dragon, gecko or iguana, parrot for larger parrots such as macaws, African greys, amazons and conures, budgie for budgerigars, raven for ravens and crows too, and other for an animal not in this list.',
             ],
             'person_visible' => ['type' => 'boolean', 'description' => 'A person\'s face or most of a body is visible. A hand or arm is fine.'],
             'pet_count' => ['type' => 'integer'],

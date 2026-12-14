@@ -12,13 +12,13 @@ final class AnimalsTest extends TestCase
     private const IDS = [
         'cat', 'dog', 'rabbit', 'guinea_pig', 'hamster', 'ferret', 'chinchilla', 'rat', 'hedgehog', 'gerbil', 'mouse',
         'horse', 'donkey', 'llama', 'goat', 'sheep', 'pig',
-        'budgie', 'cockatiel', 'parrot', 'canary', 'chicken', 'duck', 'lizard', 'turtle', 'snake',
+        'budgie', 'cockatiel', 'parrot', 'canary', 'chicken', 'duck', 'raven', 'lizard', 'turtle', 'snake',
     ];
 
-    public function test_there_are_26_animals_in_order(): void
+    public function test_there_are_27_animals_in_order(): void
     {
         $this->assertSame(self::IDS, pixeltwin_animal_ids());
-        $this->assertCount(26, pixeltwin_animal_ids());
+        $this->assertCount(27, pixeltwin_animal_ids());
     }
 
     public function test_bodies_and_templates_match_the_spec(): void
@@ -32,6 +32,7 @@ final class AnimalsTest extends TestCase
             'goat' => ['walker', 'horse'], 'sheep' => ['walker', 'horse'], 'pig' => ['walker', 'horse'],
             'budgie' => ['bird', 'custom'], 'cockatiel' => ['bird', 'custom'], 'parrot' => ['bird', 'custom'],
             'canary' => ['bird', 'custom'], 'chicken' => ['bird', 'custom'], 'duck' => ['bird', 'custom'],
+            'raven' => ['bird', 'custom'],
             'lizard' => ['crawler', 'custom'], 'turtle' => ['crawler', 'custom'], 'snake' => ['crawler', 'custom'],
         ];
         $this->assertSame(self::IDS, array_keys($expected));
@@ -55,7 +56,7 @@ final class AnimalsTest extends TestCase
         foreach (pixeltwin_animal_ids() as $id) {
             $a = pixeltwin_animal($id);
             $keys = $a['body'] === 'walker' ? $always : array_merge($always, ['pose', 'idle', 'walk', 'run']);
-            if ($a['body'] === 'bird') {
+            if ($a['body'] === 'bird' && $id !== 'chicken') {
                 $keys[] = 'fly';
             }
             foreach ($keys as $k) {
@@ -75,6 +76,9 @@ final class AnimalsTest extends TestCase
             }
             if ($a['body'] !== 'bird') {
                 $this->assertArrayNotHasKey('fly', $a['words'], $id);
+            }
+            if ($id === 'chicken') {
+                $this->assertNull($a['words']['fly'], 'chickens stay on the ground');
             }
         }
     }

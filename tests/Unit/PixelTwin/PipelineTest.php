@@ -456,6 +456,8 @@ final class PipelineTest extends DatabaseTestCase
         );
         $this->assertSame(10, pixeltwin_clip_count('budgie'));
         $this->assertSame(9, pixeltwin_clip_count('snake'));
+        $this->assertNotContains('fly', array_column(pixeltwin_clip_plan('chicken', 'hen'), 'kind'), 'chickens stay on the ground');
+        $this->assertSame(9, pixeltwin_clip_count('chicken'));
         $words = pixeltwin_animal('budgie')['words'];
         $byKind = array_column($plan, null, 'kind');
 

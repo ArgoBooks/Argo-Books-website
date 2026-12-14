@@ -21,7 +21,7 @@ function pixeltwin_draw_suffix(string $species): string
 }
 
 /**
- * @return array<int, array{kind:string, endpoint:string, depends_on:?string, body:array}> the clips in start order: nine, ten for a bird, eleven for a turtle
+ * @return array<int, array{kind:string, endpoint:string, depends_on:?string, body:array}> the clips in start order: nine, ten for a bird that flies, eleven for a turtle
  */
 function pixeltwin_clip_plan(string $species, string $shortName): array
 {
