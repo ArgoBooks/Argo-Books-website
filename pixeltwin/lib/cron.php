@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/pipeline.php';
 require_once __DIR__ . '/web_txn.php';
+require_once __DIR__ . '/gifts.php';
 
 const PIXELTWIN_ORDER_IDLE_HOURS = 24;
 const PIXELTWIN_POLL_GAP_SECONDS = 60;
@@ -183,7 +184,7 @@ function pixeltwin_advance_idle_orders(PDO $pdo): array
 /**
  * One cron pass; time-outs and checked-order expiry cover every environment, and advancing, payments and the disk only this one.
  *
- * @return array{advanced:int, photos_deleted:int, expired:int, folders_deleted:int, jobs_timed_out:int, advance_failed:int, payments_recovered:int, payments_unconfirmed:int}
+ * @return array{advanced:int, photos_deleted:int, expired:int, folders_deleted:int, jobs_timed_out:int, advance_failed:int, payments_recovered:int, payments_unconfirmed:int, gifts_recovered:int}
  */
 function pixeltwin_cron_run(PDO $pdo): array
 {
@@ -202,6 +203,7 @@ function pixeltwin_cron_run(PDO $pdo): array
     }
 
     $payments = pixeltwin_settle_idle_payments($pdo);
+    $gifts = pixeltwin_settle_open_gifts($pdo);
     $idle = pixeltwin_expire_idle_orders($pdo);
 
     return [
@@ -213,5 +215,6 @@ function pixeltwin_cron_run(PDO $pdo): array
         'advance_failed' => $advance['failed'],
         'payments_recovered' => $payments['recovered'],
         'payments_unconfirmed' => $payments['unconfirmed'],
+        'gifts_recovered' => $gifts['recovered'],
     ];
 }

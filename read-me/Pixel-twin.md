@@ -24,6 +24,16 @@ A website player pays \$2.99 CAD through Stripe Checkout, on the Slow Sunday Str
 
 A website player can also buy three photo pets for \$6.99 CAD: `buy` with `pack: true` opens a Checkout Session for the pack, with `pixeltwin_pack` in its metadata. The order that paid is the first pet, and the payment adds two rows to `pixeltwin_credits`, one per pet left to make, keyed on the order and a slot so recording the payment twice adds none. When the player buys the next photo, `buy` spends one of those credits before it would open a page: the order becomes `paid` with three tries and the pack's email, with no Checkout Session and no amount, so the store stats count the pack once. Each answer about a website purchase carries `credits`, the pets left, and the game shows them on the buy page in place of the prices. A full refund of the pack cancels the credits not yet spent and ends the unused tries of the pets made from it. Steam sells one pet at a time.
 
+### Gifts
+
+Anyone can give one photo pet for \$2.99 CAD, or three for \$6.99 CAD, from the Pixel Twin page of slowsundaygames.com. The page posts to `api/slowsunday/gift.php`, which adds an `open` row to `pixeltwin_gifts` and opens a Stripe Checkout Session with `pixeltwin_gift` in its metadata. Stripe sends the buyer to `/thanks/gift/?session=<id>`, which asks `gift-code.php` every few seconds until the gift is paid and then shows the code.
+
+The payment is recorded by whichever comes first: the thanks page, the store webhook or the Pixel Twin cron, which asks Stripe about gift checkouts still open after five minutes. Recording is keyed on the Checkout Session, so it happens once. It gives the gift a 12-letter code from an alphabet with no 0, O, 1 or I, shown as `XXXX-XXXX-XXXX`, and emails the code to the buyer once with a note telling the friend where to get the game. A failed email is sent again by the cron for 2 days.
+
+The friend types the code on the photo pet page of the website copy (`redeem`). The first player to type it holds the gift: the server adds one row to `pixeltwin_credits` per pet, with `gift_id` and no email, and `buy` spends them like pets left from a pack. Credits from a gift never carry the buyer's email, so restoring by the buyer's email never moves the friend's pets. Typing the code again on another computer moves the gift instead: its unspent credits and its unfinished orders go to the new key, and the pets already made from it come back with their kept pixel art, the way `restore` returns them. A full refund cancels a code not yet typed, takes back the pets not made yet and ends the unused tries of those made from it. Pets already kept stay.
+
+The store stats count a gift once, as a sale of Pixel Twin, and note how many of the sales were gifts.
+
 ### Kept pixel art and recovery
 
 A website player has nothing to sign in with on another computer, so when the game confirms a website pet (`done`) the server keeps its pixel art in `storage/pixeltwin/kept/<orderId>.json`: the species, the character and every clip frame, exactly as `result` sends them, plus any clips `extras` adds later. It never keeps the photo, the pet's name or the words describing it. The cron's folder cleanup only walks the numbered order folders, so `kept` survives it. Steam pets keep nothing.
@@ -127,7 +137,8 @@ Every endpoint is a JSON `POST`. All but `session` and `restore-code` need the s
 | `extras` | `{orderId}`, for a `delivered` turtle drawn before its shell clips. Queues `head_in` and `shell` the first time, and again if the order's folder has been cleared, then answers `{status: "drawing", progress}` or `{status: "done", species, character, clips}`, where `character` is the first frame of `head_in`. A website pet's kept copy gets the clips too. Answers 409 `NO_EXTRAS` for any other order and 409 `EXTRAS_FAILED` when PixelLab fails a clip twice. The game asks once each start, and every 20 seconds while the clips are drawn. |
 | `restore-code` | `{email}`, no session. Always `{success: true, sent: true}` for a valid email. An email with kept website pets, or with paid orders not yet delivered, gets a 6-digit code. |
 | `restore` | `{email, code}`, needs a website session. Returns `{success: true, pets: [{id, species, character, clips}], moved}`, where `moved` counts the unfinished orders moved to this key, or 400 `WRONG_CODE`. |
-| `orders` | Lists the signed-in player's orders worth showing in the game (checked and not yet bought, paid, in progress, ready, or failed and retryable). For a website player it also returns `credits`, the pets left from packs. |
+| `orders` | Lists the signed-in player's orders worth showing in the game (checked and not yet bought, paid, in progress, ready, or failed and retryable). For a website player it also returns `credits`, the pets left from packs and gifts. |
+| `redeem` | `{code}`, needs a website session. Adds a gift to the player, or moves it from another computer (see Gifts). Answers `{success: true, result, credits, pets, moved}`, where `result` is `added`, `already` (this player holds it already) or `moved`, and `pets` lists the kept pets made from the gift when it moved. 400 `WRONG_CODE` for a code that is not a paid gift of this environment, 409 `GIFT_CANCELLED` for a refunded one, 403 `WEB_ONLY` for a Steam player. |
 
 ## Environment variables
 
@@ -162,6 +173,10 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_PIXELTWIN_RESTORE_CODE_EMAIL_*` | 5 per hour | `restore-code`, per email |
 | `RL_PIXELTWIN_RESTORE_IP_*` | 30 per hour | `restore`, per IP |
 | `RL_PIXELTWIN_RESTORE_EMAIL_*` | 15 per hour | `restore`, per email |
+| `RL_PIXELTWIN_GIFT_REDEEM_PLAYER_*` | 10 per hour | `redeem`, per website player |
+| `RL_PIXELTWIN_GIFT_REDEEM_IP_*` | 20 per hour | `redeem`, per IP |
+| `RL_PIXELTWIN_GIFT_CHECKOUT_IP_*` | 20 per hour | the store's `gift`, per IP |
+| `RL_PIXELTWIN_GIFT_CODE_IP_*` | 120 per 15 minutes | the store's `gift-code`, per IP, which the thanks page asks every few seconds |
 
 ## Dev bypass for local testing
 
@@ -196,6 +211,8 @@ The admin page is at `https://slowsundaygames.com/admin/pixel-twin/`. It shows c
 The database is shared by production and dev, so run this once. The `CREATE TABLE` statements and the first `ALTER TABLE` are safe to run again. The other `ALTER TABLE` statements run once: a second run fails on the columns that already exist.
 
 The website block, the next two `ALTER TABLE` statements, adds the website columns and the restore code scope, and needs `slowsunday_restore_codes` to exist first. The last one adds `refunded_at`, which the Slow Sunday stats page uses to take a refunded photo pet out of the revenue. Run it before deploying the code that writes it, or a refund fails to record.
+
+The gift block, the `CREATE TABLE` for `pixeltwin_gifts` and the last `ALTER TABLE`, lets a credit come from a gift. Run it before deploying the gift code, or every gift payment fails to record.
 
 The first `ALTER TABLE` line widens `species` on a table made when only cats and dogs were allowed, and running it again changes nothing. Run it once before deploying server code that allows the new animals, or an order for any other animal fails when it is saved.
 
@@ -262,18 +279,49 @@ CREATE TABLE IF NOT EXISTS pixeltwin_credits (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
     steam_id VARCHAR(64) NOT NULL COMMENT 'The website player who can spend it: the SHA-256 of their key.',
-    email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email the pack was paid with, for moving it to another computer.',
-    pack_order_id BIGINT NOT NULL COMMENT 'The order whose payment bought the pack.',
-    slot TINYINT NOT NULL COMMENT 'Which extra pet of the pack this is, so a payment recorded twice adds none.',
+    email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email the pack was paid with, for moving it to another computer. NULL for a gift.',
+    pack_order_id BIGINT DEFAULT NULL COMMENT 'The order whose payment bought the pack, or NULL for a gift.',
+    gift_id BIGINT DEFAULT NULL COMMENT 'The gift the pet came from, or NULL for a pack.',
+    slot TINYINT NOT NULL COMMENT 'Which pet of the pack or gift this is, so recording it twice adds none.',
     used_by_order_id BIGINT DEFAULT NULL COMMENT 'The order it paid for.',
     used_at DATETIME DEFAULT NULL,
     refunded_at DATETIME DEFAULT NULL COMMENT 'When a full refund of the pack cancelled it unused.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_ptcr_pack_slot (pack_order_id, slot),
+    UNIQUE KEY uq_ptcr_gift_slot (gift_id, slot),
     UNIQUE KEY uq_ptcr_used_by (used_by_order_id),
     INDEX idx_ptcr_env_steam (environment, steam_id),
     INDEX idx_ptcr_env_email (environment, email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pixeltwin_gifts (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    status ENUM('open','paid','expired') NOT NULL DEFAULT 'open',
+    pets TINYINT NOT NULL COMMENT 'How many photo pets the gift gives: 1 or 3.',
+    stripe_session_id VARCHAR(255) DEFAULT NULL,
+    code CHAR(12) DEFAULT NULL COMMENT 'The gift code without its dashes, made when the payment is recorded.',
+    email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email of the buyer, who is sent the code.',
+    currency CHAR(3) DEFAULT NULL,
+    amount_cents INT DEFAULT NULL,
+    paid_at DATETIME DEFAULT NULL,
+    email_sent_at DATETIME DEFAULT NULL,
+    redeemed_by VARCHAR(64) DEFAULT NULL COMMENT 'The website player who holds the gift now: the SHA-256 of their key.',
+    redeemed_at DATETIME DEFAULT NULL,
+    refunded_at DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ptg_code (code),
+    UNIQUE KEY uq_ptg_session (stripe_session_id),
+    INDEX idx_ptg_env_status (environment, status),
+    INDEX idx_ptg_env_paid (environment, paid_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE pixeltwin_credits
+    MODIFY email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email the pack was paid with, for moving it to another computer. NULL for a gift.',
+    MODIFY pack_order_id BIGINT DEFAULT NULL COMMENT 'The order whose payment bought the pack, or NULL for a gift.',
+    ADD COLUMN gift_id BIGINT DEFAULT NULL COMMENT 'The gift the pet came from, or NULL for a pack.' AFTER pack_order_id,
+    MODIFY slot TINYINT NOT NULL COMMENT 'Which pet of the pack or gift this is, so recording it twice adds none.',
+    ADD UNIQUE KEY uq_ptcr_gift_slot (gift_id, slot);
 
 CREATE TABLE IF NOT EXISTS pixeltwin_checks (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,

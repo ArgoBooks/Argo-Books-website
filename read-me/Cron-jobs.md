@@ -601,9 +601,10 @@ Keeps Pixel Twin orders moving and cleans up after them. The game normally polls
 1. Advances this environment's orders in `drawing` or `animating` that were not polled in the last 60 seconds: collects finished PixelLab jobs, starts queued ones and settles the order. A `failed` order whose other clips are still running is advanced too, so those clips are collected and not paid for twice.
 2. Times out stuck jobs. A running job with no PixelLab id that has not changed for 10 minutes, or any running job that has not changed for 30 minutes, counts as one failed attempt: back to the queue while it has attempts left, failed after that. The affected orders are advanced again so a failed drawing gives the try back and a failed clip fails the order.
 3. Asks Steam (`QueryTxn`) about this environment's `paying` orders unused for 24 hours. An approved purchase is finalized and a charged one becomes `paid` with three tries. One Steam took nothing for expires. One Steam cannot answer for stays `paying` and is asked again next run; after 7 days without an answer it expires. A website order is asked about in Stripe instead: a paid Checkout Session becomes `paid` with three tries, an expired one expires, and an open one stays `paying` until the same 7 days run out.
-4. Expires `checked` orders unused for 24 hours, in every environment, and `paying` sandbox orders when run in production, since no money moves in the sandbox.
-5. Deletes the photo of any of this environment's orders unused for 24 hours. The order itself stays.
-6. Deletes the clip folders under `storage/pixeltwin/` of this environment's `delivered` orders unused for 24 hours and of its `expired` orders.
+4. Asks Stripe about this environment's photo pet gifts still `open` five minutes after their checkout opened. A paid one gets its code and its email to the buyer, and an expired one expires. A paid gift whose email failed in the last 2 days is sent again.
+5. Expires `checked` orders unused for 24 hours, in every environment, and `paying` sandbox orders when run in production, since no money moves in the sandbox.
+6. Deletes the photo of any of this environment's orders unused for 24 hours. The order itself stays.
+7. Deletes the clip folders under `storage/pixeltwin/` of this environment's `delivered` orders unused for 24 hours and of its `expired` orders.
 
 ### Behaviour Worth Knowing
 
@@ -615,7 +616,7 @@ Overlap protection: an exclusive lock on `cron/logs/pixeltwin.lock`. A run that 
 
 ### Metrics
 
-`jobs_timed_out` is the one to watch: a steady number means PixelLab is dropping work. `advance_failed` counts orders the run could not move along and should stay at zero. `payments_recovered` counts purchases the game never finished that Steam says were charged, now paid. `payments_unconfirmed` counts purchases Steam could not answer for this run; it should stay at zero, and a number that stays there means the Steam key or Steam itself is failing.
+`jobs_timed_out` is the one to watch: a steady number means PixelLab is dropping work. `advance_failed` counts orders the run could not move along and should stay at zero. `payments_recovered` counts purchases the game never finished that Steam says were charged, now paid. `payments_unconfirmed` counts purchases Steam could not answer for this run; it should stay at zero, and a number that stays there means the Steam key or Steam itself is failing. `gifts_recovered` counts gifts paid at Stripe that the webhook missed; a steady number there means the webhook is not arriving.
 
 ### Logs
 

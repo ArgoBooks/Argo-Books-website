@@ -54,6 +54,8 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `started` | `{game, install}` | `{ok: true}`. Only for Pixel Twin, which is free: it notes the copy as a player for the stats. |
 | `restore-code` | `{email}` | `{sent: true}`, always. When the email has a paid purchase, it gets a 6-digit code, valid 15 minutes, with 5 tries. Every guess spends a try, the right one included. A new code replaces the last one. |
 | `restore` | `{email, code, game, install}` | `{owned: true}`, and the install is linked to that email's purchase of the game. |
+| `gift` | `{pets}`, 1 or 3 | `{url}`, a Stripe Checkout page for a Pixel Twin photo pet gift. See Gifts in `read-me/Pixel-twin.md`. |
+| `gift-code` | `{session}`, a Checkout Session id | `{status}`: `waiting` until the gift is paid, then `paid` with `code` and `pets`, or `refunded`. It asks Stripe first when the webhook has not come yet. 404 `NOT_FOUND` for a session that is not a gift. |
 | `links` | `{email}` | `{sent: true}`, always. When the email has paid purchases, it gets one email listing each game with its downloads and receipt details. Used by the website's "Lost your receipt?" form. |
 
 | Code | Status | When |
@@ -81,6 +83,8 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_SLOWSUNDAY_RESTORE_EMAIL_*` | 15 per hour | `restore`, per email |
 | `RL_SLOWSUNDAY_LINKS_IP_*` | 10 per hour | `links`, per IP |
 | `RL_SLOWSUNDAY_LINKS_EMAIL_*` | 3 per hour | `links`, per email |
+| `RL_PIXELTWIN_GIFT_CHECKOUT_IP_*` | 20 per hour | `gift`, per IP |
+| `RL_PIXELTWIN_GIFT_CODE_IP_*` | 120 per 15 minutes | `gift-code`, per IP |
 | `RL_SLOWSUNDAY_VISIT_IP_*` | 120 per 15 minutes | `visit`, per IP. Past it, visits are not counted. |
 | `RL_SLOWSUNDAY_DOWNLOAD_IP_*` | 20 per hour | Downloads counted per IP. Past it, the download still works but is not counted. |
 
@@ -90,7 +94,8 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 
 - `checkout.session.completed` and `checkout.session.async_payment_succeeded`: record the purchase and send the receipt, once per Checkout Session. A session whose payment is still pending is recorded by the second event.
 - The same two events for a Checkout Session whose metadata names a Pixel Twin photo pet (`metadata.pixeltwin_order`): mark that order `paid` with three tries instead of recording a store purchase. See `read-me/Pixel-twin.md`.
-- `charge.refunded`: when the charge is fully refunded, mark its purchase refunded. A refunded photo pet, whose charge names its order in `metadata.pixeltwin_order`, ends that order's unused tries instead (see `read-me/Pixel-twin.md`).
+- The same two events for a Checkout Session whose metadata names a photo pet gift (`metadata.pixeltwin_gift`): give the gift its code and email it to the buyer.
+- `charge.refunded`: when the charge is fully refunded, mark its purchase refunded. A refunded gift, named in `metadata.pixeltwin_gift`, is cancelled instead. A refunded photo pet, whose charge names its order in `metadata.pixeltwin_order`, ends that order's unused tries instead (see `read-me/Pixel-twin.md`).
 
 A session whose `metadata.environment` is not this server's environment is ignored, and so is a session or charge whose `livemode` does not match it: live on production, test on sandbox. If recording fails the webhook answers 500, and Stripe's retry is safe.
 
@@ -120,7 +125,7 @@ The admin page at `https://slowsundaygames.com/admin/slowsunday-stats/` shows vi
 - **Country**: from the browser's time zone, through PHP's time zone database, so no address is looked up anywhere. A browser in UTC counts as Unknown.
 - **Downloads**: recorded by `download.php` with the source, device and country of the same visitor's landing that day. The page counts a visitor's downloads of one game once a day.
 - **Players**: `status`, which every copy from the site calls when it starts, notes the copy's install hash with when it first and last started, so the page shows new players and how many played in the period. Pixel Twin is free and has nothing to check at the store, so its website copy calls `started` instead, at the start and every six hours while it runs, which notes the copy the same way.
-- **Sales**: from `slowsunday_purchases` and, for Pixel Twin, from paid website orders in `pixeltwin_orders`. Revenue leaves out refunded purchases.
+- **Sales**: from `slowsunday_purchases` and, for Pixel Twin, from paid website orders in `pixeltwin_orders` and paid gifts in `pixeltwin_gifts`. A gift counts once however many pets it gives, and the Pixel Twin row notes how many of its sales were gifts. Revenue leaves out refunded purchases.
 
 Bots (`is_likely_bot()` in `bot_filters.php`), datacenter addresses and `EXCLUDED_TRACKING_IPS` are never counted, so add your own IP there to keep your visits and test starts out.
 

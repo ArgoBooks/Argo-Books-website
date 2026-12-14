@@ -35,9 +35,16 @@ function pixeltwin_kept_pets(PDO $pdo, string $email): array
 {
     $stmt = $pdo->prepare("SELECT id FROM pixeltwin_orders WHERE environment = ? AND email = ? AND status = 'delivered' ORDER BY id");
     $stmt->execute([current_environment(), $email]);
+    return pixeltwin_kept_pets_of($stmt->fetchAll(PDO::FETCH_COLUMN));
+}
 
+/**
+ * The kept pixel art of these delivered orders, skipping any whose file is gone.
+ */
+function pixeltwin_kept_pets_of(array $orderIds): array
+{
     $pets = [];
-    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
+    foreach ($orderIds as $id) {
         $path = pixeltwin_kept_path((int) $id);
         $kept = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
         if (is_array($kept)) {

@@ -419,7 +419,7 @@ final class CronTest extends DatabaseTestCase
     {
         $this->assertSame(
             ['advanced' => 0, 'photos_deleted' => 0, 'expired' => 0, 'folders_deleted' => 0, 'jobs_timed_out' => 0, 'advance_failed' => 0,
-             'payments_recovered' => 0, 'payments_unconfirmed' => 0],
+             'payments_recovered' => 0, 'payments_unconfirmed' => 0, 'gifts_recovered' => 0],
             pixeltwin_cron_run($this->pdo)
         );
     }

@@ -1,10 +1,10 @@
 <?php
-// Stripe webhook for the Slow Sunday Games store's own Stripe account: checkout.session.completed, checkout.session.async_payment_succeeded and charge.refunded.
+// Stripe webhook for the Slow Sunday Games store's own Stripe account: checkout.session.completed, checkout.session.async_payment_succeeded and charge.refunded, for games, photo pets and photo pet gifts.
 
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../db_connect.php';
 require_once __DIR__ . '/../slowsunday/lib/store.php';
-require_once __DIR__ . '/../pixeltwin/lib/web_txn.php';
+require_once __DIR__ . '/../pixeltwin/lib/gifts.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     http_response_code(405);
@@ -48,6 +48,12 @@ try {
                 }
                 break;
             }
+            if (isset($object['metadata']['pixeltwin_gift'])) {
+                if (pixeltwin_record_gift_payment($pdo, $object) === null) {
+                    error_log('pixeltwin webhook: session ' . ($object['id'] ?? '?') . ' did not match a payable gift');
+                }
+                break;
+            }
             $purchaseId = slowsunday_record_paid_session($pdo, $object);
             if ($purchaseId !== null && slowsunday_receipt_pending($pdo, $purchaseId)) {
                 // Stripe retries a failed webhook for days, which is how a receipt that failed to send goes out later.
@@ -60,6 +66,10 @@ try {
             // The charge carries the metadata its Checkout Session gave the payment, which names a photo pet order.
             if (isset($object['metadata']['pixeltwin_order'])) {
                 pixeltwin_record_stripe_refund($pdo, $object);
+                break;
+            }
+            if (isset($object['metadata']['pixeltwin_gift'])) {
+                pixeltwin_record_gift_refund($pdo, $object);
                 break;
             }
             slowsunday_record_refund($pdo, $object);

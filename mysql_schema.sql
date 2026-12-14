@@ -1983,17 +1983,41 @@ CREATE TABLE IF NOT EXISTS pixeltwin_credits (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
     steam_id VARCHAR(64) NOT NULL COMMENT 'The website player who can spend it: the SHA-256 of their key.',
-    email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email the pack was paid with, for moving it to another computer.',
-    pack_order_id BIGINT NOT NULL COMMENT 'The order whose payment bought the pack.',
-    slot TINYINT NOT NULL COMMENT 'Which extra pet of the pack this is, so a payment recorded twice adds none.',
+    email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email the pack was paid with, for moving it to another computer. NULL for a gift.',
+    pack_order_id BIGINT DEFAULT NULL COMMENT 'The order whose payment bought the pack, or NULL for a gift.',
+    gift_id BIGINT DEFAULT NULL COMMENT 'The gift the pet came from, or NULL for a pack.',
+    slot TINYINT NOT NULL COMMENT 'Which pet of the pack or gift this is, so recording it twice adds none.',
     used_by_order_id BIGINT DEFAULT NULL COMMENT 'The order it paid for.',
     used_at DATETIME DEFAULT NULL,
     refunded_at DATETIME DEFAULT NULL COMMENT 'When a full refund of the pack cancelled it unused.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_ptcr_pack_slot (pack_order_id, slot),
+    UNIQUE KEY uq_ptcr_gift_slot (gift_id, slot),
     UNIQUE KEY uq_ptcr_used_by (used_by_order_id),
     INDEX idx_ptcr_env_steam (environment, steam_id),
     INDEX idx_ptcr_env_email (environment, email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pixeltwin_gifts (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    status ENUM('open','paid','expired') NOT NULL DEFAULT 'open',
+    pets TINYINT NOT NULL COMMENT 'How many photo pets the gift gives: 1 or 3.',
+    stripe_session_id VARCHAR(255) DEFAULT NULL,
+    code CHAR(12) DEFAULT NULL COMMENT 'The gift code without its dashes, made when the payment is recorded.',
+    email VARCHAR(255) DEFAULT NULL COMMENT 'Lowercased email of the buyer, who is sent the code.',
+    currency CHAR(3) DEFAULT NULL,
+    amount_cents INT DEFAULT NULL,
+    paid_at DATETIME DEFAULT NULL,
+    email_sent_at DATETIME DEFAULT NULL,
+    redeemed_by VARCHAR(64) DEFAULT NULL COMMENT 'The website player who holds the gift now: the SHA-256 of their key.',
+    redeemed_at DATETIME DEFAULT NULL,
+    refunded_at DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ptg_code (code),
+    UNIQUE KEY uq_ptg_session (stripe_session_id),
+    INDEX idx_ptg_env_status (environment, status),
+    INDEX idx_ptg_env_paid (environment, paid_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS pixeltwin_checks (

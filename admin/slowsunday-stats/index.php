@@ -66,7 +66,7 @@ $env = current_environment();
 $tableMissing = false;
 $games = [];
 foreach (SLOWSUNDAY_STATS_GAMES as $id => $g) {
-    $games[$id] = $g + ['visitors' => 0, 'downloads' => 0, 'new' => 0, 'played' => 0, 'checkouts' => 0, 'sales' => 0, 'refunds' => 0, 'revenue' => []];
+    $games[$id] = $g + ['visitors' => 0, 'downloads' => 0, 'new' => 0, 'played' => 0, 'checkouts' => 0, 'sales' => 0, 'gifts' => 0, 'refunds' => 0, 'revenue' => []];
 }
 $visitors = $views = $downloads = $newPlayers = $played = $checkouts = $sales = $refunds = 0;
 $revenue = [];
@@ -123,7 +123,12 @@ try {
     // A refunded sale still counts as a sale in its period, and its money leaves the revenue.
     $saleRows = ss_rows($pdo, "SELECT game, currency, COUNT(*) AS n, SUM(IF(status = 'paid', amount_minor, 0)) AS kept FROM slowsunday_purchases WHERE environment = ? AND created_at >= ? GROUP BY game, currency", $p);
     $petRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, currency, COUNT(*) AS n, SUM(IF(refunded_at IS NULL, amount_cents, 0)) AS kept FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND paid_at >= ? GROUP BY currency", $p);
-    foreach (array_merge($saleRows, $petRows) as $r) {
+    // A gift is one sale however many pets it gives, as a pack is, and the pets made from it carry no payment of their own.
+    $giftRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, currency, COUNT(*) AS n, SUM(IF(refunded_at IS NULL, amount_cents, 0)) AS kept FROM pixeltwin_gifts WHERE environment = ? AND status = 'paid' AND paid_at >= ? GROUP BY currency", $p);
+    foreach ($giftRows as $r) {
+        $games['pixeltwin']['gifts'] += (int) $r['n'];
+    }
+    foreach (array_merge($saleRows, $petRows, $giftRows) as $r) {
         $currency = strtoupper((string) $r['currency']);
         $sales += (int) $r['n'];
         $revenue[$currency] = ($revenue[$currency] ?? 0) + (int) $r['kept'];
@@ -134,10 +139,11 @@ try {
     }
     $refundRows = ss_rows($pdo, 'SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND refunded_at >= ? GROUP BY game', $p);
     $petRefundRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, COUNT(*) AS n FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND refunded_at >= ?", $p);
-    foreach (array_merge($refundRows, $petRefundRows) as $r) {
+    $giftRefundRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, COUNT(*) AS n FROM pixeltwin_gifts WHERE environment = ? AND refunded_at >= ?", $p);
+    foreach (array_merge($refundRows, $petRefundRows, $giftRefundRows) as $r) {
         $refunds += (int) $r['n'];
         if (isset($games[$r['game']])) {
-            $games[$r['game']]['refunds'] = (int) $r['n'];
+            $games[$r['game']]['refunds'] += (int) $r['n'];
         }
     }
 
@@ -264,7 +270,7 @@ include __DIR__ . '/../admin_header.php';
                     <td><?= number_format($g['new']) ?></td>
                     <td><?= number_format($g['played']) ?></td>
                     <td><?= $free ? '–' : number_format($g['checkouts']) ?></td>
-                    <td><?= number_format($g['sales']) ?></td>
+                    <td><?= number_format($g['sales']) ?><?= $g['gifts'] > 0 ? ' <span class="ss-note">' . number_format($g['gifts']) . ' ' . ($g['gifts'] === 1 ? 'gift' : 'gifts') . '</span>' : '' ?></td>
                     <td><?= $free ? '–' : ss_rate($g['sales'], $g['new']) ?></td>
                     <td><?= number_format($g['refunds']) ?></td>
                     <td><?= htmlspecialchars(ss_money($g['revenue'])) ?></td>

@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Keeps Pixel Twin orders moving and cleans up after them.
  *
  * Polls PixelLab for orders no player is watching, times out jobs that have gone quiet,
- * asks Steam about purchases left unfinished, expires unpaid orders left for a day
+ * asks Steam about purchases left unfinished, asks Stripe about photo pet gifts the webhook missed, expires unpaid orders left for a day
  * and deletes the photos and clip folders that are due.
  * The photo deletion is a promise made to players, so a run that cannot happen is reported
  * through cron_runs like any other failure.

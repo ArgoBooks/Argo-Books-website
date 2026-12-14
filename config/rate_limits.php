@@ -113,6 +113,12 @@ function rate_limits(): array
         'pixeltwin_restore_code_email' => [_rl_env('RL_PIXELTWIN_RESTORE_CODE_EMAIL_MAX', 5), _rl_env('RL_PIXELTWIN_RESTORE_CODE_EMAIL_WINDOW', 3600)],
         'pixeltwin_restore_ip' => [_rl_env('RL_PIXELTWIN_RESTORE_IP_MAX', 30), _rl_env('RL_PIXELTWIN_RESTORE_IP_WINDOW', 3600)],
         'pixeltwin_restore_email' => [_rl_env('RL_PIXELTWIN_RESTORE_EMAIL_MAX', 15), _rl_env('RL_PIXELTWIN_RESTORE_EMAIL_WINDOW', 3600)],
+        // Gift codes. Redeeming is held low per player and per address so guessing a 12-letter code is hopeless.
+        'pixeltwin_gift_redeem_player' => [_rl_env('RL_PIXELTWIN_GIFT_REDEEM_PLAYER_MAX', 10), _rl_env('RL_PIXELTWIN_GIFT_REDEEM_PLAYER_WINDOW', 3600)],
+        'pixeltwin_gift_redeem_ip' => [_rl_env('RL_PIXELTWIN_GIFT_REDEEM_IP_MAX', 20), _rl_env('RL_PIXELTWIN_GIFT_REDEEM_IP_WINDOW', 3600)],
+        'pixeltwin_gift_checkout_ip' => [_rl_env('RL_PIXELTWIN_GIFT_CHECKOUT_IP_MAX', 20), _rl_env('RL_PIXELTWIN_GIFT_CHECKOUT_IP_WINDOW', 3600)],
+        // The thanks page asks every few seconds until the payment is recorded.
+        'pixeltwin_gift_code_ip' => [_rl_env('RL_PIXELTWIN_GIFT_CODE_IP_MAX', 120), _rl_env('RL_PIXELTWIN_GIFT_CODE_IP_WINDOW', 900)],
 
         // Slow Sunday Games store. A game waiting on a payment polls status every 3 seconds, 300 calls per 15 minutes.
         'slowsunday_price_ip' => [_rl_env('RL_SLOWSUNDAY_PRICE_IP_MAX', 300), _rl_env('RL_SLOWSUNDAY_PRICE_IP_WINDOW', 900)],
