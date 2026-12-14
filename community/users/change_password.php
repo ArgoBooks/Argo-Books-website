@@ -105,9 +105,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </header>
 
     <div class="account-subpage">
-        <a href="edit_profile.php" class="link-no-underline back-link">
+        <a href="profile.php" class="link-no-underline back-link">
             <?= svg_icon('arrow-back', 16) ?>
-            Back to Edit Account
+            Back to My Account
         </a>
 
         <div class="subpage-card">

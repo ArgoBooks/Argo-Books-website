@@ -369,38 +369,6 @@ function handle_avatar_removal()
             </form>
         </div>
 
-        <!-- Account Security -->
-        <div class="edit-section">
-            <h2>Account Security</h2>
-            <div class="account-link-cards">
-                <a href="change_email.php" class="account-link-card">
-                    <div class="card-icon">
-                        <?= svg_icon('mail', 22, '', null, 'stroke-linecap="round" stroke-linejoin="round"') ?>
-                    </div>
-                    <div class="card-content">
-                        <h3>Change Email</h3>
-                        <p><?php echo htmlspecialchars($user['email']); ?></p>
-                    </div>
-                    <div class="card-arrow">
-                        <?= svg_icon('arrow-right', 18, '', null, 'stroke-linecap="round" stroke-linejoin="round"') ?>
-                    </div>
-                </a>
-
-                <a href="change_password.php" class="account-link-card">
-                    <div class="card-icon">
-                        <?= svg_icon('lock', 22, '', null, 'stroke-linecap="round" stroke-linejoin="round"') ?>
-                    </div>
-                    <div class="card-content">
-                        <h3>Change Password</h3>
-                        <p>Update the password used to log in.</p>
-                    </div>
-                    <div class="card-arrow">
-                        <?= svg_icon('arrow-right', 18, '', null, 'stroke-linecap="round" stroke-linejoin="round"') ?>
-                    </div>
-                </a>
-            </div>
-        </div>
-
         <div class="delete-account-section">
             <button onclick="showDeleteModal()" class="btn btn-delete-outline">Delete Account</button>
         </div>
