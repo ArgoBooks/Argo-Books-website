@@ -168,13 +168,13 @@ function pixeltwin_send_gift_email(array $gift): bool
     $what = (int) $gift['pets'] === 1 ? 'a photo pet' : 'three photo pets';
     $page = slowsunday_site_url() . '/pixel-twin/';
     $how = 'Send this code to your friend. They download Pixel Twin for free from ' . $page
-        . ', open the Photo pet page, choose Have a gift code? and type it in. Each photo pet comes with three tries.';
+        . ', open Make a pet, choose Have a gift code? and type it in. Each photo pet comes with three tries.';
 
     $html = slowsunday_mail_html(
         '<p>Thank you for giving ' . $what . ' in Pixel Twin! Here is the gift code:</p>'
         . '<p style="font-size:28px;letter-spacing:4px;font-weight:bold;margin:16px 0;">' . slowsunday_h($code) . '</p>'
         . '<p>Send this code to your friend. They download Pixel Twin for free from <a href="' . slowsunday_h($page) . '" style="color:#8a5a2b;">'
-        . slowsunday_h(preg_replace('#^https?://#', '', $page)) . '</a>, open the Photo pet page, choose <strong>Have a gift code?</strong> and type it in. Each photo pet comes with three tries.</p>'
+        . slowsunday_h(preg_replace('#^https?://#', '', $page)) . '</a>, open Make a pet, choose <strong>Have a gift code?</strong> and type it in. Each photo pet comes with three tries.</p>'
         . '<p>Stripe has emailed your receipt. If anything is not right, just reply to this email.</p>'
     );
     $text = "Thank you for giving $what in Pixel Twin! Here is the gift code:\n\n$code\n\n$how\n\n"
