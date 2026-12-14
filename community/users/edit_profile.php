@@ -55,13 +55,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Function to handle profile updates (username and bio)
 function handle_profile_update()
 {
     global $user_id, $user;
 
     $username = trim($_POST['username'] ?? '');
-    $bio = trim($_POST['bio'] ?? '');
 
     // Validate username
     if (empty($username)) {
@@ -82,13 +80,6 @@ function handle_profile_update()
         exit;
     }
 
-    // Validate bio length
-    if (strlen($bio) > 500) {
-        $_SESSION['profile_error'] = 'Bio must be 500 characters or less';
-        header('Location: edit_profile.php');
-        exit;
-    }
-
     global $pdo;
 
     // Check if username is taken by someone else
@@ -103,9 +94,9 @@ function handle_profile_update()
     }
 
     // Update user profile
-    $stmt = $pdo->prepare('UPDATE community_users SET username = ?, bio = ? WHERE id = ?');
+    $stmt = $pdo->prepare('UPDATE community_users SET username = ? WHERE id = ?');
 
-    if ($stmt->execute([$username, $bio, $user_id])) {
+    if ($stmt->execute([$username, $user_id])) {
 
         // Update username across all posts and comments if changed
         if ($username !== $user['username']) {
@@ -317,7 +308,7 @@ function handle_avatar_removal()
 
         <a href="profile.php" class="link-no-underline back-link">
             <?= svg_icon('arrow-back', 16) ?>
-            Back to Profile
+            Back to My Account
         </a>
 
         <!-- Avatar Section -->
@@ -361,7 +352,7 @@ function handle_avatar_removal()
 
         <!-- Profile Information -->
         <div class="edit-section">
-            <h2>Profile Information</h2>
+            <h2>Username</h2>
             <form method="post">
                 <input type="hidden" name="action" value="update_profile">
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
@@ -369,23 +360,11 @@ function handle_avatar_removal()
                 <div class="form-group">
                     <label for="username">Username</label>
                     <input type="text" id="username" name="username" value="<?php echo htmlspecialchars($user['username']); ?>" required>
-                    <p class="info-text">Your username will be displayed on all your posts and comments. Only letters, numbers, underscores, and hyphens allowed.</p>
-                </div>
-
-                <div class="form-group">
-                    <label for="bio">Bio</label>
-                    <textarea id="bio" name="bio" placeholder="Tell us about yourself..." oninput="updateCharCount(this)"><?php echo htmlspecialchars($user['bio'] ?? ''); ?></textarea>
-                  
-                    <div class="text-container">
-                        <p class="info-text">Write a short bio that will be displayed on your profile page.</p>
-                        <div class="char-counter">
-                            <span id="bioCharCount"><?php echo strlen($user['bio'] ?? ''); ?></span>/500 characters
-                        </div>
-                    </div>
+                    <p class="info-text">Only letters, numbers, underscores and hyphens.</p>
                 </div>
 
                 <div class="form-actions">
-                    <button type="submit" class="btn btn-blue">Update Profile</button>
+                    <button type="submit" class="btn btn-blue">Save username</button>
                 </div>
             </form>
         </div>
@@ -482,21 +461,6 @@ function handle_avatar_removal()
                 <?php else: ?>
                     preview.innerHTML = `<div style="background-color: #3b82f6; color: white; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: bold; width: 100%; height: 100%; border-radius: 50%;"><?php echo strtoupper(substr($user['username'], 0, 1)); ?></div>`;
                 <?php endif; ?>
-            }
-        }
-
-        // Bio character counter
-        function updateCharCount(textarea) {
-            const count = textarea.value.length;
-            const counter = document.getElementById('bioCharCount');
-            counter.textContent = count;
-
-            if (count > 500) {
-                counter.style.color = '#dc2626';
-            } else if (count > 400) {
-                counter.style.color = '#f59e0b';
-            } else {
-                counter.style.color = '#6b7280';
             }
         }
 

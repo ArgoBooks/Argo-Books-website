@@ -118,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="wrapper">
         <a href="profile.php" class="link-no-underline back-link prefs-back-link">
             <?= svg_icon('arrow-back', 16) ?>
-            Back to Profile
+            Back to My Account
         </a>
 
         <div class="prefs-container">

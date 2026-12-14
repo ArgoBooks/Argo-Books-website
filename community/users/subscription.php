@@ -86,7 +86,7 @@ $hasBillingPage = $premium_subscription
             <div class="button-container">
                 <a href="profile.php" class="link-no-underline back-link">
                     <?= svg_icon('arrow-back', 16) ?>
-                    Back to Profile
+                    Back to My Account
                 </a>
             </div>
         </div>
