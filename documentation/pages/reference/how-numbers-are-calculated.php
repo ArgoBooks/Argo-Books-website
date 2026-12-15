@@ -112,6 +112,15 @@ include __DIR__ . '/../../docs-header.php';
 
             <p>If you pay a customer, get refunded, then pay them again, the invoice stays "Partially Refunded" so the refund history is still visible alongside the new payment.</p>
 
+            <h2 id="write-offs">Written-off invoices</h2>
+            <p>When you write off an unpaid invoice, the part the customer never paid is handled like this:</p>
+            <ul>
+                <li><strong>Dashboard and Analytics:</strong> never counted as money in. Only what the customer actually paid is.</li>
+                <li><strong>Income Statement:</strong> the sale stays in revenue, and the unpaid part, without sales tax, shows as a Bad Debts expense.</li>
+                <li><strong>Sales tax:</strong> the tax on the unpaid part comes off the period you wrote it off in, not the period of the sale.</li>
+                <li><strong>Balance Sheet:</strong> the customer no longer owes it. No cash moves.</li>
+            </ul>
+
             <h2 id="tax">Tax</h2>
             <p>Argo Books tracks two tax numbers:</p>
             <ul>
@@ -253,6 +262,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Paid:</strong> the customer paid the full amount.</li>
                 <li><strong>Overdue:</strong> past the due date and not fully paid.</li>
                 <li><strong>Cancelled:</strong> voided by you.</li>
+                <li><strong>Written Off:</strong> you wrote off what the customer still owed. See <a href="#write-offs" class="link">Written-off invoices</a>.</li>
                 <li><strong>Refunded:</strong> the customer was paid fully, then fully refunded.</li>
                 <li><strong>Partially Refunded:</strong> the customer was paid fully, then refunded part of it, or paid, refunded, then paid again so the refund history stays visible.</li>
             </ul>
