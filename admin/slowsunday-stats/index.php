@@ -3,6 +3,7 @@ require_once __DIR__ . '/../admin_session.php';
 require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../slowsunday/lib/games.php';
 require_once __DIR__ . '/../../slowsunday/lib/stats.php';
+require_once __DIR__ . '/../../country_names.php';
 
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
     header('Location: ../login.php');
@@ -286,7 +287,7 @@ include __DIR__ . '/../admin_header.php';
     $tables = [
         'Sources' => [$sources, fn ($k) => $k === '' ? 'direct' : $k],
         'Devices' => [$devices, fn ($k) => $deviceNames[$k] ?? $k],
-        'Countries' => [$countries, fn ($k) => $k === '' ? 'Unknown' : $k],
+        'Countries' => [$countries, fn ($k) => $k === '' ? 'Unknown' : country_name($k)],
     ];
     foreach ($tables as $title => [$rows, $name]): ?>
     <div class="table-container">
