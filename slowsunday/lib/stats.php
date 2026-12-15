@@ -129,22 +129,19 @@ function slowsunday_record_visit(PDO $pdo, string $visitor, string $page, string
 }
 
 /**
- * Records a download with the source, device and country of the visitor's landing today, or what the download itself shows.
+ * Records a download with the source, device and country of the visitor's landing today, and skips a download with no page view, since that is a bot following the links.
  */
-function slowsunday_record_download(PDO $pdo, string $game, string $os, string $visitor, string $source, string $device): void
+function slowsunday_record_download(PDO $pdo, string $game, string $os, string $visitor): void
 {
     $env = current_environment();
     $stmt = $pdo->prepare('SELECT source, device, country FROM slowsunday_visits WHERE environment = ? AND visitor = ? AND landing = 1 ORDER BY id LIMIT 1');
     $stmt->execute([$env, $visitor]);
     $landing = $stmt->fetch();
-    if ($landing !== false) {
-        [$source, $device, $country] = [$landing['source'], $landing['device'], $landing['country']];
-    } else {
-        $source = $source === 'internal' ? 'direct' : $source;
-        $country = null;
+    if ($landing === false) {
+        return;
     }
     $pdo->prepare('INSERT INTO slowsunday_downloads (environment, game, os, visitor, source, device, country) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$env, $game, $os, $visitor, $source, $device, $country]);
+        ->execute([$env, $game, $os, $visitor, $landing['source'], $landing['device'], $landing['country']]);
 }
 
 /**

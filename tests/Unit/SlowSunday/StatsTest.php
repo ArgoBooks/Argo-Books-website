@@ -107,15 +107,18 @@ final class StatsTest extends StoreTestCase
         $visitor = str_repeat('d', 64);
         slowsunday_record_visit($this->pdo, $visitor, '/', 'tiktok', 'phone', 'GB');
         slowsunday_record_visit($this->pdo, $visitor, '/farmus-maximus/', 'internal', 'phone', 'GB');
-        slowsunday_record_download($this->pdo, 'farmus', 'windows', $visitor, 'internal', 'computer');
+        slowsunday_record_download($this->pdo, 'farmus', 'windows', $visitor);
 
         $row = $this->pdo->query("SELECT game, os, source, device, country, environment FROM slowsunday_downloads WHERE visitor = '$visitor'")->fetch();
         $this->assertSame(['farmus', 'windows', 'tiktok', 'phone', 'GB', 'sandbox'], array_values($row));
+    }
 
+    public function test_a_download_without_a_page_view_is_not_counted(): void
+    {
         $stranger = str_repeat('e', 64);
-        slowsunday_record_download($this->pdo, 'pixeltwin', 'mac', $stranger, 'internal', 'computer');
-        $row = $this->pdo->query("SELECT source, device, country FROM slowsunday_downloads WHERE visitor = '$stranger'")->fetch();
-        $this->assertSame(['direct', 'computer', null], array_values($row));
+        slowsunday_record_download($this->pdo, 'pixeltwin', 'mac', $stranger);
+
+        $this->assertSame(0, $this->countRows('SELECT COUNT(*) FROM slowsunday_downloads WHERE visitor = ?', [$stranger]));
     }
 
     public function test_a_copy_counts_as_one_player_and_its_last_start_moves(): void
