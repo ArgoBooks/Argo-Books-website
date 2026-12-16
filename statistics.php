@@ -74,16 +74,26 @@ function country_for_ip(string $ip_address): ?string
     if (!function_exists('curl_init')) {
         return null;
     }
-    $ch = curl_init("https://ipinfo.io/{$ip_address}/country");
+
+    // IPinfo Lite has no lookup limit, while the keyless address refuses many of the shared server's lookups.
+    $token = trim($_ENV['IPINFO_TOKEN'] ?? '');
+    $url = $token !== ''
+        ? "https://api.ipinfo.io/lite/{$ip_address}?token=" . rawurlencode($token)
+        : "https://ipinfo.io/{$ip_address}/country";
+    $ch = curl_init($url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_TIMEOUT, 3);
     curl_setopt($ch, CURLOPT_USERAGENT, 'ArgoSalesTracker/1.0');
     $response = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    if ($http_code != 200 || !is_string($response)) {
+        error_log("country_for_ip: ipinfo answered HTTP {$http_code}");
+        return null;
+    }
 
+    $country_code = $token !== '' ? (json_decode($response, true)['country_code'] ?? '') : trim($response);
     // ipinfo answers a private or reserved address with text that isn't a country code.
-    $country_code = is_string($response) ? trim($response) : '';
-    return $http_code == 200 && preg_match('/^[A-Z]{2}$/', $country_code) ? $country_code : null;
+    return is_string($country_code) && preg_match('/^[A-Z]{2}$/', $country_code) ? $country_code : null;
 }
 
 /**
