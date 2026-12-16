@@ -261,6 +261,13 @@ $isDocsLanding = true;
                     <h3>Payroll Year-End</h3>
                     <p>T4 slips, RL-1, ROE, and what you owe CRA</p>
                 </a>
+                <a href="pages/features/contractor-slips.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('clipboard-check', 20) ?>
+                    </div>
+                    <h3>Contractor Slips</h3>
+                    <p>Make T4A and 1099-NEC slips for contractors</p>
+                </a>
                 <a href="pages/features/bank-statement-import.php" class="doc-card">
                     <div class="card-icon">
                         <?= svg_icon('document-download', 20) ?>
