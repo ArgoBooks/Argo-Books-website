@@ -45,31 +45,7 @@ function track_event($event_type, $event_data = '')
             return false;
         }
 
-        $country_code = null;
-
-        // Check if we already have this IP's country code in our database
-        $check_stmt = $pdo->prepare('SELECT country_code FROM statistics WHERE ip_address = ? AND country_code IS NOT NULL AND country_code != "" LIMIT 1');
-        $check_stmt->execute([$ip_address]);
-        $row = $check_stmt->fetch();
-
-        if ($row !== false) {
-            // We already have this IP's country code
-            $country_code = $row['country_code'];
-        } else {
-            // New IP or no country code yet, use cURL to contact the API
-            if (function_exists('curl_init')) {
-                $ch = curl_init("https://ipinfo.io/{$ip_address}/country");
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch, CURLOPT_TIMEOUT, 3);
-                curl_setopt($ch, CURLOPT_USERAGENT, 'ArgoSalesTracker/1.0');
-                $response = curl_exec($ch);
-                $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-
-                if ($http_code == 200 && !empty($response)) {
-                    $country_code = trim($response);
-                }
-            }
-        }
+        $country_code = country_for_ip($ip_address);
 
         // Insert event
         $stmt = $pdo->prepare('INSERT INTO statistics (event_type, event_data, ip_address, user_agent, country_code) VALUES (?, ?, ?, ?, ?)');
@@ -79,6 +55,63 @@ function track_event($event_type, $event_data = '')
     } catch (PDOException $e) {
         return false;
     }
+}
+
+/**
+ * The two-letter country for an IP address, from an earlier statistics row when there is one, otherwise from ipinfo.io.
+ */
+function country_for_ip(string $ip_address): ?string
+{
+    global $pdo;
+
+    $check_stmt = $pdo->prepare('SELECT country_code FROM statistics WHERE ip_address = ? AND country_code IS NOT NULL AND country_code != "" LIMIT 1');
+    $check_stmt->execute([$ip_address]);
+    $row = $check_stmt->fetch();
+    if ($row !== false) {
+        return $row['country_code'];
+    }
+
+    if (!function_exists('curl_init')) {
+        return null;
+    }
+    $ch = curl_init("https://ipinfo.io/{$ip_address}/country");
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 3);
+    curl_setopt($ch, CURLOPT_USERAGENT, 'ArgoSalesTracker/1.0');
+    $response = curl_exec($ch);
+    $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+    // ipinfo answers a private or reserved address with text that isn't a country code.
+    $country_code = is_string($response) ? trim($response) : '';
+    return $http_code == 200 && preg_match('/^[A-Z]{2}$/', $country_code) ? $country_code : null;
+}
+
+/**
+ * The visitor's two-letter country, or null when it can't be told, looked up once per session.
+ */
+function visitor_country(): ?string
+{
+    // Outside production, ?country=CA shows the page as a visitor from that country would see it.
+    if (current_environment() !== 'production' && preg_match('/^[A-Za-z]{2}$/', $_GET['country'] ?? '')) {
+        return strtoupper($_GET['country']);
+    }
+    if (array_key_exists('visitor_country', $_SESSION)) {
+        return $_SESSION['visitor_country'];
+    }
+
+    global $pdo;
+    $country = null;
+    $ip_address = $_SERVER['REMOTE_ADDR'] ?? '';
+    // Crawlers skip the lookup and see the page everyone else sees.
+    if ($pdo && $ip_address !== '' && !is_likely_bot($_SERVER['HTTP_USER_AGENT'] ?? '')) {
+        try {
+            $country = country_for_ip($ip_address);
+        } catch (PDOException $e) {
+            error_log('visitor_country: ' . $e->getMessage());
+        }
+    }
+    $_SESSION['visitor_country'] = $country;
+    return $country;
 }
 
 /**
