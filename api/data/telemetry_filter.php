@@ -77,6 +77,11 @@ const TELEMETRY_FEATURE_NAMES = [
     'PaymentProviderConnected', 'PhonePaired', 'CompanyPasswordSet',
     // The record type (expense, revenue, invoice) is in the context.
     'RecordDuplicated',
+    // Owner money with in or out in the context, and loans with whether they were owed before the books started.
+    'OwnerMoneyCreated', 'LoanCreated',
+    'ContractorSlipsGenerated', 'ContractorSlipsFiled', 'TaxSummaryDownloaded',
+    // The mileage log, with desktop or phone, or expense or payroll, in the context.
+    'TripAdded', 'MileageLogExported', 'MileagePaidBack',
     // Timings rather than feature use: durationMs is the wait, and the context is
     // kind:(plain|encrypted):size band.
     'CompanyOpened', 'CompanySaved'
