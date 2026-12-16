@@ -183,6 +183,8 @@ HTML,
   ],
 
   'related_article_slugs' => [
+    'free-balance-sheet-template',
+    'free-expense-tracker-template',
     'excel-bookkeeping-template-vs-accounting-software',
     'google-sheets-bookkeeping-pros-and-cons',
     'small-business-bookkeeping-basics',

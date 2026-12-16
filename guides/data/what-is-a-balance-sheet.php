@@ -194,6 +194,7 @@ HTML,
   ],
 
   'related_article_slugs' => [
+    'free-balance-sheet-template',
     'what-is-a-profit-and-loss-statement',
     'small-business-bookkeeping-basics',
     'inventory-tracking-for-small-businesses',

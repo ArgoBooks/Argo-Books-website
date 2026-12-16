@@ -185,7 +185,8 @@ HTML,
   'related_article_slugs' => [
     'what-is-a-profit-and-loss-statement',
     'how-to-turn-a-spreadsheet-into-a-profit-and-loss-statement',
-    'free-bookkeeping-spreadsheet-templates',
+    'free-balance-sheet-template',
+    'free-expense-tracker-template',
     'free-cash-flow-forecast-template',
   ],
 ];
