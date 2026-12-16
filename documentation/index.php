@@ -268,6 +268,20 @@ $isDocsLanding = true;
                     <h3>Contractor Slips</h3>
                     <p>Make T4A and 1099-NEC slips for contractors</p>
                 </a>
+                <a href="pages/features/tax-return-summary.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('clipboard-check', 20) ?>
+                    </div>
+                    <h3>Tax Return Summary</h3>
+                    <p>Your year on the lines of form T2125 or Schedule C</p>
+                </a>
+                <a href="pages/features/mileage-log.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('map-pin', 20) ?>
+                    </div>
+                    <h3>Mileage Log</h3>
+                    <p>Log business trips and work out your vehicle business use</p>
+                </a>
                 <a href="pages/features/bank-statement-import.php" class="doc-card">
                     <div class="card-icon">
                         <?= svg_icon('document-download', 20) ?>

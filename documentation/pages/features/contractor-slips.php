@@ -99,9 +99,9 @@ include __DIR__ . '/../../docs-header.php';
                     <span class="nav-label">Previous</span>
                     <span class="nav-title">&larr; Payroll Year-End</span>
                 </a>
-                <a href="bank-statement-import.php" class="nav-button next">
+                <a href="tax-return-summary.php" class="nav-button next">
                     <span class="nav-label">Next</span>
-                    <span class="nav-title">Bank Statement Import &rarr;</span>
+                    <span class="nav-title">Tax Return Summary &rarr;</span>
                 </a>
             </div>
         </div>

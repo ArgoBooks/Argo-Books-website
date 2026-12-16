@@ -42,6 +42,8 @@ $sidebarSections = [
             'payroll' => ['title' => 'Payroll'],
             'payroll-year-end' => ['title' => 'Payroll Year-End'],
             'contractor-slips' => ['title' => 'Contractor Slips'],
+            'tax-return-summary' => ['title' => 'Tax Return Summary'],
+            'mileage-log' => ['title' => 'Mileage Log'],
             'bank-statement-import' => ['title' => 'Bank Statement Import'],
             'bank-matching' => ['title' => 'Bank Matching'],
             'rental' => ['title' => 'Rental Management'],
