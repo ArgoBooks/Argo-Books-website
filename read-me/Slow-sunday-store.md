@@ -58,6 +58,8 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `gift-code` | `{session}`, a Checkout Session id | `{status}`: `waiting` until the gift is paid, then `paid` with `code` and `pets`, or `refunded`. It asks Stripe first when the webhook has not come yet. 404 `NOT_FOUND` for a session that is not a gift. |
 | `links` | `{email}` | `{sent: true}`, always. When the email has paid purchases, it gets one email listing each game with its downloads and receipt details. Used by the website's "Lost your receipt?" form. |
 
+The one exception is `unsubscribe.php`, a `GET` that answers an HTML page. See [Free copies and creator outreach](#free-copies-and-creator-outreach).
+
 | Code | Status | When |
 |---|---|---|
 | `BAD_REQUEST` | 400 | The body is not JSON, or `install`, `email` or `code` is missing or malformed. 405 when the call is not a `POST`. |
@@ -85,6 +87,7 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_SLOWSUNDAY_LINKS_EMAIL_*` | 3 per hour | `links`, per email |
 | `RL_PIXELTWIN_GIFT_CHECKOUT_IP_*` | 20 per hour | `gift`, per IP |
 | `RL_PIXELTWIN_GIFT_CODE_IP_*` | 120 per 15 minutes | `gift-code`, per IP |
+| `RL_SLOWSUNDAY_UNSUBSCRIBE_IP_*` | 30 per hour | `unsubscribe.php`, per IP |
 | `RL_SLOWSUNDAY_VISIT_IP_*` | 120 per 15 minutes | `visit`, per IP. Past it, visits are not counted. |
 | `RL_SLOWSUNDAY_DOWNLOAD_IP_*` | 20 per hour | Downloads counted per IP. Past it, the download still works but is not counted. |
 
@@ -125,11 +128,26 @@ The admin page at `https://slowsundaygames.com/admin/slowsunday-stats/` shows vi
 - **Country**: from the browser's time zone, through PHP's time zone database, so no address is looked up anywhere. A browser in UTC counts as Unknown.
 - **Downloads**: recorded by `download.php` with the source, device and country of the same visitor's landing that day. A download from someone who viewed no page that day is not counted, since bots fetch every game's Windows, Mac and Linux links within seconds without loading a page. The page counts a visitor's downloads of one game once a day.
 - **Players**: `status`, which every copy from the site calls when it starts, notes the copy's install hash with when it first and last started, so the page shows new players and how many played in the period. Pixel Twin is free and has nothing to check at the store, so its website copy calls `started` instead, at the start and every six hours while it runs, which notes the copy the same way.
-- **Sales**: from `slowsunday_purchases` and, for Pixel Twin, from paid website orders in `pixeltwin_orders` and paid gifts in `pixeltwin_gifts`. A gift counts once however many pets it gives, and the Pixel Twin row notes how many of its sales were gifts. Revenue leaves out refunded purchases.
+- **Sales**: from `slowsunday_purchases` and, for Pixel Twin, from paid website orders in `pixeltwin_orders` and paid gifts in `pixeltwin_gifts`. A gift counts once however many pets it gives, and the Pixel Twin row notes how many of its sales were gifts. Revenue leaves out refunded purchases. Free copies (see [Free copies and creator outreach](#free-copies-and-creator-outreach)) are not counted as sales or as refunds.
 
 Bots (`is_likely_bot()` in `bot_filters.php`), datacenter addresses and `EXCLUDED_TRACKING_IPS` are never counted, so add your own IP there to keep your visits and test starts out.
 
-The same admin answers on both sites, with a separate login on each. On slowsundaygames.com the menu holds only Stats and Pixel Twin, with the Slow Sunday logo; on argorobots.com it holds only the Argo Books pages. A page opened on the other site's address is sent to its own site (`admin/admin_site.php`). Dev and local copies show every page.
+The same admin answers on both sites, with a separate login on each. On slowsundaygames.com the menu holds only Stats, Outreach and Pixel Twin, with the Slow Sunday logo; on argorobots.com it holds only the Argo Books pages. A page opened on the other site's address is sent to its own site (`admin/admin_site.php`). Dev and local copies show every page.
+
+## Free copies and creator outreach
+
+A free copy is a row in `slowsunday_purchases` with `status` `paid`, `kind` `free`, `amount_minor` 0 and a `note` saying where it came from (`hand: <note>` or `creator <id>`). It has a made-up `free-...` session id and `receipt_sent_at` already set, so it never gets a receipt. Everything that asks whether an email owns a game treats it like a bought copy: the person installs the game, chooses Restore purchase and types their email, and the 6-digit code email unlocks it. `slowsunday_give_free_copy()` in `slowsunday/lib/free_copies.php` makes one, and does nothing when the email already has a purchase of that game. Revoking a free copy marks it `refunded`, so the copies it unlocked stop answering `owned: true` at their next start-up. In the "Lost your receipt?" email a free copy shows as "Free copy" instead of an amount.
+
+The admin page at `https://slowsundaygames.com/admin/slowsunday-outreach/` has two tabs:
+
+- **Creators**: the list of YouTube creators to write to, added one at a time or pasted as a CSV with a header row (`name`, `email`, `channel_url`, `game`, `note`). Each creator has a status: new, drafted, sent, followed up, replied, not interested, bounced or unsubscribed, and shows the visits and downloads their link brought (the game page link in their email carries `?from=creator-<id>`). The page asks Gemini to draft the first email, which can be edited and saved. Nothing is sent without the owner clicking Send. Send gives the creator a free copy of their game and emails them the draft, with the steps to unlock it and an unsubscribe link. If the send fails, the free copy is removed and the creator can be sent again.
+- **Free copies**: give one or more games to any email by hand (it emails the download links and unlock steps), see every free copy, and revoke one.
+
+The outreach emails come from Evan <hello@slowsundaygames.com>, with that address as the reply address, through the same Resend relay as the other store emails.
+
+A follow-up becomes due 7 days after the first email and the creator row shows "Follow-up due". The owner drafts it (Gemini or by hand) and clicks Send follow-up, which goes out as a reply in the first email's thread. Only one follow-up can be sent. A creator can be marked Replied or Not interested by hand.
+
+`https://slowsundaygames.com/api/slowsunday/unsubscribe.php?t=<token>` is the link in every outreach email. It is a plain `GET` that answers an HTML page, not JSON. The token is the creator's 64-character `unsubscribe_token`. It marks the creator `unsubscribed` and adds the address to `email_suppressions` with context `slowsunday_outreach`. A permanent bounce or spam complaint, which `webhooks/resend.php` hands to `slowsunday_creator_bounced()`, marks the creator `bounced` and suppresses the address the same way. A suppressed or bounced address is never emailed again, but the free copy it was given is kept.
 
 ## Tables
 
@@ -138,13 +156,15 @@ Every table but `slowsunday_visitor_salts` has an `environment` column, and ever
 | Table | What it holds |
 |---|---|
 | `slowsunday_checkouts` | Each Checkout Session opened: session id, game, the install's SHA-256, and `open`, `paid` or `expired`. |
-| `slowsunday_purchases` | Each paid session: game, lowercased email (or the address as Stripe gave it, when it is not usable), session id (unique), payment id, amount and currency paid, `paid` or `refunded`, and when the receipt was sent. |
+| `slowsunday_purchases` | Each paid session: game, lowercased email (or the address as Stripe gave it, when it is not usable), session id (unique), payment id, amount and currency paid, `paid` or `refunded`, `kind` (`sale` or `free`), a `note` for free copies, and when the receipt was sent. |
 | `slowsunday_unlocks` | Which installs a purchase unlocked, one row per purchase and install. |
 | `slowsunday_restore_codes` | Restore codes: email, scope (`games` for the store, `pixeltwin` for photo pets, so the two never replace or satisfy each other), SHA-256 of the code, tries, expiry and when it was used. |
 | `slowsunday_visitor_salts` | Today's salt for visitor codes. Older days are deleted. |
 | `slowsunday_visits` | Each page view: visitor code, page, source, device, country (landing only) and whether it was the landing. |
 | `slowsunday_downloads` | Each download: game, system, visitor code, source, device and country. |
 | `slowsunday_players` | Each copy that has started: game, install hash, first and last start. |
+| `slowsunday_creators` | Each creator to write to: name, email (unique per environment), channel, game, note, status, the first email's draft and the follow-up's draft, the sent message id, the free copy's purchase id, the unsubscribe token (unique) and when each email was sent. |
+| `slowsunday_creator_log` | What happened to each creator (added, drafted, sent, followed up, unsubscribed, bounced and failures), newest first on the admin page. |
 
 ## Environment variables
 
@@ -189,9 +209,12 @@ Locally, `checkout` makes a real test-mode Checkout Session with the store's san
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. It is safe to run again. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
+The database is shared by production and dev, so run this once. The `CREATE TABLE` statements are safe to run again; the two `ALTER TABLE` lines for `slowsunday_purchases` are not, and fail with "Duplicate column" once they have run. A table made from the `CREATE` of `slowsunday_purchases` below already has those columns, so skip them. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
 
 ```sql
+ALTER TABLE slowsunday_purchases ADD COLUMN kind ENUM('sale','free') NOT NULL DEFAULT 'sale' AFTER status;
+ALTER TABLE slowsunday_purchases ADD COLUMN note VARCHAR(255) DEFAULT NULL AFTER kind;
+
 CREATE TABLE IF NOT EXISTS slowsunday_checkouts (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
@@ -215,6 +238,8 @@ CREATE TABLE IF NOT EXISTS slowsunday_purchases (
     amount_minor INT NOT NULL COMMENT 'What the buyer paid, in the smallest unit of currency, as Stripe gives it.',
     currency CHAR(3) NOT NULL,
     status ENUM('paid','refunded') NOT NULL DEFAULT 'paid',
+    kind ENUM('sale','free') NOT NULL DEFAULT 'sale',
+    note VARCHAR(255) DEFAULT NULL,
     receipt_sent_at DATETIME DEFAULT NULL,
     refunded_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -288,5 +313,39 @@ CREATE TABLE IF NOT EXISTS slowsunday_players (
     PRIMARY KEY (environment, game, install_hash),
     INDEX idx_sspl_env_first (environment, first_seen),
     INDEX idx_sspl_env_last (environment, last_seen)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_creators (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    name VARCHAR(120) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    channel_url VARCHAR(255) DEFAULT NULL,
+    game VARCHAR(20) NOT NULL,
+    note TEXT DEFAULT NULL,
+    status ENUM('new','drafted','sent','followed_up','replied','not_interested','bounced','unsubscribed') NOT NULL DEFAULT 'new',
+    draft_subject VARCHAR(255) DEFAULT NULL,
+    draft_body TEXT DEFAULT NULL,
+    followup_subject VARCHAR(255) DEFAULT NULL,
+    followup_body TEXT DEFAULT NULL,
+    message_id VARCHAR(255) DEFAULT NULL,
+    purchase_id BIGINT DEFAULT NULL,
+    unsubscribe_token CHAR(64) NOT NULL,
+    sent_at DATETIME DEFAULT NULL,
+    followed_up_at DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_ssc_env_email (environment, email),
+    UNIQUE KEY uniq_ssc_token (unsubscribe_token)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_creator_log (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    creator_id INT NOT NULL,
+    action VARCHAR(40) NOT NULL,
+    details TEXT DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_sscl_env_creator (environment, creator_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
