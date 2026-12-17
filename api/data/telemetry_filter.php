@@ -82,6 +82,8 @@ const TELEMETRY_FEATURE_NAMES = [
     'ContractorSlipsGenerated', 'ContractorSlipsFiled', 'TaxSummaryDownloaded',
     // The mileage log, with desktop or phone, or expense or payroll, in the context.
     'TripAdded', 'MileageLogExported', 'MileagePaidBack',
+    // A bad debt write-off, an unlocked filed period with its frequency, and a customer's first tag with new or edit.
+    'InvoiceWrittenOff', 'SalesTaxPeriodUnlocked', 'CustomerTagged',
     // Timings rather than feature use: durationMs is the wait, and the context is
     // kind:(plain|encrypted):size band.
     'CompanyOpened', 'CompanySaved'
