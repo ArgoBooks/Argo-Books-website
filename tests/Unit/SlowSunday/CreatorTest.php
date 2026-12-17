@@ -264,4 +264,23 @@ final class CreatorTest extends StoreTestCase
         $this->assertTrue(slowsunday_unsubscribe($this->pdo, $token));
         $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM email_suppressions WHERE email = 'maker@example.com' AND context = 'slowsunday_outreach'"));
     }
+
+    public function test_a_draft_is_not_saved_after_its_email_was_sent(): void
+    {
+        $id = $this->addCreator();
+        $this->assertTrue(slowsunday_save_draft($this->pdo, $id, 'Hi', 'Hello'));
+        $this->assertTrue(slowsunday_save_draft($this->pdo, $id, 'Hi', 'Hello'));
+        $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $id));
+
+        $this->assertFalse(slowsunday_save_draft($this->pdo, $id, 'Changed', 'Changed after sending'));
+        $this->assertSame('Hello', $this->creator($id)['draft_body']);
+
+        $this->pdo->prepare('UPDATE slowsunday_creators SET sent_at = DATE_SUB(NOW(), INTERVAL 8 DAY) WHERE id = ?')->execute([$id]);
+        $this->assertTrue(slowsunday_save_draft($this->pdo, $id, 'Re: Hi', 'Just checking in', true));
+        $this->assertSame(['ok' => true], slowsunday_send_followup($this->pdo, $id));
+        $this->assertFalse(slowsunday_save_draft($this->pdo, $id, 'Re: Hi', 'Changed follow-up', true));
+        $this->assertSame('Just checking in', $this->creator($id)['followup_body']);
+        $this->assertSame(['ok' => false, 'error' => 'followup_sent'], slowsunday_draft_creator($this->pdo, $id, true));
+        $this->assertFalse(slowsunday_save_draft($this->pdo, 999999, 'Hi', 'Hello'));
+    }
 }

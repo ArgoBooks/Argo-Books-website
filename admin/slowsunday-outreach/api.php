@@ -34,6 +34,7 @@ const SSO_ERRORS = [
     'duplicate' => 'A creator with that email is already on the list.',
     'not_found' => 'That creator was not found.',
     'already_sent' => 'The first email has already been sent.',
+    'followup_sent' => 'The follow-up has already been sent.',
     'no_draft' => 'There is no draft yet. Write or generate one first.',
     'bad_draft' => 'The draft that came back could not be read. Try Regenerate.',
     'bounced' => 'This address bounced before, so it will not be emailed.',
@@ -107,7 +108,9 @@ try {
             if ($subject === '' || $body === '') {
                 sso_reply(false, 'Both the subject and the message are needed.');
             }
-            slowsunday_save_draft($pdo, $id, mb_substr($subject, 0, 255), $body, !empty($input['followup']));
+            if (!slowsunday_save_draft($pdo, $id, mb_substr($subject, 0, 255), $body, !empty($input['followup']))) {
+                sso_reply(false, 'This email has already been sent, so the draft was not saved.');
+            }
             sso_reply(true, 'Draft saved.');
 
         case 'send':

@@ -156,16 +156,29 @@ function slowsunday_draft_creator(PDO $pdo, int $id, bool $followup = false): ar
         return ['ok' => false, 'error' => 'bad_draft'];
     }
 
-    slowsunday_save_draft($pdo, $id, $subject, $body, $followup);
+    if (!slowsunday_save_draft($pdo, $id, $subject, $body, $followup)) {
+        return ['ok' => false, 'error' => $followup ? 'followup_sent' : 'already_sent'];
+    }
     slowsunday_creator_log($pdo, $id, $followup ? 'followup_drafted' : 'drafted');
     return ['ok' => true, 'subject' => $subject, 'body' => $body];
 }
 
-function slowsunday_save_draft(PDO $pdo, int $id, string $subject, string $body, bool $followup = false): void
+/**
+ * Stores a draft, returning false when the creator is gone or the email it belongs to has already been sent.
+ */
+function slowsunday_save_draft(PDO $pdo, int $id, string $subject, string $body, bool $followup = false): bool
 {
     $prefix = $followup ? 'followup' : 'draft';
-    $pdo->prepare("UPDATE slowsunday_creators SET {$prefix}_subject = ?, {$prefix}_body = ?, status = IF(status = 'new', 'drafted', status) WHERE id = ? AND environment = ?")
-        ->execute([mb_substr(trim($subject), 0, 255), trim($body), $id, current_environment()]);
+    $unsent = $followup ? 'followed_up_at IS NULL' : 'sent_at IS NULL';
+    $update = $pdo->prepare("UPDATE slowsunday_creators SET {$prefix}_subject = ?, {$prefix}_body = ?, status = IF(status = 'new', 'drafted', status) WHERE id = ? AND environment = ? AND $unsent");
+    $update->execute([mb_substr(trim($subject), 0, 255), trim($body), $id, current_environment()]);
+    if ($update->rowCount() === 1) {
+        return true;
+    }
+    // MySQL counts only changed rows, so saving an unchanged draft reports 0 and needs this second look.
+    $stmt = $pdo->prepare("SELECT 1 FROM slowsunday_creators WHERE id = ? AND environment = ? AND $unsent");
+    $stmt->execute([$id, current_environment()]);
+    return $stmt->fetchColumn() !== false;
 }
 
 function slowsunday_outreach_suppressed(PDO $pdo, string $email): bool
