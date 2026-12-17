@@ -94,7 +94,7 @@ $pricing = get_pricing_config();
                 <div class="version-header">
                     <div class="version-info">
                         <span class="version-tag">Version 2.0.27</span>
-                        <span class="date-tag">December 16 2026</span>
+                        <span class="date-tag">December 17 2026</span>
                     </div>
                     <?= svg_icon('chevron-down', 24, 'dropdown-arrow', null, 'stroke-linecap="round" stroke-linejoin="round"') ?>
                 </div>
@@ -111,7 +111,8 @@ $pricing = get_pricing_config();
                                 <li><strong>Filed sales tax periods stay as filed:</strong> Once you file a sales tax return, the sales, purchases and refunds in that period are locked, so your books keep matching what you filed. You can unlock a period on the Sales Tax page to make a correction.</li>
                                 <li><strong>Contractor slips:</strong> Mark a supplier as a contractor, and at year end Argo Books totals what you paid them and makes their T4A slips and the file for CRA. In the US, it makes their 1099-NEC copies.</li>
                                 <li><strong>Tax return summary:</strong> See your business income and expenses for the year on the lines of form T2125, or Schedule C in the US, ready to copy into your tax software. Open it from the Reports page and download it as a PDF for your accountant.</li>
-                                <li><strong>Mileage log:</strong> Log your business trips on the new Mileage page, or add them from your phone. Keep several cars, and pay staff back for driving their own car, either on their paycheque or with one click. Enter your odometer readings and Argo Books works out how much of your driving is for business, uses it in your tax return summary, and prints the log as a PDF. In the US, you can claim the standard mileage rate instead of your car costs.</li>
+                                <li><strong>Mileage log:</strong> Log your business trips on the new Mileage page. Keep several cars, and pay staff back for driving their own car, either on their paycheque or with one click. Enter your odometer readings and Argo Books works out how much of your driving is for business, uses it in your tax return summary, and prints the log as a PDF. In the US, you can claim the standard mileage rate instead of your car costs.</li>
+                                <li><strong>One payment for several invoices:</strong> When a customer pays several invoices at once, record it as one payment. Argo Books lists their other unpaid invoices and splits the money across them, oldest first, and the bank deposit matches the whole payment.</li>
                             </ul>
                         </div>
                           <div class="changelog-section">
@@ -120,12 +121,16 @@ $pricing = get_pricing_config();
                                 <li>Analytics and the Dashboard open faster, and charts draw in more quickly.</li>
                                 <li>Receipts and other documents stay sharp when you zoom in on them.</li>
                                 <li>Pay runs show the date your employees' pay is due.</li>
+                                <li>On the free plan, your invoice count sits beside the Invoices title, leaving more room for your invoices.</li>
                             </ul>
                           </div>
                         <div class="changelog-section">
                             <h4 class="section-label fix">Fixes</h4>
                             <ul class="changelog-list">
                                 <li>The Record of Employment window lists exactly what's still needed before you can export it.</li>
+                                <li>The Tax Summary lists every tax under its usual rate, such as 13%, including on sales imported from a spreadsheet.</li>
+                                <li>Changes to your sales tax filing frequency and tax year can be undone.</li>
+                                <li>You can record payments on invoices in the sample company.</li>
                             </ul>
                         </div>
                     </div>
