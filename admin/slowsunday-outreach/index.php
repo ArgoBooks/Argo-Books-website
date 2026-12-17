@@ -41,6 +41,16 @@ function sso_h(mixed $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+function sso_status_badge(string $status): string
+{
+    return match ($status) {
+        'replied' => 'badge-success',
+        'sent', 'followed_up' => 'badge-admin',
+        'bounced', 'unsubscribed' => 'badge-banned',
+        default => 'badge-user',
+    };
+}
+
 function sso_game_name(string $id): string
 {
     return slowsunday_game($id)['name'] ?? $id;
@@ -107,7 +117,7 @@ include __DIR__ . '/../admin_header.php';
                     <td><strong><?= sso_h($c['name']) ?></strong><div class="sso-sub"><?= sso_h($c['email']) ?></div></td>
                     <td><?= sso_h(sso_game_name($c['game'])) ?></td>
                     <td>
-                        <span class="badge sso-status sso-status-<?= sso_h($c['status']) ?>"><?= sso_h($statusLabels[$c['status']] ?? $c['status']) ?></span>
+                        <span class="badge <?= sso_status_badge($c['status']) ?>"><?= sso_h($statusLabels[$c['status']] ?? $c['status']) ?></span>
                         <?php if ($c['followup_due']): ?><span class="badge badge-pending">Follow-up due</span><?php endif; ?>
                     </td>
                     <td><?= (int) $c['visits'] ?></td>

@@ -34,6 +34,8 @@
 
 .sso-notice { padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; background: var(--green-100); color: var(--green-800); }
 .sso-notice.sso-bad { background: var(--red-100); color: var(--red-800); }
+[data-theme="dark"] .sso-notice { background: var(--green-alpha-20); color: var(--emerald-400); }
+[data-theme="dark"] .sso-notice.sso-bad { background: var(--red-alpha-20); color: var(--red-400); }
 .sso-notice[hidden] { display: none; }
 
 .sso-table { width: 100%; border-collapse: collapse; }
@@ -43,10 +45,6 @@
 .sso-panel { padding: 8px 4px; max-width: 760px; }
 .sso-panel h3 { margin: 16px 0 8px; font-size: 15px; }
 
-.sso-status-replied { background: var(--green-100); color: var(--green-800); }
-.sso-status-sent, .sso-status-followed_up { background: var(--blue-100); color: var(--blue-800); }
-.sso-status-bounced, .sso-status-unsubscribed { background: var(--red-100); color: var(--red-800); }
-.sso-status-new, .sso-status-drafted, .sso-status-not_interested { background: var(--gray-bg-light); color: var(--admin-text); }
 
 .sso-log { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .sso-log li { padding: 4px 0; border-bottom: 1px solid var(--gray-border); }

@@ -33,7 +33,9 @@
         box.scrollIntoView({ block: 'nearest' });
     }
 
-    function reload(tab) {
+    // The notice is kept across the reload so partial-failure messages stay readable.
+    function reload(tab, result) {
+        if (result) sessionStorage.setItem('ssoNotice', JSON.stringify({ tab: tab, result: result }));
         var url = new URL(window.location.href);
         url.searchParams.set('tab', tab);
         window.location.href = url.toString();
@@ -41,6 +43,13 @@
 
     var notice = document.getElementById('ssoNotice');
     var freeNotice = document.getElementById('ssoFreeNotice');
+
+    var kept = sessionStorage.getItem('ssoNotice');
+    if (kept) {
+        sessionStorage.removeItem('ssoNotice');
+        var saved = JSON.parse(kept);
+        notify(saved.tab === 'free-copies' ? freeNotice : notice, saved.result);
+    }
 
     // A destructive button turns into an inline question with Yes and Cancel, so nothing is ever sent by one click.
     function askFirst(button, onYes) {
@@ -62,7 +71,7 @@
             name: f.name.value, email: f.email.value, channel_url: f.channel_url.value, game: f.game.value, note: f.note.value,
         }).then(function (r) {
             notify(notice, r);
-            if (r.success) setTimeout(function () { reload('creators'); }, 600);
+            if (r.success) reload('creators', r);
         });
     });
 
@@ -70,7 +79,7 @@
         e.preventDefault();
         call('import', { csv: document.getElementById('importCsv').value }).then(function (r) {
             notify(notice, r);
-            if (r.success) setTimeout(function () { reload('creators'); }, 1500);
+            if (r.success) reload('creators', r);
         });
     });
 
@@ -108,7 +117,7 @@
 
         var finish = function (r, reloadAfter) {
             notify(notice, r);
-            if (r.success && reloadAfter) setTimeout(function () { reload('creators'); }, 800);
+            if (r.success && reloadAfter) reload('creators', r);
         };
 
         button.disabled = true;
@@ -151,7 +160,7 @@
         var games = Array.prototype.map.call(e.target.querySelectorAll('input[name="games"]:checked'), function (box) { return box.value; });
         call('give', { email: document.getElementById('giveEmail').value, games: games, note: document.getElementById('giveNote').value }).then(function (r) {
             notify(freeNotice, r);
-            if (r.success) setTimeout(function () { reload('free-copies'); }, 1500);
+            if (r.success) reload('free-copies', r);
         });
     });
 
@@ -160,7 +169,7 @@
             askFirst(button, function () {
                 call('revoke', { id: button.dataset.revoke }).then(function (r) {
                     notify(freeNotice, r);
-                    if (r.success) setTimeout(function () { reload('free-copies'); }, 800);
+                    if (r.success) reload('free-copies', r);
                 });
             });
         });
