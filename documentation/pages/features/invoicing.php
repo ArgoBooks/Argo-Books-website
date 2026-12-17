@@ -51,6 +51,7 @@ include __DIR__ . '/../../docs-header.php';
 
             <div class="info-box">
                 <p><strong>Note:</strong> When you record a payment manually, link it to an invoice or to a revenue so it stays tied to your income. Payments made through the online portal are linked to their invoice automatically.</p>
+                <p>When the customer has other unpaid invoices in the same currency, the Record Payment window lists them and splits the payment across them, oldest first.</p>
             </div>
 
             <p>Processing fees, and whether your customer or you pays them, are covered on

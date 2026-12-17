@@ -64,6 +64,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Record as owner money:</strong> creates an owner money entry from the line's date, amount and description and matches it in one step. A deposit becomes Money In and a withdrawal becomes Money Out.</li>
                 <li><strong>Record as loan:</strong> shows once you have at least one loan. A withdrawal opens the Record Payment form and a deposit opens the Borrow More form, filled in from the line. Saving creates the entry and matches it.</li>
             </ul>
+            <p>A deposit that pays several invoices at once matches the whole payment.</p>
             <p>Deleting a matched entry frees its statement line, and undoing the delete matches it again.</p>
 
             <h2>Missing from Statement Tab</h2>

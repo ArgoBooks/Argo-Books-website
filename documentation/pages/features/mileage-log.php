@@ -60,16 +60,6 @@ include __DIR__ . '/../../docs-header.php';
             <p>If the person is on your Argo Books payroll, their owed trips show on their pay run as "Mileage (tax-free)", with a box you can untick. The amount is added to what they take home. It is not added to their wages, so it does not change their deductions, remittances or tax slips. It is also shown on their pay stub. When you approve the pay run, those trips are marked as paid. Payroll needs Premium, but Pay back does not.</p>
             <p>A paid trip cannot be deleted, and its car, date and distance are locked. To change one, delete the payment or void the pay run first, and the trip is owed again.</p>
 
-            <h2>Adding Trips From Your Phone</h2>
-            <p>The Argo Books phone app can add a trip too, so you can log it right after you drive.</p>
-            <ol class="steps-list">
-                <li>Open the app and tap the round button in the middle to open the capture screen, then tap "Add trip"</li>
-                <li>Fill in the date, where to, purpose and distance, in the same unit as your computer</li>
-                <li>Tap "Save"</li>
-            </ol>
-            <p>The trip reaches your computer the same way your receipts do, and it is added once even if it is sent twice. It is added to your main business car with you as the driver, and you can change it on your computer. If your phone is offline, it says "Saved. It will be sent when you're online." and sends the trip when you are back online. The phone shows "Trip added." when the trip is sent straight away.</p>
-            <p>The "Add trip" button appears only when Argo Books on your computer is up to date. If your computer has an older Argo Books, the phone says "Waiting for Argo Books on your computer to update." Update Argo Books on your computer and the trip is sent then.</p>
-
             <h2>Exporting the Log</h2>
             <p>Click "Export PDF" to save the year's log as Mileage-2026.pdf, with the year in the name. It holds your company name, then each business car's odometer readings, total and business distance and business use, and your combined business use. Every trip follows by date with its car, driver, where to, purpose and distance, and a total. Trips in someone else's car are listed for each person, with the amount and whether it is paid or owed. Give it to your accountant, or keep it in case the CRA or IRS asks for it.</p>
             <p>Your trips are also saved on the "Trips" sheet, with their car, driver and whether they are paid, when you export your data to a spreadsheet.</p>
@@ -110,7 +100,6 @@ include __DIR__ . '/../../docs-header.php';
                 <li>It does not keep personal trips. Your personal distance is your total distance less your business trips</li>
                 <li>It does not pay a flat monthly car allowance. It pays back per distance driven</li>
                 <li>It does not pay back part of what someone is owed. A payment covers all of that person's owed trips up to its date</li>
-                <li>The phone adds trips but does not show or change them</li>
             </ul>
 
             <div class="page-navigation">
