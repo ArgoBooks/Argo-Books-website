@@ -2163,3 +2163,22 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_log (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_sscl_env_creator (environment, creator_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    channel_id VARCHAR(40) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    handle VARCHAR(100) DEFAULT NULL,
+    subscribers INT NOT NULL,
+    game VARCHAR(20) NOT NULL,
+    video_id VARCHAR(20) NOT NULL,
+    video_title VARCHAR(255) NOT NULL,
+    video_published_at DATETIME DEFAULT NULL,
+    email VARCHAR(255) DEFAULT NULL,
+    status ENUM('new','hidden','added') NOT NULL DEFAULT 'new',
+    creator_id INT DEFAULT NULL,
+    found_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_sscc_env_channel (environment, channel_id),
+    INDEX idx_sscc_env_status (environment, status, game)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
