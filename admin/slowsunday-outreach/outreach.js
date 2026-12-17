@@ -64,22 +64,37 @@
         yes.addEventListener('click', function () { holder.remove(); button.hidden = false; onYes(); });
     }
 
+    // The submit button stays disabled until the answer comes, and after a success too, since the page then reloads.
+    function submitOnce(form, send) {
+        var button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        send().then(function (r) {
+            if (!r.success) button.disabled = false;
+        });
+    }
+
     document.getElementById('addForm').addEventListener('submit', function (e) {
         e.preventDefault();
         var f = e.target;
-        call('add', {
-            name: f.name.value, email: f.email.value, channel_url: f.channel_url.value, game: f.game.value, note: f.note.value,
-        }).then(function (r) {
-            notify(notice, r);
-            if (r.success) reload('creators', r);
+        submitOnce(f, function () {
+            return call('add', {
+                name: f.name.value, email: f.email.value, channel_url: f.channel_url.value, game: f.game.value, note: f.note.value,
+            }).then(function (r) {
+                notify(notice, r);
+                if (r.success) reload('creators', r);
+                return r;
+            });
         });
     });
 
     document.getElementById('importForm').addEventListener('submit', function (e) {
         e.preventDefault();
-        call('import', { csv: document.getElementById('importCsv').value }).then(function (r) {
-            notify(notice, r);
-            if (r.success) reload('creators', r);
+        submitOnce(e.target, function () {
+            return call('import', { csv: document.getElementById('importCsv').value }).then(function (r) {
+                notify(notice, r);
+                if (r.success) reload('creators', r);
+                return r;
+            });
         });
     });
 
@@ -158,9 +173,12 @@
     document.getElementById('giveForm').addEventListener('submit', function (e) {
         e.preventDefault();
         var games = Array.prototype.map.call(e.target.querySelectorAll('input[name="games"]:checked'), function (box) { return box.value; });
-        call('give', { email: document.getElementById('giveEmail').value, games: games, note: document.getElementById('giveNote').value }).then(function (r) {
-            notify(freeNotice, r);
-            if (r.success) reload('free-copies', r);
+        submitOnce(e.target, function () {
+            return call('give', { email: document.getElementById('giveEmail').value, games: games, note: document.getElementById('giveNote').value }).then(function (r) {
+                notify(freeNotice, r);
+                if (r.success) reload('free-copies', r);
+                return r;
+            });
         });
     });
 
