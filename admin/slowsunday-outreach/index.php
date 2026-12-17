@@ -177,7 +177,7 @@ include __DIR__ . '/../admin_header.php';
 
 <div class="sso-head" id="find">
     <h2>Find more creators</h2>
-    <span class="sso-sub">Each Find searches YouTube for channels with 1,000 to 50,000 subscribers that posted about this kind of game in the last 30 days, and uses about 400 of the 10,000 daily units shared with the marketing agent.</span>
+    <span class="sso-sub">Each Find searches YouTube for channels with 1,000 to 50,000 subscribers that posted about this kind of game in the last 30 days and post at least 3 videos every 2 months, leaving out studios, trailers and Shorts. It uses about 500 of the 10,000 daily units shared with the marketing agent.</span>
 </div>
 
 <div data-live-region>

@@ -146,7 +146,8 @@ try {
             if (!$result['ok']) {
                 sso_reply(false, sso_error($result['error']));
             }
-            sso_reply(true, 'Found ' . $result['found'] . ($result['found'] === 1 ? ' new channel. ' : ' new channels. ') . $result['skipped'] . ' skipped.', $result);
+            $cleared = $result['cleared'] > 0 ? ' Cleared ' . $result['cleared'] . ' waiting: studios, trailers, Shorts and channels that rarely post.' : '';
+            sso_reply(true, 'Found ' . $result['found'] . ($result['found'] === 1 ? ' new channel. ' : ' new channels. ') . $result['skipped'] . ' skipped.' . $cleared, $result);
 
         case 'hide_candidate':
             if (!slowsunday_hide_candidate($pdo, sso_creator_id($input))) {

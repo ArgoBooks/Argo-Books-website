@@ -190,14 +190,22 @@ A follow-up becomes due 7 days after the first email and the creator row shows "
 
 ### Finding creators
 
-Under Find more creators the owner picks a game and presses its Find button. `slowsunday_find_creators()` in `slowsunday/lib/creator_finder.php` runs four YouTube searches for that game, each for videos from the last 30 days, in English and by relevance, for example "cozy farming game" and "new cozy games" for Farmus Maximus. The first video found for a channel is the one shown. It then reads each new channel and keeps only those with 1,000 to 50,000 subscribers. A channel that hides its subscriber count is skipped. A channel already on the Creators list, matched by its channel link or its handle, is skipped, and so is one already found before for any game or hidden. The page says how many new channels were found and how many were skipped.
+Under Find more creators the owner picks a game and presses its Find button. `slowsunday_find_creators()` in `slowsunday/lib/creator_finder.php` runs four YouTube searches for that game, each for videos from the last 30 days, in English and by relevance, for example "cozy farming game" and "new cozy games" for Farmus Maximus. The first video found for a channel is the one shown. It then reads each new channel and keeps only those with 1,000 to 50,000 subscribers. A channel that hides its subscriber count is skipped. A channel already on the Creators list, matched by its channel link or its handle, is skipped, and so is one already found before for any game or hidden.
+
+Three more checks leave out channels that would never play the game:
+
+- **Studios.** A channel whose name has "studio", "interactive", "entertainment", "publishing" or "game dev", or whose description says it makes games ("indie studio", "we make cozy games", "we are a small developer", "our new game", "wishlist", "devlog"), is skipped. Creators often write "developers and publishers can email me", so those words alone do not count.
+- **Trailers and Shorts.** A matching video whose title has "trailer", "teaser", "devlog", "wishlist" or "announcement", or that runs under 4 minutes, is skipped.
+- **Quiet channels.** A channel that has not posted at least 3 videos in the last 60 days is skipped, read from its 5 newest uploads.
+
+Each Find first checks the game's waiting channels the same way. A studio among them is hidden for good. One whose video is a trailer or a Short, or that has gone quiet, is removed, so a later Find can bring it back once it posts a real video. The page says how many new channels were found, how many were skipped and how many waiting ones were cleared.
 
 Each channel is listed with its subscribers, the matching video and an email. The email is the first address found in the channel's description and then in the matching video's description, ignoring `noreply` and `example.com` addresses. YouTube hides the email a channel shows on its About page, so when none is found the row has an empty box and the owner opens the channel, copies the email by hand and pastes it in.
 
 - **Add** puts the channel on the Creators list for that game, with the note "Found by search: " and the video's title. Without an email it refuses with "Open the channel, copy its email and paste it in first." From there it is written to like any other creator.
 - **Hide** removes the channel from the list for good, and a later Find does not bring it back.
 
-The search needs `YOUTUBE_API_KEY` in `.env`, the same free key the marketing agent uses (see step 6 of `read-me/Marketing-agent.md`). Without it the page says to add the key. One Find costs about 400 of the key's 10,000 daily units (four searches at 100 units and a few cheap reads), shared with the marketing agent. When the units run out the page says to try again tomorrow. See `read-me/Api-costs.md`.
+The search needs `YOUTUBE_API_KEY` in `.env`, the same free key the marketing agent uses (see step 6 of `read-me/Marketing-agent.md`). Without it the page says to add the key. One Find costs about 500 of the key's 10,000 daily units (four searches at 100 units, a few cheap reads, and one read of recent uploads per channel), shared with the marketing agent. When the units run out the page says to try again tomorrow. See `read-me/Api-costs.md`.
 
 ## Tables
 

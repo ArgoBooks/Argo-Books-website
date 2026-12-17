@@ -59,7 +59,50 @@ final class CreatorFinderTest extends StoreTestCase
                     $row('UCsmall', 500), $row('UCgood', 12000, 'Hello, mail noreply@x.com'), $row('UCbig', 80000),
                 ]])];
             }
-            return [200, json_encode(['items' => [['id' => 'v2', 'snippet' => ['description' => 'Contact: Maria@Plays.tv']]]])];
+            if ($path === 'playlistItems') {
+                return [200, json_encode(['items' => $this->uploads([5, 20, 40, 70, 100])])];
+            }
+            return [200, json_encode(['items' => [['id' => 'v2', 'snippet' => ['description' => 'Contact: Maria@Plays.tv'], 'contentDetails' => ['duration' => 'PT12M3S']]]])];
+        };
+    }
+
+    /** Uploads playlist items posted the given numbers of days before NOW, newest first. */
+    private function uploads(array $daysAgo): array
+    {
+        return array_map(fn (int $days) => ['contentDetails' => ['videoPublishedAt' => gmdate('Y-m-d\TH:i:s\Z', self::NOW - $days * 86400)]], $daysAgo);
+    }
+
+    /** Five channels in range: a studio, a trailer, a Short, one that rarely posts and one who plays games often. */
+    private function mixedHttp(): callable
+    {
+        $videos = ['UCstudio' => ['s1', 'Cozy farm gameplay', 'PT20M'], 'UCtrailer' => ['t1', 'Harvest Hill - Official Trailer', 'PT20M'],
+            'UCshort' => ['h1', 'This farm game is cute', 'PT50S'], 'UCquiet' => ['q1', 'Trying a farm game', 'PT30M'], 'UCplayer' => ['p1', 'Cozy farm game first look', 'PT25M']];
+        return function (string $url) use ($videos): array {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            $path = basename(parse_url($url, PHP_URL_PATH));
+            if ($path === 'search') {
+                $items = [];
+                foreach ($videos as $channel => [$id, $title]) {
+                    $items[] = ['id' => ['videoId' => $id], 'snippet' => ['channelId' => $channel, 'title' => $title, 'publishedAt' => '2027-01-10T10:00:00Z']];
+                }
+                return [200, json_encode(['items' => $items])];
+            }
+            if ($path === 'channels') {
+                $items = [];
+                foreach (explode(',', $query['id']) as $id) {
+                    $desc = $id === 'UCstudio' ? 'We are a small indie studio making cozy games.' : 'I play indie games. Developers and publishers: keys to me@plays.tv';
+                    $items[] = ['id' => $id, 'snippet' => ['title' => 'Chan ' . $id, 'description' => $desc], 'statistics' => ['subscriberCount' => '5000']];
+                }
+                return [200, json_encode(['items' => $items])];
+            }
+            if ($path === 'playlistItems') {
+                return [200, json_encode(['items' => $this->uploads($query['playlistId'] === 'UUquiet' ? [10, 150, 200] : [2, 9, 16, 23, 30])])];
+            }
+            $items = [];
+            foreach ($videos as [$id, , $duration]) {
+                $items[] = ['id' => $id, 'snippet' => ['description' => ''], 'contentDetails' => ['duration' => $duration]];
+            }
+            return [200, json_encode(['items' => $items])];
         };
     }
 
@@ -75,7 +118,7 @@ final class CreatorFinderTest extends StoreTestCase
 
     public function test_finding_keeps_channels_in_range_with_their_email(): void
     {
-        $this->assertSame(['ok' => true, 'found' => 1, 'skipped' => 2], $this->find());
+        $this->assertSame(['ok' => true, 'found' => 1, 'skipped' => 2, 'cleared' => 0], $this->find());
         $rows = slowsunday_creator_candidates($this->pdo, 'farmus');
         $this->assertCount(1, $rows);
         $this->assertSame('UCgood', $rows[0]['channel_id']);
@@ -168,5 +211,42 @@ final class CreatorFinderTest extends StoreTestCase
         $ids = $this->pdo->prepare('SELECT channel_id FROM slowsunday_creator_candidates WHERE environment = ? ORDER BY channel_id');
         $ids->execute([current_environment()]);
         $this->assertSame(['UCgood', 'UColdhidden'], $ids->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    public function test_studios_trailers_shorts_and_quiet_channels_are_left_out(): void
+    {
+        $this->assertSame(['ok' => true, 'found' => 1, 'skipped' => 4, 'cleared' => 0], slowsunday_find_creators($this->pdo, 'farmus', $this->mixedHttp(), self::NOW));
+        $this->assertSame(['UCplayer'], array_column(slowsunday_creator_candidates($this->pdo), 'channel_id'));
+    }
+
+    public function test_waiting_studios_are_hidden_and_other_misfits_dropped(): void
+    {
+        $insert = $this->pdo->prepare(
+            "INSERT INTO slowsunday_creator_candidates (environment, channel_id, title, subscribers, game, video_id, video_title, status)
+             VALUES (?, ?, ?, 5000, 'farmus', ?, ?, 'new')"
+        );
+        foreach (['UCstudio' => 's1', 'UCshort' => 'h1', 'UCquiet' => 'q1', 'UCplayer' => 'p1'] as $channel => $video) {
+            $insert->execute([current_environment(), $channel, 'Chan ' . $channel, $video, 'A farm game']);
+        }
+        $insert->execute([current_environment(), 'UCtrailer', 'Chan UCtrailer', 't1', 'Harvest Hill - Official Trailer']);
+
+        $this->assertSame(4, slowsunday_find_creators($this->pdo, 'farmus', $this->mixedHttp(), self::NOW)['cleared']);
+        $rows = $this->pdo->prepare('SELECT channel_id, status FROM slowsunday_creator_candidates WHERE environment = ? ORDER BY channel_id');
+        $rows->execute([current_environment()]);
+        $this->assertSame(['UCplayer' => 'new', 'UCstudio' => 'hidden'], $rows->fetchAll(\PDO::FETCH_KEY_PAIR));
+    }
+
+    public function test_studios_and_video_lengths_are_read(): void
+    {
+        $this->assertTrue(slowsunday_finder_is_studio('Pixel Forge Studios', ''));
+        $this->assertTrue(slowsunday_finder_is_studio('Pixel Forge', 'Wishlist our new game on Steam!'));
+        $this->assertTrue(slowsunday_finder_is_studio('Pixel Forge', "We're a tiny two person developer from Oslo."));
+        $this->assertFalse(slowsunday_finder_is_studio('Cozy Kat', 'I play cozy games. Developers and publishers: send keys to kat@plays.tv. Join our gaming community!'));
+        $this->assertSame(3723, slowsunday_finder_seconds('PT1H2M3S'));
+        $this->assertSame(45, slowsunday_finder_seconds('PT45S'));
+        $this->assertNull(slowsunday_finder_seconds('P0D'));
+        $this->assertNull(slowsunday_finder_seconds('soon'));
+        $this->assertTrue(slowsunday_finder_is_promo('Our game - Announcement Teaser', 900));
+        $this->assertFalse(slowsunday_finder_is_promo('Is this the best survivors-like?', null));
     }
 }

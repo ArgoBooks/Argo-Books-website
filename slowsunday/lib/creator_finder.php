@@ -4,6 +4,11 @@ require_once __DIR__ . '/creators.php';
 const SLOWSUNDAY_FINDER_API = 'https://www.googleapis.com/youtube/v3/';
 const SLOWSUNDAY_FINDER_MIN_SUBS = 1000;
 const SLOWSUNDAY_FINDER_MAX_SUBS = 50000;
+// Trailers and Shorts are shorter than this; the let's plays and reviews worth a free copy are longer.
+const SLOWSUNDAY_FINDER_MIN_SECONDS = 240;
+// A channel still posting has at least this many uploads in the last SLOWSUNDAY_FINDER_ACTIVE_DAYS days.
+const SLOWSUNDAY_FINDER_ACTIVE_UPLOADS = 3;
+const SLOWSUNDAY_FINDER_ACTIVE_DAYS = 60;
 
 const SLOWSUNDAY_FINDER_QUERIES = [
     'farmus' => ['cozy farming game', 'new cozy games', 'farming sim indie', 'relaxing farm game'],
@@ -68,11 +73,120 @@ function slowsunday_finder_email(string ...$texts): ?string
     return null;
 }
 
+/** Whether a channel's name or description shows it makes games rather than plays them. */
+function slowsunday_finder_is_studio(string $title, string $description): bool
+{
+    if (preg_match('/\b(studios?|interactive|entertainment|publishing|games? ?dev)\b/i', $title) === 1) {
+        return true;
+    }
+    return preg_match(
+        '/\b(game|games|indie|independent|development) studio\b|\bwe (make|develop|create|build) (\w+ ){0,2}games\b'
+        . '|\bwe(\'re| are) an? (\w+ ){0,3}(studio|developer|publisher)\b|\bour (new |upcoming |latest |first |debut |next )?games?\b'
+        . '|\bwishlist|\bdevlogs?\b|\bdevelopers? of\b/i',
+        $description
+    ) === 1;
+}
+
+/** Whether a video is a studio's own upload or too short to be a let's play or review; an unknown length passes. */
+function slowsunday_finder_is_promo(string $title, ?int $seconds): bool
+{
+    return preg_match('/\b(trailer|teaser|devlogs?|wishlist|announce(ment)?)\b/i', $title) === 1
+        || ($seconds !== null && $seconds < SLOWSUNDAY_FINDER_MIN_SECONDS);
+}
+
+/** A video's length in seconds from YouTube's ISO 8601 duration, or null when it has none. */
+function slowsunday_finder_seconds(mixed $duration): ?int
+{
+    if (!is_string($duration) || preg_match('/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/', $duration, $m) !== 1 || $duration === 'P0D') {
+        return null;
+    }
+    return (int) ($m[1] ?? 0) * 86400 + (int) ($m[2] ?? 0) * 3600 + (int) ($m[3] ?? 0) * 60 + (int) ($m[4] ?? 0);
+}
+
+/**
+ * Whether a channel has posted at least SLOWSUNDAY_FINDER_ACTIVE_UPLOADS videos in the last SLOWSUNDAY_FINDER_ACTIVE_DAYS days.
+ *
+ * @return array{ok:true, active:bool}|array{ok:false, error:string}
+ */
+function slowsunday_finder_is_active(string $channelId, array $channel, callable $http, int $now): array
+{
+    $uploads = (string) ($channel['contentDetails']['relatedPlaylists']['uploads'] ?? ('UU' . substr($channelId, 2)));
+    $res = slowsunday_finder_get('playlistItems', ['part' => 'contentDetails', 'playlistId' => $uploads], $http);
+    if (!$res['ok']) {
+        // A channel with no uploads has no playlist, so only a spent quota stops the search.
+        return $res['error'] === 'quota' ? $res : ['ok' => true, 'active' => false];
+    }
+    $since = $now - SLOWSUNDAY_FINDER_ACTIVE_DAYS * 86400;
+    $recent = 0;
+    foreach ($res['data']['items'] ?? [] as $item) {
+        $at = strtotime((string) ($item['contentDetails']['videoPublishedAt'] ?? ''));
+        if ($at !== false && $at >= $since) {
+            $recent++;
+        }
+    }
+    return ['ok' => true, 'active' => $recent >= SLOWSUNDAY_FINDER_ACTIVE_UPLOADS];
+}
+
+/**
+ * Hides the game's waiting studios for good and drops its waiting trailers, Shorts and quiet channels, which a later Find can bring back.
+ *
+ * @return array{ok:true, cleared:int}|array{ok:false, error:string}
+ */
+function slowsunday_finder_clear(PDO $pdo, string $game, callable $http, int $now): array
+{
+    $env = current_environment();
+    $stmt = $pdo->prepare("SELECT id, channel_id, title, video_id, video_title FROM slowsunday_creator_candidates WHERE environment = ? AND game = ? AND status = 'new'");
+    $stmt->execute([$env, $game]);
+    $rows = $stmt->fetchAll();
+    $channels = [];
+    $seconds = [];
+    foreach (array_chunk($rows, 50) as $chunk) {
+        $res = slowsunday_finder_get('channels', ['part' => 'snippet,contentDetails', 'id' => implode(',', array_column($chunk, 'channel_id'))], $http);
+        if (!$res['ok']) {
+            return $res;
+        }
+        foreach ($res['data']['items'] ?? [] as $channel) {
+            $channels[(string) ($channel['id'] ?? '')] = $channel;
+        }
+        $res = slowsunday_finder_get('videos', ['part' => 'contentDetails', 'id' => implode(',', array_column($chunk, 'video_id'))], $http);
+        if (!$res['ok']) {
+            return $res;
+        }
+        foreach ($res['data']['items'] ?? [] as $video) {
+            $seconds[(string) ($video['id'] ?? '')] = slowsunday_finder_seconds($video['contentDetails']['duration'] ?? null);
+        }
+    }
+    $hide = $pdo->prepare("UPDATE slowsunday_creator_candidates SET status = 'hidden' WHERE id = ? AND environment = ? AND status = 'new'");
+    $drop = $pdo->prepare("DELETE FROM slowsunday_creator_candidates WHERE id = ? AND environment = ? AND status = 'new'");
+    $cleared = 0;
+    foreach ($rows as $row) {
+        $channel = $channels[$row['channel_id']] ?? [];
+        if (slowsunday_finder_is_studio((string) $row['title'], (string) ($channel['snippet']['description'] ?? ''))) {
+            $hide->execute([$row['id'], $env]);
+            $cleared += $hide->rowCount();
+            continue;
+        }
+        $drops = slowsunday_finder_is_promo((string) $row['video_title'], $seconds[$row['video_id']] ?? null);
+        if (!$drops) {
+            $active = slowsunday_finder_is_active((string) $row['channel_id'], $channel, $http, $now);
+            if (!$active['ok']) {
+                return $active;
+            }
+            $drops = !$active['active'];
+        }
+        if ($drops) {
+            $drop->execute([$row['id'], $env]);
+            $cleared += $drop->rowCount();
+        }
+    }
+    return ['ok' => true, 'cleared' => $cleared];
+}
+
 /**
  * Searches YouTube for channels that fit the game and stores the new ones.
  *
  * @param (callable(string):array{0:int,1:string})|null $http
- * @return array{ok:true, found:int, skipped:int}|array{ok:false, error:string}
+ * @return array{ok:true, found:int, skipped:int, cleared:int}|array{ok:false, error:string}
  */
 function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null, ?int $now = null): array
 {
@@ -89,6 +203,10 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
         ->execute([current_environment()]);
     $after = gmdate('Y-m-d\TH:i:s\Z', ($now ?? time()) - 30 * 86400);
     $env = current_environment();
+    $cleared = slowsunday_finder_clear($pdo, $game, $http, $now ?? time());
+    if (!$cleared['ok']) {
+        return $cleared;
+    }
 
     // The first (most relevant) video found for each channel is the one shown.
     $videos = [];
@@ -125,7 +243,7 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
 
     $kept = [];
     foreach (array_chunk($fresh, 50) as $ids) {
-        $res = slowsunday_finder_get('channels', ['part' => 'snippet,statistics', 'id' => implode(',', $ids)], $http);
+        $res = slowsunday_finder_get('channels', ['part' => 'snippet,statistics,contentDetails', 'id' => implode(',', $ids)], $http);
         if (!$res['ok']) {
             return $res;
         }
@@ -145,7 +263,7 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
                     break;
                 }
             }
-            if ($onList) {
+            if ($onList || slowsunday_finder_is_studio((string) ($channel['snippet']['title'] ?? ''), (string) ($channel['snippet']['description'] ?? ''))) {
                 continue;
             }
             $kept[$id] = [
@@ -153,19 +271,37 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
                 'handle' => $handle,
                 'subscribers' => $subs,
                 'description' => (string) ($channel['snippet']['description'] ?? ''),
+                'raw' => $channel,
             ];
         }
     }
     $skipped += count($fresh) - count($kept);
 
     $descriptions = [];
+    $durations = [];
     foreach (array_chunk(array_column(array_intersect_key($videos, $kept), 'video_id'), 50) as $ids) {
-        $res = slowsunday_finder_get('videos', ['part' => 'snippet', 'id' => implode(',', $ids)], $http);
+        $res = slowsunday_finder_get('videos', ['part' => 'snippet,contentDetails', 'id' => implode(',', $ids)], $http);
         if (!$res['ok']) {
             return $res;
         }
         foreach ($res['data']['items'] ?? [] as $video) {
-            $descriptions[(string) ($video['id'] ?? '')] = (string) ($video['snippet']['description'] ?? '');
+            $videoId = (string) ($video['id'] ?? '');
+            $descriptions[$videoId] = (string) ($video['snippet']['description'] ?? '');
+            $durations[$videoId] = slowsunday_finder_seconds($video['contentDetails']['duration'] ?? null);
+        }
+    }
+    foreach ($kept as $id => $channel) {
+        $keep = !slowsunday_finder_is_promo($videos[$id]['video_title'], $durations[$videos[$id]['video_id']] ?? null);
+        if ($keep) {
+            $active = slowsunday_finder_is_active($id, $channel['raw'], $http, $now ?? time());
+            if (!$active['ok']) {
+                return $active;
+            }
+            $keep = $active['active'];
+        }
+        if (!$keep) {
+            unset($kept[$id]);
+            $skipped++;
         }
     }
 
@@ -204,7 +340,7 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
         }
         throw $e;
     }
-    return ['ok' => true, 'found' => $found, 'skipped' => $skipped + count($kept) - $found];
+    return ['ok' => true, 'found' => $found, 'skipped' => $skipped + count($kept) - $found, 'cleared' => $cleared['cleared']];
 }
 
 /** @return array<int, array> */
