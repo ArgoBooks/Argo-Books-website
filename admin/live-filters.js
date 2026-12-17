@@ -165,6 +165,10 @@
     window.adminLiveFilters = {
         go: function (url) {
             load(new URL(url, window.location.href).href, true);
+        },
+        // For a page that has just saved something and wants its regions redrawn without a new history entry.
+        refresh: function () {
+            load(window.location.href, false);
         }
     };
 

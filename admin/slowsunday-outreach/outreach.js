@@ -2,6 +2,9 @@
     'use strict';
 
     var csrf = document.querySelector('meta[name="csrf-token"]').content;
+    var notice = document.getElementById('ssoNotice');
+    var noticeTimer = null;
+    var openPanels = new Set();
 
     function el(tag, className, text) {
         var node = document.createElement(tag);
@@ -26,34 +29,23 @@
         });
     }
 
-    function notify(box, result) {
-        box.textContent = result.message || (result.success ? 'Done.' : 'Something went wrong.');
-        box.classList.toggle('sso-bad', !result.success);
-        box.hidden = false;
-        box.scrollIntoView({ block: 'nearest' });
+    // The notice floats at the bottom of the window so it is seen wherever the button was; a failure stays until clicked.
+    function notify(result) {
+        clearTimeout(noticeTimer);
+        notice.textContent = result.message || (result.success ? 'Done.' : 'Something went wrong.');
+        notice.classList.toggle('sso-bad', !result.success);
+        notice.hidden = false;
+        if (result.success) noticeTimer = setTimeout(function () { notice.hidden = true; }, Math.max(6000, notice.textContent.length * 60));
+    }
+    notice.addEventListener('click', function () { notice.hidden = true; });
+
+    // The lists are drawn by the server, so after a change they are fetched again in place and the scroll position stays.
+    function refresh() {
+        if (window.adminLiveFilters) window.adminLiveFilters.refresh();
+        else window.location.reload();
     }
 
-    // The notice is kept across the reload so partial-failure messages stay readable.
-    function reload(tab, result, game) {
-        if (result) sessionStorage.setItem('ssoNotice', JSON.stringify({ tab: tab, result: result }));
-        var url = new URL(window.location.href);
-        url.searchParams.set('tab', tab);
-        if (game) url.searchParams.set('game', game);
-        window.location.href = url.toString();
-    }
-
-    var notice = document.getElementById('ssoNotice');
-    var freeNotice = document.getElementById('ssoFreeNotice');
-    var findNotice = document.getElementById('ssoFindNotice');
-
-    var kept = sessionStorage.getItem('ssoNotice');
-    if (kept) {
-        sessionStorage.removeItem('ssoNotice');
-        var saved = JSON.parse(kept);
-        notify(saved.tab === 'free-copies' ? freeNotice : saved.tab === 'find' ? findNotice : notice, saved.result);
-    }
-
-    // A destructive button turns into an inline question with Yes and Cancel, so nothing is ever sent by one click.
+    // A button that sends an email turns into an inline question with Yes and Cancel, so nothing goes out on one click.
     function askFirst(button, onYes) {
         var holder = el('span', 'sso-ask');
         var yes = el('button', 'btn sso-btn sso-btn-danger sso-small', 'Yes');
@@ -66,39 +58,9 @@
         yes.addEventListener('click', function () { holder.remove(); button.hidden = false; onYes(); });
     }
 
-    // The submit button stays disabled until the answer comes, and after a success too, since the page then reloads.
-    function submitOnce(form, send) {
-        var button = form.querySelector('button[type="submit"]');
-        button.disabled = true;
-        send().then(function (r) {
-            if (!r.success) button.disabled = false;
-        });
+    function busy(buttons, on) {
+        buttons.forEach(function (b) { b.disabled = on; });
     }
-
-    document.getElementById('addForm').addEventListener('submit', function (e) {
-        e.preventDefault();
-        var f = e.target;
-        submitOnce(f, function () {
-            return call('add', {
-                name: f.name.value, email: f.email.value, channel_url: f.channel_url.value, game: f.game.value, note: f.note.value,
-            }).then(function (r) {
-                notify(notice, r);
-                if (r.success) reload('creators', r);
-                return r;
-            });
-        });
-    });
-
-    document.getElementById('importForm').addEventListener('submit', function (e) {
-        e.preventDefault();
-        submitOnce(e.target, function () {
-            return call('import', { csv: document.getElementById('importCsv').value }).then(function (r) {
-                notify(notice, r);
-                if (r.success) reload('creators', r);
-                return r;
-            });
-        });
-    });
 
     function loadLog(panel) {
         var list = panel.querySelector('[data-log]');
@@ -114,31 +76,38 @@
         });
     }
 
-    document.querySelectorAll('[data-open]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            var row = document.getElementById('panel-' + button.dataset.open);
-            row.hidden = !row.hidden;
-            button.textContent = row.hidden ? 'Open' : 'Close';
-            button.setAttribute('aria-expanded', row.hidden ? 'false' : 'true');
-            if (!row.hidden) loadLog(row.querySelector('.sso-panel'));
-        });
+    function setPanel(id, open) {
+        var row = document.getElementById('panel-' + id);
+        var button = document.querySelector('[data-open="' + id + '"]');
+        if (!row || !button) {
+            openPanels.delete(id);
+            return;
+        }
+        row.hidden = !open;
+        button.textContent = open ? 'Close' : 'Open';
+        button.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+            openPanels.add(id);
+            loadLog(row.querySelector('.sso-panel'));
+        } else {
+            openPanels.delete(id);
+        }
+    }
+
+    // Panels that were open before the lists were redrawn open again, showing the creator's new state.
+    document.addEventListener('admin:live-update', function () {
+        Array.from(openPanels).forEach(function (id) { setPanel(id, true); });
     });
 
-    function handlePanelAction(panel, button) {
+    function panelAction(panel, button) {
         var id = panel.dataset.creator;
         var what = button.dataset.do;
-        var first = { subject: panel.querySelector('.sso-subject'), body: panel.querySelector('.sso-body') };
-        var follow = { subject: panel.querySelector('.sso-fsubject'), body: panel.querySelector('.sso-fbody') };
         var isFollowup = what === 'draft_followup' || what === 'save_followup' || what === 'send_followup';
-        var fields = isFollowup ? follow : first;
-
-        var finish = function (r, reloadAfter) {
-            notify(notice, r);
-            if (r.success && reloadAfter) reload('creators', r);
-        };
-
-        button.disabled = true;
+        var fields = isFollowup
+            ? { subject: panel.querySelector('.sso-fsubject'), body: panel.querySelector('.sso-fbody') }
+            : { subject: panel.querySelector('.sso-subject'), body: panel.querySelector('.sso-body') };
         var done = function () { button.disabled = false; };
+        button.disabled = true;
 
         if (what === 'draft' || what === 'draft_followup') {
             call(what, { id: id }).then(function (r) {
@@ -146,86 +115,86 @@
                     fields.subject.value = r.subject;
                     fields.body.value = r.body;
                 }
-                finish(r, false);
+                notify(r);
             }).then(done);
         } else if (what === 'save' || what === 'save_followup') {
-            call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value, followup: isFollowup }).then(function (r) { finish(r, false); }).then(done);
+            call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value, followup: isFollowup }).then(notify).then(done);
         } else if (what === 'send' || what === 'send_followup') {
             // The edited text is saved first so the email that goes out is exactly what is on screen.
             call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value, followup: isFollowup }).then(function (saved) {
-                if (!saved.success) return saved;
-                return call(what, { id: id });
-            }).then(function (r) { finish(r, true); }).then(done);
+                return saved.success ? call(what, { id: id }) : saved;
+            }).then(function (r) {
+                notify(r);
+                if (r.success) refresh();
+            }).then(done);
         } else {
-            call('set_status', { id: id, status: what }).then(function (r) { finish(r, true); }).then(done);
+            call('set_status', { id: id, status: what }).then(function (r) {
+                notify(r);
+                if (r.success) refresh();
+            }).then(done);
         }
     }
 
-    document.querySelectorAll('.sso-panel [data-do]').forEach(function (button) {
-        var panel = button.closest('.sso-panel');
-        button.addEventListener('click', function () {
-            if (button.dataset.ask) {
-                askFirst(button, function () { handlePanelAction(panel, button); });
-            } else {
-                handlePanelAction(panel, button);
+    function find(button) {
+        button.disabled = true;
+        call('find', { game: button.dataset.game }).then(function (r) {
+            notify(r);
+            if (r.success) refresh();
+            button.disabled = false;
+        });
+    }
+
+    function candidateAction(row, button) {
+        var buttons = row.querySelectorAll('[data-cand]');
+        var payload = { id: row.dataset.candidate };
+        if (button.dataset.cand === 'add') payload.email = row.querySelector('.sso-cand-email').value;
+        busy(buttons, true);
+        call(button.dataset.cand === 'add' ? 'add_candidate' : 'hide_candidate', payload).then(function (r) {
+            notify(r);
+            if (r.success) refresh();
+            else busy(buttons, false);
+        });
+    }
+
+    // One listener serves every button, including the ones in lists that are redrawn after each change.
+    document.addEventListener('click', function (e) {
+        var button = e.target.closest('button');
+        if (!button || button.disabled) return;
+
+        if (button.dataset.open) {
+            setPanel(button.dataset.open, button.getAttribute('aria-expanded') !== 'true');
+        } else if (button.dataset.do) {
+            var panel = button.closest('.sso-panel');
+            if (button.dataset.ask) askFirst(button, function () { panelAction(panel, button); });
+            else panelAction(panel, button);
+        } else if (button.dataset.cand) {
+            candidateAction(button.closest('[data-candidate]'), button);
+        } else if (button.id === 'findButton') {
+            find(button);
+        }
+    });
+
+    function submitForm(form, action, payload) {
+        var button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        call(action, payload).then(function (r) {
+            notify(r);
+            button.disabled = false;
+            if (r.success) {
+                form.reset();
+                refresh();
             }
         });
-    });
+    }
 
-    document.getElementById('giveForm').addEventListener('submit', function (e) {
+    document.getElementById('addForm').addEventListener('submit', function (e) {
         e.preventDefault();
-        var games = Array.prototype.map.call(e.target.querySelectorAll('input[name="games"]:checked'), function (box) { return box.value; });
-        submitOnce(e.target, function () {
-            return call('give', { email: document.getElementById('giveEmail').value, games: games, note: document.getElementById('giveNote').value }).then(function (r) {
-                notify(freeNotice, r);
-                if (r.success) reload('free-copies', r);
-                return r;
-            });
-        });
+        var f = e.target;
+        submitForm(f, 'add', { name: f.name.value, email: f.email.value, channel_url: f.channel_url.value, game: f.game.value, note: f.note.value });
     });
 
-    document.querySelectorAll('[data-revoke]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            askFirst(button, function () {
-                call('revoke', { id: button.dataset.revoke }).then(function (r) {
-                    notify(freeNotice, r);
-                    if (r.success) reload('free-copies', r);
-                });
-            });
-        });
-    });
-
-    var findGame = document.getElementById('findGame');
-    findGame.addEventListener('change', function () { reload('find', null, findGame.value); });
-
-    document.getElementById('findForm').addEventListener('submit', function (e) {
+    document.getElementById('importForm').addEventListener('submit', function (e) {
         e.preventDefault();
-        submitOnce(e.target, function () {
-            return call('find', { game: findGame.value }).then(function (r) {
-                notify(findNotice, r);
-                if (r.success) reload('find', r, findGame.value);
-                return r;
-            });
-        });
-    });
-
-    document.querySelectorAll('[data-candidate]').forEach(function (row) {
-        var buttons = row.querySelectorAll('[data-cand]');
-        buttons.forEach(function (button) {
-            button.addEventListener('click', function () {
-                var emailBox = row.querySelector('.sso-cand-email');
-                var payload = { id: row.dataset.candidate };
-                if (button.dataset.cand === 'add' && emailBox) payload.email = emailBox.value;
-                buttons.forEach(function (b) { b.disabled = true; });
-                call(button.dataset.cand === 'add' ? 'add_candidate' : 'hide_candidate', payload).then(function (r) {
-                    notify(findNotice, r);
-                    if (r.success) {
-                        reload('find', r, findGame.value);
-                    } else {
-                        buttons.forEach(function (b) { b.disabled = false; });
-                    }
-                });
-            });
-        });
+        submitForm(e.target, 'import', { csv: document.getElementById('importCsv').value });
     });
 })();

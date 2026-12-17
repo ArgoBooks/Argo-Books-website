@@ -3,7 +3,6 @@ require_once __DIR__ . '/../admin_session.php';
 require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../slowsunday/lib/games.php';
 require_once __DIR__ . '/../../slowsunday/lib/creators.php';
-require_once __DIR__ . '/../../slowsunday/lib/free_copies.php';
 require_once __DIR__ . '/../../slowsunday/lib/creator_finder.php';
 
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
@@ -16,7 +15,7 @@ if (empty($_SESSION['csrf_token'])) {
 }
 
 $page_title = 'Slow Sunday outreach';
-$page_description = 'Offer creators a free copy, follow up, and give or revoke free copies.';
+$page_description = 'Find YouTube creators, offer each one a free copy of a game, and follow up.';
 
 $games = array_keys(SLOWSUNDAY_GAMES);
 $statusLabels = [
@@ -25,20 +24,18 @@ $statusLabels = [
 ];
 
 $creators = [];
-$freeCopies = [];
 $candidates = [];
+$waiting = [];
 $findGame = in_array($_GET['game'] ?? '', $games, true) ? $_GET['game'] : $games[0];
 $loadError = false;
 try {
     $creators = slowsunday_creators($pdo);
-    $freeCopies = slowsunday_free_copies($pdo);
     $candidates = slowsunday_creator_candidates($pdo, $findGame);
+    $waiting = slowsunday_candidate_counts($pdo);
 } catch (PDOException $e) {
     $loadError = true;
     error_log('admin slowsunday-outreach: ' . $e->getMessage());
 }
-
-$activeTab = in_array($_GET['tab'] ?? '', ['free-copies', 'find'], true) ? $_GET['tab'] : 'creators';
 
 function sso_h(mixed $value): string
 {
@@ -73,41 +70,14 @@ include __DIR__ . '/../admin_header.php';
     </div>
 <?php else: ?>
 
-<div class="section-tabs">
-    <button class="section-tab <?= $activeTab === 'creators' ? 'active' : '' ?>" data-tab="creators">Creators</button>
-    <button class="section-tab <?= $activeTab === 'free-copies' ? 'active' : '' ?>" data-tab="free-copies">Free copies</button>
-    <button class="section-tab <?= $activeTab === 'find' ? 'active' : '' ?>" data-tab="find">Find creators</button>
+<div class="sso-notice" id="ssoNotice" role="status" hidden></div>
+
+<div class="sso-head">
+    <h2>Creators</h2>
+    <span class="sso-sub">Send gives the creator a free copy of their game along with the email.</span>
 </div>
 
-<div id="creators" class="tab-content <?= $activeTab === 'creators' ? 'active' : '' ?>">
-    <div class="sso-notice" id="ssoNotice" role="status" hidden></div>
-
-    <div class="sso-forms">
-        <form class="sso-card" id="addForm">
-            <h2>Add a creator</h2>
-            <div class="sso-grid">
-                <div class="form-group"><label for="addName">Name</label><input type="text" id="addName" name="name" required maxlength="120"></div>
-                <div class="form-group"><label for="addEmail">Email</label><input type="email" id="addEmail" name="email" required></div>
-                <div class="form-group"><label for="addChannel">Channel link</label><input type="text" id="addChannel" name="channel_url" maxlength="255"></div>
-                <div class="form-group">
-                    <label for="addGame">Game</label>
-                    <select id="addGame" name="game">
-                        <?php foreach ($games as $id): ?><option value="<?= sso_h($id) ?>"><?= sso_h(sso_game_name($id)) ?></option><?php endforeach; ?>
-                    </select>
-                </div>
-            </div>
-            <div class="form-group"><label for="addNote">Note for the draft</label><textarea id="addNote" name="note" rows="2"></textarea></div>
-            <button type="submit" class="btn sso-btn">Add creator</button>
-        </form>
-
-        <form class="sso-card" id="importForm">
-            <h2>Import a CSV</h2>
-            <p class="sso-hint">First row names the columns: name, email, channel_url, game, note.</p>
-            <div class="form-group"><label for="importCsv" class="sso-sr">CSV</label><textarea id="importCsv" rows="5" placeholder="name,email,channel_url,game,note"></textarea></div>
-            <button type="submit" class="btn sso-btn">Import</button>
-        </form>
-    </div>
-
+<div data-live-region>
     <div class="table-container">
         <table class="sso-table">
             <thead>
@@ -115,7 +85,7 @@ include __DIR__ . '/../admin_header.php';
             </thead>
             <tbody>
             <?php if (!$creators): ?>
-                <tr><td colspan="6" class="sso-empty">No creators yet. Add one above.</td></tr>
+                <tr><td colspan="6" class="sso-empty">No creators yet. Add one from the channels found below, or by hand.</td></tr>
             <?php endif; ?>
             <?php foreach ($creators as $c): ?>
                 <tr class="sso-row" data-id="<?= (int) $c['id'] ?>">
@@ -131,7 +101,7 @@ include __DIR__ . '/../admin_header.php';
                 </tr>
                 <tr class="sso-panel-row" id="panel-<?= (int) $c['id'] ?>" hidden>
                     <td colspan="6">
-                        <div class="sso-panel" data-creator="<?= (int) $c['id'] ?>" data-sent="<?= $c['sent_at'] !== null ? '1' : '0' ?>" data-due="<?= $c['followup_due'] ? '1' : '0' ?>">
+                        <div class="sso-panel" data-creator="<?= (int) $c['id'] ?>">
                             <?php if ($c['channel_url']): ?><p class="sso-sub">Channel: <?= sso_h($c['channel_url']) ?></p><?php endif; ?>
                             <?php if ($c['note']): ?><p class="sso-sub">Note: <?= sso_h($c['note']) ?></p><?php endif; ?>
 
@@ -142,7 +112,7 @@ include __DIR__ . '/../admin_header.php';
                             <div class="sso-actions">
                                 <button type="button" class="btn sso-btn" data-do="draft">Draft</button>
                                 <button type="button" class="btn sso-btn" data-do="save">Save</button>
-                                <button type="button" class="btn sso-btn sso-confirm" data-do="send" data-ask="Send this email and unlock the game for them?">Send</button>
+                                <button type="button" class="btn sso-btn" data-do="send" data-ask="Send this email and give them a free copy?">Send</button>
                             </div>
                             <?php endif; ?>
 
@@ -154,7 +124,7 @@ include __DIR__ . '/../admin_header.php';
                             <div class="sso-actions">
                                 <button type="button" class="btn sso-btn" data-do="draft_followup">Draft follow-up</button>
                                 <button type="button" class="btn sso-btn" data-do="save_followup">Save</button>
-                                <button type="button" class="btn sso-btn sso-confirm" data-do="send_followup" data-ask="Send this follow-up as a reply to the first email?">Send follow-up</button>
+                                <button type="button" class="btn sso-btn" data-do="send_followup" data-ask="Send this follow-up as a reply to the first email?">Send follow-up</button>
                             </div>
                             <?php endif; ?>
                             <?php endif; ?>
@@ -175,64 +145,54 @@ include __DIR__ . '/../admin_header.php';
     </div>
 </div>
 
-<div id="free-copies" class="tab-content <?= $activeTab === 'free-copies' ? 'active' : '' ?>">
-    <div class="sso-notice" id="ssoFreeNotice" role="status" hidden></div>
+<details class="sso-card sso-by-hand">
+    <summary>Add a creator by hand</summary>
+    <div class="sso-forms">
+        <form id="addForm">
+            <div class="sso-grid">
+                <div class="form-group"><label for="addName">Name</label><input type="text" id="addName" name="name" required maxlength="120"></div>
+                <div class="form-group"><label for="addEmail">Email</label><input type="email" id="addEmail" name="email" required></div>
+                <div class="form-group"><label for="addChannel">Channel link</label><input type="text" id="addChannel" name="channel_url" maxlength="255"></div>
+                <div class="form-group">
+                    <label for="addGame">Game</label>
+                    <select id="addGame" name="game">
+                        <?php foreach ($games as $id): ?><option value="<?= sso_h($id) ?>"><?= sso_h(sso_game_name($id)) ?></option><?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group"><label for="addNote">Note for the draft</label><textarea id="addNote" name="note" rows="2"></textarea></div>
+            <button type="submit" class="btn sso-btn">Add creator</button>
+        </form>
 
-    <form class="sso-card" id="giveForm">
-        <h2>Give free copies</h2>
-        <div class="form-group"><label for="giveEmail">Email</label><input type="email" id="giveEmail" required></div>
-        <div class="form-group">
-            <label>Games</label>
-            <div class="sso-games">
+        <form id="importForm">
+            <div class="form-group">
+                <label for="importCsv">Or paste a CSV</label>
+                <textarea id="importCsv" rows="6" placeholder="name,email,channel_url,game,note"></textarea>
+                <p class="sso-hint">First row names the columns: name, email, channel_url, game, note.</p>
+            </div>
+            <button type="submit" class="btn sso-btn">Import</button>
+        </form>
+    </div>
+</details>
+
+<div class="sso-head" id="find">
+    <h2>Find more creators</h2>
+    <span class="sso-sub">Each Find searches YouTube for channels with 1,000 to 50,000 subscribers that posted about this kind of game in the last 30 days, and uses about 400 of the 10,000 daily units shared with the marketing agent.</span>
+</div>
+
+<div data-live-region>
+    <div class="control-bar">
+        <div class="control-group" data-live-filter>
+            <div class="control-pills">
                 <?php foreach ($games as $id): ?>
-                    <label class="sso-check"><input type="checkbox" name="games" value="<?= sso_h($id) ?>"> <?= sso_h(sso_game_name($id)) ?></label>
+                    <a class="control-pill <?= $id === $findGame ? 'active' : '' ?>" href="?game=<?= sso_h($id) ?>#find"><?= sso_h(sso_game_name($id)) ?><?php if (!empty($waiting[$id])): ?> <span class="sso-count"><?= (int) $waiting[$id] ?></span><?php endif; ?></a>
                 <?php endforeach; ?>
             </div>
         </div>
-        <div class="form-group"><label for="giveNote">Note</label><input type="text" id="giveNote" maxlength="200"></div>
-        <button type="submit" class="btn sso-btn">Give and email</button>
-    </form>
-
-    <div class="table-container">
-        <table class="sso-table">
-            <thead><tr><th>Email</th><th>Game</th><th>Note</th><th>Given</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-            <?php if (!$freeCopies): ?>
-                <tr><td colspan="6" class="sso-empty">No free copies yet.</td></tr>
-            <?php endif; ?>
-            <?php foreach ($freeCopies as $f): ?>
-                <tr>
-                    <td><?= sso_h($f['email']) ?></td>
-                    <td><?= sso_h(sso_game_name($f['game'])) ?></td>
-                    <td><?= sso_h($f['note']) ?></td>
-                    <td><?= sso_h($f['created_at']) ?></td>
-                    <td><span class="badge <?= $f['status'] === 'paid' ? 'badge-success' : 'badge-banned' ?>"><?= $f['status'] === 'paid' ? 'Active' : 'Revoked' ?></span></td>
-                    <td>
-                        <?php if ($f['status'] === 'paid'): ?>
-                            <button type="button" class="btn sso-btn sso-small sso-confirm" data-revoke="<?= (int) $f['id'] ?>" data-ask="Revoke this copy? They lose the unlock.">Revoke</button>
-                        <?php endif; ?>
-                    </td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<div id="find" class="tab-content <?= $activeTab === 'find' ? 'active' : '' ?>">
-    <div class="sso-notice" id="ssoFindNotice" role="status" hidden></div>
-
-    <form class="sso-card" id="findForm">
-        <h2>Find creators</h2>
-        <div class="form-group">
-            <label for="findGame">Game</label>
-            <select id="findGame" name="game">
-                <?php foreach ($games as $id): ?><option value="<?= sso_h($id) ?>" <?= $id === $findGame ? 'selected' : '' ?>><?= sso_h(sso_game_name($id)) ?></option><?php endforeach; ?>
-            </select>
+        <div class="control-group control-spacer">
+            <button type="button" class="btn sso-btn" id="findButton" data-game="<?= sso_h($findGame) ?>">Find <?= sso_h(sso_game_name($findGame)) ?> channels</button>
         </div>
-        <button type="submit" class="btn sso-btn">Find</button>
-        <p class="sso-hint">Each search uses about 400 of YouTube's 10,000 daily units, shared with the marketing agent.</p>
-    </form>
+    </div>
 
     <div class="table-container">
         <table class="sso-table">
@@ -241,7 +201,7 @@ include __DIR__ . '/../admin_header.php';
             </thead>
             <tbody>
             <?php if (!$candidates): ?>
-                <tr><td colspan="5" class="sso-empty">No channels waiting. Pick a game and press Find.</td></tr>
+                <tr><td colspan="5" class="sso-empty">No <?= sso_h(sso_game_name($findGame)) ?> channels waiting. Press Find to search YouTube.</td></tr>
             <?php endif; ?>
             <?php foreach ($candidates as $c): ?>
                 <?php $channelLink = $c['handle'] ? 'https://www.youtube.com/@' . rawurlencode($c['handle']) : 'https://www.youtube.com/channel/' . rawurlencode($c['channel_id']); ?>

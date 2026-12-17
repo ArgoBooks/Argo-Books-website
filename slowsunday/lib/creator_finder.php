@@ -221,6 +221,14 @@ function slowsunday_creator_candidates(PDO $pdo, ?string $game = null): array
     return $stmt->fetchAll();
 }
 
+/** @return array<string, int> the number of found channels still waiting, by game */
+function slowsunday_candidate_counts(PDO $pdo): array
+{
+    $stmt = $pdo->prepare("SELECT game, COUNT(*) FROM slowsunday_creator_candidates WHERE environment = ? AND status = 'new' GROUP BY game");
+    $stmt->execute([current_environment()]);
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_KEY_PAIR));
+}
+
 function slowsunday_hide_candidate(PDO $pdo, int $id): bool
 {
     $stmt = $pdo->prepare("UPDATE slowsunday_creator_candidates SET status = 'hidden' WHERE id = ? AND environment = ? AND status = 'new'");
