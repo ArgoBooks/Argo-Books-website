@@ -28,6 +28,8 @@ final class AdminSiteTest extends TestCase
         $this->assertSame('https://argorobots.com/admin/license/', admin_site_redirect('slowsunday', '/admin/license/index.php', '/admin/license/'));
         $this->assertSame('/admin/slowsunday-stats/', admin_site_redirect('slowsunday', '/admin/index.php', '/admin/'));
         $this->assertNull(admin_site_redirect('slowsunday', '/admin/slowsunday-stats/index.php', '/admin/slowsunday-stats/'));
+        $this->assertNull(admin_site_redirect('slowsunday', '/admin/slowsunday-outreach/index.php', '/admin/slowsunday-outreach/'));
+        $this->assertSame('https://slowsundaygames.com/admin/slowsunday-outreach/', admin_site_redirect('argo', '/admin/slowsunday-outreach/index.php', '/admin/slowsunday-outreach/'));
         $this->assertNull(admin_site_redirect('slowsunday', '/admin/login.php', '/admin/login.php'));
         $this->assertNull(admin_site_redirect('slowsunday', '/admin/logout.php', '/admin/logout.php'));
     }
