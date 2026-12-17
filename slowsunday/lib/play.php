@@ -8,6 +8,17 @@ const SLOWSUNDAY_PLAY_MAX_SECONDS = 3600;
 const SLOWSUNDAY_PLAY_MAX_MILESTONES = 50;
 
 /**
+ * The value as a whole number, or null when it is not one; Godot writes whole floats such as 300.0, so those count too.
+ */
+function slowsunday_play_whole(mixed $value): ?int
+{
+    if (is_int($value)) {
+        return $value;
+    }
+    return is_float($value) && is_finite($value) && floor($value) === $value && abs($value) <= 86400 ? (int) $value : null;
+}
+
+/**
  * What is wrong with a report, or null when it keeps every rule of the request the games send.
  */
 function slowsunday_play_problem(array $body): ?string
@@ -31,12 +42,12 @@ function slowsunday_play_problem(array $body): ?string
     if (!is_bool($body['start'] ?? null)) {
         return 'start must be true or false.';
     }
-    $seconds = $body['seconds'] ?? null;
-    if (!is_int($seconds) || $seconds < 0 || $seconds > SLOWSUNDAY_PLAY_MAX_SECONDS) {
+    $seconds = slowsunday_play_whole($body['seconds'] ?? null);
+    if ($seconds === null || $seconds < 0 || $seconds > SLOWSUNDAY_PLAY_MAX_SECONDS) {
         return 'seconds must be a whole number from 0 to 3600.';
     }
-    $focused = $body['focused'] ?? null;
-    if (!is_int($focused) || $focused < 0 || $focused > $seconds) {
+    $focused = slowsunday_play_whole($body['focused'] ?? null);
+    if ($focused === null || $focused < 0 || $focused > $seconds) {
         return 'focused must be a whole number from 0 to seconds.';
     }
     $milestones = $body['milestones'] ?? null;
@@ -58,6 +69,8 @@ function slowsunday_record_play(PDO $pdo, array $report): void
 {
     $env = current_environment();
     $sessions = $report['start'] ? 1 : 0;
+    $seconds = (int) $report['seconds'];
+    $focused = (int) $report['focused'];
     $own = !$pdo->inTransaction();
     if ($own) {
         $pdo->beginTransaction();
@@ -69,8 +82,8 @@ function slowsunday_record_play(PDO $pdo, array $report): void
              VALUES (?, ?, ?, ?, CURDATE(), ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE channel = ?, version = ?, seconds = LEAST(seconds + ?, 86400), focused = LEAST(focused + ?, 86400), sessions = sessions + ?'
         )->execute([
-            $env, $report['game'], $report['channel'], $report['player'], $report['seconds'], $report['focused'], $sessions, $report['version'],
-            $report['channel'], $report['version'], $report['seconds'], $report['focused'], $sessions,
+            $env, $report['game'], $report['channel'], $report['player'], $seconds, $focused, $sessions, $report['version'],
+            $report['channel'], $report['version'], $seconds, $focused, $sessions,
         ]);
 
         $milestones = array_values(array_unique($report['milestones']));

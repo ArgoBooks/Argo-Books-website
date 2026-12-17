@@ -51,6 +51,7 @@ final class PlayTest extends StoreTestCase
         ])));
         $this->assertNull(slowsunday_play_problem($this->report(['version' => '2.0.1-beta+7.AbC', 'extra' => 'ignored'])));
         $this->assertNull(slowsunday_play_problem($this->report(['version' => str_repeat('9', 20)])));
+        $this->assertNull(slowsunday_play_problem($this->report(['seconds' => 300.0, 'focused' => 0.0])));
     }
 
     public function test_a_report_that_breaks_a_rule_is_refused(): void
@@ -60,8 +61,8 @@ final class PlayTest extends StoreTestCase
             ['player' => str_repeat('A', 64)], ['player' => str_repeat('a', 63)], ['player' => str_repeat('a', 64) . "\n"], ['player' => str_repeat('g', 64)],
             ['version' => str_repeat('1', 21)], ['version' => '1.0 beta'], ['version' => '1_0'], ['version' => 1.4],
             ['start' => 1], ['start' => 'true'], ['start' => null],
-            ['seconds' => -1], ['seconds' => 3601], ['seconds' => 300.0], ['seconds' => '300'],
-            ['seconds' => 100, 'focused' => 101], ['focused' => -1], ['focused' => 0.0],
+            ['seconds' => -1], ['seconds' => 3601], ['seconds' => 300.5], ['seconds' => '300'], ['seconds' => INF],
+            ['seconds' => 100, 'focused' => 101], ['focused' => -1], ['focused' => 0.5],
             ['milestones' => 'bought'], ['milestones' => ['a' => 'bought']], ['milestones' => array_fill(0, 51, 'bought')],
             ['milestones' => ['Bought']], ['milestones' => [':bought']], ['milestones' => ['ach:first harvest']], ['milestones' => ['a' . str_repeat('b', 60)]], ['milestones' => [5]],
         ];
@@ -93,6 +94,12 @@ final class PlayTest extends StoreTestCase
             slowsunday_record_play($this->pdo, $this->report(['seconds' => 3600, 'focused' => 3600]));
         }
         $this->assertSame([86400, 86400], array_values($this->pdo->query('SELECT seconds, focused FROM slowsunday_play_days')->fetch()));
+    }
+
+    public function test_whole_floats_are_saved_as_whole_seconds(): void
+    {
+        slowsunday_record_play($this->pdo, $this->report(['seconds' => 300.0, 'focused' => 120.0]));
+        $this->assertSame([300, 120], array_values($this->pdo->query('SELECT seconds, focused FROM slowsunday_play_days')->fetch()));
     }
 
     public function test_each_milestone_is_kept_once_with_when_it_first_came(): void
