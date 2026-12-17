@@ -87,6 +87,9 @@ final class CreatorTest extends StoreTestCase
         $this->assertStringContainsString('Restore purchase', $mail['text']);
         $this->assertStringContainsString('unsubscribe.php?t=', $mail['text']);
         $this->assertMatchesRegularExpression('/^Message-ID: <creator-' . $id . '-/', $mail['opts']['headers'][0]);
+        $token = $this->creator($id)['unsubscribe_token'];
+        $this->assertContains('List-Unsubscribe: <' . slowsunday_site_url() . '/api/slowsunday/unsubscribe.php?t=' . $token . '>', $mail['opts']['headers']);
+        $this->assertContains('List-Unsubscribe-Post: List-Unsubscribe=One-Click', $mail['opts']['headers']);
         $this->assertSame('Evan', $mail['opts']['fromName']);
         $this->assertTrue($this->owns('maker@example.com'));
         $this->assertSame('sent', $this->creator($id)['status']);
@@ -139,6 +142,7 @@ final class CreatorTest extends StoreTestCase
         $messageId = $this->creator($id)['message_id'];
         $this->assertContains('In-Reply-To: ' . $messageId, $mail['opts']['headers']);
         $this->assertContains('References: ' . $messageId, $mail['opts']['headers']);
+        $this->assertContains('List-Unsubscribe-Post: List-Unsubscribe=One-Click', $mail['opts']['headers']);
         $this->assertStringStartsWith('Re: ', $mail['subject']);
         $this->assertSame('followed_up', $this->creator($id)['status']);
         $this->assertSame(['ok' => false, 'error' => 'not_due'], slowsunday_send_followup($this->pdo, $id));
@@ -149,6 +153,10 @@ final class CreatorTest extends StoreTestCase
         $id = $this->sentCreator();
         $token = $this->creator($id)['unsubscribe_token'];
 
+        $this->assertNull(slowsunday_creator_by_token($this->pdo, 'nope'));
+        $this->assertNull(slowsunday_creator_by_token($this->pdo, str_repeat('b', 64)));
+        $this->assertSame($id, (int) slowsunday_creator_by_token($this->pdo, $token)['id']);
+        $this->assertSame('sent', $this->creator($id)['status']);
         $this->assertFalse(slowsunday_unsubscribe($this->pdo, 'nope'));
         $this->assertTrue(slowsunday_unsubscribe($this->pdo, $token));
         $this->assertSame('unsubscribed', $this->creator($id)['status']);

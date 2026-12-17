@@ -58,7 +58,7 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `gift-code` | `{session}`, a Checkout Session id | `{status}`: `waiting` until the gift is paid, then `paid` with `code` and `pets`, or `refunded`. It asks Stripe first when the webhook has not come yet. 404 `NOT_FOUND` for a session that is not a gift. |
 | `links` | `{email}` | `{sent: true}`, always. When the email has paid purchases, it gets one email listing each game with its downloads and receipt details. Used by the website's "Lost your receipt?" form. |
 
-The one exception is `unsubscribe.php`, a `GET` that answers an HTML page. See [Free copies and creator outreach](#free-copies-and-creator-outreach).
+The one exception is `unsubscribe.php`, which answers an HTML page: a `GET` shows an Unsubscribe button and the button's `POST` unsubscribes. See [Free copies and creator outreach](#free-copies-and-creator-outreach).
 
 | Code | Status | When |
 |---|---|---|
@@ -147,7 +147,7 @@ The outreach emails come from Evan <hello@slowsundaygames.com>, with that addres
 
 A follow-up becomes due 7 days after the first email and the creator row shows "Follow-up due". The owner drafts it (Gemini or by hand) and clicks Send follow-up, which goes out as a reply in the first email's thread. Only one follow-up can be sent. A creator can be marked Replied or Not interested by hand.
 
-`https://slowsundaygames.com/api/slowsunday/unsubscribe.php?t=<token>` is the link in every outreach email. It is a plain `GET` that answers an HTML page, not JSON. The token is the creator's 64-character `unsubscribe_token`. It marks the creator `unsubscribed` and adds the address to `email_suppressions` with context `slowsunday_outreach`. A permanent bounce or spam complaint, which `webhooks/resend.php` hands to `slowsunday_creator_bounced()`, marks the creator `bounced` and suppresses the address the same way. A suppressed or bounced address is never emailed again, but the free copy it was given is kept.
+`https://slowsundaygames.com/api/slowsunday/unsubscribe.php?t=<token>` is the link in every outreach email. It answers an HTML page, not JSON, always with status 200. The token is the creator's 64-character `unsubscribe_token`. A `GET` only shows an Unsubscribe button, since mail scanners open every link in an email. The button sends a `POST` with the token, which marks the creator `unsubscribed` and adds the address to `email_suppressions` with context `slowsunday_outreach`. Both outreach emails also carry `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers, so a mail client's own unsubscribe button sends the same `POST`, with the token in the query string. An unknown or malformed token shows "This link is not recognised." on both. A permanent bounce or spam complaint, which `webhooks/resend.php` hands to `slowsunday_creator_bounced()`, marks the creator `bounced` and suppresses the address the same way. A suppressed or bounced address is never emailed again, but the free copy it was given is kept.
 
 ## Tables
 

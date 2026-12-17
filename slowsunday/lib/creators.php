@@ -183,6 +183,19 @@ function slowsunday_suppress_outreach(PDO $pdo, string $email, string $reason, i
     )->execute([$email, SLOWSUNDAY_OUTREACH_CONTEXT, mb_substr($reason, 0, 255), $creatorId]);
 }
 
+function slowsunday_unsubscribe_url(array $creator): string
+{
+    return slowsunday_site_url() . '/api/slowsunday/unsubscribe.php?t=' . $creator['unsubscribe_token'];
+}
+
+/**
+ * The header lines that let a mail client offer its own one-click unsubscribe.
+ */
+function slowsunday_unsubscribe_headers(array $creator): array
+{
+    return ['List-Unsubscribe: <' . slowsunday_unsubscribe_url($creator) . '>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'];
+}
+
 /**
  * The draft with the unsubscribe line, and for the first email the steps that unlock the game.
  *
@@ -190,7 +203,7 @@ function slowsunday_suppress_outreach(PDO $pdo, string $email, string $reason, i
  */
 function slowsunday_creator_mail_body(array $creator, array $game, string $body, bool $withUnlock): array
 {
-    $unsubscribe = slowsunday_site_url() . '/api/slowsunday/unsubscribe.php?t=' . $creator['unsubscribe_token'];
+    $unsubscribe = slowsunday_unsubscribe_url($creator);
     $pageUrl = $game['page_url'] . '?from=creator-' . $creator['id'];
 
     $html = '<p>' . nl2br(slowsunday_h($body)) . '</p>';
@@ -260,7 +273,7 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
         $sent = $given !== 'bad_email' && slowsunday_send_mail($creator['email'], $creator['draft_subject'], $mail['html'], $mail['text'], [
             'fromEmail' => SLOWSUNDAY_REPLY_TO,
             'fromName' => 'Evan',
-            'headers' => ['Message-ID: ' . $messageId],
+            'headers' => array_merge(['Message-ID: ' . $messageId], slowsunday_unsubscribe_headers($creator)),
         ]);
     } catch (Throwable $e) {
         error_log('slowsunday: creator ' . $id . ' send threw: ' . $e->getMessage());
@@ -325,7 +338,7 @@ function slowsunday_send_followup(PDO $pdo, int $id): array
     $sent = false;
     try {
         $mail = slowsunday_creator_mail_body($creator, $game, $creator['followup_body'], false);
-        $headers = ['Message-ID: <creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>'];
+        $headers = array_merge(['Message-ID: <creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>'], slowsunday_unsubscribe_headers($creator));
         if ($creator['message_id'] !== null) {
             $headers[] = 'In-Reply-To: ' . $creator['message_id'];
             $headers[] = 'References: ' . $creator['message_id'];
@@ -386,15 +399,23 @@ function slowsunday_creator_log_entries(PDO $pdo, int $id): array
     return $stmt->fetchAll();
 }
 
-function slowsunday_unsubscribe(PDO $pdo, string $token): bool
+/**
+ * The creator an unsubscribe token belongs to, or null for an unknown or malformed token.
+ */
+function slowsunday_creator_by_token(PDO $pdo, string $token): ?array
 {
     if (!preg_match('/^[0-9a-f]{64}$/', $token)) {
-        return false;
+        return null;
     }
     $stmt = $pdo->prepare('SELECT id, email FROM slowsunday_creators WHERE unsubscribe_token = ? AND environment = ?');
     $stmt->execute([$token, current_environment()]);
-    $creator = $stmt->fetch();
-    if (!$creator) {
+    return $stmt->fetch() ?: null;
+}
+
+function slowsunday_unsubscribe(PDO $pdo, string $token): bool
+{
+    $creator = slowsunday_creator_by_token($pdo, $token);
+    if ($creator === null) {
         return false;
     }
     slowsunday_suppress_outreach($pdo, $creator['email'], 'unsubscribed', (int) $creator['id']);
