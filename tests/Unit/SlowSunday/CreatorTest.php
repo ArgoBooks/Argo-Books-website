@@ -114,6 +114,22 @@ final class CreatorTest extends StoreTestCase
         $this->assertSame(['ok' => false, 'error' => 'already_sent'], slowsunday_send_creator($this->pdo, $id));
     }
 
+    public function test_evan_signs_in_the_footer_and_never_twice(): void
+    {
+        slowsunday_gemini_fake(fn (string $system, string $user): array => ['content' => '{"subject":"Hi","body":"Hello there.\\n\\nThanks,\\nEvan"}']);
+        $id = $this->addCreator();
+        $this->assertSame("Hello there.", slowsunday_draft_creator($this->pdo, $id)['body']);
+        $this->assertTrue(slowsunday_save_draft($this->pdo, $id, 'Hi', "Hello again. Evan"));
+        slowsunday_send_creator($this->pdo, $id);
+
+        $mail = $this->mails[0];
+        $this->assertSame(1, substr_count($mail['html'], 'Evan'));
+        $this->assertStringContainsString('Hello again.</p>', $mail['html']);
+        $this->assertStringContainsString('Evan<br>Slow Sunday Games<br>', $mail['html']);
+        $this->assertStringContainsString("Evan\nSlow Sunday Games\n", $mail['text']);
+        $this->assertStringNotContainsString('Evan<br>', slowsunday_mail_html('<p>A receipt</p>'));
+    }
+
     public function test_a_suppressed_address_gets_nothing(): void
     {
         $id = $this->addCreator();

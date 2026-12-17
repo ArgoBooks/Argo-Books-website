@@ -55,12 +55,12 @@ function slowsunday_h(string $s): string
     return htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 }
 
-function slowsunday_mail_html(string $inner): string
+function slowsunday_mail_html(string $inner, string $signer = ''): string
 {
     return '<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f1e7;font-family:Georgia,serif;color:#3b2f22;">'
         . '<div style="max-width:520px;margin:0 auto;background:#fffdf8;border-radius:10px;padding:28px;line-height:1.55;font-size:16px;">'
         . $inner
-        . '<p style="margin-top:28px;">Slow Sunday Games<br><a href="' . slowsunday_h(slowsunday_site_url()) . '" style="color:#8a5a2b;">'
+        . '<p style="margin-top:28px;">' . ($signer !== '' ? slowsunday_h($signer) . '<br>' : '') . 'Slow Sunday Games<br><a href="' . slowsunday_h(slowsunday_site_url()) . '" style="color:#8a5a2b;">'
         . slowsunday_h(preg_replace('#^https?://#', '', slowsunday_site_url())) . '</a></p>'
         . '</div></body></html>';
 }

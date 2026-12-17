@@ -155,7 +155,9 @@ function slowsunday_draft_creator(PDO $pdo, int $id, bool $followup = false): ar
         . "\nGame: {$game['name']} ({$game['page_url']}, price " . slowsunday_price_label($game) . ")\nLink to put in the email: $pageUrl";
     $system = 'You write short, warm, plain emails from Evan, a solo developer at Slow Sunday Games, to a YouTube creator. '
         . 'No hype, no flattery you cannot back up, no emojis. Offer them a free copy of the game, which they unlock themselves, and say they owe nothing. '
-        . 'End the body with the sign-off "Evan". Reply with only JSON of the form {"subject": "...", "body": "..."}.';
+        . 'Start with "Hi" and the creator\'s name on its own line, then write short paragraphs separated by a blank line. '
+        . 'The link is where they get the game; the steps that unlock it for free are added under the email, so never say the link unlocks it. '
+        . 'Do not sign off, as the email\'s footer carries Evan\'s name. Reply with only JSON of the form {"subject": "...", "body": "..."}.';
     if ($followup) {
         $user = "Write a gentle follow-up of under 80 words to the email below, which got no reply. Use the subject of the first email.\n\n$facts\n\nFirst email subject: {$creator['draft_subject']}\nFirst email:\n{$creator['draft_body']}";
     } else {
@@ -170,7 +172,7 @@ function slowsunday_draft_creator(PDO $pdo, int $id, bool $followup = false): ar
     $json = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $json);
     $data = json_decode($json, true);
     $subject = is_array($data) ? trim((string) ($data['subject'] ?? '')) : '';
-    $body = is_array($data) ? trim((string) ($data['body'] ?? '')) : '';
+    $body = is_array($data) ? slowsunday_without_signoff(trim((string) ($data['body'] ?? ''))) : '';
     if ($subject === '' || $body === '') {
         return ['ok' => false, 'error' => 'bad_draft'];
     }
@@ -180,6 +182,14 @@ function slowsunday_draft_creator(PDO $pdo, int $id, bool $followup = false): ar
     }
     slowsunday_creator_log($pdo, $id, $followup ? 'followup_drafted' : 'drafted');
     return ['ok' => true, 'subject' => $subject, 'body' => $body];
+}
+
+/**
+ * The body without a closing "Evan" line, which the creator emails carry in their footer.
+ */
+function slowsunday_without_signoff(string $body): string
+{
+    return rtrim((string) preg_replace('/\s*(?:(?:best|cheers|thanks|thank you|warmly|all the best|kind regards|regards|best wishes),?\s*)?\bevan\.?\s*$/iu', '', $body));
 }
 
 /**
@@ -238,6 +248,7 @@ function slowsunday_creator_mail_body(array $creator, array $game, string $body,
     $unsubscribe = slowsunday_unsubscribe_url($creator);
     $pageUrl = $game['page_url'] . '?from=creator-' . $creator['id'];
 
+    $body = slowsunday_without_signoff($body);
     $html = '<p>' . nl2br(slowsunday_h($body)) . '</p>';
     $text = $body . "\n";
     if ($withUnlock) {
@@ -247,8 +258,8 @@ function slowsunday_creator_mail_body(array $creator, array $game, string $body,
         $text .= "\nTo unlock your free copy:\n1. {$steps[0]}\n2. {$steps[1]}\n3. {$steps[2]}\n";
     }
     $html .= '<p style="font-size:13px;color:#7a6a58;">Not interested? <a href="' . slowsunday_h($unsubscribe) . '" style="color:#7a6a58;">Unsubscribe</a></p>';
-    $text .= "\nNot interested? Unsubscribe: $unsubscribe\n";
-    return ['html' => slowsunday_mail_html($html), 'text' => $text];
+    $text .= "\nNot interested? Unsubscribe: $unsubscribe\n\nEvan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+    return ['html' => slowsunday_mail_html($html, 'Evan'), 'text' => $text];
 }
 
 /**
