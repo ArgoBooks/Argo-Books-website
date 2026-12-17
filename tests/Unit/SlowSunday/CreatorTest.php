@@ -1,0 +1,178 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit\SlowSunday;
+
+require_once PROJECT_ROOT . '/slowsunday/lib/creators.php';
+
+final class CreatorTest extends StoreTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        slowsunday_gemini_fake(fn (string $system, string $user): array => ['content' => '{"subject":"Hi","body":"Hello there"}']);
+    }
+
+    protected function tearDown(): void
+    {
+        slowsunday_gemini_fake(null);
+        parent::tearDown();
+    }
+
+    private function addCreator(string $email = 'maker@example.com'): int
+    {
+        $result = slowsunday_add_creator($this->pdo, ['name' => 'Maker', 'email' => $email, 'channel_url' => 'https://youtube.com/@maker', 'game' => 'fishus', 'note' => 'Loves fishing games']);
+        $this->assertTrue($result['ok']);
+        return $result['id'];
+    }
+
+    private function creator(int $id): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM slowsunday_creators WHERE id = ?');
+        $stmt->execute([$id]);
+        return $stmt->fetch();
+    }
+
+    private function sentCreator(): int
+    {
+        $id = $this->addCreator();
+        slowsunday_draft_creator($this->pdo, $id);
+        $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $id));
+        return $id;
+    }
+
+    private function owns(string $email): bool
+    {
+        foreach (slowsunday_purchases_for_email($this->pdo, $email) as $p) {
+            if ($p['game'] === 'fishus') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public function test_adding_the_same_email_twice_is_refused(): void
+    {
+        $this->addCreator('Maker@Example.com');
+        $again = slowsunday_add_creator($this->pdo, ['name' => 'Other', 'email' => 'maker@example.com', 'game' => 'fishus']);
+        $this->assertSame(['ok' => false, 'error' => 'duplicate'], $again);
+    }
+
+    public function test_csv_import_skips_duplicates_and_bad_rows(): void
+    {
+        $this->addCreator('dup@example.com');
+        $csv = "name,email,channel_url,game,note\n"
+            . "Good,good@example.com,https://youtube.com/@g,fishus,hi\n"
+            . "Dup,dup@example.com,,fishus,\n"
+            . "Bad,not-an-email,,fishus,\n"
+            . "Pixel,pixel@example.com,,pixeltwin,\n";
+        $result = slowsunday_import_creators($this->pdo, $csv);
+        $this->assertSame(1, $result['added']);
+        $this->assertSame([['line' => 3, 'error' => 'duplicate'], ['line' => 4, 'error' => 'bad_email'], ['line' => 5, 'error' => 'unknown_game']], $result['skipped']);
+    }
+
+    public function test_sending_gives_the_game_and_links_to_it(): void
+    {
+        $id = $this->addCreator();
+        $draft = slowsunday_draft_creator($this->pdo, $id);
+        $this->assertSame('Hi', $draft['subject']);
+        $this->assertSame('drafted', $this->creator($id)['status']);
+
+        $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $id));
+
+        $this->assertCount(1, $this->mails);
+        $mail = $this->mails[0];
+        $this->assertSame('maker@example.com', $mail['to']);
+        $this->assertStringContainsString("?from=creator-$id", $mail['text']);
+        $this->assertStringContainsString('Restore purchase', $mail['text']);
+        $this->assertStringContainsString('unsubscribe.php?t=', $mail['text']);
+        $this->assertMatchesRegularExpression('/^Message-ID: <creator-' . $id . '-/', $mail['opts']['headers'][0]);
+        $this->assertSame('Evan', $mail['opts']['fromName']);
+        $this->assertTrue($this->owns('maker@example.com'));
+        $this->assertSame('sent', $this->creator($id)['status']);
+        $this->assertSame(['ok' => false, 'error' => 'already_sent'], slowsunday_send_creator($this->pdo, $id));
+    }
+
+    public function test_a_suppressed_address_gets_nothing(): void
+    {
+        $id = $this->addCreator();
+        slowsunday_draft_creator($this->pdo, $id);
+        $this->pdo->prepare("INSERT INTO email_suppressions (email, context, reason) VALUES (?, 'slowsunday_outreach', 'test')")->execute(['maker@example.com']);
+
+        $this->assertSame(['ok' => false, 'error' => 'suppressed'], slowsunday_send_creator($this->pdo, $id));
+        $this->assertCount(0, $this->mails);
+        $this->assertSame(0, $this->countRows("SELECT COUNT(*) FROM slowsunday_purchases WHERE email = 'maker@example.com'"));
+    }
+
+    public function test_a_failed_send_leaves_no_free_copy(): void
+    {
+        $id = $this->addCreator();
+        slowsunday_draft_creator($this->pdo, $id);
+        $this->mailWorks = false;
+
+        $this->assertSame(['ok' => false, 'error' => 'send_failed'], slowsunday_send_creator($this->pdo, $id));
+        $this->assertSame(0, $this->countRows("SELECT COUNT(*) FROM slowsunday_purchases WHERE email = 'maker@example.com'"));
+        $this->assertSame('drafted', $this->creator($id)['status']);
+        $this->assertNull($this->creator($id)['sent_at']);
+    }
+
+    public function test_the_follow_up_is_due_after_seven_days_only(): void
+    {
+        $now = 1_800_000_000;
+        $sentAt = fn (int $ago) => date('Y-m-d H:i:s', $now - $ago);
+        $this->assertFalse(slowsunday_followup_due(['status' => 'sent', 'sent_at' => $sentAt(7 * 86400 - 3600)], $now));
+        $this->assertTrue(slowsunday_followup_due(['status' => 'sent', 'sent_at' => $sentAt(7 * 86400)], $now));
+
+        $id = $this->sentCreator();
+        $this->assertSame(['ok' => false, 'error' => 'not_due'], slowsunday_send_followup($this->pdo, $id));
+    }
+
+    public function test_the_follow_up_threads_under_the_first_email(): void
+    {
+        $id = $this->sentCreator();
+        $this->pdo->prepare('UPDATE slowsunday_creators SET sent_at = DATE_SUB(NOW(), INTERVAL 8 DAY) WHERE id = ?')->execute([$id]);
+        $this->assertTrue(slowsunday_draft_creator($this->pdo, $id, true)['ok']);
+
+        $this->assertSame(['ok' => true], slowsunday_send_followup($this->pdo, $id));
+
+        $mail = $this->mails[1];
+        $messageId = $this->creator($id)['message_id'];
+        $this->assertContains('In-Reply-To: ' . $messageId, $mail['opts']['headers']);
+        $this->assertContains('References: ' . $messageId, $mail['opts']['headers']);
+        $this->assertStringStartsWith('Re: ', $mail['subject']);
+        $this->assertSame('followed_up', $this->creator($id)['status']);
+        $this->assertSame(['ok' => false, 'error' => 'not_due'], slowsunday_send_followup($this->pdo, $id));
+    }
+
+    public function test_unsubscribe_and_bounce_stop_email_but_keep_the_copy(): void
+    {
+        $id = $this->sentCreator();
+        $token = $this->creator($id)['unsubscribe_token'];
+
+        $this->assertFalse(slowsunday_unsubscribe($this->pdo, 'nope'));
+        $this->assertTrue(slowsunday_unsubscribe($this->pdo, $token));
+        $this->assertSame('unsubscribed', $this->creator($id)['status']);
+        $this->assertTrue($this->owns('maker@example.com'));
+
+        $bounceId = $this->addCreator('bounce@example.com');
+        slowsunday_draft_creator($this->pdo, $bounceId);
+        slowsunday_send_creator($this->pdo, $bounceId);
+        $this->assertTrue(slowsunday_creator_bounced($this->pdo, 'bounce@example.com', 'hard'));
+        $this->assertSame('bounced', $this->creator($bounceId)['status']);
+        $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM email_suppressions WHERE email = 'bounce@example.com' AND context = 'slowsunday_outreach'"));
+        $this->assertTrue($this->owns('bounce@example.com'));
+        $this->assertFalse(slowsunday_creator_bounced($this->pdo, 'unknown@example.com', 'hard'));
+        $this->assertSame(['ok' => false, 'error' => 'bounced'], slowsunday_send_creator($this->pdo, $bounceId));
+    }
+
+    public function test_the_list_counts_visits_and_logs_actions(): void
+    {
+        $id = $this->sentCreator();
+        $this->pdo->prepare("INSERT INTO slowsunday_visits (environment, visitor, page, source, device, landing) VALUES ('sandbox', 'v', 'p', ?, 'computer', 1)")->execute(["creator-$id"]);
+        $row = slowsunday_creators($this->pdo)[0];
+        $this->assertSame(1, $row['visits']);
+        $this->assertSame(0, $row['downloads']);
+        $this->assertFalse($row['followup_due']);
+        $this->assertSame(['sent', 'drafted', 'added'], array_column(slowsunday_creator_log_entries($this->pdo, $id), 'action'));
+    }
+}

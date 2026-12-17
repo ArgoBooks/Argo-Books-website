@@ -2129,3 +2129,37 @@ CREATE TABLE IF NOT EXISTS slowsunday_players (
     INDEX idx_sspl_env_first (environment, first_seen),
     INDEX idx_sspl_env_last (environment, last_seen)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_creators (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    name VARCHAR(120) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    channel_url VARCHAR(255) DEFAULT NULL,
+    game VARCHAR(20) NOT NULL,
+    note TEXT DEFAULT NULL,
+    status ENUM('new','drafted','sent','followed_up','replied','not_interested','bounced','unsubscribed') NOT NULL DEFAULT 'new',
+    draft_subject VARCHAR(255) DEFAULT NULL,
+    draft_body TEXT DEFAULT NULL,
+    followup_subject VARCHAR(255) DEFAULT NULL,
+    followup_body TEXT DEFAULT NULL,
+    message_id VARCHAR(255) DEFAULT NULL,
+    purchase_id BIGINT DEFAULT NULL,
+    unsubscribe_token CHAR(64) NOT NULL,
+    sent_at DATETIME DEFAULT NULL,
+    followed_up_at DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_ssc_env_email (environment, email),
+    UNIQUE KEY uniq_ssc_token (unsubscribe_token)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_creator_log (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    creator_id INT NOT NULL,
+    action VARCHAR(40) NOT NULL,
+    details TEXT DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_sscl_env_creator (environment, creator_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
