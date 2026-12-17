@@ -50,6 +50,31 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Multi-Item Transactions</h2>
             <p>A single transaction can include multiple products. Click the "Add item" button to add additional line items to the same transaction. This is useful for recording orders or invoices that contain several products at once.</p>
 
+            <h2>Bills</h2>
+            <p>A bill is an expense you pay after it arrives, such as a supplier invoice. To record one, untick <strong>Paid</strong> on the expense form. A <strong>Due date</strong> field appears, set to 30 days after the expense date. Change it if the bill is due on another day.</p>
+            <ul>
+                <li><strong>Unpaid:</strong> the bill has not been paid yet</li>
+                <li><strong>Overdue:</strong> the due date has passed and the bill is still unpaid</li>
+            </ul>
+            <p>The <strong>Bills to Pay</strong> card on the Expenses page shows how much you owe and how much of it is overdue.</p>
+
+            <h3>Paying a bill</h3>
+            <p>There are three ways to mark a bill as paid:</p>
+            <ul>
+                <li>Click <strong>Mark as paid</strong> on its row on the Expenses page</li>
+                <li>Edit the expense and tick <strong>Paid</strong>, then set the <strong>Paid on</strong> date</li>
+                <li>Match it to a withdrawal in <a class="link" href="bank-matching.php">Bank Matching</a>, which marks it paid on the date of the bank line. If you undo the match, the bill is owed again</li>
+            </ul>
+            <p>A paid bill keeps its due date.</p>
+
+            <h3>How bills show in your numbers</h3>
+            <ul>
+                <li>An unpaid bill counts as a cost on its own date in the Income Statement, General Ledger and Tax Summary</li>
+                <li>It counts as money out in the Cash Flow statement and in Balance Sheet cash only once you pay it, on the day you paid it</li>
+                <li>Until then it shows as <strong>Accounts Payable</strong> on the Balance Sheet, and in the <strong>AP Aging</strong> report, which shows which bills you owe and how overdue they are. The <strong>Unpaid Bills</strong> report lists every bill you still have to pay</li>
+                <li>The Dashboard and Analytics leave an unpaid bill out until it is paid</li>
+            </ul>
+
             <h2>Editing and Deleting Transactions</h2>
             <p>To modify an existing transaction, click the edit button in the actions column on the Expenses or Revenue page. You can update any field, add or remove line items, and attach or replace receipts. To delete a transaction, click the delete button and confirm.</p>
 
@@ -76,9 +101,9 @@ include __DIR__ . '/../../docs-header.php';
                     <span class="nav-label">Previous</span>
                     <span class="nav-title">&larr; Report Generator</span>
                 </a>
-                <a href="payment-portal.php" class="nav-button next">
+                <a href="owner-money.php" class="nav-button next">
                     <span class="nav-label">Next</span>
-                    <span class="nav-title">Payment Portal &rarr;</span>
+                    <span class="nav-title">Owner Money &rarr;</span>
                 </a>
             </div>
         </div>

@@ -43,6 +43,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Paid:</strong> Invoice fully paid</li>
                 <li><strong>Overdue:</strong> Payment is past the due date and not fully paid</li>
                 <li><strong>Cancelled:</strong> Invoice has been cancelled</li>
+                <li><strong>Written Off:</strong> You've stopped trying to collect what's left on it</li>
                 <li><strong>Refunded:</strong> Invoice was paid, then fully refunded</li>
                 <li><strong>Partially Refunded:</strong> Invoice was paid, then refunded in part</li>
             </ul>
@@ -50,10 +51,21 @@ include __DIR__ . '/../../docs-header.php';
 
             <div class="info-box">
                 <p><strong>Note:</strong> When you record a payment manually, link it to an invoice or to a revenue so it stays tied to your income. Payments made through the online portal are linked to their invoice automatically.</p>
+                <p>When the customer has other unpaid invoices in the same currency, the Record Payment window lists them and splits the payment across them, oldest first.</p>
             </div>
 
             <p>Processing fees, and whether your customer or you pays them, are covered on
             <a class="link" href="payment-portal.php">Payment Portal</a>.</p>
+
+            <h2 id="write-off">Writing Off an Unpaid Invoice</h2>
+            <p>If a customer isn't going to pay, you can write off what they still owe so it stops counting as money coming in:</p>
+            <ol class="steps-list">
+                <li>On the Invoices page, click the Write off button on the invoice</li>
+                <li>Pick the date you're writing it off</li>
+                <li>Click "Write off"</li>
+            </ol>
+            <p>The invoice shows as Written Off, and any sales tax on the unpaid part comes off your next sales tax return. Anything the customer already paid stays as paid.</p>
+            <p>If the customer pays after all, open the invoice's History, delete the "Written off" line, then record their payment.</p>
 
             <div class="page-navigation">
                 <a href="quotes.php" class="nav-button prev">

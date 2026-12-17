@@ -22,9 +22,40 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Company Name:</strong> The customer's business or company name (optional)</li>
                 <li><strong>Address:</strong> Street, city, state or province, postal code, and country</li>
                 <li><strong>Photo:</strong> An optional profile photo, shown in lists so you can pick people out at a glance</li>
-                <li><strong>Status:</strong> Track whether customers are Active, Inactive, or Banned</li>
+                <li><strong>Status:</strong> Track whether customers are Active or Inactive</li>
+                <li><strong>Tags:</strong> Labels you choose, such as "Top customer" or "Do not serve" (see below)</li>
                 <li><strong>Notes:</strong> Add personal notes about preferences or special requirements</li>
             </ul>
+
+            <h2>Tags</h2>
+            <p>Tags are labels you give a customer so you can see at a glance what kind of customer they are. You can add as many as you like and type any words you want, such as "Red Flag", "Top customer" or "MLC Jan".</p>
+            <ol class="steps-list">
+                <li>Add or edit a customer</li>
+                <li>In the <strong>Tags</strong> field, below Phone, click the <strong>Add a tag</strong> box</li>
+                <li>Pick one of your existing tags, or type a new one and click <strong>Add tag</strong></li>
+                <li>Click <strong>Save</strong></li>
+            </ol>
+            <p>Tags can be up to 30 characters. Capital letters don't matter, so typing "red flag" adds "Red Flag" if you already have it. Click the x on a tag to remove it. Tag changes take effect when you save, and Cancel discards them.</p>
+
+            <h3>Tag colors</h3>
+            <p>Click a tag in the customer form to choose its color: <strong>Gray</strong>, <strong>Red</strong>, <strong>Yellow</strong>, <strong>Green</strong> or <strong>Blue</strong>. A tag with no color chosen is gray. A tag has one color across your whole company, so changing it changes it on every customer who has that tag.</p>
+
+            <h3>Seeing tags and finding customers</h3>
+            <ul>
+                <li>A customer's tags show as small colored chips under their name in the customer list. A customer with no tags looks the same as before.</li>
+                <li>The search box also finds tags, so typing "red flag" lists every customer with that tag.</li>
+                <li>In <strong>Filter Customers</strong>, the <strong>Tag</strong> dropdown lists every tag in use, in alphabetical order. Choose one to show only customers with that tag.</li>
+            </ul>
+
+            <h3>Warning on invoices and sales</h3>
+            <p>When you pick a customer with a red tag on an invoice, a quote, a sale or a rental, a warning line names the tag, for example "This customer is tagged Red Flag." The warning never stops you from saving. It disappears when you pick a customer without a red tag.</p>
+
+            <div class="info-box">
+                <strong>Private to you:</strong> tags never appear on invoices, quotes, PDFs, emails or the payment portal. Your customers cannot see them.
+            </div>
+
+            <h3>Tags in spreadsheets</h3>
+            <p>The Customers sheet has a <strong>Tags</strong> column after Notes. When you export, a customer's tags are joined with commas. When you import, separate tags with commas or semicolons. Colors are not in the sheet: an imported tag takes the color your company already uses for it, or gray. When an import updates an existing customer, its tags are only replaced if the sheet has a Tags column. See <a class="link" href="spreadsheet-import.php">Spreadsheet Import</a>.</p>
 
             <h2>Transaction History</h2>
             <p>View a complete history of all transactions with each customer:</p>

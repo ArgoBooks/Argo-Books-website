@@ -47,6 +47,7 @@ include __DIR__ . '/../../docs-header.php';
                     <li>Purchase Orders</li>
                     <li>Returns</li>
                     <li>Lost / Damaged Items</li>
+                    <li>Owner Money</li>
                 </ul>
             </div>
 
@@ -54,6 +55,14 @@ include __DIR__ . '/../../docs-header.php';
 
             <div class="info-box">
                 <strong>Note:</strong> Pay run history is export only. An approved pay run's figures are frozen so a stub reprinted next year still matches the one the employee was handed, so a Pay Runs sheet is recognised and skipped rather than imported.
+            </div>
+
+            <div class="info-box">
+                <strong>Owner Money:</strong> an Owner Money sheet is imported, so a workbook you exported comes back the same. Its <strong>Type</strong> column accepts In or Out, and also words such as Contribution or Deposit for money in, and Draw, Drawings or Withdrawal for money out. A row with any other word in Type is skipped and counted in the import summary. If Type is empty, a positive amount is money in and a negative amount is money out. See <a class="link" href="owner-money.php">Owner Money</a>.
+            </div>
+
+            <div class="info-box">
+                <strong>Loans are export only:</strong> the Loans and Loan Entries sheets are recognised and skipped rather than imported. Add loans on the <a class="link" href="loans.php">Loans</a> page.
             </div>
 
             <h2>Column Mapping</h2>

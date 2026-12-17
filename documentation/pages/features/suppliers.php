@@ -39,6 +39,9 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Linking Suppliers to Transactions</h2>
             <p>When recording an expense, you can select a supplier to associate with the transaction. This builds a purchase history for each supplier, which you can review from their profile. See <a class="link" href="sales-tracking.php">Expense/Revenue Tracking</a>.</p>
 
+            <h2>Contractors</h2>
+            <p>If you pay a person or business for their work and you are in Canada or the US, tick the "Contractor" box on the supplier form. At year end, click the "Contractor Slips" button on the Suppliers page and Argo Books makes their T4A or 1099-NEC slip from what you paid them. See <a class="link" href="contractor-slips.php">Contractor Slips</a>.</p>
+
             <h2>Managing Existing Suppliers</h2>
             <p>From the Suppliers page, you can edit or delete any supplier using the action buttons in each row. Editing a supplier updates their information across all linked products and future transactions.</p>
 

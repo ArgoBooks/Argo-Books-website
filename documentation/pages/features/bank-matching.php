@@ -49,6 +49,24 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Ignored:</strong> A line you have set aside (for example an internal transfer) that you do not want to track.</li>
             </ul>
 
+            <h2>Owner Money, Loans and Sales Tax</h2>
+            <p>Not every line on a statement is a sale or an expense. Bank Matching can match a line to these records too:</p>
+            <ul>
+                <li><strong>Owner money:</strong> a deposit can match a Money In entry and a withdrawal a Money Out entry. See <a href="owner-money.php" class="link">Owner Money</a>.</li>
+                <li><strong>Loan entries:</strong> a deposit can match money you borrowed and a withdrawal a loan payment. See <a href="loans.php" class="link">Loans</a>.</li>
+                <li><strong>Sales tax:</strong> a withdrawal can match a return you filed and a deposit a refund you received. See <a href="sales-tax.php" class="link">Sales Tax</a>.</li>
+            </ul>
+            <p>These show as their own record types when you choose a match, and in the type filter on the Missing from statement tab.</p>
+
+            <h3>Recording a line that has no record yet</h3>
+            <p>On an unmatched line, use the buttons in the Actions column:</p>
+            <ul>
+                <li><strong>Record as owner money:</strong> creates an owner money entry from the line's date, amount and description and matches it in one step. A deposit becomes Money In and a withdrawal becomes Money Out.</li>
+                <li><strong>Record as loan:</strong> shows once you have at least one loan. A withdrawal opens the Record Payment form and a deposit opens the Borrow More form, filled in from the line. Saving creates the entry and matches it.</li>
+            </ul>
+            <p>A deposit that pays several invoices at once matches the whole payment.</p>
+            <p>Deleting a matched entry frees its statement line, and undoing the delete matches it again.</p>
+
             <h2>Missing from Statement Tab</h2>
             <p>The <strong>Missing from statement</strong> tab is the other side of the check: it lists your recorded revenue and expenses that no statement line matched. These are entries that may be missing from your bank statement, or that you may have recorded twice. Records with the same amount around the same date are flagged as a <strong>possible duplicate</strong>. You can search these records and filter them by date range and record type.</p>
 

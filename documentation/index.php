@@ -205,6 +205,27 @@ $isDocsLanding = true;
                     <h3>Expense/Revenue Tracking</h3>
                     <p>Track all business transactions</p>
                 </a>
+                <a href="pages/features/owner-money.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('dollar', 20) ?>
+                    </div>
+                    <h3>Owner Money</h3>
+                    <p>Record money you put in or take out of the business</p>
+                </a>
+                <a href="pages/features/loans.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('credit-card', 20) ?>
+                    </div>
+                    <h3>Loans</h3>
+                    <p>Track what you owe and split payments into interest and principal</p>
+                </a>
+                <a href="pages/features/sales-tax.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('receipt-scan', 20) ?>
+                    </div>
+                    <h3>Sales Tax</h3>
+                    <p>See what you owe each period and record your returns</p>
+                </a>
                 <a href="pages/features/payment-portal.php" class="doc-card">
                     <div class="card-icon">
                         <?= svg_icon('dollar', 20) ?>
@@ -239,6 +260,27 @@ $isDocsLanding = true;
                     </div>
                     <h3>Payroll Year-End</h3>
                     <p>T4 slips, RL-1, ROE, and what you owe CRA</p>
+                </a>
+                <a href="pages/features/contractor-slips.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('clipboard-check', 20) ?>
+                    </div>
+                    <h3>Contractor Slips</h3>
+                    <p>Make T4A and 1099-NEC slips for contractors</p>
+                </a>
+                <a href="pages/features/tax-return-summary.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('clipboard-check', 20) ?>
+                    </div>
+                    <h3>Tax Return Summary</h3>
+                    <p>Your year on the lines of form T2125 or Schedule C</p>
+                </a>
+                <a href="pages/features/mileage-log.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('map-pin', 20) ?>
+                    </div>
+                    <h3>Mileage Log</h3>
+                    <p>Log business trips and work out your vehicle business use</p>
                 </a>
                 <a href="pages/features/bank-statement-import.php" class="doc-card">
                     <div class="card-icon">

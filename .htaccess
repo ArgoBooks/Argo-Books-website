@@ -573,6 +573,8 @@ php_value upload_max_filesize 10M
     RewriteRule ^what-is-cost-of-goods-sold/?$ guides/article-page.php?slug=what-is-cost-of-goods-sold [L,QSA]
     RewriteRule ^year-end-bookkeeping-checklist/?$ guides/article-page.php?slug=year-end-bookkeeping-checklist [L,QSA]
     RewriteRule ^free-profit-and-loss-template/?$ guides/article-page.php?slug=free-profit-and-loss-template [L,QSA]
+    RewriteRule ^free-balance-sheet-template/?$ guides/article-page.php?slug=free-balance-sheet-template [L,QSA]
+    RewriteRule ^free-expense-tracker-template/?$ guides/article-page.php?slug=free-expense-tracker-template [L,QSA]
     RewriteRule ^bookkeeping-for-electricians/?$ guides/article-page.php?slug=bookkeeping-for-electricians [L,QSA]
     RewriteRule ^bookkeeping-for-plumbers/?$ guides/article-page.php?slug=bookkeeping-for-plumbers [L,QSA]
     RewriteRule ^how-to-track-gst-hst-for-small-business/?$ guides/article-page.php?slug=how-to-track-gst-hst-for-small-business [L,QSA]

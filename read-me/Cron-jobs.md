@@ -621,3 +621,32 @@ Overlap protection: an exclusive lock on `cron/logs/pixeltwin.lock`. A run that 
 ### Logs
 
 No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 20. Mileage Rate Reminder
+
+**Script:** `cron/mileage_rate_reminder.php`
+**Frequency:** daily
+
+```
+5 8 * * * /usr/bin/php /home/argorobots/public_html/cron/mileage_rate_reminder.php
+```
+
+### What It Does
+
+Emails a reminder to check the CRA's automobile allowance rates and the IRS standard mileage rates, which the desktop app uses to price trips and to pay staff back for driving their own car. The app reads them from `resources/downloads/mileage/mileage.json`, and only replaces its own copy with a file whose `revision` is higher.
+
+Runs daily but does nothing outside the 10th to the 20th of December and June, the same windows as the CCA Rate Reminder, so all the rate files are done in one sitting. The IRS announces the next year's rate in December and the Department of Finance announces the CRA's around the same time. The June window catches a mid-year IRS change.
+
+### Behaviour Worth Knowing
+
+Goes quiet as soon as the server's `mileage.json` has a `reviewedOn` date in the current month. When nothing changed, raising `revision` and setting `reviewedOn` is the whole job.
+
+Sends **once per window**: it checks `cron_runs` for a successful send naming the same month in the last 30 days.
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+Full instructions are in `docs/MileageRateUpdates.md` in the desktop repository.

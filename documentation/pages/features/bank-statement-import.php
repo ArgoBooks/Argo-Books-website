@@ -46,6 +46,9 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Include or exclude</strong>: leave out any line you do not want, such as an internal transfer</li>
                 <li><strong>Create as you go</strong>: a "Create one" option lets you add a new category, supplier, customer, or product without leaving the import</li>
             </ul>
+            <h3>Owner money</h3>
+            <p>A deposit from your own pocket, or cash you took out for yourself, is not a sale or an expense. Click <strong>Owner money</strong> on that row to import it as <a href="owner-money.php" class="link">owner money</a> instead. The row needs no product, category, customer or supplier. It becomes Money In or Money Out depending on whether the amount is a deposit or a withdrawal, and it is left out of automatic categorization and rules. Click <strong>Not owner money</strong> to switch the row back.</p>
+
             <p>The footer shows how many lines will be imported, so there are no surprises.</p>
 
             <h2>Catch-Up and Ongoing Use</h2>
@@ -68,9 +71,9 @@ include __DIR__ . '/../../docs-header.php';
             <p>There is no bank login and no third-party connection. You import a file that you download from your bank, your data stays on your device, encrypted, and it is never stored or used for training.</p>
 
             <div class="page-navigation">
-                <a href="payroll-year-end.php" class="nav-button prev">
+                <a href="mileage-log.php" class="nav-button prev">
                     <span class="nav-label">Previous</span>
-                    <span class="nav-title">&larr; Payroll Year-End</span>
+                    <span class="nav-title">&larr; Mileage Log</span>
                 </a>
                 <a href="bank-matching.php" class="nav-button next">
                     <span class="nav-label">Next</span>

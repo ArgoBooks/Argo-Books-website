@@ -91,6 +91,8 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Export:</strong> Select your save location and click "Export"</li>
             </ul>
 
+            <p>For your yearly tax figures, use the "Tax Return Summary" button next to "Send to Accountant" instead. See <a class="link" href="tax-return-summary.php">Tax Return Summary</a>.</p>
+
             <div class="page-navigation">
                 <a href="predictive-analytics.php" class="nav-button prev">
                     <span class="nav-label">Previous</span>
