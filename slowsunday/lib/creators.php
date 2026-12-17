@@ -246,18 +246,25 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
         return ['ok' => false, 'error' => 'already_sent'];
     }
 
-    $given = slowsunday_give_free_copy($pdo, $creator['email'], $creator['game'], 'creator ' . $id, 'creator');
     $purchaseId = null;
-    if ($given === 'given') {
-        $purchaseId = (int) $pdo->lastInsertId();
+    $given = '';
+    $sent = false;
+    // A throw after the claim must undo it the same way a failed send does, or the creator can never be sent again.
+    try {
+        $given = slowsunday_give_free_copy($pdo, $creator['email'], $creator['game'], 'creator ' . $id, 'creator');
+        if ($given === 'given') {
+            $purchaseId = (int) $pdo->lastInsertId();
+        }
+        $messageId = '<creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>';
+        $mail = slowsunday_creator_mail_body($creator, $game, $creator['draft_body'], true);
+        $sent = $given !== 'bad_email' && slowsunday_send_mail($creator['email'], $creator['draft_subject'], $mail['html'], $mail['text'], [
+            'fromEmail' => SLOWSUNDAY_REPLY_TO,
+            'fromName' => 'Evan',
+            'headers' => ['Message-ID: ' . $messageId],
+        ]);
+    } catch (Throwable $e) {
+        error_log('slowsunday: creator ' . $id . ' send threw: ' . $e->getMessage());
     }
-    $messageId = '<creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>';
-    $mail = slowsunday_creator_mail_body($creator, $game, $creator['draft_body'], true);
-    $sent = $given !== 'bad_email' && slowsunday_send_mail($creator['email'], $creator['draft_subject'], $mail['html'], $mail['text'], [
-        'fromEmail' => SLOWSUNDAY_REPLY_TO,
-        'fromName' => 'Evan',
-        'headers' => ['Message-ID: ' . $messageId],
-    ]);
 
     if (!$sent) {
         if ($purchaseId !== null) {
@@ -315,17 +322,22 @@ function slowsunday_send_followup(PDO $pdo, int $id): array
     if (stripos($subject, 'Re:') !== 0) {
         $subject = 'Re: ' . $subject;
     }
-    $mail = slowsunday_creator_mail_body($creator, $game, $creator['followup_body'], false);
-    $headers = ['Message-ID: <creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>'];
-    if ($creator['message_id'] !== null) {
-        $headers[] = 'In-Reply-To: ' . $creator['message_id'];
-        $headers[] = 'References: ' . $creator['message_id'];
+    $sent = false;
+    try {
+        $mail = slowsunday_creator_mail_body($creator, $game, $creator['followup_body'], false);
+        $headers = ['Message-ID: <creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>'];
+        if ($creator['message_id'] !== null) {
+            $headers[] = 'In-Reply-To: ' . $creator['message_id'];
+            $headers[] = 'References: ' . $creator['message_id'];
+        }
+        $sent = slowsunday_send_mail($creator['email'], $subject, $mail['html'], $mail['text'], [
+            'fromEmail' => SLOWSUNDAY_REPLY_TO,
+            'fromName' => 'Evan',
+            'headers' => $headers,
+        ]);
+    } catch (Throwable $e) {
+        error_log('slowsunday: creator ' . $id . ' follow-up threw: ' . $e->getMessage());
     }
-    $sent = slowsunday_send_mail($creator['email'], $subject, $mail['html'], $mail['text'], [
-        'fromEmail' => SLOWSUNDAY_REPLY_TO,
-        'fromName' => 'Evan',
-        'headers' => $headers,
-    ]);
 
     if (!$sent) {
         $pdo->prepare('UPDATE slowsunday_creators SET followed_up_at = NULL WHERE id = ? AND environment = ?')->execute([$id, current_environment()]);

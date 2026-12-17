@@ -175,4 +175,75 @@ final class CreatorTest extends StoreTestCase
         $this->assertFalse($row['followup_due']);
         $this->assertSame(['sent', 'drafted', 'added'], array_column(slowsunday_creator_log_entries($this->pdo, $id), 'action'));
     }
+
+    public function test_a_creator_bounced_before_sending_gets_no_copy(): void
+    {
+        $id = $this->addCreator();
+        slowsunday_draft_creator($this->pdo, $id);
+        $this->assertTrue(slowsunday_creator_bounced($this->pdo, 'maker@example.com', 'hard'));
+
+        $this->assertSame(['ok' => false, 'error' => 'bounced'], slowsunday_send_creator($this->pdo, $id));
+        $this->assertCount(0, $this->mails);
+        $this->assertSame(0, $this->countRows("SELECT COUNT(*) FROM slowsunday_purchases WHERE email = 'maker@example.com'"));
+    }
+
+    public function test_a_failed_send_keeps_a_copy_the_creator_already_owned(): void
+    {
+        $id = $this->addCreator();
+        slowsunday_draft_creator($this->pdo, $id);
+        slowsunday_give_free_copy($this->pdo, 'maker@example.com', 'fishus', '', 'hand');
+        $this->mailWorks = false;
+
+        $this->assertSame(['ok' => false, 'error' => 'send_failed'], slowsunday_send_creator($this->pdo, $id));
+        $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM slowsunday_purchases WHERE email = 'maker@example.com' AND status = 'paid'"));
+    }
+
+    public function test_a_throw_while_sending_restores_the_claim_and_the_copy(): void
+    {
+        $id = $this->addCreator();
+        slowsunday_draft_creator($this->pdo, $id);
+        slowsunday_mail_fake(function (): bool {
+            throw new \RuntimeException('mailer down');
+        });
+
+        $this->assertSame(['ok' => false, 'error' => 'send_failed'], slowsunday_send_creator($this->pdo, $id));
+        $this->assertNull($this->creator($id)['sent_at']);
+        $this->assertSame(0, $this->countRows("SELECT COUNT(*) FROM slowsunday_purchases WHERE email = 'maker@example.com'"));
+    }
+
+    public function test_a_failed_follow_up_can_be_sent_again(): void
+    {
+        $id = $this->sentCreator();
+        $this->pdo->prepare('UPDATE slowsunday_creators SET sent_at = DATE_SUB(NOW(), INTERVAL 8 DAY) WHERE id = ?')->execute([$id]);
+        slowsunday_draft_creator($this->pdo, $id, true);
+        $this->mailWorks = false;
+
+        $this->assertSame(['ok' => false, 'error' => 'send_failed'], slowsunday_send_followup($this->pdo, $id));
+        $this->assertNull($this->creator($id)['followed_up_at']);
+        $this->assertSame('sent', $this->creator($id)['status']);
+
+        $this->mailWorks = true;
+        $this->assertSame(['ok' => true], slowsunday_send_followup($this->pdo, $id));
+    }
+
+    public function test_a_follow_up_to_a_suppressed_address_is_refused(): void
+    {
+        $id = $this->sentCreator();
+        $this->pdo->prepare('UPDATE slowsunday_creators SET sent_at = DATE_SUB(NOW(), INTERVAL 8 DAY) WHERE id = ?')->execute([$id]);
+        slowsunday_draft_creator($this->pdo, $id, true);
+        $this->pdo->prepare("INSERT INTO email_suppressions (email, context, reason) VALUES (?, 'slowsunday_outreach', 'test')")->execute(['maker@example.com']);
+
+        $this->assertSame(['ok' => false, 'error' => 'suppressed'], slowsunday_send_followup($this->pdo, $id));
+        $this->assertCount(1, $this->mails);
+    }
+
+    public function test_creator_text_is_escaped_in_the_html_email(): void
+    {
+        $id = $this->addCreator();
+        slowsunday_save_draft($this->pdo, $id, 'Hi', 'Hello <script>alert(1)</script>');
+        $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $id));
+
+        $this->assertStringNotContainsString('<script>', $this->mails[0]['html']);
+        $this->assertStringContainsString('&lt;script&gt;', $this->mails[0]['html']);
+    }
 }
