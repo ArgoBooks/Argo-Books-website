@@ -127,6 +127,11 @@
                 notify(r);
                 if (r.success) refresh();
             }).then(done);
+        } else if (what === 'giveaway') {
+            call('giveaway', { id: id, emails: panel.querySelector('.sso-winners').value }).then(function (r) {
+                notify(r);
+                if (r.success) refresh();
+            }).then(done);
         } else {
             call('set_status', { id: id, status: what }).then(function (r) {
                 notify(r);

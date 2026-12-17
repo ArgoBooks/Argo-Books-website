@@ -21,7 +21,7 @@ const SLOWSUNDAY_FREE_DOWNLOADS = ['pixeltwin'];
 /**
  * The game with its download and page addresses, or null for an id the store does not sell.
  *
- * @return array{id:string, name:string, price_cents:int, windows_url:string, mac_url:string, linux_url:string, page_url:string}|null
+ * @return array{id:string, name:string, price_cents:int, windows_url:string, mac_url:string, linux_url:string, page_url:string, press_url:string}|null
  */
 function slowsunday_game(mixed $id): ?array
 {
@@ -30,6 +30,7 @@ function slowsunday_game(mixed $id): ?array
     }
     $game = SLOWSUNDAY_GAMES[$id];
     $download = slowsunday_site_url() . '/download/' . $id . '/';
+    $slug = strtolower(str_replace(' ', '-', $game['name']));
 
     return [
         'id' => $id,
@@ -38,7 +39,8 @@ function slowsunday_game(mixed $id): ?array
         'windows_url' => $download . 'windows',
         'mac_url' => $download . 'mac',
         'linux_url' => $download . 'linux',
-        'page_url' => slowsunday_site_url() . '/' . strtolower(str_replace(' ', '-', $game['name'])) . '/',
+        'page_url' => slowsunday_site_url() . '/' . $slug . '/',
+        'press_url' => slowsunday_site_url() . '/press/#' . $slug,
     ];
 }
 

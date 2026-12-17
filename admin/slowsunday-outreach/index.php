@@ -129,6 +129,17 @@ include __DIR__ . '/../admin_header.php';
                             <?php endif; ?>
                             <?php endif; ?>
 
+                            <?php if ($c['sent_at'] !== null): ?>
+                            <h3>Giveaway winners</h3>
+                            <p class="sso-sub">Up to <?= SLOWSUNDAY_GIVEAWAY_COPIES ?> copies for their viewers, <?= max(0, SLOWSUNDAY_GIVEAWAY_COPIES - $c['giveaways']) ?> left. Paste the winners' emails, one per line. Each gets the game and an email saying how to unlock it.</p>
+                            <?php if ($c['giveaways'] < SLOWSUNDAY_GIVEAWAY_COPIES): ?>
+                            <div class="form-group"><label>Winners</label><textarea class="sso-winners" rows="3"></textarea></div>
+                            <div class="sso-actions">
+                                <button type="button" class="btn sso-btn" data-do="giveaway" data-ask="Give each of these winners a free copy and email them?">Give copies</button>
+                            </div>
+                            <?php endif; ?>
+                            <?php endif; ?>
+
                             <div class="sso-actions sso-status-actions">
                                 <button type="button" class="btn sso-btn" data-do="replied">Replied</button>
                                 <button type="button" class="btn sso-btn" data-do="not_interested">Not interested</button>

@@ -4,6 +4,8 @@ require_once __DIR__ . '/mail.php';
 
 const SLOWSUNDAY_OUTREACH_CONTEXT = 'slowsunday_outreach';
 const SLOWSUNDAY_FOLLOWUP_AFTER_SECONDS = 7 * 86400;
+// The first email offers each creator this many extra copies to give their viewers.
+const SLOWSUNDAY_GIVEAWAY_COPIES = 5;
 
 /**
  * Install (or with null remove) a stand-in for Gemini, called as fn(string $system, string $user) and returning ['content' => ...] or ['error' => ...].
@@ -152,7 +154,8 @@ function slowsunday_draft_creator(PDO $pdo, int $id, bool $followup = false): ar
 
     $pageUrl = $game['page_url'] . '?from=creator-' . $id;
     $facts = "Creator name: {$creator['name']}\nChannel: " . ($creator['channel_url'] ?: 'not given') . "\nNote about them: " . ($creator['note'] ?: 'none')
-        . "\nGame: {$game['name']} ({$game['page_url']}, price " . slowsunday_price_label($game) . ")\nLink to put in the email: $pageUrl";
+        . "\nGame: {$game['name']} ({$game['page_url']}, price " . slowsunday_price_label($game) . ")\nLink to put in the email: $pageUrl"
+        . "\nPress kit with screenshots and art: {$game['press_url']}";
     $system = 'You write short, warm, plain emails from Evan, a solo developer at Slow Sunday Games, to a YouTube creator. '
         . 'No hype, no flattery you cannot back up, no emojis. Offer them a free copy of the game, which they unlock themselves, and say they owe nothing. '
         . 'Start with "Hi" and the creator\'s name on its own line, then write short paragraphs separated by a blank line. '
@@ -161,7 +164,9 @@ function slowsunday_draft_creator(PDO $pdo, int $id, bool $followup = false): ar
     if ($followup) {
         $user = "Write a gentle follow-up of under 80 words to the email below, which got no reply. Use the subject of the first email.\n\n$facts\n\nFirst email subject: {$creator['draft_subject']}\nFirst email:\n{$creator['draft_body']}";
     } else {
-        $user = "Write the first email, under 120 words, offering a free copy of the game.\n\n$facts";
+        $user = 'Write the first email, under 150 words, offering a free copy of the game. Also say, briefly, that they are free to monetise any videos of it, '
+            . 'that they can have up to ' . SLOWSUNDAY_GIVEAWAY_COPIES . ' extra copies to give away to their viewers by replying with the winners\' email addresses, '
+            . "and where the press kit is.\n\n$facts";
     }
 
     $result = slowsunday_call_gemini($system, $user);
@@ -239,6 +244,74 @@ function slowsunday_unsubscribe_headers(array $creator): array
 }
 
 /**
+ * The steps that unlock a free copy for an email, under a heading.
+ *
+ * @return array{html:string, text:string}
+ */
+function slowsunday_unlock_steps(string $pageUrl, string $email, string $heading): array
+{
+    return [
+        'html' => '<p>' . slowsunday_h($heading) . '</p><ol><li>Install the game from <a href="' . slowsunday_h($pageUrl) . '" style="color:#8a5a2b;">its page</a>.</li>'
+            . '<li>Open its settings and choose Restore purchase.</li><li>Type this email address (' . slowsunday_h($email) . '), then the code we send you.</li></ol>',
+        'text' => "\n$heading\n1. Install the game from its page: $pageUrl\n2. Open its settings and choose Restore purchase.\n3. Type this email address $email, then the code we send you.\n",
+    ];
+}
+
+/**
+ * Gives a creator's giveaway winners the game, SLOWSUNDAY_GIVEAWAY_COPIES at most in all, and emails each how to unlock it.
+ *
+ * @return array{ok:true, given:int, owned:int, bad:int, over:int, unsent:int, left:int}|array{ok:false, error:string}
+ */
+function slowsunday_give_giveaway_copies(PDO $pdo, int $id, string $emails): array
+{
+    $creator = slowsunday_creator($pdo, $id);
+    $game = $creator ? slowsunday_game($creator['game']) : null;
+    if ($creator === null || $game === null) {
+        return ['ok' => false, 'error' => 'not_found'];
+    }
+    if ($creator['sent_at'] === null) {
+        return ['ok' => false, 'error' => 'not_sent'];
+    }
+    $list = array_values(array_unique(array_filter(array_map('strtolower', preg_split('/[\s,;]+/', trim($emails)) ?: []))));
+    if ($list === []) {
+        return ['ok' => false, 'error' => 'no_winners'];
+    }
+    $note = '#' . $id;
+    $left = SLOWSUNDAY_GIVEAWAY_COPIES - slowsunday_giveaway_count($pdo, $id);
+    $counts = ['given' => 0, 'owned' => 0, 'bad' => 0, 'over' => 0, 'unsent' => 0];
+    foreach ($list as $email) {
+        if ($left <= 0) {
+            $counts['over']++;
+            continue;
+        }
+        $given = slowsunday_give_free_copy($pdo, $email, $game['id'], $note, 'giveaway');
+        if ($given !== 'given') {
+            $counts[$given === 'owned' ? 'owned' : 'bad']++;
+            continue;
+        }
+        $counts['given']++;
+        $left--;
+        $pageUrl = $game['page_url'] . '?from=giveaway-' . $id;
+        $steps = slowsunday_unlock_steps($pageUrl, $email, 'To unlock it:');
+        $intro = 'You won a copy of ' . $game['name'] . ' in ' . $creator['name'] . '\'s giveaway. It is yours to keep.';
+        if (!slowsunday_send_mail($email, 'Your copy of ' . $game['name'], slowsunday_mail_html('<p>' . slowsunday_h($intro) . '</p>' . $steps['html']), $intro . "\n" . $steps['text'])) {
+            $counts['unsent']++;
+        }
+    }
+    if ($counts['given'] > 0) {
+        slowsunday_creator_log($pdo, $id, 'giveaway', $counts['given'] . ' ' . ($counts['given'] === 1 ? 'copy' : 'copies') . ' given');
+    }
+    return ['ok' => true] + $counts + ['left' => max(0, $left)];
+}
+
+function slowsunday_giveaway_count(PDO $pdo, int $id): int
+{
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM slowsunday_purchases WHERE environment = ? AND kind = 'free' AND note = ?");
+    $stmt->execute([current_environment(), 'giveaway: #' . $id]);
+    return (int) $stmt->fetchColumn();
+}
+
+/**
  * The draft with the unsubscribe line, and for the first email the steps that unlock the game.
  *
  * @return array{html:string, text:string}
@@ -252,10 +325,9 @@ function slowsunday_creator_mail_body(array $creator, array $game, string $body,
     $html = '<p>' . nl2br(slowsunday_h($body)) . '</p>';
     $text = $body . "\n";
     if ($withUnlock) {
-        $steps = ['Install the game from its page: ' . $pageUrl, 'Open its settings and choose Restore purchase.', 'Type this email address ' . $creator['email'] . ', then the code we send you.'];
-        $html .= '<p>To unlock your free copy:</p><ol><li>Install the game from <a href="' . slowsunday_h($pageUrl) . '" style="color:#8a5a2b;">its page</a>.</li>'
-            . '<li>Open its settings and choose Restore purchase.</li><li>Type this email address (' . slowsunday_h($creator['email']) . '), then the code we send you.</li></ol>';
-        $text .= "\nTo unlock your free copy:\n1. {$steps[0]}\n2. {$steps[1]}\n3. {$steps[2]}\n";
+        $steps = slowsunday_unlock_steps($pageUrl, $creator['email'], 'To unlock your free copy:');
+        $html .= $steps['html'];
+        $text .= $steps['text'];
     }
     $html .= '<p style="font-size:13px;color:#7a6a58;">Not interested? <a href="' . slowsunday_h($unsubscribe) . '" style="color:#7a6a58;">Unsubscribe</a></p>';
     $text .= "\nNot interested? Unsubscribe: $unsubscribe\n\nEvan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
@@ -435,7 +507,8 @@ function slowsunday_creators(PDO $pdo): array
     $stmt = $pdo->prepare(
         "SELECT c.*,
             (SELECT COUNT(*) FROM slowsunday_visits v WHERE v.environment = c.environment AND v.landing = 1 AND v.source = CONCAT('creator-', c.id)) AS visits,
-            (SELECT COUNT(*) FROM slowsunday_downloads d WHERE d.environment = c.environment AND d.source = CONCAT('creator-', c.id)) AS downloads
+            (SELECT COUNT(*) FROM slowsunday_downloads d WHERE d.environment = c.environment AND d.source = CONCAT('creator-', c.id)) AS downloads,
+            (SELECT COUNT(*) FROM slowsunday_purchases p WHERE p.environment = c.environment AND p.kind = 'free' AND p.note = CONCAT('giveaway: #', c.id)) AS giveaways
          FROM slowsunday_creators c WHERE c.environment = ? ORDER BY c.id DESC"
     );
     $stmt->execute([current_environment()]);
@@ -443,6 +516,7 @@ function slowsunday_creators(PDO $pdo): array
     foreach ($rows as &$row) {
         $row['visits'] = (int) $row['visits'];
         $row['downloads'] = (int) $row['downloads'];
+        $row['giveaways'] = (int) $row['giveaways'];
         $row['followup_due'] = slowsunday_followup_due($row);
     }
     return $rows;
