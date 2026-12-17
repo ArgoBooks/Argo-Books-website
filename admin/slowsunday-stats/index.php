@@ -122,7 +122,7 @@ try {
     }
 
     // A refunded sale still counts as a sale in its period, and its money leaves the revenue.
-    $saleRows = ss_rows($pdo, "SELECT game, currency, COUNT(*) AS n, SUM(IF(status = 'paid', amount_minor, 0)) AS kept FROM slowsunday_purchases WHERE environment = ? AND created_at >= ? GROUP BY game, currency", $p);
+    $saleRows = ss_rows($pdo, "SELECT game, currency, COUNT(*) AS n, SUM(IF(status = 'paid', amount_minor, 0)) AS kept FROM slowsunday_purchases WHERE environment = ? AND kind = 'sale' AND created_at >= ? GROUP BY game, currency", $p);
     $petRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, currency, COUNT(*) AS n, SUM(IF(refunded_at IS NULL, amount_cents, 0)) AS kept FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND paid_at >= ? GROUP BY currency", $p);
     // A gift is one sale however many pets it gives, as a pack is, and the pets made from it carry no payment of their own.
     $giftRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, currency, COUNT(*) AS n, SUM(IF(refunded_at IS NULL, amount_cents, 0)) AS kept FROM pixeltwin_gifts WHERE environment = ? AND status = 'paid' AND paid_at >= ? GROUP BY currency", $p);
@@ -138,7 +138,7 @@ try {
             $games[$r['game']]['revenue'][$currency] = ($games[$r['game']]['revenue'][$currency] ?? 0) + (int) $r['kept'];
         }
     }
-    $refundRows = ss_rows($pdo, 'SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND refunded_at >= ? GROUP BY game', $p);
+    $refundRows = ss_rows($pdo, "SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND kind = 'sale' AND refunded_at >= ? GROUP BY game", $p);
     $petRefundRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, COUNT(*) AS n FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND refunded_at >= ?", $p);
     $giftRefundRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, COUNT(*) AS n FROM pixeltwin_gifts WHERE environment = ? AND refunded_at >= ?", $p);
     foreach (array_merge($refundRows, $petRefundRows, $giftRefundRows) as $r) {

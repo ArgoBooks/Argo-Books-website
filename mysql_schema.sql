@@ -2051,6 +2051,8 @@ CREATE TABLE IF NOT EXISTS slowsunday_purchases (
     amount_minor INT NOT NULL COMMENT 'What the buyer paid, in the smallest unit of currency, as Stripe gives it.',
     currency CHAR(3) NOT NULL,
     status ENUM('paid','refunded') NOT NULL DEFAULT 'paid',
+    kind ENUM('sale','free') NOT NULL DEFAULT 'sale',
+    note VARCHAR(255) DEFAULT NULL,
     receipt_sent_at DATETIME DEFAULT NULL,
     refunded_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -2059,6 +2061,9 @@ CREATE TABLE IF NOT EXISTS slowsunday_purchases (
     INDEX idx_ssp_env_email (environment, email),
     INDEX idx_ssp_env_intent (environment, payment_intent)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- For existing installs:
+-- ALTER TABLE slowsunday_purchases ADD COLUMN kind ENUM('sale','free') NOT NULL DEFAULT 'sale' AFTER status;
+-- ALTER TABLE slowsunday_purchases ADD COLUMN note VARCHAR(255) DEFAULT NULL AFTER kind;
 
 CREATE TABLE IF NOT EXISTS slowsunday_unlocks (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,

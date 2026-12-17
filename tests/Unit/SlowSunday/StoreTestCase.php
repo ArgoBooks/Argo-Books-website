@@ -12,7 +12,7 @@ require_once PROJECT_ROOT . '/slowsunday/lib/restore.php';
  */
 abstract class StoreTestCase extends DatabaseTestCase
 {
-    /** @var array<int, array{to:string, subject:string, html:string, text:string}> */
+    /** @var array<int, array{to:string, subject:string, html:string, text:string, opts:array}> */
     protected array $mails = [];
     protected bool $mailWorks = true;
     /** @var array<string, array> Checkout Sessions Stripe knows, by id. */
@@ -27,11 +27,11 @@ abstract class StoreTestCase extends DatabaseTestCase
         $this->savedAppEnv = $_ENV['APP_ENV'] ?? null;
         $_ENV['APP_ENV'] = 'sandbox';
 
-        slowsunday_mail_fake(function (string $to, string $subject, string $html, string $text): bool {
+        slowsunday_mail_fake(function (string $to, string $subject, string $html, string $text, array $opts = []): bool {
             if (!$this->mailWorks) {
                 return false;
             }
-            $this->mails[] = compact('to', 'subject', 'html', 'text');
+            $this->mails[] = compact('to', 'subject', 'html', 'text', 'opts');
             return true;
         });
 

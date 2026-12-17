@@ -5,7 +5,7 @@ require_once __DIR__ . '/games.php';
 const SLOWSUNDAY_REPLY_TO = 'hello@slowsundaygames.com';
 
 /**
- * Install (or with null remove) a stand-in for sending, called as fn(string $to, string $subject, string $html, string $text) and returning whether it sent.
+ * Install (or with null remove) a stand-in for sending, called as fn(string $to, string $subject, string $html, string $text, array $opts) and returning whether it sent.
  */
 function slowsunday_mail_fake(?callable $fn = null): void
 {
@@ -27,20 +27,23 @@ function slowsunday_mail_from(): array
     return ['email' => $from, 'name' => 'Slow Sunday Games'];
 }
 
-function slowsunday_send_mail(string $to, string $subject, string $html, string $text): bool
+/**
+ * @param array{fromEmail?:string, fromName?:string, headers?:array} $opts overrides of the sender and extra raw header lines
+ */
+function slowsunday_send_mail(string $to, string $subject, string $html, string $text, array $opts = []): bool
 {
     $fake = $GLOBALS['slowsunday_mail_fake'] ?? null;
     if ($fake !== null) {
-        return (bool) $fake($to, $subject, $html, $text);
+        return (bool) $fake($to, $subject, $html, $text, $opts);
     }
 
     $from = slowsunday_mail_from();
-    $result = argo_send_html_email($to, $subject, $html, [
+    $result = argo_send_html_email($to, $subject, $html, array_merge([
         'fromEmail' => $from['email'],
         'fromName' => $from['name'],
         'replyTo' => SLOWSUNDAY_REPLY_TO,
         'textBody' => $text,
-    ]);
+    ], $opts));
     if (!$result['success']) {
         error_log('slowsunday: email "' . $subject . '" failed: ' . ($result['error'] ?? 'unknown'));
     }
@@ -67,6 +70,9 @@ function slowsunday_mail_html(string $inner): string
  */
 function slowsunday_receipt_lines(array $purchase, array $game): array
 {
+    if (($purchase['kind'] ?? 'sale') === 'free') {
+        return ['Game' => $game['name'], 'Paid' => 'Free copy', 'Date' => date('F j, Y', strtotime((string) $purchase['created_at']))];
+    }
     return [
         'Game' => $game['name'],
         'Paid' => slowsunday_format_amount((int) $purchase['amount_minor'], (string) $purchase['currency']),
