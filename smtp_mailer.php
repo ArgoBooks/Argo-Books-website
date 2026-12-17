@@ -89,29 +89,7 @@ function argo_send_html_email(string $to, string $subject, string $html, array $
         $mailer = create_smtp_mailer();
 
         if ($mailer) {
-            // create_smtp_mailer() already applied the default From; only
-            // override when the caller asked for a different one.
-            if (isset($opts['fromEmail']) || isset($opts['fromName'])) {
-                $mailer->setFrom($fromEmail, $fromName);
-            }
-            $mailer->addAddress($to, $toName);
-            if (!empty($opts['replyTo'])) {
-                $mailer->addReplyTo($opts['replyTo'], $opts['replyToName'] ?? '');
-            }
-            $mailer->Subject = $subject;
-            $mailer->Body = $html;
-            if (!empty($opts['textBody'])) {
-                $mailer->AltBody = $opts['textBody'];
-            }
-            foreach ($opts['attachments'] ?? [] as $a) {
-                $mailer->addStringAttachment($a['data'], $a['name'], 'base64', $a['mime'] ?? 'application/octet-stream');
-            }
-            foreach ($opts['headers'] ?? [] as $header) {
-                if (strpos($header, ':') !== false) {
-                    [$name, $value] = explode(':', $header, 2);
-                    $mailer->addCustomHeader(trim($name), trim($value));
-                }
-            }
+            argo_prepare_html_mailer($mailer, $to, $subject, $html, $opts);
             $mailer->send();
             return ['success' => true, 'method' => 'smtp', 'error' => null];
         }
@@ -140,6 +118,44 @@ function argo_send_html_email(string $to, string $subject, string $html, array $
     } catch (\Throwable $e) {
         error_log('argo_send_html_email failed for ' . $to . ': ' . $e->getMessage());
         return ['success' => false, 'method' => 'smtp', 'error' => $e->getMessage()];
+    }
+}
+
+/**
+ * Fill a mailer from argo_send_html_email()'s arguments without sending it.
+ */
+function argo_prepare_html_mailer(PHPMailer $mailer, string $to, string $subject, string $html, array $opts = []): void
+{
+    // create_smtp_mailer() already applied the default From; only
+    // override when the caller asked for a different one.
+    if (isset($opts['fromEmail']) || isset($opts['fromName'])) {
+        $mailer->setFrom(
+            $opts['fromEmail'] ?? env('SMTP_FROM_EMAIL', 'noreply@argorobots.com'),
+            $opts['fromName'] ?? env('SMTP_FROM_NAME', 'Argo Books')
+        );
+    }
+    $mailer->addAddress($to, $opts['toName'] ?? '');
+    if (!empty($opts['replyTo'])) {
+        $mailer->addReplyTo($opts['replyTo'], $opts['replyToName'] ?? '');
+    }
+    $mailer->Subject = $subject;
+    $mailer->Body = $html;
+    if (!empty($opts['textBody'])) {
+        $mailer->AltBody = $opts['textBody'];
+    }
+    foreach ($opts['attachments'] ?? [] as $a) {
+        $mailer->addStringAttachment($a['data'], $a['name'], 'base64', $a['mime'] ?? 'application/octet-stream');
+    }
+    foreach ($opts['headers'] ?? [] as $header) {
+        if (strpos($header, ':') !== false) {
+            [$name, $value] = explode(':', $header, 2);
+            // PHPMailer always writes its own Message-ID, so a custom header would make two.
+            if (strcasecmp(trim($name), 'Message-ID') === 0) {
+                $mailer->MessageID = trim($value);
+            } else {
+                $mailer->addCustomHeader(trim($name), trim($value));
+            }
+        }
     }
 }
 
