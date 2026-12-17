@@ -52,6 +52,7 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `checkout` | `{game, install}` | `{url}`, a Stripe Checkout page. |
 | `status` | `{game, install}` | `{owned}`: whether a paid, unrefunded purchase of that game is linked to that install. It first asks Stripe about this install's open checkouts for the game from the last 24 hours. |
 | `started` | `{game, install}` | `{ok: true}`. Only for Pixel Twin, which is free: it notes the copy as a player for the stats. |
+| `play` | `{game, channel, player, version, start, seconds, focused, milestones}` | `{ok: true}`, also when the report is not recorded. A desktop copy's play time and milestones from every game, website, itch and Steam alike. See [Play stats](#play-stats). |
 | `restore-code` | `{email}` | `{sent: true}`, always. When the email has a paid purchase, it gets a 6-digit code, valid 15 minutes, with 5 tries. Every guess spends a try, the right one included. A new code replaces the last one. |
 | `restore` | `{email, code, game, install}` | `{owned: true}`, and the install is linked to that email's purchase of the game. |
 | `gift` | `{pets}`, 1 or 3 | `{url}`, a Stripe Checkout page for a Pixel Twin photo pet gift. See Gifts in `read-me/Pixel-twin.md`. |
@@ -63,7 +64,7 @@ The one exception is `unsubscribe.php`, which answers an HTML page: a `GET` show
 
 | Code | Status | When |
 |---|---|---|
-| `BAD_REQUEST` | 400 | The body is not JSON, or `install`, `email` or `code` is missing or malformed. 405 when the call is not a `POST`. |
+| `BAD_REQUEST` | 400 | The body is not JSON, `install`, `email` or `code` is missing or malformed, or a `play` report breaks one of its rules. 405 when the call is not a `POST`. |
 | `UNKNOWN_GAME` | 400 | The game id is not in the table. |
 | `RATE_LIMITED` | 429 | Too many calls; `Retry-After` gives the seconds to wait. |
 | `STORE_UNAVAILABLE` | 503 | Stripe or the database cannot be reached. `status` also answers this when it cannot ask Stripe about an open checkout and the copy is not yet owned, so a payment waiting at Stripe never reads as "not owned". |
@@ -93,6 +94,8 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_SLOWSUNDAY_UNSUBSCRIBE_IP_*` | 30 per hour | `unsubscribe.php`, per IP |
 | `RL_SLOWSUNDAY_VISIT_IP_*` | 120 per 15 minutes | `visit`, per IP. Past it, visits are not counted. |
 | `RL_SLOWSUNDAY_DOWNLOAD_IP_*` | 20 per hour | Downloads counted per IP. Past it, the download still works but is not counted. |
+| `RL_SLOWSUNDAY_PLAY_IP_*` | 240 per hour | `play`, per IP. A game reports 12 times an hour, so this leaves room for a household sharing one address. |
+| `RL_SLOWSUNDAY_PLAY_PLAYER_*` | 40 per hour | `play`, per player code |
 
 ## The webhook
 
@@ -136,7 +139,39 @@ The admin page at `https://slowsundaygames.com/admin/slowsunday-stats/` shows vi
 
 Bots (`is_likely_bot()` in `bot_filters.php`), datacenter addresses and `EXCLUDED_TRACKING_IPS` are never counted, so add your own IP there to keep your visits and test starts out.
 
-The same admin answers on both sites, with a separate login on each. On slowsundaygames.com the menu holds only Stats, Outreach and Pixel Twin, with the Slow Sunday logo; on argorobots.com it holds only the Argo Books pages. A page opened on the other site's address is sent to its own site (`admin/admin_site.php`). Dev and local copies show every page.
+The same admin answers on both sites, with a separate login on each. On slowsundaygames.com the menu holds only Stats, Players, Outreach and Pixel Twin, with the Slow Sunday logo; on argorobots.com it holds only the Argo Books pages. A page opened on the other site's address is sent to its own site (`admin/admin_site.php`). Dev and local copies show every page.
+
+## Play stats
+
+Every desktop copy of the five games, from the website, itch, Steam or the Steam demo, reports how long it ran and how far the player got to `api/slowsunday/play.php`. Phones never report, nor does a copy whose "Share anonymous play stats" setting is off. The owner reads the results at `https://slowsundaygames.com/admin/slowsunday-players/`.
+
+A report is a JSON `POST` with these fields, and the server refuses with 400 `BAD_REQUEST` any report that breaks one of the rules:
+
+| Field | Type | Rule |
+|---|---|---|
+| `game` | string | `farmus`, `fishus`, `mosaicus`, `legionus` or `pixeltwin` |
+| `channel` | string | `website`, `itch`, `steam` or `steam_demo` |
+| `player` | string | 64 lowercase hex: the SHA-256 of `play\|` and a random key the copy makes once and keeps for this alone, never the store's install id |
+| `version` | string | the game's version, at most 20 characters of `[0-9A-Za-z.+-]` |
+| `start` | bool | true until the first report of this run is accepted |
+| `seconds` | int | seconds the game ran since its last accepted report, 0 to 3600 |
+| `focused` | int | of those, seconds the window had focus, 0 to `seconds` |
+| `milestones` | array | at most 50 strings, each `^[a-z0-9][a-z0-9:_-]{0,59}$`, reached and not yet accepted |
+
+A game reports when it starts, every 5 minutes while it runs and once more when it closes. Anything but 200 makes it keep the time and milestones and send them with its next report, so a report the database cannot save answers 503 `STORE_UNAVAILABLE`. A report from `EXCLUDED_TRACKING_IPS` or a datacenter address answers 200 and is not recorded.
+
+- **Days**: each report adds its seconds and focused seconds, and one session when `start` is true, to the player's row for today in `slowsunday_play_days`, and sets the row's channel and version to the report's. A row holds at most 86,400 seconds. No address is stored.
+- **Milestones**: each is kept once per player in `slowsunday_play_milestones`, with when it first came, and a repeat is ignored. `ach:<id>` is an achievement, `stage:NN-<slug>` one of 5 to 12 progress points every player passes in order, `trial_end` the end of what a website or itch copy lets you play before buying, `demo_end` the end of the Steam demo, and `bought` a website or itch copy bought or restored (a photo pet in Pixel Twin).
+
+The page filters by period (7, 30 or 90 days, or all time), game and channel, and updates in place. It shows:
+
+- **Players**: the copies that played in the period. **New players**: those whose first day is in the period, counting only the chosen game and channel.
+- **Median play time** per player in the period, with the average and the share of it in focus. **Days played**: the average number of days each player played in the period.
+- **Came back another day**: the share of new players who played on a later day. **Came back after a week**: of the new players who started at least 7 days before today, the share who played 7 or more days after their first day. No new player in the 7 day period is that old, so it shows a dash.
+- **Players per day**, as a line chart.
+- With all games, a row per game: players, new players, median time, came back another day, and the share of the period's players who have reached the end of the free part (`trial_end` or `demo_end`) and who have bought.
+- With one game, its milestones, each with how many of the period's players have ever reached it and what share that is, most reached first, named for reading: "Achievement: First harvest", "Stage 3: First vineyard", "Reached the end of the free part", "Bought".
+- **Download all** saves everything on the page as JSON.
 
 ## Free copies and creator outreach
 
@@ -178,6 +213,8 @@ Every table but `slowsunday_visitor_salts` has an `environment` column, and ever
 | `slowsunday_visits` | Each page view: visitor code, page, source, device, country (landing only) and whether it was the landing. |
 | `slowsunday_downloads` | Each download: game, system, visitor code, source, device and country. |
 | `slowsunday_players` | Each copy that has started: game, install hash, first and last start. |
+| `slowsunday_play_days` | Play stats, one row per game, player code and day: channel, seconds run, seconds in focus, starts and the last version. |
+| `slowsunday_play_milestones` | Play stats milestones, one row per game, player code and milestone: channel and when it first came. |
 | `slowsunday_creators` | Each creator to write to: name, email (unique per environment), channel, game, note, status, the first email's draft and the follow-up's draft, the sent message id, the free copy's purchase id, the unsubscribe token (unique) and when each email was sent. |
 | `slowsunday_creator_log` | What happened to each creator (added, drafted, sent, followed up, unsubscribed, bounced and failures), newest first on the admin page. |
 | `slowsunday_creator_candidates` | Each channel a Find has found: YouTube channel id (unique per environment), name, handle, subscribers, game, the matching video, the email found in the descriptions if any, and a status of new, hidden or added (with the creator it became). |
@@ -219,13 +256,13 @@ Google does not take part in IndexNow. The site is a URL-prefix property in Sear
 
 ## Testing
 
-`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, and `AdminSiteTest` which admin pages open on which site. `FreeCopyTest` covers giving and unlocking free copies and how they list, and `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, the follow-up and its threading, failed sends, unsubscribing and bounces. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
+`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, and `AdminSiteTest` which admin pages open on which site. `FreeCopyTest` covers giving and unlocking free copies and how they list, and `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, the follow-up and its threading, failed sends, unsubscribing and bounces. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
 
 Locally, `checkout` makes a real test-mode Checkout Session with the store's sandbox key. Paying it in the browser with a Stripe test card and the email `delivered@resend.dev`, Resend's test inbox, and then calling `status` records the purchase and sends the receipt without reaching a real person.
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run. The `CREATE TABLE` statements are safe to run again; the two `ALTER TABLE` lines for `slowsunday_purchases` are not, and fail with "Duplicate column" once they have run. A table made from the `CREATE` of `slowsunday_purchases` below already has those columns, so skip them. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
+The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. The `CREATE TABLE` statements are safe to run again; the two `ALTER TABLE` lines for `slowsunday_purchases` are not, and fail with "Duplicate column" once they have run. A table made from the `CREATE` of `slowsunday_purchases` below already has those columns, so skip them. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
 
 ```sql
 ALTER TABLE slowsunday_purchases ADD COLUMN kind ENUM('sale','free') NOT NULL DEFAULT 'sale' AFTER status;
@@ -329,6 +366,31 @@ CREATE TABLE IF NOT EXISTS slowsunday_players (
     PRIMARY KEY (environment, game, install_hash),
     INDEX idx_sspl_env_first (environment, first_seen),
     INDEX idx_sspl_env_last (environment, last_seen)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_play_days (
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    channel VARCHAR(20) NOT NULL COMMENT 'website, itch, steam or steam_demo, as the day''s last report gave it.',
+    player CHAR(64) NOT NULL COMMENT 'SHA-256 of a random key the copy keeps for play stats alone, never the store''s install id.',
+    day DATE NOT NULL,
+    seconds INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Seconds the game ran that day.',
+    focused INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Of those, the seconds its window had focus.',
+    sessions SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Times the game started that day.',
+    version VARCHAR(20) NOT NULL DEFAULT '' COMMENT 'The game version in the day''s last report.',
+    PRIMARY KEY (environment, game, player, day),
+    INDEX idx_sspd_env_day (environment, day)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_play_milestones (
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    channel VARCHAR(20) NOT NULL COMMENT 'Where the copy came from when it first reported the milestone.',
+    player CHAR(64) NOT NULL COMMENT 'As in slowsunday_play_days.',
+    milestone VARCHAR(60) NOT NULL COMMENT 'ach:<id>, stage:NN-<slug>, trial_end, demo_end or bought.',
+    reached_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'When the server first heard of it.',
+    PRIMARY KEY (environment, game, player, milestone),
+    INDEX idx_sspm_env_game_milestone (environment, game, milestone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS slowsunday_creators (

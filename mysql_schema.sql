@@ -2130,6 +2130,31 @@ CREATE TABLE IF NOT EXISTS slowsunday_players (
     INDEX idx_sspl_env_last (environment, last_seen)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS slowsunday_play_days (
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    channel VARCHAR(20) NOT NULL COMMENT 'website, itch, steam or steam_demo, as the day''s last report gave it.',
+    player CHAR(64) NOT NULL COMMENT 'SHA-256 of a random key the copy keeps for play stats alone, never the store''s install id.',
+    day DATE NOT NULL,
+    seconds INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Seconds the game ran that day.',
+    focused INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Of those, the seconds its window had focus.',
+    sessions SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Times the game started that day.',
+    version VARCHAR(20) NOT NULL DEFAULT '' COMMENT 'The game version in the day''s last report.',
+    PRIMARY KEY (environment, game, player, day),
+    INDEX idx_sspd_env_day (environment, day)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_play_milestones (
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    channel VARCHAR(20) NOT NULL COMMENT 'Where the copy came from when it first reported the milestone.',
+    player CHAR(64) NOT NULL COMMENT 'As in slowsunday_play_days.',
+    milestone VARCHAR(60) NOT NULL COMMENT 'ach:<id>, stage:NN-<slug>, trial_end, demo_end or bought.',
+    reached_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'When the server first heard of it.',
+    PRIMARY KEY (environment, game, player, milestone),
+    INDEX idx_sspm_env_game_milestone (environment, game, milestone)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS slowsunday_creators (
     id INT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',

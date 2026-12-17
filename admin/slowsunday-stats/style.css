@@ -1,4 +1,4 @@
-/* Slow Sunday stats page. Only the breakdown grid, the small notes and the code spans; the cards, charts and tables come from common-style.css. */
+/* Slow Sunday stats and players pages. Only the breakdown grid, the small notes, the code spans and the table links; the cards, charts and tables come from common-style.css. */
 
 /* Three short cards share the first row and the two long lists the second, so each row's cards end level. */
 .ss-breakdowns {
@@ -34,6 +34,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.ss-table a {
+  color: var(--blue-600);
+  text-decoration: none;
+}
+
+.ss-table a:hover { text-decoration: underline; }
+
 .ss-note {
   color: var(--gray-500);
   font-size: 0.8rem;
@@ -59,3 +66,4 @@
 }
 
 [data-theme="dark"] .ss-code { background: var(--gray-700); }
+[data-theme="dark"] .ss-table a { color: var(--blue-400); }
