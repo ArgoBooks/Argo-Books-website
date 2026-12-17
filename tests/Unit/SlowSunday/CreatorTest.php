@@ -246,4 +246,14 @@ final class CreatorTest extends StoreTestCase
         $this->assertStringNotContainsString('<script>', $this->mails[0]['html']);
         $this->assertStringContainsString('&lt;script&gt;', $this->mails[0]['html']);
     }
+
+    public function test_unsubscribing_twice_is_calm(): void
+    {
+        $id = $this->addCreator();
+        $token = $this->creator($id)['unsubscribe_token'];
+
+        $this->assertTrue(slowsunday_unsubscribe($this->pdo, $token));
+        $this->assertTrue(slowsunday_unsubscribe($this->pdo, $token));
+        $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM email_suppressions WHERE email = 'maker@example.com' AND context = 'slowsunday_outreach'"));
+    }
 }

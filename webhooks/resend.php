@@ -104,6 +104,21 @@ $occurredAt = isset($event['created_at']) ? (string) $event['created_at'] : '';
 // what format_iso8601_for_mysql() does when created_at is present.
 $occurredAtSql = $occurredAt !== '' ? format_iso8601_for_mysql($occurredAt) : gmdate('Y-m-d H:i:s');
 
+// A bounce or complaint on a creator email is handled by the store, so the lead lookup below never sees it.
+if ($primaryTo !== '' && ($shortType === 'complained' || ($shortType === 'bounced' && strtolower((string) ($data['bounce']['type'] ?? '')) === 'permanent'))) {
+    try {
+        require_once __DIR__ . '/../slowsunday/lib/creators.php';
+        $creatorReason = $shortType === 'complained' ? 'spam_complaint' : 'hard_bounce: ' . mb_substr((string) ($data['bounce']['message'] ?? ''), 0, 200);
+        if (slowsunday_creator_bounced($pdo, $primaryTo, $creatorReason)) {
+            http_response_code(200);
+            echo '{}';
+            exit;
+        }
+    } catch (Throwable $e) {
+        error_log('Resend webhook: creator bounce failed: ' . $e->getMessage());
+    }
+}
+
 // Each lead is sent at most once, so the most recently contacted lead with that address is the right match.
 $leadId = null;
 if ($primaryTo !== '') {
