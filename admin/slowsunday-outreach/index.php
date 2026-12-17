@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../slowsunday/lib/games.php';
 require_once __DIR__ . '/../../slowsunday/lib/creators.php';
 require_once __DIR__ . '/../../slowsunday/lib/free_copies.php';
+require_once __DIR__ . '/../../slowsunday/lib/creator_finder.php';
 
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
     header('Location: ../login.php');
@@ -25,16 +26,19 @@ $statusLabels = [
 
 $creators = [];
 $freeCopies = [];
+$candidates = [];
+$findGame = in_array($_GET['game'] ?? '', $games, true) ? $_GET['game'] : $games[0];
 $loadError = false;
 try {
     $creators = slowsunday_creators($pdo);
     $freeCopies = slowsunday_free_copies($pdo);
+    $candidates = slowsunday_creator_candidates($pdo, $findGame);
 } catch (PDOException $e) {
     $loadError = true;
     error_log('admin slowsunday-outreach: ' . $e->getMessage());
 }
 
-$activeTab = ($_GET['tab'] ?? '') === 'free-copies' ? 'free-copies' : 'creators';
+$activeTab = in_array($_GET['tab'] ?? '', ['free-copies', 'find'], true) ? $_GET['tab'] : 'creators';
 
 function sso_h(mixed $value): string
 {
@@ -72,6 +76,7 @@ include __DIR__ . '/../admin_header.php';
 <div class="section-tabs">
     <button class="section-tab <?= $activeTab === 'creators' ? 'active' : '' ?>" data-tab="creators">Creators</button>
     <button class="section-tab <?= $activeTab === 'free-copies' ? 'active' : '' ?>" data-tab="free-copies">Free copies</button>
+    <button class="section-tab <?= $activeTab === 'find' ? 'active' : '' ?>" data-tab="find">Find creators</button>
 </div>
 
 <div id="creators" class="tab-content <?= $activeTab === 'creators' ? 'active' : '' ?>">
@@ -206,6 +211,58 @@ include __DIR__ . '/../admin_header.php';
                         <?php if ($f['status'] === 'paid'): ?>
                             <button type="button" class="btn sso-btn sso-small sso-confirm" data-revoke="<?= (int) $f['id'] ?>" data-ask="Revoke this copy? They lose the unlock.">Revoke</button>
                         <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="find" class="tab-content <?= $activeTab === 'find' ? 'active' : '' ?>">
+    <div class="sso-notice" id="ssoFindNotice" role="status" hidden></div>
+
+    <form class="sso-card" id="findForm">
+        <h2>Find creators</h2>
+        <div class="form-group">
+            <label for="findGame">Game</label>
+            <select id="findGame" name="game">
+                <?php foreach ($games as $id): ?><option value="<?= sso_h($id) ?>" <?= $id === $findGame ? 'selected' : '' ?>><?= sso_h(sso_game_name($id)) ?></option><?php endforeach; ?>
+            </select>
+        </div>
+        <button type="submit" class="btn sso-btn">Find</button>
+        <p class="sso-hint">Each search uses about 400 of YouTube's 10,000 daily units, shared with the marketing agent.</p>
+    </form>
+
+    <div class="table-container">
+        <table class="sso-table">
+            <thead>
+                <tr><th>Channel</th><th>Subscribers</th><th>Matching video</th><th>Email</th><th></th></tr>
+            </thead>
+            <tbody>
+            <?php if (!$candidates): ?>
+                <tr><td colspan="5" class="sso-empty">No channels waiting. Pick a game and press Find.</td></tr>
+            <?php endif; ?>
+            <?php foreach ($candidates as $c): ?>
+                <?php $channelLink = $c['handle'] ? 'https://www.youtube.com/@' . rawurlencode($c['handle']) : 'https://www.youtube.com/channel/' . rawurlencode($c['channel_id']); ?>
+                <tr data-candidate="<?= (int) $c['id'] ?>">
+                    <td><a href="<?= sso_h($channelLink) ?>" target="_blank" rel="noopener"><?= sso_h($c['title']) ?></a></td>
+                    <td><?= number_format((int) $c['subscribers']) ?></td>
+                    <td>
+                        <a href="https://www.youtube.com/watch?v=<?= sso_h(rawurlencode($c['video_id'])) ?>" target="_blank" rel="noopener"><?= sso_h($c['video_title']) ?></a>
+                        <?php if ($c['video_published_at']): ?><div class="sso-sub"><?= sso_h(substr($c['video_published_at'], 0, 10)) ?></div><?php endif; ?>
+                    </td>
+                    <td>
+                        <?php if ($c['email']): ?>
+                            <?= sso_h($c['email']) ?>
+                        <?php else: ?>
+                            <label class="sso-sr" for="candEmail<?= (int) $c['id'] ?>">Email</label>
+                            <input type="email" id="candEmail<?= (int) $c['id'] ?>" class="sso-cand-email" placeholder="Paste the email">
+                        <?php endif; ?>
+                    </td>
+                    <td class="sso-cand-actions">
+                        <button type="button" class="btn sso-btn sso-small" data-cand="add">Add</button>
+                        <button type="button" class="btn sso-btn sso-btn-ghost sso-small" data-cand="hide">Hide</button>
                     </td>
                 </tr>
             <?php endforeach; ?>

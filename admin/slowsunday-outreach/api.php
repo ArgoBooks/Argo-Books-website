@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../slowsunday/lib/games.php';
 require_once __DIR__ . '/../../slowsunday/lib/creators.php';
 require_once __DIR__ . '/../../slowsunday/lib/free_copies.php';
+require_once __DIR__ . '/../../slowsunday/lib/creator_finder.php';
 
 header('Content-Type: application/json');
 
@@ -40,6 +41,11 @@ const SSO_ERRORS = [
     'bounced' => 'This address bounced before, so it will not be emailed.',
     'suppressed' => 'This address asked not to be emailed.',
     'not_due' => 'A follow-up can go out a week after the first email.',
+    'no_key' => 'Add YOUTUBE_API_KEY to the server\'s .env (read-me/Marketing-agent.md, step 6).',
+    'quota' => 'YouTube\'s daily allowance is used up. Try again tomorrow.',
+    'refused' => 'YouTube refused the site\'s key.',
+    'failed' => 'YouTube did not answer. Try again in a minute.',
+    'no_email' => 'Open the channel, copy its email and paste it in first.',
     'send_failed' => 'The email could not be sent. Nothing was recorded, so you can try again.',
 ];
 
@@ -170,6 +176,26 @@ try {
                 sso_reply(false, 'That free copy was not found.');
             }
             sso_reply(true, 'Free copy revoked.');
+
+        case 'find':
+            $result = slowsunday_find_creators($pdo, (string) ($input['game'] ?? ''));
+            if (!$result['ok']) {
+                sso_reply(false, sso_error($result['error']));
+            }
+            sso_reply(true, 'Found ' . $result['found'] . ' new channels. ' . $result['skipped'] . ' skipped.', $result);
+
+        case 'hide_candidate':
+            if (!slowsunday_hide_candidate($pdo, sso_creator_id($input))) {
+                sso_reply(false, sso_error('not_found'));
+            }
+            sso_reply(true, 'Channel hidden.');
+
+        case 'add_candidate':
+            $result = slowsunday_add_candidate($pdo, sso_creator_id($input), (string) ($input['email'] ?? ''));
+            if (!$result['ok']) {
+                sso_reply(false, sso_error(!empty($result['no_email']) ? 'no_email' : $result['error']));
+            }
+            sso_reply(true, 'Creator added.', ['id' => $result['id']]);
 
         default:
             http_response_code(400);

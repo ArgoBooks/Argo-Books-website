@@ -34,21 +34,23 @@
     }
 
     // The notice is kept across the reload so partial-failure messages stay readable.
-    function reload(tab, result) {
+    function reload(tab, result, game) {
         if (result) sessionStorage.setItem('ssoNotice', JSON.stringify({ tab: tab, result: result }));
         var url = new URL(window.location.href);
         url.searchParams.set('tab', tab);
+        if (game) url.searchParams.set('game', game);
         window.location.href = url.toString();
     }
 
     var notice = document.getElementById('ssoNotice');
     var freeNotice = document.getElementById('ssoFreeNotice');
+    var findNotice = document.getElementById('ssoFindNotice');
 
     var kept = sessionStorage.getItem('ssoNotice');
     if (kept) {
         sessionStorage.removeItem('ssoNotice');
         var saved = JSON.parse(kept);
-        notify(saved.tab === 'free-copies' ? freeNotice : notice, saved.result);
+        notify(saved.tab === 'free-copies' ? freeNotice : saved.tab === 'find' ? findNotice : notice, saved.result);
     }
 
     // A destructive button turns into an inline question with Yes and Cancel, so nothing is ever sent by one click.
@@ -188,6 +190,40 @@
                 call('revoke', { id: button.dataset.revoke }).then(function (r) {
                     notify(freeNotice, r);
                     if (r.success) reload('free-copies', r);
+                });
+            });
+        });
+    });
+
+    var findGame = document.getElementById('findGame');
+    findGame.addEventListener('change', function () { reload('find', null, findGame.value); });
+
+    document.getElementById('findForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitOnce(e.target, function () {
+            return call('find', { game: findGame.value }).then(function (r) {
+                notify(findNotice, r);
+                if (r.success) reload('find', r, findGame.value);
+                return r;
+            });
+        });
+    });
+
+    document.querySelectorAll('[data-candidate]').forEach(function (row) {
+        var buttons = row.querySelectorAll('[data-cand]');
+        buttons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                var emailBox = row.querySelector('.sso-cand-email');
+                var payload = { id: row.dataset.candidate };
+                if (button.dataset.cand === 'add' && emailBox) payload.email = emailBox.value;
+                buttons.forEach(function (b) { b.disabled = true; });
+                call(button.dataset.cand === 'add' ? 'add_candidate' : 'hide_candidate', payload).then(function (r) {
+                    notify(findNotice, r);
+                    if (r.success) {
+                        reload('find', r, findGame.value);
+                    } else {
+                        buttons.forEach(function (b) { b.disabled = false; });
+                    }
                 });
             });
         });
