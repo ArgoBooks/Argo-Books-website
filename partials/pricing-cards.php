@@ -82,7 +82,7 @@ $pcPremiumBase = $pcPremiumUrl;
     <div class="pcard pcard-premium">
         <span class="pcard-badge">Recommended</span>
         <p class="pcard-name"><span class="pcard-chip pcard-chip-premium">PREMIUM</span> Plan</p>
-        <p class="pcard-pitch">Want unlimited invoicing, bigger monthly limits, and forecasts you can act on? Go Premium.</p>
+        <p class="pcard-pitch">Want unlimited invoicing, Canadian payroll with T4s, and forecasts you can act on? Go Premium.</p>
         <div class="pcard-price-block">
             <!-- One price block for both cycles rather than two swapped blocks:
                  only the number changes, and the struck-out line below always
