@@ -253,12 +253,8 @@ include __DIR__ . '/../admin_header.php';
                         <?php if ($c['video_published_at']): ?><div class="sso-sub"><?= sso_h(substr($c['video_published_at'], 0, 10)) ?></div><?php endif; ?>
                     </td>
                     <td>
-                        <?php if ($c['email']): ?>
-                            <?= sso_h($c['email']) ?>
-                        <?php else: ?>
-                            <label class="sso-sr" for="candEmail<?= (int) $c['id'] ?>">Email</label>
-                            <input type="email" id="candEmail<?= (int) $c['id'] ?>" class="sso-cand-email" placeholder="Paste the email">
-                        <?php endif; ?>
+                        <label class="sso-sr" for="candEmail<?= (int) $c['id'] ?>">Email</label>
+                        <input type="email" id="candEmail<?= (int) $c['id'] ?>" class="sso-cand-email" value="<?= sso_h($c['email']) ?>" placeholder="Paste the email">
                     </td>
                     <td class="sso-cand-actions">
                         <button type="button" class="btn sso-btn sso-small" data-cand="add">Add</button>

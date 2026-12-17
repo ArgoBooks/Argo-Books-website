@@ -38,6 +38,7 @@ function slowsunday_finder_get(string $path, array $params, callable $http): arr
         return ['ok' => true, 'data' => $data];
     }
     $reason = (string) ($data['error']['errors'][0]['reason'] ?? '');
+    error_log('slowsunday finder ' . $path . ': HTTP ' . $status . ' ' . $reason);
     return ['ok' => false, 'error' => match (true) {
         in_array($reason, ['quotaExceeded', 'rateLimitExceeded', 'dailyLimitExceeded'], true) => 'quota',
         $status === 400 || $status === 403 => 'refused',
@@ -83,6 +84,9 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
         return ['ok' => false, 'error' => 'no_key'];
     }
     $http ??= 'slowsunday_finder_http';
+    // YouTube's policies limit how long unrefreshed API data may be kept.
+    $pdo->prepare("DELETE FROM slowsunday_creator_candidates WHERE environment = ? AND status = 'new' AND found_at < NOW() - INTERVAL 30 DAY")
+        ->execute([current_environment()]);
     $after = gmdate('Y-m-d\TH:i:s\Z', ($now ?? time()) - 30 * 86400);
     $env = current_environment();
 
@@ -168,12 +172,14 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
     $insert = $pdo->prepare(
         'INSERT INTO slowsunday_creator_candidates
          (environment, channel_id, title, handle, subscribers, game, video_id, video_title, video_published_at, email)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE channel_id = channel_id'
     );
     $own = !$pdo->inTransaction();
     if ($own) {
         $pdo->beginTransaction();
     }
+    $found = 0;
     try {
         foreach ($kept as $id => $channel) {
             $video = $videos[$id];
@@ -184,6 +190,10 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
                 $published === false ? null : gmdate('Y-m-d H:i:s', $published),
                 slowsunday_finder_email($channel['description'], $descriptions[$video['video_id']] ?? ''),
             ]);
+            // A concurrent Find may have stored this channel first, which leaves zero rows changed.
+            if ($insert->rowCount() === 1) {
+                $found++;
+            }
         }
         if ($own) {
             $pdo->commit();
@@ -194,7 +204,7 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
         }
         throw $e;
     }
-    return ['ok' => true, 'found' => count($kept), 'skipped' => $skipped];
+    return ['ok' => true, 'found' => $found, 'skipped' => $skipped + count($kept) - $found];
 }
 
 /** @return array<int, array> */
@@ -230,18 +240,32 @@ function slowsunday_add_candidate(PDO $pdo, int $id, string $email = ''): array
         return ['ok' => false, 'error' => 'not_found'];
     }
     $email = trim($email) !== '' ? trim($email) : (string) $candidate['email'];
-    $result = slowsunday_add_creator($pdo, [
-        'name' => $candidate['title'],
-        'email' => $email,
-        'channel_url' => $candidate['handle'] !== null && $candidate['handle'] !== ''
-            ? 'https://www.youtube.com/@' . $candidate['handle']
-            : 'https://www.youtube.com/channel/' . $candidate['channel_id'],
-        'game' => $candidate['game'],
-        'note' => 'Found by search: ' . $candidate['video_title'],
-    ]);
-    if ($result['ok']) {
-        $pdo->prepare("UPDATE slowsunday_creator_candidates SET status = 'added', creator_id = ? WHERE id = ? AND environment = ?")
-            ->execute([$result['id'], $id, current_environment()]);
+    $own = !$pdo->inTransaction();
+    if ($own) {
+        $pdo->beginTransaction();
+    }
+    try {
+        $result = slowsunday_add_creator($pdo, [
+            'name' => $candidate['title'],
+            'email' => $email,
+            'channel_url' => $candidate['handle'] !== null && $candidate['handle'] !== ''
+                ? 'https://www.youtube.com/@' . $candidate['handle']
+                : 'https://www.youtube.com/channel/' . $candidate['channel_id'],
+            'game' => $candidate['game'],
+            'note' => 'Found by search: ' . $candidate['video_title'],
+        ]);
+        if ($result['ok']) {
+            $pdo->prepare("UPDATE slowsunday_creator_candidates SET status = 'added', creator_id = ? WHERE id = ? AND environment = ?")
+                ->execute([$result['id'], $id, current_environment()]);
+        }
+        if ($own) {
+            $pdo->commit();
+        }
+    } catch (Throwable $e) {
+        if ($own && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
     }
     if ($email === '') {
         $result['no_email'] = true;

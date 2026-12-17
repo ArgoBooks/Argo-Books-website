@@ -153,4 +153,20 @@ final class CreatorFinderTest extends StoreTestCase
         $this->assertTrue(slowsunday_add_candidate($this->pdo, $id, 'me@plays.tv')['ok']);
         $this->assertCount(0, slowsunday_creator_candidates($this->pdo));
     }
+
+    public function test_finding_removes_new_candidates_older_than_30_days_but_keeps_hidden_ones(): void
+    {
+        $old = $this->pdo->prepare(
+            "INSERT INTO slowsunday_creator_candidates (environment, channel_id, title, subscribers, game, video_id, video_title, status, found_at)
+             VALUES (?, ?, 'Old', 5000, 'farmus', 'vx', 'Old video', ?, NOW() - INTERVAL 40 DAY)"
+        );
+        $old->execute([current_environment(), 'UColdnew', 'new']);
+        $old->execute([current_environment(), 'UColdhidden', 'hidden']);
+
+        $this->find();
+
+        $ids = $this->pdo->prepare('SELECT channel_id FROM slowsunday_creator_candidates WHERE environment = ? ORDER BY channel_id');
+        $ids->execute([current_environment()]);
+        $this->assertSame(['UCgood', 'UColdhidden'], $ids->fetchAll(\PDO::FETCH_COLUMN));
+    }
 }

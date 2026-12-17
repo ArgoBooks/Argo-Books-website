@@ -182,7 +182,7 @@ try {
             if (!$result['ok']) {
                 sso_reply(false, sso_error($result['error']));
             }
-            sso_reply(true, 'Found ' . $result['found'] . ' new channels. ' . $result['skipped'] . ' skipped.', $result);
+            sso_reply(true, 'Found ' . $result['found'] . ($result['found'] === 1 ? ' new channel. ' : ' new channels. ') . $result['skipped'] . ' skipped.', $result);
 
         case 'hide_candidate':
             if (!slowsunday_hide_candidate($pdo, sso_creator_id($input))) {
