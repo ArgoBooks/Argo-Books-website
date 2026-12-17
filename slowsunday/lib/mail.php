@@ -161,3 +161,31 @@ function slowsunday_send_links(string $email, array $purchases): bool
 
     return slowsunday_send_mail($email, 'Your Slow Sunday Games receipt', $html, $text);
 }
+
+/**
+ * A game's page link, asked for from a phone so it can be opened on a computer, where the game can be downloaded.
+ */
+function slowsunday_send_download_link(string $email, string $gameId): bool
+{
+    require_once __DIR__ . '/stats.php';
+    $game = SLOWSUNDAY_STATS_GAMES[$gameId] ?? null;
+    if ($game === null || !slowsunday_downloadable($gameId)) {
+        return false;
+    }
+    $name = $game['name'];
+    // The tag shows these visits under "emailed" in the stats, and a download only counts after a visit to the site.
+    $url = slowsunday_site_url() . $game['page'] . '?from=emailed';
+    $price = slowsunday_game($gameId) !== null ? 'It is free to try, and one purchase unlocks the whole game.' : 'It is free.';
+    $ignore = 'You asked for this link on slowsundaygames.com. If that was not you, you can ignore this email.';
+
+    $html = slowsunday_mail_html(
+        '<p>Here is ' . slowsunday_h($name) . '. Open this email on your computer and choose your download there.</p>'
+        . '<p style="margin:22px 0;"><a href="' . slowsunday_h($url) . '" style="background:#8a5a2b;color:#fffdf8;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold;">Get ' . slowsunday_h($name) . '</a></p>'
+        . '<p>' . slowsunday_h($price) . '</p>'
+        . '<p style="color:#7a6a58;font-size:14px;">' . slowsunday_h($ignore) . '</p>'
+    );
+    $text = "Here is $name. Open this email on your computer and choose your download there.\n\n"
+        . "Get $name: $url\n\n$price\n\n$ignore\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+
+    return slowsunday_send_mail($email, $name . ' for your computer', $html, $text);
+}

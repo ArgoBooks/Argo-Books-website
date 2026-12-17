@@ -131,6 +131,8 @@ function rate_limits(): array
         'slowsunday_restore_email' => [_rl_env('RL_SLOWSUNDAY_RESTORE_EMAIL_MAX', 15), _rl_env('RL_SLOWSUNDAY_RESTORE_EMAIL_WINDOW', 3600)],
         'slowsunday_links_ip' => [_rl_env('RL_SLOWSUNDAY_LINKS_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_LINKS_IP_WINDOW', 3600)],
         'slowsunday_links_email' => [_rl_env('RL_SLOWSUNDAY_LINKS_EMAIL_MAX', 3), _rl_env('RL_SLOWSUNDAY_LINKS_EMAIL_WINDOW', 3600)],
+        'slowsunday_send_link_ip' => [_rl_env('RL_SLOWSUNDAY_SEND_LINK_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_SEND_LINK_IP_WINDOW', 3600)],
+        'slowsunday_send_link_email' => [_rl_env('RL_SLOWSUNDAY_SEND_LINK_EMAIL_MAX', 3), _rl_env('RL_SLOWSUNDAY_SEND_LINK_EMAIL_WINDOW', 3600)],
         'slowsunday_visit_ip' => [_rl_env('RL_SLOWSUNDAY_VISIT_IP_MAX', 120), _rl_env('RL_SLOWSUNDAY_VISIT_IP_WINDOW', 900)],
         'slowsunday_unsubscribe_ip' => [_rl_env('RL_SLOWSUNDAY_UNSUBSCRIBE_IP_MAX', 30), _rl_env('RL_SLOWSUNDAY_UNSUBSCRIBE_IP_WINDOW', 3600)],
         'slowsunday_download_ip' => [_rl_env('RL_SLOWSUNDAY_DOWNLOAD_IP_MAX', 20), _rl_env('RL_SLOWSUNDAY_DOWNLOAD_IP_WINDOW', 3600)],

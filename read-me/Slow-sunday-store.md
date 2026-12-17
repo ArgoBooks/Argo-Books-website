@@ -57,6 +57,7 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `gift` | `{pets}`, 1 or 3 | `{url}`, a Stripe Checkout page for a Pixel Twin photo pet gift. See Gifts in `read-me/Pixel-twin.md`. |
 | `gift-code` | `{session}`, a Checkout Session id | `{status}`: `waiting` until the gift is paid, then `paid` with `code` and `pets`, or `refunded`. It asks Stripe first when the webhook has not come yet. 404 `NOT_FOUND` for a session that is not a gift. |
 | `links` | `{email}` | `{sent: true}`, always. When the email has paid purchases, it gets one email listing each game with its downloads and receipt details. Used by the website's "Lost your receipt?" form. |
+| `send-link` | `{game, email}` | `{sent: true}`, and the email gets the game's page link to open on a computer. Any game the site offers for download, Pixel Twin included. Used by the box that replaces the download buttons on phones and tablets. 503 `NOT_SENT` when the email cannot be sent. |
 
 The one exception is `unsubscribe.php`, which answers an HTML page: a `GET` shows an Unsubscribe button and the button's `POST` unsubscribes. See [Free copies and creator outreach](#free-copies-and-creator-outreach).
 
@@ -85,6 +86,8 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_SLOWSUNDAY_RESTORE_EMAIL_*` | 15 per hour | `restore`, per email |
 | `RL_SLOWSUNDAY_LINKS_IP_*` | 10 per hour | `links`, per IP |
 | `RL_SLOWSUNDAY_LINKS_EMAIL_*` | 3 per hour | `links`, per email |
+| `RL_SLOWSUNDAY_SEND_LINK_IP_*` | 10 per hour | `send-link`, per IP |
+| `RL_SLOWSUNDAY_SEND_LINK_EMAIL_*` | 3 per hour | `send-link`, per email |
 | `RL_PIXELTWIN_GIFT_CHECKOUT_IP_*` | 20 per hour | `gift`, per IP |
 | `RL_PIXELTWIN_GIFT_CODE_IP_*` | 120 per 15 minutes | `gift-code`, per IP |
 | `RL_SLOWSUNDAY_UNSUBSCRIBE_IP_*` | 30 per hour | `unsubscribe.php`, per IP |
@@ -110,11 +113,12 @@ Mode `payment`, one line item with `price_data` in CAD from the game table and t
 
 ## Emails
 
-All three go through `create_smtp_mailer()` (Resend), with HTML and plain text, from `SLOWSUNDAY_MAIL_FROM`, with replies to `hello@slowsundaygames.com`, which Porkbun forwards to the Gmail inbox.
+All four go through `create_smtp_mailer()` (Resend), with HTML and plain text, from `SLOWSUNDAY_MAIL_FROM`, with replies to `hello@slowsundaygames.com`, which Porkbun forwards to the Gmail inbox.
 
 - **Receipt**, "Your copy of Mosaicus Maximus": the game, the amount and currency the buyer actually paid, the date, the payment reference (the Stripe payment id), how to restore on another computer, and the Windows, Mac and Linux downloads. Stripe also sends its own receipt as the seller.
 - **Restore code**, "Your restore code: 123456".
 - **Links**, "Your Slow Sunday Games receipt": every game the email owns with its downloads and receipt details.
+- **Download link**, "Farmus Maximus for your computer": a button to the game's page with `?from=emailed`, so the visit and its download show under `emailed` in Sources. On a phone or tablet, `assets/site.js` in the slowsunday repo swaps each game's download buttons for an email box that calls `send-link`, since the games run only on computers. The email address is used only to send this and is not stored.
 
 A receipt that fails to send goes out when Stripe retries the webhook: the webhook answers 500 while the receipt is unsent, and Stripe retries a live webhook for up to three days. `status` does not resend it, since it only asks about checkouts that are still open.
 
