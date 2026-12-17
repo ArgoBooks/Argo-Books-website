@@ -121,7 +121,7 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
 
     $kept = [];
     foreach (array_chunk($fresh, 50) as $ids) {
-        $res = slowsunday_finder_get('channels', ['part' => 'snippet,statistics', 'id' => implode(',', $ids), 'maxResults' => 50], $http);
+        $res = slowsunday_finder_get('channels', ['part' => 'snippet,statistics', 'id' => implode(',', $ids)], $http);
         if (!$res['ok']) {
             return $res;
         }
@@ -156,7 +156,7 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
 
     $descriptions = [];
     foreach (array_chunk(array_column(array_intersect_key($videos, $kept), 'video_id'), 50) as $ids) {
-        $res = slowsunday_finder_get('videos', ['part' => 'snippet', 'id' => implode(',', $ids), 'maxResults' => 50], $http);
+        $res = slowsunday_finder_get('videos', ['part' => 'snippet', 'id' => implode(',', $ids)], $http);
         if (!$res['ok']) {
             return $res;
         }

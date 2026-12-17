@@ -35,6 +35,9 @@ final class CreatorFinderTest extends StoreTestCase
         return function (string $url): array {
             $this->calls++;
             $path = basename(parse_url($url, PHP_URL_PATH));
+            if ($path !== 'search') {
+                $this->assertStringNotContainsString('maxResults', $url);
+            }
             if ($path === 'search') {
                 $this->searches++;
                 if ($this->quotaOnSearch === $this->searches) {
