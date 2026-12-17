@@ -61,7 +61,7 @@ final class PlayTest extends StoreTestCase
             ['player' => str_repeat('A', 64)], ['player' => str_repeat('a', 63)], ['player' => str_repeat('a', 64) . "\n"], ['player' => str_repeat('g', 64)],
             ['version' => str_repeat('1', 21)], ['version' => '1.0 beta'], ['version' => '1_0'], ['version' => 1.4],
             ['start' => 1], ['start' => 'true'], ['start' => null],
-            ['seconds' => -1], ['seconds' => 3601], ['seconds' => 300.5], ['seconds' => '300'], ['seconds' => INF],
+            ['seconds' => -1], ['seconds' => 3601], ['seconds' => 300.5], ['seconds' => '300'], ['seconds' => 1.0e20],
             ['seconds' => 100, 'focused' => 101], ['focused' => -1], ['focused' => 0.5],
             ['milestones' => 'bought'], ['milestones' => ['a' => 'bought']], ['milestones' => array_fill(0, 51, 'bought')],
             ['milestones' => ['Bought']], ['milestones' => [':bought']], ['milestones' => ['ach:first harvest']], ['milestones' => ['a' . str_repeat('b', 60)]], ['milestones' => [5]],
