@@ -109,6 +109,7 @@ final class CreatorTest extends StoreTestCase
         $this->assertContains('List-Unsubscribe-Post: List-Unsubscribe=One-Click', $mail['opts']['headers']);
         $this->assertSame('Evan', $mail['opts']['fromName']);
         $this->assertTrue($this->owns('maker@example.com'));
+        $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM slowsunday_purchases WHERE email = 'maker@example.com' AND note = 'creator: #$id'"));
         $this->assertSame('sent', $this->creator($id)['status']);
         $this->assertSame(['ok' => false, 'error' => 'already_sent'], slowsunday_send_creator($this->pdo, $id));
     }
@@ -299,5 +300,47 @@ final class CreatorTest extends StoreTestCase
         $this->assertSame('Just checking in', $this->creator($id)['followup_body']);
         $this->assertSame(['ok' => false, 'error' => 'followup_sent'], slowsunday_draft_creator($this->pdo, $id, true));
         $this->assertFalse(slowsunday_save_draft($this->pdo, 999999, 'Hi', 'Hello'));
+    }
+
+    public function test_a_send_whose_status_write_fails_still_counts_as_sent(): void
+    {
+        $id = $this->addCreator();
+        slowsunday_draft_creator($this->pdo, $id);
+        $this->pdo->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [FailingSentStatusStatement::class]);
+        try {
+            $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $id));
+        } finally {
+            $this->pdo->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [\PDOStatement::class]);
+        }
+
+        $row = $this->creator($id);
+        $this->assertSame('drafted', $row['status']);
+        $this->assertNotNull($row['sent_at']);
+        $this->assertSame('Message-ID: ' . $row['message_id'], $this->mails[0]['opts']['headers'][0]);
+        $this->assertTrue($this->owns('maker@example.com'));
+        $this->assertSame('sent', slowsunday_creator($this->pdo, $id)['status']);
+        $this->assertSame('sent', slowsunday_creators($this->pdo)[0]['status']);
+        $this->assertSame(['ok' => false, 'error' => 'already_sent'], slowsunday_send_creator($this->pdo, $id));
+
+        $this->pdo->prepare('UPDATE slowsunday_creators SET sent_at = DATE_SUB(NOW(), INTERVAL 8 DAY) WHERE id = ?')->execute([$id]);
+        slowsunday_draft_creator($this->pdo, $id, true);
+        $this->assertSame(['ok' => true], slowsunday_send_followup($this->pdo, $id));
+        $this->assertContains('In-Reply-To: ' . $row['message_id'], $this->mails[1]['opts']['headers']);
+        $this->assertFalse(slowsunday_creators($this->pdo)[0]['followup_due']);
+    }
+}
+
+final class FailingSentStatusStatement extends \PDOStatement
+{
+    protected function __construct()
+    {
+    }
+
+    public function execute(?array $params = null): bool
+    {
+        if (str_contains($this->queryString, "SET status = 'sent'")) {
+            throw new \PDOException('The database went away.');
+        }
+        return parent::execute($params);
     }
 }

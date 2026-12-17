@@ -23,7 +23,19 @@ function slowsunday_creator(PDO $pdo, int $id): ?array
 {
     $stmt = $pdo->prepare('SELECT * FROM slowsunday_creators WHERE id = ? AND environment = ?');
     $stmt->execute([$id, current_environment()]);
-    return $stmt->fetch() ?: null;
+    $creator = $stmt->fetch();
+    return $creator ? slowsunday_with_sent_status($creator) : null;
+}
+
+/**
+ * Shows a creator as sent when the first email went out but writing its status afterwards failed.
+ */
+function slowsunday_with_sent_status(array $creator): array
+{
+    if (in_array($creator['status'], ['new', 'drafted'], true) && $creator['sent_at'] !== null && $creator['message_id'] !== null) {
+        $creator['status'] = 'sent';
+    }
+    return $creator;
 }
 
 /**
@@ -272,9 +284,10 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
         return ['ok' => false, 'error' => 'no_draft'];
     }
 
-    // The claim stops two clicks from giving the copy and sending twice.
-    $claim = $pdo->prepare('UPDATE slowsunday_creators SET sent_at = NOW() WHERE id = ? AND environment = ? AND sent_at IS NULL');
-    $claim->execute([$id, current_environment()]);
+    // The claim stops two clicks from giving the copy and sending twice, and stores the Message-ID before the email goes out.
+    $messageId = '<creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>';
+    $claim = $pdo->prepare('UPDATE slowsunday_creators SET sent_at = NOW(), message_id = ? WHERE id = ? AND environment = ? AND sent_at IS NULL');
+    $claim->execute([$messageId, $id, current_environment()]);
     if ($claim->rowCount() !== 1) {
         return ['ok' => false, 'error' => 'already_sent'];
     }
@@ -284,11 +297,10 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
     $sent = false;
     // A throw after the claim must undo it the same way a failed send does, or the creator can never be sent again.
     try {
-        $given = slowsunday_give_free_copy($pdo, $creator['email'], $creator['game'], 'creator ' . $id, 'creator');
+        $given = slowsunday_give_free_copy($pdo, $creator['email'], $creator['game'], '#' . $id, 'creator');
         if ($given === 'given') {
             $purchaseId = (int) $pdo->lastInsertId();
         }
-        $messageId = '<creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>';
         $mail = slowsunday_creator_mail_body($creator, $game, $creator['draft_body'], true);
         $sent = $given !== 'bad_email' && slowsunday_send_mail($creator['email'], $creator['draft_subject'], $mail['html'], $mail['text'], [
             'fromEmail' => SLOWSUNDAY_REPLY_TO,
@@ -303,20 +315,25 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
         if ($purchaseId !== null) {
             $pdo->prepare("DELETE FROM slowsunday_purchases WHERE id = ? AND environment = ? AND kind = 'free'")->execute([$purchaseId, current_environment()]);
         }
-        $pdo->prepare('UPDATE slowsunday_creators SET sent_at = NULL WHERE id = ? AND environment = ?')->execute([$id, current_environment()]);
+        $pdo->prepare('UPDATE slowsunday_creators SET sent_at = NULL, message_id = NULL WHERE id = ? AND environment = ?')->execute([$id, current_environment()]);
         slowsunday_creator_log($pdo, $id, 'send_failed');
         return ['ok' => false, 'error' => 'send_failed'];
     }
 
-    $pdo->prepare("UPDATE slowsunday_creators SET status = 'sent', message_id = ?, purchase_id = ? WHERE id = ? AND environment = ?")
-        ->execute([$messageId, $purchaseId, $id, current_environment()]);
-    slowsunday_creator_log($pdo, $id, 'sent', $given === 'owned' ? 'already owned the game' : 'free copy given');
+    // The email has gone, so a failure here keeps the copy and the claim, and slowsunday_with_sent_status() shows the creator as sent.
+    try {
+        $pdo->prepare("UPDATE slowsunday_creators SET status = 'sent', purchase_id = ? WHERE id = ? AND environment = ?")
+            ->execute([$purchaseId, $id, current_environment()]);
+        slowsunday_creator_log($pdo, $id, 'sent', $given === 'owned' ? 'already owned the game' : 'free copy given');
+    } catch (Throwable $e) {
+        error_log('slowsunday: creator ' . $id . ' was emailed but recording it threw: ' . $e->getMessage());
+    }
     return ['ok' => true];
 }
 
 function slowsunday_followup_due(array $creator, ?int $now = null): bool
 {
-    if (($creator['status'] ?? '') !== 'sent' || empty($creator['sent_at'])) {
+    if (($creator['status'] ?? '') !== 'sent' || empty($creator['sent_at']) || !empty($creator['followed_up_at'])) {
         return false;
     }
     $sentAt = strtotime((string) $creator['sent_at']);
@@ -345,7 +362,10 @@ function slowsunday_send_followup(PDO $pdo, int $id): array
         return ['ok' => false, 'error' => 'no_draft'];
     }
 
-    $claim = $pdo->prepare("UPDATE slowsunday_creators SET followed_up_at = NOW() WHERE id = ? AND environment = ? AND status = 'sent' AND followed_up_at IS NULL");
+    $claim = $pdo->prepare(
+        "UPDATE slowsunday_creators SET followed_up_at = NOW() WHERE id = ? AND environment = ? AND followed_up_at IS NULL
+         AND (status = 'sent' OR (status IN ('new', 'drafted') AND sent_at IS NOT NULL AND message_id IS NOT NULL))"
+    );
     $claim->execute([$id, current_environment()]);
     if ($claim->rowCount() !== 1) {
         return ['ok' => false, 'error' => 'already_sent'];
@@ -377,8 +397,13 @@ function slowsunday_send_followup(PDO $pdo, int $id): array
         slowsunday_creator_log($pdo, $id, 'followup_failed');
         return ['ok' => false, 'error' => 'send_failed'];
     }
-    $pdo->prepare("UPDATE slowsunday_creators SET status = 'followed_up' WHERE id = ? AND environment = ?")->execute([$id, current_environment()]);
-    slowsunday_creator_log($pdo, $id, 'followed_up');
+    // The follow-up has gone, so a failure here keeps followed_up_at, which already stops a second one.
+    try {
+        $pdo->prepare("UPDATE slowsunday_creators SET status = 'followed_up' WHERE id = ? AND environment = ?")->execute([$id, current_environment()]);
+        slowsunday_creator_log($pdo, $id, 'followed_up');
+    } catch (Throwable $e) {
+        error_log('slowsunday: creator ' . $id . ' was followed up but recording it threw: ' . $e->getMessage());
+    }
     return ['ok' => true];
 }
 
@@ -403,7 +428,7 @@ function slowsunday_creators(PDO $pdo): array
          FROM slowsunday_creators c WHERE c.environment = ? ORDER BY c.id DESC"
     );
     $stmt->execute([current_environment()]);
-    $rows = $stmt->fetchAll();
+    $rows = array_map('slowsunday_with_sent_status', $stmt->fetchAll());
     foreach ($rows as &$row) {
         $row['visits'] = (int) $row['visits'];
         $row['downloads'] = (int) $row['downloads'];
