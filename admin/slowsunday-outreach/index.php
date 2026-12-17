@@ -64,8 +64,8 @@ include __DIR__ . '/../admin_header.php';
 
 <?php if ($loadError): ?>
     <div class="empty-state">
-        <strong>The outreach tables were not found.</strong>
-        Run the CREATE TABLE statements for slowsunday_creators and slowsunday_creator_log from mysql_schema.sql.
+        <strong>The outreach data could not be read.</strong>
+        The outreach tables or the new kind and note columns of slowsunday_purchases may be missing. Run the HeidiSQL block in read-me/Slow-sunday-store.md.
     </div>
 <?php else: ?>
 
