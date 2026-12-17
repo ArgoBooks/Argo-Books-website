@@ -138,9 +138,10 @@ The same admin answers on both sites, with a separate login on each. On slowsund
 
 A free copy is a row in `slowsunday_purchases` with `status` `paid`, `kind` `free`, `amount_minor` 0 and a `note` saying where it came from (`hand: <note>` or `creator: #<id>`). It has a made-up `free-...` session id and `receipt_sent_at` already set, so it never gets a receipt. Everything that asks whether an email owns a game treats it like a bought copy: the person installs the game, chooses Restore purchase and types their email, and the 6-digit code email unlocks it. `slowsunday_give_free_copy()` in `slowsunday/lib/free_copies.php` makes one, and does nothing when the email already has a purchase of that game. Revoking a free copy marks it `refunded`, so the copies it unlocked stop answering `owned: true` at their next start-up. In the "Lost your receipt?" email a free copy shows as "Free copy" instead of an amount.
 
-The admin page at `https://slowsundaygames.com/admin/slowsunday-outreach/` has two tabs:
+The admin page at `https://slowsundaygames.com/admin/slowsunday-outreach/` has three tabs:
 
 - **Creators**: the list of YouTube creators to write to, added one at a time or pasted as a CSV with a header row (`name`, `email`, `channel_url`, `game`, `note`). Each creator has a status: new, drafted, sent, followed up, replied, not interested, bounced or unsubscribed, and shows the visits and downloads their link brought (the game page link in their email carries `?from=creator-<id>`). The page asks Gemini to draft the first email, which can be edited and saved. Nothing is sent without the owner clicking Send. Send gives the creator a free copy of their game and emails them the draft, with the steps to unlock it and an unsubscribe link. If the send fails, the free copy is removed and the creator can be sent again. If the email goes out but recording it fails, the copy is kept and the creator still shows as sent.
+- **Find creators**: searches YouTube for channels that might want a game. See "Finding creators" below.
 - **Free copies**: give one or more games to any email by hand (it emails the download links and unlock steps), see every free copy, and revoke one.
 
 The outreach emails come from Evan <hello@slowsundaygames.com>, with that address as the reply address, through the same Resend relay as the other store emails.
@@ -148,6 +149,17 @@ The outreach emails come from Evan <hello@slowsundaygames.com>, with that addres
 A follow-up becomes due 7 days after the first email and the creator row shows "Follow-up due". The owner drafts it (Gemini or by hand) and clicks Send follow-up, which goes out as a reply in the first email's thread. Only one follow-up can be sent. A creator can be marked Replied or Not interested by hand.
 
 `https://slowsundaygames.com/api/slowsunday/unsubscribe.php?t=<token>` is the link in every outreach email. It answers an HTML page, not JSON, always with status 200. The token is the creator's 64-character `unsubscribe_token`. A `GET` only shows an Unsubscribe button, since mail scanners open every link in an email. The button sends a `POST` with the token, which marks the creator `unsubscribed` and adds the address to `email_suppressions` with context `slowsunday_outreach`. Both outreach emails also carry `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers, so a mail client's own unsubscribe button sends the same `POST`, with the token in the query string. An unknown or malformed token shows "This link is not recognised." on both. A permanent bounce or spam complaint, which `webhooks/resend.php` hands to `slowsunday_creator_bounced()`, marks the creator `bounced` and suppresses the address the same way. A suppressed or bounced address is never sent outreach again, but the free copy it was given is kept. Restore codes, receipts and the emails of free copies given by hand still go to it.
+
+### Finding creators
+
+On the Find creators tab the owner picks a game and presses Find. `slowsunday_find_creators()` in `slowsunday/lib/creator_finder.php` runs four YouTube searches for that game, each for videos from the last 30 days, in English and by relevance, for example "cozy farming game" and "new cozy games" for Farmus Maximus. The first video found for a channel is the one shown. It then reads each new channel and keeps only those with 1,000 to 50,000 subscribers. A channel that hides its subscriber count is skipped. A channel already on the Creators list, matched by its channel link or its handle, is skipped, and so is one already found before for any game or hidden. The page says how many new channels were found and how many were skipped.
+
+Each channel is listed with its subscribers, the matching video and an email. The email is the first address found in the channel's description and then in the matching video's description, ignoring `noreply` and `example.com` addresses. YouTube hides the email a channel shows on its About page, so when none is found the row has an empty box and the owner opens the channel, copies the email by hand and pastes it in.
+
+- **Add** puts the channel on the Creators list for that game, with the note "Found by search: " and the video's title. Without an email it refuses with "Open the channel, copy its email and paste it in first." From there it is written to like any other creator.
+- **Hide** removes the channel from the list for good, and a later Find does not bring it back.
+
+The search needs `YOUTUBE_API_KEY` in `.env`, the same free key the marketing agent uses (see step 6 of `read-me/Marketing-agent.md`). Without it the tab says to add the key. One Find costs about 400 of the key's 10,000 daily units (four searches at 100 units and a few cheap reads), shared with the marketing agent. When the units run out the tab says to try again tomorrow. See `read-me/Api-costs.md`.
 
 ## Tables
 
@@ -165,6 +177,7 @@ Every table but `slowsunday_visitor_salts` has an `environment` column, and ever
 | `slowsunday_players` | Each copy that has started: game, install hash, first and last start. |
 | `slowsunday_creators` | Each creator to write to: name, email (unique per environment), channel, game, note, status, the first email's draft and the follow-up's draft, the sent message id, the free copy's purchase id, the unsubscribe token (unique) and when each email was sent. |
 | `slowsunday_creator_log` | What happened to each creator (added, drafted, sent, followed up, unsubscribed, bounced and failures), newest first on the admin page. |
+| `slowsunday_creator_candidates` | Each channel the Find creators tab has found: YouTube channel id (unique per environment), name, handle, subscribers, game, the matching video, the email found in the descriptions if any, and a status of new, hidden or added (with the creator it became). |
 
 ## Environment variables
 
@@ -347,5 +360,24 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_log (
     details TEXT DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_sscl_env_creator (environment, creator_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    channel_id VARCHAR(40) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    handle VARCHAR(100) DEFAULT NULL,
+    subscribers INT NOT NULL,
+    game VARCHAR(20) NOT NULL,
+    video_id VARCHAR(20) NOT NULL,
+    video_title VARCHAR(255) NOT NULL,
+    video_published_at DATETIME DEFAULT NULL,
+    email VARCHAR(255) DEFAULT NULL,
+    status ENUM('new','hidden','added') NOT NULL DEFAULT 'new',
+    creator_id INT DEFAULT NULL,
+    found_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_sscc_env_channel (environment, channel_id),
+    INDEX idx_sscc_env_status (environment, status, game)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```

@@ -110,6 +110,13 @@ Fills in exchange rates the free sources don't have, within 1,000 requests a mon
 
 Looks up the country of a visitor's IP for website statistics, referrals and app telemetry. Each IP is looked up once and kept. The desktop app also calls ipinfo.io, ipapi.co and ip-api.com directly, without keys.
 
+### YouTube Data API
+
+Reads YouTube for the marketing agent and for the Slow Sunday creator finder, with `YOUTUBE_API_KEY`. Google gives the key 10,000 units a day, shared by both. See step 6 of [Marketing agent](Marketing-agent.md) for the key.
+
+- **Marketing agent:** a search costs 100 units and reading a video's comments 1, limited to 40 searches and reads a day.
+- **Creator finder:** one Find on the Find creators tab at `/admin/slowsunday-outreach/` runs four searches at 100 units each, plus a few 1 unit reads of channels and videos, about 400 units in all.
+
 ### Azure Translator
 
 Translates the app's text into each language when the translation tool runs, within 2 million characters a month.
