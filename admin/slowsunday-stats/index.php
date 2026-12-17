@@ -54,6 +54,32 @@ function ss_breakdown(PDO $pdo, string $column, array $params): array
     return $rows;
 }
 
+function ss_breakdown_card(string $title, array $rows, callable $name, string $class = ''): void
+{
+    ?>
+    <div class="table-container <?= $class ?>">
+        <h2><?= $title ?></h2>
+        <?php if (!$rows): ?>
+            <p class="ss-empty">No visits in this period.</p>
+        <?php else: ?>
+        <div class="table-responsive"><table class="ss-table">
+            <thead><tr><th></th><th>Visitors</th><th>Downloads</th><th>Rate</th></tr></thead>
+            <tbody>
+            <?php foreach ($rows as $k => $r): ?>
+                <tr>
+                    <td><?= htmlspecialchars($name((string) $k)) ?></td>
+                    <td><?= number_format($r['visitors']) ?></td>
+                    <td><?= number_format($r['downloads']) ?></td>
+                    <td><?= ss_rate($r['downloads'], $r['visitors']) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+        <?php endif; ?>
+    </div>
+    <?php
+}
+
 function ss_money(array $byCurrency): string
 {
     $parts = [];
@@ -72,7 +98,8 @@ foreach (SLOWSUNDAY_STATS_GAMES as $id => $g) {
 $visitors = $views = $downloads = $newPlayers = $played = $checkouts = $sales = $refunds = 0;
 $revenue = [];
 $sources = $devices = $countries = $systems = $pages = [];
-$chartLabels = $chartVisitors = $chartDownloads = [];
+$chartLabels = $chartVisitors = $chartDownloads = $daily = [];
+$today = $from = '';
 
 try {
     $today = (string) $pdo->query('SELECT CURDATE()')->fetchColumn();
@@ -151,18 +178,18 @@ try {
     $sources = ss_breakdown($pdo, 'source', $p);
     $devices = ss_breakdown($pdo, 'device', $p);
     $countries = ss_breakdown($pdo, 'country', $p);
-    $countries = array_slice($countries, 0, 12, true);
 
     foreach (ss_rows($pdo, 'SELECT os, COUNT(DISTINCT visitor, game) AS n FROM slowsunday_downloads WHERE environment = ? AND created_at >= ? GROUP BY os ORDER BY n DESC', $p) as $r) {
         $systems[$r['os']] = (int) $r['n'];
     }
 
-    $pages = ss_rows($pdo, 'SELECT page, COUNT(DISTINCT visitor) AS visitors, COUNT(*) AS views FROM slowsunday_visits WHERE environment = ? AND created_at >= ? GROUP BY page ORDER BY visitors DESC, views DESC LIMIT 12', $p);
+    $pages = ss_rows($pdo, 'SELECT page, COUNT(DISTINCT visitor) AS visitors, COUNT(*) AS views FROM slowsunday_visits WHERE environment = ? AND created_at >= ? GROUP BY page ORDER BY visitors DESC, views DESC', $p);
 
-    if ($range !== 'today') {
-        $dailyVisitors = array_column(ss_rows($pdo, 'SELECT DATE(created_at) AS d, SUM(landing) AS n FROM slowsunday_visits WHERE environment = ? AND created_at >= ? GROUP BY d', $p), 'n', 'd');
-        $dailyDownloads = array_column(ss_rows($pdo, 'SELECT DATE(created_at) AS d, COUNT(DISTINCT visitor, game) AS n FROM slowsunday_downloads WHERE environment = ? AND created_at >= ? GROUP BY d', $p), 'n', 'd');
-        for ($d = $from; $d <= $today; $d = date('Y-m-d', strtotime("$d +1 day"))) {
+    $dailyVisitors = array_column(ss_rows($pdo, 'SELECT DATE(created_at) AS d, SUM(landing) AS n FROM slowsunday_visits WHERE environment = ? AND created_at >= ? GROUP BY d', $p), 'n', 'd');
+    $dailyDownloads = array_column(ss_rows($pdo, 'SELECT DATE(created_at) AS d, COUNT(DISTINCT visitor, game) AS n FROM slowsunday_downloads WHERE environment = ? AND created_at >= ? GROUP BY d', $p), 'n', 'd');
+    for ($d = $from; $d <= $today; $d = date('Y-m-d', strtotime("$d +1 day"))) {
+        $daily[] = ['date' => $d, 'visitors' => (int) ($dailyVisitors[$d] ?? 0), 'downloads' => (int) ($dailyDownloads[$d] ?? 0)];
+        if ($range !== 'today') {
             $chartLabels[] = date('M j', strtotime($d));
             $chartVisitors[] = (int) ($dailyVisitors[$d] ?? 0);
             $chartDownloads[] = (int) ($dailyDownloads[$d] ?? 0);
@@ -175,6 +202,48 @@ try {
 
 $deviceNames = ['phone' => 'Phone', 'tablet' => 'Tablet', 'computer' => 'Computer'];
 $osNames = ['windows' => 'Windows', 'mac' => 'Mac', 'linux' => 'Linux'];
+
+if (isset($_GET['download'])) {
+    $list = function (array $rows, string $key, callable $name): array {
+        $out = [];
+        foreach ($rows as $k => $r) {
+            $out[] = [$key => $name((string) $k), 'visitors' => $r['visitors'], 'downloads' => $r['downloads']];
+        }
+        return $out;
+    };
+    $export = [
+        'site' => 'slowsundaygames.com',
+        'period' => $rangeMap[$range]['label'],
+        'from' => $from,
+        'to' => $today,
+        'environment' => $env,
+        'tables_missing' => $tableMissing,
+        'notes' => [
+            'A visitor counts once a day. Sources, devices and countries count only a visitor\'s first page of the day.',
+            'Downloads count each visitor once per game.',
+            'A player is a copy from this site that has started at least once. Played counts the copies that ran in the period.',
+            'A refunded sale still counts as a sale in its period, and its money is left out of the revenue.',
+        ],
+        'totals' => [
+            'visitors' => $visitors, 'page_views' => $views, 'downloads' => $downloads, 'new_players' => $newPlayers, 'played' => $played,
+            'checkouts' => $checkouts, 'sales' => $sales, 'refunds' => $refunds, 'revenue' => ss_money($revenue),
+        ],
+        'games' => array_values(array_map(fn ($g) => [
+            'game' => $g['name'], 'page_visitors' => $g['visitors'], 'downloads' => $g['downloads'], 'new_players' => $g['new'], 'played' => $g['played'],
+            'checkouts' => $g['checkouts'], 'sales' => $g['sales'], 'gifts' => $g['gifts'], 'refunds' => $g['refunds'], 'revenue' => ss_money($g['revenue']),
+        ], $games)),
+        'sources' => $list($sources, 'source', fn ($k) => $k === '' ? 'direct' : $k),
+        'devices' => $list($devices, 'device', fn ($k) => $deviceNames[$k] ?? $k),
+        'countries' => $list($countries, 'country', fn ($k) => $k === '' ? 'Unknown' : country_name($k)),
+        'downloads_by_system' => array_map(fn ($os, $n) => ['system' => $osNames[$os] ?? $os, 'downloads' => $n], array_keys($systems), $systems),
+        'pages' => array_map(fn ($r) => ['page' => $r['page'], 'visitors' => (int) $r['visitors'], 'views' => (int) $r['views']], $pages),
+        'daily' => $daily,
+    ];
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="slowsunday-stats-' . $range . '-' . date('Y-m-d') . '.json"');
+    echo json_encode($export, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 include __DIR__ . '/../admin_header.php';
 ?>
@@ -191,6 +260,11 @@ include __DIR__ . '/../admin_header.php';
             <?php endforeach; ?>
         </div>
     </div>
+    <?php if (!$tableMissing): ?>
+    <div class="control-group control-spacer">
+        <a href="?range=<?= $range ?>&amp;download=1" class="control-pill" download>Download all</a>
+    </div>
+    <?php endif; ?>
 </div>
 
 <?php if ($tableMissing): ?>
@@ -284,33 +358,9 @@ include __DIR__ . '/../admin_header.php';
 
 <div class="ss-breakdowns">
     <?php
-    $tables = [
-        'Sources' => [$sources, fn ($k) => $k === '' ? 'direct' : $k],
-        'Devices' => [$devices, fn ($k) => $deviceNames[$k] ?? $k],
-        'Countries' => [$countries, fn ($k) => $k === '' ? 'Unknown' : country_name($k)],
-    ];
-    foreach ($tables as $title => [$rows, $name]): ?>
-    <div class="table-container">
-        <h2><?= $title ?></h2>
-        <?php if (!$rows): ?>
-            <p class="ss-empty">No visits in this period.</p>
-        <?php else: ?>
-        <div class="table-responsive"><table class="ss-table">
-            <thead><tr><th></th><th>Visitors</th><th>Downloads</th><th>Rate</th></tr></thead>
-            <tbody>
-            <?php foreach ($rows as $k => $r): ?>
-                <tr>
-                    <td><?= htmlspecialchars($name((string) $k)) ?></td>
-                    <td><?= number_format($r['visitors']) ?></td>
-                    <td><?= number_format($r['downloads']) ?></td>
-                    <td><?= ss_rate($r['downloads'], $r['visitors']) ?></td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table></div>
-        <?php endif; ?>
-    </div>
-    <?php endforeach; ?>
+    ss_breakdown_card('Sources', $sources, fn ($k) => $k === '' ? 'direct' : $k);
+    ss_breakdown_card('Devices', $devices, fn ($k) => $deviceNames[$k] ?? $k);
+    ?>
 
     <div class="table-container">
         <h2>Downloads by system</h2>
@@ -328,7 +378,9 @@ include __DIR__ . '/../admin_header.php';
         <?php endif; ?>
     </div>
 
-    <div class="table-container">
+    <?php ss_breakdown_card('Countries', array_slice($countries, 0, 12, true), fn ($k) => $k === '' ? 'Unknown' : country_name($k), 'ss-wide'); ?>
+
+    <div class="table-container ss-wide">
         <h2>Pages</h2>
         <?php if (!$pages): ?>
             <p class="ss-empty">No visits in this period.</p>
@@ -336,7 +388,7 @@ include __DIR__ . '/../admin_header.php';
         <div class="table-responsive"><table class="ss-table">
             <thead><tr><th></th><th>Visitors</th><th>Views</th></tr></thead>
             <tbody>
-            <?php foreach ($pages as $r): ?>
+            <?php foreach (array_slice($pages, 0, 12) as $r): ?>
                 <tr><td><code class="ss-code"><?= htmlspecialchars((string) $r['page']) ?></code></td><td><?= number_format((int) $r['visitors']) ?></td><td><?= number_format((int) $r['views']) ?></td></tr>
             <?php endforeach; ?>
             </tbody>

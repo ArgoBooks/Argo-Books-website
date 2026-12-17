@@ -1,14 +1,25 @@
 /* Slow Sunday stats page. Only the breakdown grid, the small notes and the code spans; the cards, charts and tables come from common-style.css. */
 
+/* Three short cards share the first row and the two long lists the second, so each row's cards end level. */
 .ss-breakdowns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1.5rem;
-  align-items: start;
 }
 
 .ss-breakdowns .table-container {
+  grid-column: span 2;
   margin-bottom: 0;
+}
+
+.ss-breakdowns .ss-wide {
+  grid-column: span 3;
+}
+
+@media (max-width: 1200px) {
+  .ss-breakdowns { grid-template-columns: minmax(0, 1fr); }
+  .ss-breakdowns .table-container,
+  .ss-breakdowns .ss-wide { grid-column: auto; }
 }
 
 .ss-table th,
