@@ -86,7 +86,7 @@ try {
             foreach ($result['skipped'] as $skip) {
                 $message .= ' Line ' . $skip['line'] . ' skipped: ' . sso_error($skip['error']);
             }
-            sso_reply(true, $message, $result);
+            sso_reply($result['added'] > 0 || $result['skipped'] === [], $message, $result);
 
         case 'draft':
         case 'draft_followup':

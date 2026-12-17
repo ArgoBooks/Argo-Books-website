@@ -67,6 +67,13 @@ function slowsunday_add_creator(PDO $pdo, array $fields): array
  */
 function slowsunday_import_creators(PDO $pdo, string $csv): array
 {
+    if (str_starts_with($csv, "\xEF\xBB\xBF")) {
+        $csv = substr($csv, 3);
+    }
+    // Rows pasted from a spreadsheet come separated by tabs instead of commas.
+    $firstLine = strtok(ltrim($csv, "\r\n"), "\r\n");
+    $delimiter = $firstLine !== false && str_contains($firstLine, "\t") && !str_contains($firstLine, ',') ? "\t" : ',';
+
     $handle = fopen('php://memory', 'r+');
     fwrite($handle, $csv);
     rewind($handle);
@@ -75,7 +82,7 @@ function slowsunday_import_creators(PDO $pdo, string $csv): array
     $line = 0;
     $added = 0;
     $skipped = [];
-    while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+    while (($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
         $line++;
         if ($row === [null]) {
             continue;

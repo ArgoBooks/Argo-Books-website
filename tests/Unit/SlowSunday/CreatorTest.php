@@ -71,6 +71,23 @@ final class CreatorTest extends StoreTestCase
         $this->assertSame([['line' => 3, 'error' => 'duplicate'], ['line' => 4, 'error' => 'bad_email'], ['line' => 5, 'error' => 'unknown_game']], $result['skipped']);
     }
 
+    public function test_rows_pasted_from_a_spreadsheet_import_by_tab(): void
+    {
+        $tsv = "name\temail\tchannel_url\tgame\tnote\n"
+            . "Tab One\ttab1@example.com\thttps://youtube.com/@t1\tfishus\tLikes, commas\n"
+            . "Tab Two\ttab2@example.com\t\tfishus\t\n";
+        $result = slowsunday_import_creators($this->pdo, $tsv);
+        $this->assertSame(['added' => 2, 'skipped' => []], $result);
+        $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM slowsunday_creators WHERE email = 'tab1@example.com' AND note = 'Likes, commas'"));
+    }
+
+    public function test_a_leading_byte_order_mark_is_ignored(): void
+    {
+        $csv = "\xEF\xBB\xBFname,email,game\nBom,bom@example.com,fishus\n";
+        $this->assertSame(['added' => 1, 'skipped' => []], slowsunday_import_creators($this->pdo, $csv));
+        $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM slowsunday_creators WHERE email = 'bom@example.com' AND name = 'Bom'"));
+    }
+
     public function test_sending_gives_the_game_and_links_to_it(): void
     {
         $id = $this->addCreator();
