@@ -38,14 +38,7 @@ function payroll_us_state_list(array $codes): string
     return implode(', ', $names) . ' and ' . $last;
 }
 
-/**
- * Reads a gzipped US edition and reports what it lacks.
- * 'missing' is the expected states with no versions, 'carried' the states whose first
- * entry repeats last half-year's rules, 'localCarried' the states whose local file does,
- * 'federal' whether the federal section has content, and 'editionId', 'federalYear' and
- * 'deductionsYear' what the file says it is for.
- * An absent or unreadable file is not present and reports nothing else.
- */
+/** An unreadable edition counts as absent, so the reminder asks for it rather than reporting gaps it can't see. */
 function payroll_us_missing(string $file): array
 {
     $none = [
@@ -95,10 +88,7 @@ function payroll_us_missing(string $file): array
     ];
 }
 
-/**
- * Everything that keeps an edition from being complete, one plain sentence each, for the
- * reminder email; an empty list means the file is complete. $edition is the file id, such as 2027-01.
- */
+/** Each gap is a plain sentence because the list goes straight into the reminder email. */
 function payroll_us_problems(array $check, string $edition): array
 {
     if (!$check['present']) {
