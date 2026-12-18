@@ -2215,6 +2215,19 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
 -- ALTER TABLE slowsunday_creators ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' AFTER game;
 -- ALTER TABLE slowsunday_creator_candidates ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' AFTER game;
 
+-- Codes a creator gives their viewers. Each is a free copy with no email, so only the code unlocks it, and the computers it unlocked are its slowsunday_unlocks rows.
+CREATE TABLE IF NOT EXISTS slowsunday_giveaway_codes (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    code CHAR(12) NOT NULL COMMENT 'The code in capitals without its dashes.',
+    game VARCHAR(20) NOT NULL,
+    creator_id INT NOT NULL COMMENT 'Kept when the creator is deleted, since their viewers may already hold the code.',
+    purchase_id BIGINT NOT NULL COMMENT 'The free copy in slowsunday_purchases that the code unlocks.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssgc_env_code (environment, code),
+    INDEX idx_ssgc_env_creator (environment, creator_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- People who asked to hear when a new game comes out, by double opt-in. Unsubscribing also adds the address to email_suppressions as slowsunday_news.
 CREATE TABLE IF NOT EXISTS slowsunday_subscribers (
     id INT PRIMARY KEY AUTO_INCREMENT,

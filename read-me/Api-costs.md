@@ -99,7 +99,7 @@ Sends every email the website sends.
 - **Payment portal:** receipts, reminders and refund codes.
 - **Website:** contact form, tool results, Profit Analyzer results, account and license key emails.
 - **Crons:** outreach, marketing broadcasts, invoice reminders and rate reminders.
-- **Slow Sunday Games:** store receipts, restore codes, the creator outreach first email and the giveaway winners' emails, sent only when the owner clicks Send or Give copies.
+- **Slow Sunday Games:** store receipts, restore codes and the creator outreach first email, sent only when the owner clicks Send.
 
 ### Open Exchange Rates
 

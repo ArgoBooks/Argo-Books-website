@@ -113,14 +113,22 @@ include __DIR__ . '/../admin_header.php';
                             <?php endif; ?>
 
                             <?php if ($c['sent_at'] !== null): ?>
-                            <h3>Giveaway winners</h3>
-                            <p class="sso-sub">Up to <?= SLOWSUNDAY_GIVEAWAY_COPIES ?> copies for their viewers, <?= max(0, SLOWSUNDAY_GIVEAWAY_COPIES - $c['giveaways']) ?> left. Paste the winners' emails, one per line. Each gets the game and an email saying how to unlock it.</p>
-                            <?php if ($c['giveaways'] < SLOWSUNDAY_GIVEAWAY_COPIES): ?>
-                            <div class="form-group"><label>Winners</label><textarea class="sso-winners" rows="3"></textarea></div>
-                            <div class="sso-actions">
-                                <button type="button" class="btn sso-btn" data-do="giveaway" data-ask="Give each of these winners a free copy and email them?">Give copies</button>
-                            </div>
+                            <h3>Giveaway codes</h3>
+                            <p class="sso-hint">Up to <?= SLOWSUNDAY_GIVEAWAY_COPIES ?> codes for their viewers, to copy into your own email to them. Each code unlocks <?= sso_h(sso_game_name($c['game'])) ?> on up to <?= SLOWSUNDAY_GIVEAWAY_CODE_INSTALLS ?> computers.<?php if ($c['winners_emailed'] > 0): ?> <?= (int) $c['winners_emailed'] ?> of their giveaway copies were already given to winners by email.<?php endif; ?></p>
+                            <?php if ($c['codes']): ?>
+                            <ul class="sso-codes">
+                                <?php foreach ($c['codes'] as $code): ?>
+                                <li>
+                                    <span class="sso-code"><?= sso_h(slowsunday_format_giveaway_code($code['code'])) ?></span>
+                                    <span class="sso-hint"><?= $code['installs'] === 0 ? 'Not used yet' : sso_h('Used on ' . $code['installs'] . ' of ' . SLOWSUNDAY_GIVEAWAY_CODE_INSTALLS . ' computers, first on ' . date('M j, Y', strtotime($code['first_used']))) ?></span>
+                                </li>
+                                <?php endforeach; ?>
+                            </ul>
                             <?php endif; ?>
+                            <div class="sso-actions">
+                                <?php if (count($c['codes']) + $c['winners_emailed'] < SLOWSUNDAY_GIVEAWAY_COPIES): ?><button type="button" class="btn sso-btn" data-do="codes">Make codes</button><?php endif; ?>
+                                <?php if ($c['codes']): ?><button type="button" class="btn sso-btn" data-do="copy">Copy all</button><?php endif; ?>
+                            </div>
                             <?php endif; ?>
 
                             <div class="sso-actions sso-status-actions">
@@ -132,7 +140,7 @@ include __DIR__ . '/../admin_header.php';
                             <ul class="sso-log" data-log><li class="sso-sub">Opens when the panel is opened.</li></ul>
 
                             <div class="sso-actions sso-delete">
-                                <button type="button" class="btn sso-btn sso-btn-danger" data-do="delete" data-ask="Delete <?= sso_h($c['name']) ?> and their log? Free copies already given to them or their winners stay.">Delete creator</button>
+                                <button type="button" class="btn sso-btn sso-btn-danger" data-do="delete" data-ask="Delete <?= sso_h($c['name']) ?> and their log? Their free copy and their giveaway codes keep working.">Delete creator</button>
                             </div>
                         </div>
                     </td>

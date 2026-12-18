@@ -130,28 +130,7 @@ final class CreatorTest extends StoreTestCase
         $this->assertStringNotContainsString('Evan<br>', slowsunday_mail_html('<p>A receipt</p>'));
     }
 
-    public function test_giveaway_winners_get_a_copy_and_an_email_up_to_five(): void
-    {
-        $id = $this->addCreator();
-        $this->assertSame(['ok' => false, 'error' => 'not_sent'], slowsunday_give_giveaway_copies($this->pdo, $id, 'one@example.com'));
-        slowsunday_draft_creator($this->pdo, $id);
-        slowsunday_send_creator($this->pdo, $id);
-        $this->mails = [];
-
-        $result = slowsunday_give_giveaway_copies($this->pdo, $id, "One@example.com\ntwo@example.com, one@example.com; not-an-email maker@example.com");
-        $this->assertSame(['ok' => true, 'given' => 2, 'owned' => 1, 'bad' => 1, 'over' => 0, 'unsent' => 0, 'left' => 3], $result);
-        $this->assertTrue($this->owns('one@example.com'));
-        $this->assertSame(['one@example.com', 'two@example.com'], array_column($this->mails, 'to'));
-        $this->assertStringContainsString('giveaway', $this->mails[0]['text']);
-        $this->assertStringContainsString('Restore purchase', $this->mails[0]['text']);
-        $this->assertStringContainsString('?from=giveaway-' . $id, $this->mails[0]['text']);
-
-        $more = slowsunday_give_giveaway_copies($this->pdo, $id, 'a@example.com b@example.com c@example.com d@example.com');
-        $this->assertSame([3, 1, 0], [$more['given'], $more['over'], $more['left']]);
-        $this->assertSame(5, slowsunday_creators($this->pdo)[0]['giveaways']);
-    }
-
-    public function test_the_draft_offers_giveaways_monetising_and_the_press_kit(): void
+    public function test_the_draft_offers_giveaway_codes_monetising_and_the_press_kit(): void
     {
         $asked = '';
         slowsunday_gemini_fake(function (string $system, string $user) use (&$asked): array {
@@ -160,7 +139,8 @@ final class CreatorTest extends StoreTestCase
         });
         slowsunday_draft_creator($this->pdo, $this->addCreator());
         $this->assertStringContainsString('monetise', $asked);
-        $this->assertStringContainsString('up to 5 extra copies', $asked);
+        $this->assertStringContainsString('5 codes for the game to give away to their viewers, which Evan sends in a separate email', $asked);
+        $this->assertStringNotContainsString('email addresses', $asked);
         $this->assertStringContainsString('/press/#', $asked);
     }
 
@@ -181,7 +161,7 @@ final class CreatorTest extends StoreTestCase
         $this->assertStringContainsString('never add a historical claim', $asked[0]);
         foreach ($asked as $prompt) {
             $this->assertStringContainsString('monetise', $prompt);
-            $this->assertStringContainsString('up to 5 extra copies', $prompt);
+            $this->assertStringContainsString('5 codes for the game to give away', $prompt);
             $this->assertStringContainsString('/press/#fishus-maximus', $prompt);
         }
         $this->assertStringNotContainsString('history', strtolower($asked[1]));
@@ -338,7 +318,7 @@ final class CreatorTest extends StoreTestCase
     public function test_deleting_a_creator_keeps_the_free_copies_the_suppression_and_the_found_channel(): void
     {
         $id = $this->sentCreator();
-        slowsunday_give_giveaway_copies($this->pdo, $id, 'winner@example.com');
+        slowsunday_give_free_copy($this->pdo, 'winner@example.com', 'fishus', '#' . $id, 'giveaway');
         $this->assertTrue(slowsunday_unsubscribe($this->pdo, $this->creator($id)['unsubscribe_token']));
         $this->pdo->prepare(
             "INSERT INTO slowsunday_creator_candidates (environment, channel_id, title, subscribers, game, video_id, video_title, status, creator_id)

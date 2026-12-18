@@ -132,6 +132,9 @@ function rate_limits(): array
         'slowsunday_restore_code_email' => [_rl_env('RL_SLOWSUNDAY_RESTORE_CODE_EMAIL_MAX', 5), _rl_env('RL_SLOWSUNDAY_RESTORE_CODE_EMAIL_WINDOW', 3600)],
         'slowsunday_restore_ip' => [_rl_env('RL_SLOWSUNDAY_RESTORE_IP_MAX', 30), _rl_env('RL_SLOWSUNDAY_RESTORE_IP_WINDOW', 3600)],
         'slowsunday_restore_email' => [_rl_env('RL_SLOWSUNDAY_RESTORE_EMAIL_MAX', 15), _rl_env('RL_SLOWSUNDAY_RESTORE_EMAIL_WINDOW', 3600)],
+        // Giveaway codes. Held low per copy and per address so guessing a 12-letter code is hopeless.
+        'slowsunday_redeem_ip' => [_rl_env('RL_SLOWSUNDAY_REDEEM_IP_MAX', 20), _rl_env('RL_SLOWSUNDAY_REDEEM_IP_WINDOW', 3600)],
+        'slowsunday_redeem_install' => [_rl_env('RL_SLOWSUNDAY_REDEEM_INSTALL_MAX', 10), _rl_env('RL_SLOWSUNDAY_REDEEM_INSTALL_WINDOW', 3600)],
         'slowsunday_links_ip' => [_rl_env('RL_SLOWSUNDAY_LINKS_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_LINKS_IP_WINDOW', 3600)],
         'slowsunday_links_email' => [_rl_env('RL_SLOWSUNDAY_LINKS_EMAIL_MAX', 3), _rl_env('RL_SLOWSUNDAY_LINKS_EMAIL_WINDOW', 3600)],
         'slowsunday_send_link_ip' => [_rl_env('RL_SLOWSUNDAY_SEND_LINK_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_SEND_LINK_IP_WINDOW', 3600)],

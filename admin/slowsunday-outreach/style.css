@@ -70,6 +70,12 @@
 .sso-panel { padding: 8px 4px; max-width: 760px; }
 .sso-panel h3 { margin: 16px 0 8px; font-size: 15px; }
 
+.sso-codes { list-style: none; margin: 0 0 4px; padding: 0; }
+.sso-codes li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 6px 0; border-bottom: 1px solid var(--gray-border); }
+[data-theme="dark"] .sso-codes li { border-color: var(--gray-700); }
+.sso-codes .sso-hint { margin: 0; }
+.sso-code { font-family: var(--font-mono); font-size: 15px; font-weight: 600; letter-spacing: 0.04em; color: var(--admin-text); }
+
 .sso-log { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .sso-log li { padding: 4px 0; border-bottom: 1px solid var(--gray-border); }
 

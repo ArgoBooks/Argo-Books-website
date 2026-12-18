@@ -44,8 +44,7 @@ const SSO_ERRORS = [
     'failed' => 'YouTube did not answer. Try again in a minute.',
     'no_email' => 'Open the channel, copy its email and paste it in first.',
     'send_failed' => 'The email could not be sent. Nothing was recorded, so you can try again.',
-    'not_sent' => 'Send the first email before giving copies to their viewers.',
-    'no_winners' => 'Paste the winners\' email addresses first.',
+    'not_sent' => 'Send the first email before making their giveaway codes.',
 ];
 
 function sso_reply(bool $success, string $message = '', array $extra = []): never
@@ -124,26 +123,15 @@ try {
             }
             sso_reply(true, 'Sent, and the game is unlocked for them.');
 
-        case 'giveaway':
-            $result = slowsunday_give_giveaway_copies($pdo, sso_creator_id($input), (string) ($input['emails'] ?? ''));
+        case 'make_codes':
+            $result = slowsunday_make_giveaway_codes($pdo, sso_creator_id($input));
             if (!$result['ok']) {
                 sso_reply(false, sso_error($result['error']));
             }
-            $parts = ['Gave ' . $result['given'] . ($result['given'] === 1 ? ' copy' : ' copies') . ' and emailed ' . ($result['given'] === 1 ? 'the winner' : 'the winners') . '.'];
-            if ($result['owned'] > 0) {
-                $parts[] = $result['owned'] . ' already owned the game.';
+            if ($result['made'] === 0) {
+                sso_reply(false, 'They already have all ' . SLOWSUNDAY_GIVEAWAY_COPIES . ' giveaway copies.');
             }
-            if ($result['bad'] > 0) {
-                $parts[] = $result['bad'] . ($result['bad'] === 1 ? ' address was' : ' addresses were') . ' not valid.';
-            }
-            if ($result['over'] > 0) {
-                $parts[] = $result['over'] . ' went over the limit of ' . SLOWSUNDAY_GIVEAWAY_COPIES . '.';
-            }
-            if ($result['unsent'] > 0) {
-                $parts[] = $result['unsent'] . ' email' . ($result['unsent'] === 1 ? '' : 's') . ' could not be sent, but those winners can still unlock it with Restore purchase.';
-            }
-            $parts[] = $result['left'] . ' left.';
-            sso_reply($result['given'] > 0 || $result['owned'] > 0, implode(' ', $parts), $result);
+            sso_reply(true, 'Made ' . $result['made'] . ($result['made'] === 1 ? ' code.' : ' codes.'), $result);
 
         case 'set_status':
             $id = sso_creator_id($input);

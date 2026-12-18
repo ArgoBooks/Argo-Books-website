@@ -135,10 +135,18 @@
                     refresh();
                 }
             }).then(done);
-        } else if (what === 'giveaway') {
-            call('giveaway', { id: id, emails: panel.querySelector('.sso-winners').value }).then(function (r) {
+        } else if (what === 'codes') {
+            call('make_codes', { id: id }).then(function (r) {
                 notify(r);
                 if (r.success) refresh();
+            }).then(done);
+        } else if (what === 'copy') {
+            var codes = Array.from(panel.querySelectorAll('.sso-code')).map(function (code) { return code.textContent; });
+            var copied = navigator.clipboard ? navigator.clipboard.writeText(codes.join('\n')) : Promise.reject(new Error('no clipboard'));
+            copied.then(function () {
+                notify({ success: true, message: 'Copied ' + codes.length + (codes.length === 1 ? ' code.' : ' codes.') });
+            }, function () {
+                notify({ success: false, message: 'The codes could not be copied. Select them and copy them by hand.' });
             }).then(done);
         } else {
             call('set_status', { id: id, status: what }).then(function (r) {
