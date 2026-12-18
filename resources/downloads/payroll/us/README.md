@@ -2,7 +2,7 @@
 
 One gzipped file per half-year edition, served as a static download.
 
-The desktop app fetches `{host}/resources/downloads/payroll/us/{fileId}.json.gz` the first time a pay run needs an edition it does not hold. Dropping a file in here is what makes a changeover reach customers without an app release.
+The desktop app fetches `{host}/resources/downloads/payroll/us/{fileId}.json.gz` once per app run for today's edition, once per edition per app run when a pay run opens on it, and whenever a pay run needs an edition it does not hold. Dropping a file in here is what makes a changeover, or a correction, reach customers without an app release.
 
 ## Naming
 
@@ -17,6 +17,7 @@ The file must:
 - carry the edition id that matches its filename
 - carry a `revision` one higher than the copy it replaces when it corrects an uploaded edition, or apps that hold the edition keep their old copy
 - hold the federal rates and all 50 states and DC
+- keep every state and local area the app's built-in copy of the edition has: retire a local area rather than deleting it
 
 ## Building an edition
 
@@ -24,4 +25,4 @@ Build it with `dotnet run --project tools/ArgoBooks.UsPayrollRates -- build {fil
 
 ## Reminders
 
-The payroll rate reminder cron emails when the file for the coming edition is missing, lacks states, or still carries states forward from the previous half-year.
+The payroll rate reminder cron emails when the file for the coming edition is missing, names another edition or year, lacks states, or still carries states or local files forward from the previous half-year. It also emails once a month while the edition in force still carries any forward.

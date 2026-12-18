@@ -76,7 +76,7 @@ $cronConfig = [
     'payroll_rate_reminder' => [
         'label'     => 'Payroll Rate Reminder',
         'frequency' => 'daily',
-        'description' => 'Chases the twice yearly CRA and US rate updates, with a separate email for each country. Emails on the 10th to 20th of December and June to start the work, and again in the last three days before the changeover if a file still is not up. The Canadian email goes quiet as soon as the edition appears in resources/downloads/payroll/. The US email goes quiet once resources/downloads/payroll/us/ holds the edition with all 50 states and DC and none carried forward, so the three day warning arriving means the upload has not happened or is incomplete. Missing a changeover stops payroll: the app refuses to calculate a pay run when it has no table for that pay date, rather than falling back to the previous edition, so nothing wrong is produced, but nobody can run payroll until the new file ships.',
+        'description' => 'Chases the twice yearly CRA and US rate updates, with a separate email for each country. Emails on the 10th to 20th of December and June to start the work, and again in the last three days before the changeover if a file still is not up. The Canadian email goes quiet as soon as the edition appears in resources/downloads/payroll/. The US email goes quiet once resources/downloads/payroll/us/ holds the edition for the right year with all 50 states and DC and no state or local file carried forward, so the three day warning arriving means the upload has not happened or is incomplete. From the 10th of every month it also reads the US edition in force and emails once that month while it still carries states or local files forward. Missing a changeover stops payroll: the app refuses to calculate a pay run when it has no table for that pay date, rather than falling back to the previous edition, so nothing wrong is produced, but nobody can run payroll until the new file ships.',
         'metrics'   => [
             'in_window'    => 'Ran inside a reminder window',
             'file_present' => 'Edition already uploaded, nothing to chase',
@@ -86,6 +86,10 @@ $cronConfig = [
             'us_states_missing' => 'US states missing from the file',
             'us_email_sent'     => 'US reminder emails sent',
             'us_already_sent'   => 'US skipped, already sent this window',
+            'us_states_carried' => 'US states carried forward in the edition in force',
+            'us_local_carried'  => 'US local files carried forward in the edition in force',
+            'us_live_email_sent'   => 'Monthly US reminder emails sent',
+            'us_live_already_sent' => 'Monthly US skipped, already sent this month',
         ],
     ],
     'cca_rate_reminder' => [

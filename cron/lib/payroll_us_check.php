@@ -41,12 +41,17 @@ function payroll_us_state_list(array $codes): string
 /**
  * Reads a gzipped US edition and reports what it lacks.
  * 'missing' is the expected states with no versions, 'carried' the states whose first
- * entry repeats last half-year's rules, 'federal' whether the federal section has content.
+ * entry repeats last half-year's rules, 'localCarried' the states whose local file does,
+ * 'federal' whether the federal section has content, and 'editionId', 'federalYear' and
+ * 'deductionsYear' what the file says it is for.
  * An absent or unreadable file is not present and reports nothing else.
  */
 function payroll_us_missing(string $file): array
 {
-    $none = ['present' => false, 'missing' => [], 'carried' => [], 'federal' => false];
+    $none = [
+        'present' => false, 'missing' => [], 'carried' => [], 'localCarried' => [], 'federal' => false,
+        'editionId' => null, 'federalYear' => null, 'deductionsYear' => null,
+    ];
 
     $raw = is_file($file) ? @file_get_contents($file) : false;
     $json = $raw === false ? false : @gzdecode($raw);
@@ -70,10 +75,65 @@ function payroll_us_missing(string $file): array
         }
     }
 
+    $localCarried = array_values(array_filter(
+        is_array($data['localCarriedForward'] ?? null) ? $data['localCarriedForward'] : [],
+        'is_string'
+    ));
+    sort($localCarried);
+
+    $year = fn ($section) => is_array($section) && is_int($section['year'] ?? null) ? $section['year'] : null;
+
     return [
-        'present' => true,
-        'missing' => $missing,
-        'carried' => $carried,
-        'federal' => !empty($data['federal']),
+        'present'        => true,
+        'missing'        => $missing,
+        'carried'        => $carried,
+        'localCarried'   => $localCarried,
+        'federal'        => !empty($data['federal']),
+        'editionId'      => is_string($data['editionId'] ?? null) ? $data['editionId'] : null,
+        'federalYear'    => $year($data['federal'] ?? null),
+        'deductionsYear' => $year($data['deductions'] ?? null),
     ];
+}
+
+/**
+ * Everything that keeps an edition from being complete, one plain sentence each, for the
+ * reminder email; an empty list means the file is complete. $edition is the file id, such as 2027-01.
+ */
+function payroll_us_problems(array $check, string $edition): array
+{
+    if (!$check['present']) {
+        return [$edition . '.json.gz is not on the server.'];
+    }
+
+    $problems = [];
+    $editionYear = (int) substr($edition, 0, 4);
+
+    if ($check['editionId'] !== 'US-' . $edition) {
+        $problems[] = 'The file says it is edition ' . ($check['editionId'] ?? 'nothing') . ', not US-' . $edition . '.';
+    }
+    if (!$check['federal']) {
+        $problems[] = 'The file has no federal section.';
+    } elseif ($check['federalYear'] === null) {
+        $problems[] = 'Its federal figures have no year, and should be for ' . $editionYear . '.';
+    } elseif ($check['federalYear'] !== $editionYear) {
+        $problems[] = 'Its federal figures are for ' . $check['federalYear'] . ', not ' . $editionYear . '.';
+    }
+    if ($check['deductionsYear'] === null) {
+        $problems[] = 'Its deduction limits have no year, and should be for ' . $editionYear . '.';
+    } elseif ($check['deductionsYear'] !== $editionYear) {
+        $problems[] = 'Its deduction limits are for ' . $check['deductionsYear'] . ', not ' . $editionYear . '.';
+    }
+    if ($check['missing']) {
+        $problems[] = 'Missing states: ' . payroll_us_state_list($check['missing']) . '.';
+    }
+    if ($check['carried']) {
+        $problems[] = 'Still using last half-year\'s rules: ' . payroll_us_state_list($check['carried'])
+                    . '. Their new rules need entering.';
+    }
+    if ($check['localCarried']) {
+        $problems[] = 'Local taxes still using last half-year\'s rates: ' . payroll_us_state_list($check['localCarried'])
+                    . '. Their local files need regenerating with the new figures.';
+    }
+
+    return $problems;
 }

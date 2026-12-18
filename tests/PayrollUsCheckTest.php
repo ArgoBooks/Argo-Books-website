@@ -37,7 +37,7 @@ final class PayrollUsCheckTest extends TestCase
         return $path;
     }
 
-    private function edition(array $omit = [], array $carried = [], bool $federal = true): array
+    private function edition(array $omit = [], array $carried = [], bool $federal = true, array $localCarried = []): array
     {
         $states = [];
         foreach ($this->codes() as $code) {
@@ -47,9 +47,11 @@ final class PayrollUsCheckTest extends TestCase
             $states[$code] = [['state' => $code, 'carriedForward' => in_array($code, $carried, true)]];
         }
         return [
-            'editionId' => 'US-2027-01',
-            'federal'   => $federal ? ['socialSecurityRate' => 0.062] : new \stdClass(),
-            'states'    => $states,
+            'editionId'           => 'US-2027-01',
+            'federal'             => $federal ? ['year' => 2027, 'socialSecurityRate' => 0.062] : new \stdClass(),
+            'deductions'          => ['year' => 2027],
+            'states'              => $states,
+            'localCarriedForward' => $localCarried,
         ];
     }
 
@@ -114,5 +116,49 @@ final class PayrollUsCheckTest extends TestCase
     {
         $this->assertSame('Kansas, Ohio and District of Columbia', payroll_us_state_list(['KS', 'OH', 'DC']));
         $this->assertSame('Ohio', payroll_us_state_list(['OH']));
+    }
+
+    public function test_carried_forward_local_files_are_listed(): void
+    {
+        $r = payroll_us_missing($this->write($this->edition([], [], true, ['PA', 'MD'])));
+        $this->assertSame(['MD', 'PA'], $r['localCarried']);
+    }
+
+    public function test_a_complete_file_has_no_problems(): void
+    {
+        $this->assertSame([], payroll_us_problems(payroll_us_missing($this->write($this->edition())), '2027-01'));
+    }
+
+    public function test_an_absent_file_has_only_that_problem(): void
+    {
+        $problems = payroll_us_problems(payroll_us_missing($this->dir . '/nope.json.gz'), '2027-01');
+        $this->assertSame(['2027-01.json.gz is not on the server.'], $problems);
+    }
+
+    public function test_a_file_holding_another_edition_is_a_problem(): void
+    {
+        $e = $this->edition();
+        $e['editionId'] = 'US-2026-07';
+        $problems = payroll_us_problems(payroll_us_missing($this->write($e)), '2027-01');
+        $this->assertSame(['The file says it is edition US-2026-07, not US-2027-01.'], $problems);
+    }
+
+    public function test_figures_for_another_year_are_a_problem(): void
+    {
+        $e = $this->edition();
+        $e['federal']['year'] = 2026;
+        unset($e['deductions']['year']);
+        $problems = payroll_us_problems(payroll_us_missing($this->write($e)), '2027-01');
+        $this->assertSame(['Its federal figures are for 2026, not 2027.', 'Its deduction limits have no year, and should be for 2027.'], $problems);
+    }
+
+    public function test_missing_and_carried_forward_states_and_local_files_are_problems(): void
+    {
+        $r = payroll_us_missing($this->write($this->edition(['TX'], ['OH'], true, ['PA'])));
+        $this->assertSame([
+            'Missing states: Texas.',
+            'Still using last half-year\'s rules: Ohio. Their new rules need entering.',
+            'Local taxes still using last half-year\'s rates: Pennsylvania. Their local files need regenerating with the new figures.',
+        ], payroll_us_problems($r, '2027-01'));
     }
 }
