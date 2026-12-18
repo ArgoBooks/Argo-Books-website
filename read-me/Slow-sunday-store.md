@@ -179,7 +179,7 @@ A free copy is a row in `slowsunday_purchases` with `status` `paid`, `kind` `fre
 
 The admin page at `https://slowsundaygames.com/admin/slowsunday-outreach/` is one page with two parts. Its notices float at the bottom right of the window, and after each change its lists are fetched again in place, so the page keeps its scroll position and any open creator stays open.
 
-- **Creators**: the list of YouTube creators to write to. Most come from the channels found below; "Add a creator by hand" under the list adds one at a time or takes a pasted CSV with a header row (`name`, `email`, `channel_url`, `game`, `note`). Each creator has a status: new, drafted, sent, followed up, replied, not interested, bounced or unsubscribed, and shows the visits and downloads their link brought (the game page link in their email carries `?from=creator-<id>`). The page asks Gemini to draft the first email, which can be edited and saved. The draft offers the free copy, says the creator may monetise videos of the game, offers up to 5 extra copies to give away to their viewers, and links the game's section of the press kit (`/press/#<game-page>`). It has no sign-off: creator emails end with "Evan" above the studio's name in the footer, and a closing "Evan" in a draft is removed. Nothing is sent without the owner clicking Send. Send gives the creator a free copy of their game and emails them the draft, with the steps to unlock it and an unsubscribe link. If the send fails, the free copy is removed and the creator can be sent again. If the email goes out but recording it fails, the copy is kept and the creator still shows as sent.
+- **Creators**: the list of YouTube creators to write to. Most come from the channels found below; "Add a creator by hand" under the list adds one at a time or takes a pasted CSV with a header row (`name`, `email`, `channel_url`, `game`, `note`, and optionally `audience`, `games` or `history`). Each creator has a status: new, drafted, sent, followed up, replied, not interested, bounced or unsubscribed, and shows the visits and downloads their link brought (the game page link in their email carries `?from=creator-<id>`). The page asks Gemini to draft the first email, which can be edited and saved. The draft offers the free copy, says the creator may monetise videos of the game, offers up to 5 extra copies to give away to their viewers, and links the game's section of the press kit (`/press/#<game-page>`). A creator marked as a history channel (see "Finding creators" below) gets a draft that leads with the real history the game shows, from `SLOWSUNDAY_HISTORY_IN_GAME` in `slowsunday/lib/creators.php`, and suggests a video idea that suits a history channel. Those notes come from the games' own store pages and docs, and Gemini is told to add no history of its own. It has no sign-off: creator emails end with "Evan" above the studio's name in the footer, and a closing "Evan" in a draft is removed. Nothing is sent without the owner clicking Send. Send gives the creator a free copy of their game and emails them the draft, with the steps to unlock it and an unsubscribe link. If the send fails, the free copy is removed and the creator can be sent again. If the email goes out but recording it fails, the copy is kept and the creator still shows as sent.
 - **Giveaway winners**: once a creator has been sent the first email, their panel has a box for their giveaway winners' email addresses. Give copies gives each winner a free copy of the creator's game, noted `giveaway: #<creator id>` in `slowsunday_purchases`, and emails them that they won, with the steps to unlock it. Each creator gets at most 5. An address that already owns the game, or is not valid, is reported and skipped.
 - **Find more creators**: a button for each game, showing how many found channels are waiting for it, and a Find button that searches YouTube for channels that might want that game. See "Finding creators" below.
 
@@ -191,7 +191,16 @@ A follow-up becomes due 7 days after the first email and the creator row shows "
 
 ### Finding creators
 
-Under Find more creators the owner picks a game and presses its Find button. `slowsunday_find_creators()` in `slowsunday/lib/creator_finder.php` runs four YouTube searches for that game, each for videos from the last 30 days, in English and by relevance, for example "cozy farming game" and "new cozy games" for Farmus Maximus. The first video found for a channel is the one shown. It then reads each new channel and keeps only those with 1,000 to 50,000 subscribers. A channel that hides its subscriber count is skipped. A channel already on the Creators list, matched by its channel link or its handle, is skipped, and so is one already found before for any game or hidden.
+Under Find more creators the owner picks a game and presses its Find button. `slowsunday_find_creators()` in `slowsunday/lib/creator_finder.php` runs six YouTube searches for that game, each for videos from the last 30 days, in English and by relevance: four for gaming channels, for example "cozy farming game" and "new cozy games" for Farmus Maximus, and two for Roman history and classics channels, since the games are Roman:
+
+| Game | History searches |
+|---|---|
+| Farmus Maximus | "ancient Roman farming", "Roman daily life" |
+| Fishus Maximus | "ancient Roman food", "Roman fishing history" |
+| Mosaicus Maximus | "Roman mosaics", "Pompeii art" |
+| Legionus Maximus | "Roman legion history", "Roman army" |
+
+The first video found for a channel is the one shown, and the search that found it marks the channel `games` or `history` (the `audience` column). The gaming searches run first, so a channel both kinds turn up counts as a gaming channel. A history channel shows a small History label in both lists and keeps it when it is added as a creator, which decides how its first email is drafted. It then reads each new channel and keeps only those with 1,000 to 50,000 subscribers. A channel that hides its subscriber count is skipped. A channel already on the Creators list, matched by its channel link or its handle, is skipped, and so is one already found before for any game or hidden.
 
 Three more checks leave out channels that would never play the game:
 
@@ -203,10 +212,10 @@ Each Find first checks the game's waiting channels the same way. A studio among 
 
 Each channel is listed with its subscribers, the matching video and an email. The email is the first address found in the channel's description and then in the matching video's description, ignoring `noreply` and `example.com` addresses. YouTube hides the email a channel shows on its About page, so when none is found the row has an empty box and the owner opens the channel, copies the email by hand and pastes it in.
 
-- **Add** puts the channel on the Creators list for that game, with the note "Found by search: " and the video's title. Without an email it refuses with "Open the channel, copy its email and paste it in first." From there it is written to like any other creator.
+- **Add** puts the channel on the Creators list for that game, with its `games` or `history` mark and the note "Found by search: " and the video's title. Without an email it refuses with "Open the channel, copy its email and paste it in first." From there it is written to like any other creator.
 - **Hide** removes the channel from the list for good, and a later Find does not bring it back.
 
-The search needs `YOUTUBE_API_KEY` in `.env`, the same free key the marketing agent uses (see step 6 of `read-me/Marketing-agent.md`). Without it the page says to add the key. One Find costs about 500 of the key's 10,000 daily units (four searches at 100 units, a few cheap reads, and one read of recent uploads per channel), shared with the marketing agent. When the units run out the page says to try again tomorrow. See `read-me/Api-costs.md`.
+The search needs `YOUTUBE_API_KEY` in `.env`, the same free key the marketing agent uses (see step 6 of `read-me/Marketing-agent.md`). Without it the page says to add the key. One Find costs about 700 of the key's 10,000 daily units (six searches at 100 units, a few cheap reads, and one read of recent uploads per channel), shared with the marketing agent. When the units run out the page says to try again tomorrow. See `read-me/Api-costs.md`.
 
 ## Tables
 
@@ -224,9 +233,9 @@ Every table but `slowsunday_visitor_salts` has an `environment` column, and ever
 | `slowsunday_players` | Each copy that has started: game, install hash, first and last start. |
 | `slowsunday_play_days` | Play stats, one row per game, player code and day: channel, seconds run, seconds in focus, starts and the last version. |
 | `slowsunday_play_milestones` | Play stats milestones, one row per game, player code and milestone: channel and when it first came. |
-| `slowsunday_creators` | Each creator to write to: name, email (unique per environment), channel, game, note, status, the first email's draft and the follow-up's draft, the sent message id, the free copy's purchase id, the unsubscribe token (unique) and when each email was sent. |
+| `slowsunday_creators` | Each creator to write to: name, email (unique per environment), channel, game, `audience` (`games` or `history`), note, status, the first email's draft and the follow-up's draft, the sent message id, the free copy's purchase id, the unsubscribe token (unique) and when each email was sent. |
 | `slowsunday_creator_log` | What happened to each creator (added, drafted, sent, followed up, unsubscribed, bounced and failures), newest first on the admin page. |
-| `slowsunday_creator_candidates` | Each channel a Find has found: YouTube channel id (unique per environment), name, handle, subscribers, game, the matching video, the email found in the descriptions if any, and a status of new, hidden or added (with the creator it became). |
+| `slowsunday_creator_candidates` | Each channel a Find has found: YouTube channel id (unique per environment), name, handle, subscribers, game, `audience` (`games` or `history`, by the search that found it), the matching video, the email found in the descriptions if any, and a status of new, hidden or added (with the creator it became). |
 
 ## Environment variables
 
@@ -271,11 +280,13 @@ Locally, `checkout` makes a real test-mode Checkout Session with the store's san
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. The `CREATE TABLE` statements are safe to run again; the two `ALTER TABLE` lines for `slowsunday_purchases` are not, and fail with "Duplicate column" once they have run. A table made from the `CREATE` of `slowsunday_purchases` below already has those columns, so skip them. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
+The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. The `CREATE TABLE` statements are safe to run again; the `ALTER TABLE` lines at the top are not, and fail with "Duplicate column" once they have run. A table made from its `CREATE` below already has the column, so skip its `ALTER TABLE` line. The two `audience` lines come with the history channels; until they run, Find and adding a creator fail. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
 
 ```sql
 ALTER TABLE slowsunday_purchases ADD COLUMN kind ENUM('sale','free') NOT NULL DEFAULT 'sale' AFTER status;
 ALTER TABLE slowsunday_purchases ADD COLUMN note VARCHAR(255) DEFAULT NULL AFTER kind;
+ALTER TABLE slowsunday_creators ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'A gaming channel, or a Roman history channel pitched the history in the game.' AFTER game;
+ALTER TABLE slowsunday_creator_candidates ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'Which kind of search found the channel: a gaming one or a Roman history one.' AFTER game;
 
 CREATE TABLE IF NOT EXISTS slowsunday_checkouts (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -409,6 +420,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_creators (
     email VARCHAR(255) NOT NULL,
     channel_url VARCHAR(255) DEFAULT NULL,
     game VARCHAR(20) NOT NULL,
+    audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'A gaming channel, or a Roman history channel pitched the history in the game.',
     note TEXT DEFAULT NULL,
     status ENUM('new','drafted','sent','followed_up','replied','not_interested','bounced','unsubscribed') NOT NULL DEFAULT 'new',
     draft_subject VARCHAR(255) DEFAULT NULL,
@@ -444,6 +456,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
     handle VARCHAR(100) DEFAULT NULL,
     subscribers INT NOT NULL,
     game VARCHAR(20) NOT NULL,
+    audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'Which kind of search found the channel: a gaming one or a Roman history one.',
     video_id VARCHAR(20) NOT NULL,
     video_title VARCHAR(255) NOT NULL,
     video_published_at DATETIME DEFAULT NULL,

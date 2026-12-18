@@ -236,6 +236,51 @@ final class CreatorFinderTest extends StoreTestCase
         $this->assertSame(['UCplayer' => 'new', 'UCstudio' => 'hidden'], $rows->fetchAll(\PDO::FETCH_KEY_PAIR));
     }
 
+    public function test_history_searches_mark_their_channels_and_the_mark_carries_over(): void
+    {
+        $queries = [];
+        $http = function (string $url) use (&$queries): array {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            $path = basename(parse_url($url, PHP_URL_PATH));
+            if ($path === 'search') {
+                $queries[] = $query['q'];
+                $history = in_array($query['q'], SLOWSUNDAY_FINDER_HISTORY_QUERIES['legionus'], true);
+                // The gaming channel also turns up in a history search, and keeps the mark of the search that found it first.
+                $items = [['id' => ['videoId' => 'g1'], 'snippet' => ['channelId' => 'UCgamer', 'title' => 'Legion run', 'publishedAt' => '2027-01-10T10:00:00Z']]];
+                if ($history) {
+                    array_unshift($items, ['id' => ['videoId' => 'h1'], 'snippet' => ['channelId' => 'UChistorian', 'title' => 'How the legion marched', 'publishedAt' => '2027-01-10T10:00:00Z']]);
+                }
+                return [200, json_encode(['items' => $items])];
+            }
+            if ($path === 'channels') {
+                $items = [];
+                foreach (explode(',', $query['id']) as $id) {
+                    $items[] = ['id' => $id, 'snippet' => ['title' => 'Chan ' . $id, 'description' => 'Contact: ' . strtolower($id) . '@mail.tv'], 'statistics' => ['subscriberCount' => '5000']];
+                }
+                return [200, json_encode(['items' => $items])];
+            }
+            if ($path === 'playlistItems') {
+                return [200, json_encode(['items' => $this->uploads([2, 9, 16])])];
+            }
+            return [200, json_encode(['items' => [
+                ['id' => 'g1', 'snippet' => ['description' => ''], 'contentDetails' => ['duration' => 'PT20M']],
+                ['id' => 'h1', 'snippet' => ['description' => ''], 'contentDetails' => ['duration' => 'PT20M']],
+            ]])];
+        };
+
+        $this->assertSame(2, slowsunday_find_creators($this->pdo, 'legionus', $http, self::NOW)['found']);
+        $this->assertSame(array_merge(SLOWSUNDAY_FINDER_QUERIES['legionus'], SLOWSUNDAY_FINDER_HISTORY_QUERIES['legionus']), $queries);
+        $rows = array_column(slowsunday_creator_candidates($this->pdo, 'legionus'), null, 'channel_id');
+        $this->assertSame('games', $rows['UCgamer']['audience']);
+        $this->assertSame('history', $rows['UChistorian']['audience']);
+
+        $added = slowsunday_add_candidate($this->pdo, (int) $rows['UChistorian']['id']);
+        $this->assertTrue($added['ok']);
+        $this->assertSame('history', slowsunday_creator($this->pdo, $added['id'])['audience']);
+        $gamer = slowsunday_add_candidate($this->pdo, (int) $rows['UCgamer']['id']);
+        $this->assertSame('games', slowsunday_creator($this->pdo, $gamer['id'])['audience']);
+    }
+
     public function test_studios_and_video_lengths_are_read(): void
     {
         $this->assertTrue(slowsunday_finder_is_studio('Pixel Forge Studios', ''));

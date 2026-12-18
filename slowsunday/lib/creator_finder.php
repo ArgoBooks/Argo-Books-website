@@ -17,6 +17,14 @@ const SLOWSUNDAY_FINDER_QUERIES = [
     'legionus' => ['survivors like game', 'bullet heaven game', 'vampire survivors like', 'roguelite indie game'],
 ];
 
+// The games are Roman, so Roman history and classics channels are asked too, and the drafts pitch them the real history in the game.
+const SLOWSUNDAY_FINDER_HISTORY_QUERIES = [
+    'farmus' => ['ancient Roman farming', 'Roman daily life'],
+    'fishus' => ['ancient Roman food', 'Roman fishing history'],
+    'mosaicus' => ['Roman mosaics', 'Pompeii art'],
+    'legionus' => ['Roman legion history', 'Roman army'],
+];
+
 /** @return array{0:int, 1:string} */
 function slowsunday_finder_http(string $url): array
 {
@@ -208,9 +216,13 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
         return $cleared;
     }
 
-    // The first (most relevant) video found for each channel is the one shown.
+    // The first (most relevant) video found for each channel is the one shown, and the search that found it says what kind of channel it is.
     $videos = [];
-    foreach ($queries as $query) {
+    $searches = array_merge(
+        array_map(fn (string $q) => [$q, 'games'], $queries),
+        array_map(fn (string $q) => [$q, 'history'], SLOWSUNDAY_FINDER_HISTORY_QUERIES[$game] ?? [])
+    );
+    foreach ($searches as [$query, $audience]) {
         $res = slowsunday_finder_get('search', [
             'part' => 'snippet', 'type' => 'video', 'q' => $query, 'publishedAfter' => $after,
             'maxResults' => 50, 'relevanceLanguage' => 'en', 'order' => 'relevance',
@@ -226,6 +238,7 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
                     'video_id' => $videoId,
                     'video_title' => slowsunday_finder_text($item['snippet']['title'] ?? ''),
                     'published' => (string) ($item['snippet']['publishedAt'] ?? ''),
+                    'audience' => $audience,
                 ];
             }
         }
@@ -307,8 +320,8 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
 
     $insert = $pdo->prepare(
         'INSERT INTO slowsunday_creator_candidates
-         (environment, channel_id, title, handle, subscribers, game, video_id, video_title, video_published_at, email)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (environment, channel_id, title, handle, subscribers, game, audience, video_id, video_title, video_published_at, email)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE channel_id = channel_id'
     );
     $own = !$pdo->inTransaction();
@@ -322,7 +335,7 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
             $published = strtotime($video['published']);
             $insert->execute([
                 $env, $id, mb_substr($channel['title'], 0, 255), $channel['handle'] !== '' ? mb_substr($channel['handle'], 0, 100) : null,
-                $channel['subscribers'], $game, $video['video_id'], mb_substr($video['video_title'], 0, 255),
+                $channel['subscribers'], $game, $video['audience'], $video['video_id'], mb_substr($video['video_title'], 0, 255),
                 $published === false ? null : gmdate('Y-m-d H:i:s', $published),
                 slowsunday_finder_email($channel['description'], $descriptions[$video['video_id']] ?? ''),
             ]);
@@ -396,6 +409,7 @@ function slowsunday_add_candidate(PDO $pdo, int $id, string $email = ''): array
                 ? 'https://www.youtube.com/@' . $candidate['handle']
                 : 'https://www.youtube.com/channel/' . $candidate['channel_id'],
             'game' => $candidate['game'],
+            'audience' => $candidate['audience'],
             'note' => 'Found by search: ' . $candidate['video_title'],
         ]);
         if ($result['ok']) {

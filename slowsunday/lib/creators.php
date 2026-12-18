@@ -7,6 +7,32 @@ const SLOWSUNDAY_FOLLOWUP_AFTER_SECONDS = 7 * 86400;
 // The first email offers each creator this many extra copies to give their viewers.
 const SLOWSUNDAY_GIVEAWAY_COPIES = 5;
 
+// What each game shows of real Roman life, taken from the games' own store pages and docs, so a pitch to a history channel never invents a fact.
+const SLOWSUNDAY_HISTORY_IN_GAME = [
+    'farmus' => 'Farmus Maximus is set on a Roman country estate in the hills. The player restores a ruined farmhouse into a villa with a portico, '
+        . 'a peristyle garden and a bathhouse wing; grows wheat, olives, grapes and herbs; works a mill, a bakery, beehives, an olive oil and wine press, '
+        . 'a wine cellar and a dairy with hens and goats; sells at the market town around the festivals of Floralia, Vinalia, Cerealia and Saturnalia; '
+        . 'and makes offerings at the household shrine to Ceres, Bacchus, Minerva, Pomona, Mercury and the Lares.',
+    'fishus' => 'Fishus Maximus is set on the Bay of Naples in AD 72, with Vesuvius green and quiet behind the harbour town. It has sixty kinds of fish '
+        . 'the Romans knew, such as red mullet, gilt-head bream, moray eels, octopus, tuna and swordfish, caught with rod and line, wicker pots, a cast net, '
+        . 'and a trident at night by lamplight. The places are real: the oyster beds of the Lucrine Lake, the sea caves of Capri and the deep water off Cape Misenum. '
+        . 'The player keeps fish in a pond cut into the rock and can give a moray earrings, as the emperor\'s grandmother did for hers, '
+        . 'and restores a garum works making the fish sauce the Romans put on everything. Legends come from the old stories, such as the giant octopus '
+        . 'of Carteia and the mullet Tiberius sold at auction, and Trimalchio is one of the clients.',
+    'mosaicus' => 'Mosaicus Maximus is set in a harbour town on the Bay of Naples in AD 72, while Vespasian builds his great amphitheatre in Rome. '
+        . 'The player designs mosaic floors and lays them stone by stone, following the real history of Roman mosaic in four chapters: black and white geometry, '
+        . 'then coloured marble and terracotta, then detailed picture panels in tiny tiles, and finally glass and gold. Clients ask for real Roman fashions, '
+        . 'such as a guard dog with "Cave Canem" by the door, an octopus for the baths, or a floor that looks like scraps from a feast were dropped on it. '
+        . 'The pattern book holds real Roman designs such as the key pattern, braided borders, rosettes, dolphins and Medusa\'s head, '
+        . 'and the player uncovers and mends old floors buried under the town.',
+    'legionus' => 'Legionus Maximus has a Roman legion march across eight provinces on a map that follows the empire\'s real geography: Germania, Gaul, Britannia, '
+        . 'Hispania, Aegyptus, Parthia, Dacia and Sarmatia, against real leaders such as Arminius, Vercingetorix, Boudica, Viriathus, Decebalus and Rasparaganus. '
+        . 'The legion has legionaries, auxiliary archers and cavalry, a standard bearer, a medicus, a ballista crew and a centurion, fights with the pilum, '
+        . 'the scorpio and the onager, locks shields in the testudo, and wins back lost eagle standards. The game\'s tablinum gives a line of real history '
+        . 'for each soldier and weapon, such as the pilum\'s soft iron shank bending on impact so the enemy could not throw it back, '
+        . 'and the centurion leading about 80 men with a vine stick.',
+];
+
 /**
  * Install (or with null remove) a stand-in for Gemini, called as fn(string $system, string $user) and returning ['content' => ...] or ['error' => ...].
  */
@@ -41,7 +67,7 @@ function slowsunday_with_sent_status(array $creator): array
 }
 
 /**
- * @param array{name?:string, email?:string, channel_url?:string, game?:string, note?:string} $fields
+ * @param array{name?:string, email?:string, channel_url?:string, game?:string, audience?:string, note?:string} $fields audience is games or history
  * @return array{ok:true, id:int}|array{ok:false, error:string}
  */
 function slowsunday_add_creator(PDO $pdo, array $fields): array
@@ -65,11 +91,13 @@ function slowsunday_add_creator(PDO $pdo, array $fields): array
         return ['ok' => false, 'error' => 'duplicate'];
     }
 
+    $audience = strtolower(trim((string) ($fields['audience'] ?? ''))) === 'history' ? 'history' : 'games';
+
     $pdo->prepare(
-        'INSERT INTO slowsunday_creators (environment, name, email, channel_url, game, note, unsubscribe_token) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO slowsunday_creators (environment, name, email, channel_url, game, audience, note, unsubscribe_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     )->execute([
         current_environment(), mb_substr($name, 0, 120), $email, mb_substr(trim((string) ($fields['channel_url'] ?? '')), 0, 255) ?: null,
-        $game, trim((string) ($fields['note'] ?? '')) ?: null, bin2hex(random_bytes(32)),
+        $game, $audience, trim((string) ($fields['note'] ?? '')) ?: null, bin2hex(random_bytes(32)),
     ]);
     $id = (int) $pdo->lastInsertId();
     slowsunday_creator_log($pdo, $id, 'added');
@@ -156,13 +184,26 @@ function slowsunday_draft_creator(PDO $pdo, int $id, bool $followup = false): ar
     $facts = "Creator name: {$creator['name']}\nChannel: " . ($creator['channel_url'] ?: 'not given') . "\nNote about them: " . ($creator['note'] ?: 'none')
         . "\nGame: {$game['name']} ({$game['page_url']}, price " . slowsunday_price_label($game) . ")\nLink to put in the email: $pageUrl"
         . "\nPress kit with screenshots and art: {$game['press_url']}";
+    $history = ($creator['audience'] ?? 'games') === 'history';
+    if ($history) {
+        $facts .= "\nThe creator makes Roman history videos, not gaming videos.\nThe real history in the game: " . SLOWSUNDAY_HISTORY_IN_GAME[$game['id']];
+    }
     $system = 'You write short, warm, plain emails from Evan, a solo developer at Slow Sunday Games, to a YouTube creator. '
         . 'No hype, no flattery you cannot back up, no emojis. Offer them a free copy of the game, which they unlock themselves, and say they owe nothing. '
         . 'Start with "Hi" and the creator\'s name on its own line, then write short paragraphs separated by a blank line. '
         . 'The link is where they get the game; the steps that unlock it for free are added under the email, so never say the link unlocks it. '
         . 'Do not sign off, as the email\'s footer carries Evan\'s name. Reply with only JSON of the form {"subject": "...", "body": "..."}.';
+    if ($history) {
+        $system .= ' State only history given in the facts and never add a historical claim of your own.';
+    }
     if ($followup) {
         $user = "Write a gentle follow-up of under 80 words to the email below, which got no reply. Use the subject of the first email.\n\n$facts\n\nFirst email subject: {$creator['draft_subject']}\nFirst email:\n{$creator['draft_body']}";
+    } elseif ($history) {
+        $user = 'Write the first email, under 170 words, offering a free copy of the game. The creator covers Roman history, so lead with the real history the game shows, '
+            . 'picking the parts closest to their channel, and suggest one video idea that suits a history channel, such as setting what the game shows beside the history it comes from. '
+            . 'Also say, briefly, that they are free to monetise any videos of it, '
+            . 'that they can have up to ' . SLOWSUNDAY_GIVEAWAY_COPIES . ' extra copies to give away to their viewers by replying with the winners\' email addresses, '
+            . "and where the press kit is.\n\n$facts";
     } else {
         $user = 'Write the first email, under 150 words, offering a free copy of the game. Also say, briefly, that they are free to monetise any videos of it, '
             . 'that they can have up to ' . SLOWSUNDAY_GIVEAWAY_COPIES . ' extra copies to give away to their viewers by replying with the winners\' email addresses, '

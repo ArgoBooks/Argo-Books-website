@@ -164,6 +164,30 @@ final class CreatorTest extends StoreTestCase
         $this->assertStringContainsString('/press/#', $asked);
     }
 
+    public function test_a_history_creator_is_pitched_the_history_in_the_game(): void
+    {
+        $asked = [];
+        slowsunday_gemini_fake(function (string $system, string $user) use (&$asked): array {
+            $asked[] = $system . "\n" . $user;
+            return ['content' => '{"subject":"Hi","body":"Hello"}'];
+        });
+        $history = slowsunday_add_creator($this->pdo, ['name' => 'Historian', 'email' => 'past@example.com', 'game' => 'fishus', 'audience' => 'history']);
+        slowsunday_draft_creator($this->pdo, $history['id']);
+        slowsunday_draft_creator($this->pdo, $this->addCreator());
+
+        $this->assertStringContainsString('Roman history videos', $asked[0]);
+        $this->assertStringContainsString('Lucrine Lake', $asked[0]);
+        $this->assertStringContainsString('video idea', $asked[0]);
+        $this->assertStringContainsString('never add a historical claim', $asked[0]);
+        foreach ($asked as $prompt) {
+            $this->assertStringContainsString('monetise', $prompt);
+            $this->assertStringContainsString('up to 5 extra copies', $prompt);
+            $this->assertStringContainsString('/press/#fishus-maximus', $prompt);
+        }
+        $this->assertStringNotContainsString('history', strtolower($asked[1]));
+        $this->assertSame('history', slowsunday_creator($this->pdo, $history['id'])['audience']);
+    }
+
     public function test_a_suppressed_address_gets_nothing(): void
     {
         $id = $this->addCreator();

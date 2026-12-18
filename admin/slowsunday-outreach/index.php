@@ -89,7 +89,7 @@ include __DIR__ . '/../admin_header.php';
             <?php endif; ?>
             <?php foreach ($creators as $c): ?>
                 <tr class="sso-row" data-id="<?= (int) $c['id'] ?>">
-                    <td><strong><?= sso_h($c['name']) ?></strong><div class="sso-sub"><?= sso_h($c['email']) ?></div></td>
+                    <td><strong><?= sso_h($c['name']) ?></strong><?php if (($c['audience'] ?? '') === 'history'): ?> <span class="badge sso-history">History</span><?php endif; ?><div class="sso-sub"><?= sso_h($c['email']) ?></div></td>
                     <td><?= sso_h(sso_game_name($c['game'])) ?></td>
                     <td>
                         <span class="badge <?= sso_status_badge($c['status']) ?>"><?= sso_h($statusLabels[$c['status']] ?? $c['status']) ?></span>
@@ -188,7 +188,7 @@ include __DIR__ . '/../admin_header.php';
 
 <div class="sso-head" id="find">
     <h2>Find more creators</h2>
-    <span class="sso-sub">Each Find searches YouTube for channels with 1,000 to 50,000 subscribers that posted about this kind of game in the last 30 days and post at least 3 videos every 2 months, leaving out studios, trailers and Shorts. It uses about 500 of the 10,000 daily units shared with the marketing agent.</span>
+    <span class="sso-sub">Each Find searches YouTube for channels with 1,000 to 50,000 subscribers that posted about this kind of game, or about the Roman history in it, in the last 30 days and post at least 3 videos every 2 months, leaving out studios, trailers and Shorts. History channels carry a History label, and their drafts pitch the history in the game. It uses about 700 of the 10,000 daily units shared with the marketing agent.</span>
 </div>
 
 <div data-live-region>
@@ -217,7 +217,7 @@ include __DIR__ . '/../admin_header.php';
             <?php foreach ($candidates as $c): ?>
                 <?php $channelLink = $c['handle'] ? 'https://www.youtube.com/@' . rawurlencode($c['handle']) : 'https://www.youtube.com/channel/' . rawurlencode($c['channel_id']); ?>
                 <tr data-candidate="<?= (int) $c['id'] ?>">
-                    <td><a href="<?= sso_h($channelLink) ?>" target="_blank" rel="noopener"><?= sso_h($c['title']) ?></a></td>
+                    <td><a href="<?= sso_h($channelLink) ?>" target="_blank" rel="noopener"><?= sso_h($c['title']) ?></a><?php if (($c['audience'] ?? '') === 'history'): ?> <span class="badge sso-history">History</span><?php endif; ?></td>
                     <td><?= number_format((int) $c['subscribers']) ?></td>
                     <td>
                         <a href="https://www.youtube.com/watch?v=<?= sso_h(rawurlencode($c['video_id'])) ?>" target="_blank" rel="noopener"><?= sso_h($c['video_title']) ?></a>

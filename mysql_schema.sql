@@ -2162,6 +2162,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_creators (
     email VARCHAR(255) NOT NULL,
     channel_url VARCHAR(255) DEFAULT NULL,
     game VARCHAR(20) NOT NULL,
+    audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'A gaming channel, or a Roman history channel pitched the history in the game.',
     note TEXT DEFAULT NULL,
     status ENUM('new','drafted','sent','followed_up','replied','not_interested','bounced','unsubscribed') NOT NULL DEFAULT 'new',
     draft_subject VARCHAR(255) DEFAULT NULL,
@@ -2197,6 +2198,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
     handle VARCHAR(100) DEFAULT NULL,
     subscribers INT NOT NULL,
     game VARCHAR(20) NOT NULL,
+    audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'Which kind of search found the channel: a gaming one or a Roman history one.',
     video_id VARCHAR(20) NOT NULL,
     video_title VARCHAR(255) NOT NULL,
     video_published_at DATETIME DEFAULT NULL,
@@ -2207,3 +2209,6 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
     UNIQUE KEY uniq_sscc_env_channel (environment, channel_id),
     INDEX idx_sscc_env_status (environment, status, game)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- For existing installs:
+-- ALTER TABLE slowsunday_creators ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' AFTER game;
+-- ALTER TABLE slowsunday_creator_candidates ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' AFTER game;
