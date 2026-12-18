@@ -4,8 +4,9 @@ declare(strict_types=1);
 /**
  * payroll_rate_reminder.php
  *
- * Emails the admin that CRA's payroll deduction tables are about to change, so a new rate
- * file can be prepared and uploaded before it takes effect.
+ * Emails the admin that CRA's and the US payroll tables are about to change, so a new rate
+ * file for each country can be prepared and uploaded before it takes effect. Both countries
+ * run in every window and each has its own email and its own dedupe key.
  *
  * CRA publishes twice a year, effective January 1 and July 1. The app refuses to calculate a
  * pay run when it holds no edition covering that pay date, and never falls back to the
@@ -32,6 +33,7 @@ if (php_sapi_name() !== 'cli' && !empty($_SERVER['REMOTE_ADDR'])) {
 require_once __DIR__ . '/../db_connect.php';
 require_once __DIR__ . '/../email_sender.php';
 require_once __DIR__ . '/lib/run_tracker.php';
+require_once __DIR__ . '/lib/payroll_us_check.php';
 
 global $pdo;
 
@@ -69,42 +71,44 @@ if ($day >= 10 && $day <= 20) {
 
 cron_metric_set('in_window', 1);
 
-// The whole point of the reminder is to get this file onto the server, so if it is already there the job is done and there is nothing worth saying.
-$rateFile   = __DIR__ . '/../resources/downloads/payroll/' . $edition . '.json';
-$filePresent = is_file($rateFile);
-
-cron_metric_set('file_present', $filePresent ? 1 : 0);
-
-if ($filePresent) {
-    cron_run_finish($pdo, $runId, 'ok', $edition . ' is already uploaded, nothing to remind about');
-    exit(0);
-}
-
-// One email per stage per window. Checking cron_runs rather than adding a table keeps the state where every other cron already keeps it, and a re-run on the same day cannot send twice.
-$already = $pdo->prepare("
-    SELECT COUNT(*) FROM cron_runs
-    WHERE cron_name = 'payroll_rate_reminder'
-      AND status = 'ok'
-      AND error_message LIKE ?
-      AND started_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-");
-$already->execute(['%' . $stage . ' reminder for ' . $edition . '%']);
-
-if ((int) $already->fetchColumn() > 0) {
-    cron_metric_set('already_sent', 1);
-    cron_run_finish($pdo, $runId, 'ok');
-    exit(0);
-}
-
 $to = $pdo->query('SELECT notification_email FROM admin_notification_prefs WHERE id = 1')->fetchColumn();
 if (!$to) {
     $to = 'contact@argorobots.com';
 }
 
+// One email per stage per window. Checking cron_runs rather than adding a table keeps the state where every other cron already keeps it, and a re-run on the same day cannot send twice.
+$alreadySent = function (string $key) use ($pdo): bool {
+    $already = $pdo->prepare("
+        SELECT COUNT(*) FROM cron_runs
+        WHERE cron_name = 'payroll_rate_reminder'
+          AND status = 'ok'
+          AND error_message LIKE ?
+          AND started_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+    ");
+    $already->execute(['%' . $key . '%']);
+    return (int) $already->fetchColumn() > 0;
+};
+
+$daysLeft     = (int) ceil((strtotime($effectiveDate) - time()) / 86400);
 $safeEdition  = htmlspecialchars($edition);
 $safeEffective = htmlspecialchars($effectiveDate);
+$color        = $stage === 'final' ? 'red' : 'orange';
+$summaries    = [];
+$failed       = [];
 
-$steps = '
+// Canada.
+// The whole point of the reminder is to get this file onto the server, so if it is already there the job is done and there is nothing worth saying.
+$rateFile    = __DIR__ . '/../resources/downloads/payroll/' . $edition . '.json';
+$filePresent = is_file($rateFile);
+
+cron_metric_set('file_present', $filePresent ? 1 : 0);
+
+if ($filePresent) {
+    $summaries[] = $edition . ' is already uploaded, nothing to remind about';
+} elseif ($alreadySent($stage . ' reminder for ' . $edition)) {
+    cron_metric_set('already_sent', 1);
+} else {
+    $steps = '
     <p>Full instructions, including where to get the numbers and how to verify them, are in
     <code>docs/PayrollRateUpdates.md</code> in the desktop repository.</p>
 
@@ -127,13 +131,11 @@ $steps = '
     the three day warning, the upload has not happened.</p>
 ';
 
-if ($stage === 'final') {
-    $daysLeft = (int) ceil((strtotime($effectiveDate) - time()) / 86400);
+    if ($stage === 'final') {
+        $subject = 'Payroll rates change in ' . $daysLeft . ' day' . ($daysLeft === 1 ? '' : 's')
+                 . ' and ' . $edition . ' is not uploaded';
 
-    $subject = 'Payroll rates change in ' . $daysLeft . ' day' . ($daysLeft === 1 ? '' : 's')
-             . ' and ' . $edition . ' is not uploaded';
-
-    $body = '
+        $body = '
         <p><strong>' . $safeEdition . '.json is still not on the server</strong>, and CRA\'s new
         payroll deduction tables take effect on <strong>' . $safeEffective . '</strong>.</p>
 
@@ -142,10 +144,10 @@ if ($stage === 'final') {
         rates, so nothing wrong gets calculated, but nobody can run payroll at all until the
         file is up.</p>
     ' . $steps;
-} else {
-    $subject = 'Payroll rates change on ' . $effectiveDate;
+    } else {
+        $subject = 'Payroll rates change on ' . $effectiveDate;
 
-    $body = '
+        $body = '
         <p>CRA\'s payroll deduction tables change on <strong>' . $safeEffective . '</strong>.
         A new rate file needs to be prepared and uploaded before then.</p>
 
@@ -155,22 +157,106 @@ if ($stage === 'final') {
 
         <p><strong>Edition to prepare:</strong> ' . $safeEdition . '</p>
     ' . $steps;
+    }
+
+    $sent = send_styled_email($to, $subject, $body, $color);
+    cron_metric_set('email_sent', $sent ? 1 : 0);
+
+    if ($sent) {
+        // This wording IS the dedupe key above, matched case for case. Keep the phrase "<stage> reminder for <edition>" intact or the same email sends every day of the window.
+        $summaries[] = 'Sent ' . $stage . ' reminder for ' . $edition . ', effective ' . $effectiveDate;
+    } else {
+        error_log('payroll_rate_reminder: failed to send ' . $stage . ' reminder for edition ' . $edition);
+        $failed[] = 'Could not send ' . $stage . ' reminder for ' . $edition;
+    }
 }
 
-$sent = send_styled_email($to, $subject, $body, $stage === 'final' ? 'red' : 'orange');
+// United States.
+$usFile   = __DIR__ . '/../resources/downloads/payroll/us/' . $edition . '.json.gz';
+$usCheck  = payroll_us_missing($usFile);
+$usGaps   = $usCheck['missing'];
+$usCarried = $usCheck['carried'];
+$usComplete = $usCheck['present'] && $usCheck['federal'] && !$usGaps && !$usCarried;
 
-cron_metric_set('email_sent', $sent ? 1 : 0);
+cron_metric_set('us_file_present', $usCheck['present'] ? 1 : 0);
+cron_metric_set('us_states_missing', count($usGaps));
 
-if (!$sent) {
-    error_log('payroll_rate_reminder: failed to send ' . $stage . ' reminder for edition ' . $edition);
-    cron_run_finish($pdo, $runId, 'error', 'Could not send ' . $stage . ' reminder for ' . $edition);
+if ($usComplete) {
+    $summaries[] = 'US ' . $edition . ' is complete, nothing to remind about';
+} elseif ($alreadySent($stage . ' reminder for US ' . $edition)) {
+    cron_metric_set('us_already_sent', 1);
+} else {
+    if (!$usCheck['present']) {
+        $gap = '<p><strong>' . $safeEdition . '.json.gz is not on the server.</strong></p>';
+    } else {
+        $gap = '';
+        if (!$usCheck['federal']) {
+            $gap .= '<p><strong>The file has no federal section.</strong></p>';
+        }
+        if ($usGaps) {
+            $gap .= '<p><strong>Missing states:</strong> ' . htmlspecialchars(payroll_us_state_list($usGaps)) . '.</p>';
+        }
+        if ($usCarried) {
+            $gap .= '<p><strong>Still using last half-year\'s rules:</strong> '
+                  . htmlspecialchars(payroll_us_state_list($usCarried))
+                  . '. Their new rules need entering.</p>';
+        }
+    }
+
+    $usSteps = '
+    <p>Full instructions are in <code>docs/UsPayrollRateUpdates.md</code> in the desktop repository.</p>
+
+    <p>Rough steps:</p>
+    <ol>
+        <li>Rebuild the edition with
+            <code>dotnet run --project tools/ArgoBooks.UsPayrollRates -- build ' . $safeEdition . ' --website ...</code>.</li>
+        <li>Upload <code>' . $safeEdition . '.json.gz</code> to
+            <code>resources/downloads/payroll/us/</code> on this server. Existing installs fetch
+            it from there. The app validates it and ignores anything that fails, so check it
+            first: a rejected file is silent.</li>
+        <li>Also commit it to <code>ArgoBooks.Core/Resources/Payroll/Us/</code>, so a fresh
+            install has it offline.</li>
+    </ol>
+
+    <p>This email stops once the file on the server holds every state and none are carried
+    forward.</p>
+';
+
+    if ($stage === 'final') {
+        $usSubject = 'USA payroll rates change in ' . $daysLeft . ' day' . ($daysLeft === 1 ? '' : 's')
+                   . ' and ' . $edition . ' is not complete';
+        $usBody = '
+        <p>The US payroll rates for <strong>' . $safeEffective . '</strong> are not finished.</p>
+        <p>On that date a pay run is refused for any employee whose state the edition lacks,
+        and nothing is calculated from the old rates.</p>
+    ' . $gap . $usSteps;
+    } else {
+        $usSubject = 'Update the USA payroll rates before ' . $effectiveDate;
+        $usBody = '
+        <p>The US payroll rates change on <strong>' . $safeEffective . '</strong>. A new rate
+        file needs to be prepared and uploaded before then.</p>
+        <p><strong>Edition to prepare:</strong> ' . $safeEdition . '</p>
+    ' . $gap . $usSteps;
+    }
+
+    $usSent = send_styled_email($to, $usSubject, $usBody, $color);
+    cron_metric_set('us_email_sent', $usSent ? 1 : 0);
+
+    if ($usSent) {
+        // This wording IS the dedupe key above, matched case for case. Keep the phrase "<stage> reminder for US <fileId>" intact.
+        $summaries[] = 'Sent ' . $stage . ' reminder for US ' . $edition . ', effective ' . $effectiveDate;
+    } else {
+        error_log('payroll_rate_reminder: failed to send ' . $stage . ' reminder for US edition ' . $edition);
+        $failed[] = 'Could not send ' . $stage . ' reminder for US ' . $edition;
+    }
+}
+
+if ($failed) {
+    cron_run_finish($pdo, $runId, 'error', implode('; ', array_merge($failed, $summaries)));
     exit(1);
 }
 
-// This wording IS the dedupe key above, matched case for case. Keep the phrase
-// "<stage> reminder for <edition>" intact or the same email sends every day of the window.
-cron_run_finish($pdo, $runId, 'ok',
-    'Sent ' . $stage . ' reminder for ' . $edition . ', effective ' . $effectiveDate);
+cron_run_finish($pdo, $runId, 'ok', $summaries ? implode('; ', $summaries) : null);
 
 } catch (Throwable $e) {
     error_log('payroll_rate_reminder: ' . $e->getMessage());

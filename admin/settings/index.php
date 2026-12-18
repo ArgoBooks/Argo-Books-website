@@ -178,7 +178,7 @@ $notif_always = [
         ['Payment price mismatch', 'When a payment amount does not match the price it should have been.'],
     ],
     'Maintenance' => [
-        ['Payroll rates need updating', 'Twice a year, before CRA\'s new payroll deduction tables take effect on January 1 and July 1. Sent in mid-December and mid-June. Miss it and payroll stops: the app refuses to calculate a pay run when it has no table for that pay date, rather than guessing, so nothing wrong is produced, but nobody can run payroll until the new file ships.'],
+        ['Payroll rates need updating', 'Twice a year, before CRA\'s new payroll deduction tables and the new US payroll rates take effect on January 1 and July 1, as one email for each country. Sent in mid-December and mid-June. Miss it and payroll stops: the app refuses to calculate a pay run when it has no table for that pay date, rather than guessing, so nothing wrong is produced, but nobody can run payroll until the new file ships.'],
     ],
 ];
 
