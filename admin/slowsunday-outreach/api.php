@@ -34,12 +34,10 @@ const SSO_ERRORS = [
     'duplicate' => 'A creator with that email is already on the list.',
     'not_found' => 'That creator was not found.',
     'already_sent' => 'The first email has already been sent.',
-    'followup_sent' => 'The follow-up has already been sent.',
     'no_draft' => 'There is no draft yet. Write or generate one first.',
     'bad_draft' => 'The draft that came back could not be read. Try Regenerate.',
     'bounced' => 'This address bounced before, so it will not be emailed.',
     'suppressed' => 'This address asked not to be emailed.',
-    'not_due' => 'A follow-up can go out a week after the first email.',
     'no_key' => 'Add YOUTUBE_API_KEY to the server\'s .env (read-me/Marketing-agent.md, step 6).',
     'quota' => 'YouTube\'s daily allowance is used up. Try again tomorrow.',
     'refused' => 'YouTube refused the site\'s key.',
@@ -96,8 +94,7 @@ try {
             sso_reply($result['added'] > 0 || $result['skipped'] === [], $message, $result);
 
         case 'draft':
-        case 'draft_followup':
-            $result = slowsunday_draft_creator($pdo, sso_creator_id($input), $action === 'draft_followup');
+            $result = slowsunday_draft_creator($pdo, sso_creator_id($input));
             if (!$result['ok']) {
                 $known = isset(SSO_ERRORS[$result['error']]);
                 sso_reply(false, $known ? sso_error($result['error']) : 'The draft could not be written (' . $result['error'] . '). You can type one by hand.');
@@ -115,18 +112,17 @@ try {
             if ($subject === '' || $body === '') {
                 sso_reply(false, 'Both the subject and the message are needed.');
             }
-            if (!slowsunday_save_draft($pdo, $id, mb_substr($subject, 0, 255), $body, !empty($input['followup']))) {
+            if (!slowsunday_save_draft($pdo, $id, mb_substr($subject, 0, 255), $body)) {
                 sso_reply(false, 'This email has already been sent, so the draft was not saved.');
             }
             sso_reply(true, 'Draft saved.');
 
         case 'send':
-        case 'send_followup':
-            $result = $action === 'send' ? slowsunday_send_creator($pdo, sso_creator_id($input)) : slowsunday_send_followup($pdo, sso_creator_id($input));
+            $result = slowsunday_send_creator($pdo, sso_creator_id($input));
             if (!$result['ok']) {
                 sso_reply(false, sso_error($result['error']));
             }
-            sso_reply(true, $action === 'send' ? 'Sent, and the game is unlocked for them.' : 'Follow-up sent.');
+            sso_reply(true, 'Sent, and the game is unlocked for them.');
 
         case 'giveaway':
             $result = slowsunday_give_giveaway_copies($pdo, sso_creator_id($input), (string) ($input['emails'] ?? ''));
@@ -160,6 +156,12 @@ try {
             }
             slowsunday_set_creator_status($pdo, $id, $status);
             sso_reply(true, 'Status updated.');
+
+        case 'delete':
+            if (!slowsunday_delete_creator($pdo, sso_creator_id($input))) {
+                sso_reply(false, sso_error('not_found'));
+            }
+            sso_reply(true, 'Creator deleted.');
 
         case 'log':
             sso_reply(true, '', ['entries' => slowsunday_creator_log_entries($pdo, sso_creator_id($input))]);

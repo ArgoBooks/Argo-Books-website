@@ -45,7 +45,7 @@
         else window.location.reload();
     }
 
-    // A button that sends an email turns into an inline question with Yes and Cancel, so nothing goes out on one click.
+    // A button that sends an email or deletes a creator turns into an inline question with Yes and Cancel, so neither happens on one click.
     function askFirst(button, onYes) {
         var holder = el('span', 'sso-ask');
         var yes = el('button', 'btn sso-btn sso-btn-danger sso-small', 'Yes');
@@ -77,21 +77,24 @@
     }
 
     function setPanel(id, open) {
-        var row = document.getElementById('panel-' + id);
-        var button = document.querySelector('[data-open="' + id + '"]');
-        if (!row || !button) {
+        var panelRow = document.getElementById('panel-' + id);
+        var row = document.querySelector('.sso-row[data-id="' + id + '"]');
+        if (!panelRow || !row) {
             openPanels.delete(id);
             return;
         }
-        row.hidden = !open;
-        button.textContent = open ? 'Close' : 'Open';
-        button.setAttribute('aria-expanded', open ? 'true' : 'false');
+        panelRow.hidden = !open;
+        row.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (open) {
             openPanels.add(id);
-            loadLog(row.querySelector('.sso-panel'));
+            loadLog(panelRow.querySelector('.sso-panel'));
         } else {
             openPanels.delete(id);
         }
+    }
+
+    function toggleRow(row) {
+        setPanel(row.dataset.id, row.getAttribute('aria-expanded') !== 'true');
     }
 
     // Panels that were open before the lists were redrawn open again, showing the creator's new state.
@@ -102,30 +105,35 @@
     function panelAction(panel, button) {
         var id = panel.dataset.creator;
         var what = button.dataset.do;
-        var isFollowup = what === 'draft_followup' || what === 'save_followup' || what === 'send_followup';
-        var fields = isFollowup
-            ? { subject: panel.querySelector('.sso-fsubject'), body: panel.querySelector('.sso-fbody') }
-            : { subject: panel.querySelector('.sso-subject'), body: panel.querySelector('.sso-body') };
+        var fields = { subject: panel.querySelector('.sso-subject'), body: panel.querySelector('.sso-body') };
         var done = function () { button.disabled = false; };
         button.disabled = true;
 
-        if (what === 'draft' || what === 'draft_followup') {
-            call(what, { id: id }).then(function (r) {
+        if (what === 'draft') {
+            call('draft', { id: id }).then(function (r) {
                 if (r.success) {
                     fields.subject.value = r.subject;
                     fields.body.value = r.body;
                 }
                 notify(r);
             }).then(done);
-        } else if (what === 'save' || what === 'save_followup') {
-            call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value, followup: isFollowup }).then(notify).then(done);
-        } else if (what === 'send' || what === 'send_followup') {
+        } else if (what === 'save') {
+            call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value }).then(notify).then(done);
+        } else if (what === 'send') {
             // The edited text is saved first so the email that goes out is exactly what is on screen.
-            call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value, followup: isFollowup }).then(function (saved) {
-                return saved.success ? call(what, { id: id }) : saved;
+            call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value }).then(function (saved) {
+                return saved.success ? call('send', { id: id }) : saved;
             }).then(function (r) {
                 notify(r);
                 if (r.success) refresh();
+            }).then(done);
+        } else if (what === 'delete') {
+            call('delete', { id: id }).then(function (r) {
+                notify(r);
+                if (r.success) {
+                    openPanels.delete(id);
+                    refresh();
+                }
             }).then(done);
         } else if (what === 'giveaway') {
             call('giveaway', { id: id, emails: panel.querySelector('.sso-winners').value }).then(function (r) {
@@ -161,14 +169,19 @@
         });
     }
 
-    // One listener serves every button, including the ones in lists that are redrawn after each change.
+    // One listener serves every row and button, including the ones in lists that are redrawn after each change.
     document.addEventListener('click', function (e) {
+        var row = e.target.closest('.sso-row');
+        // Controls in the row keep their own click, and dragging across the row to copy its text does not toggle it.
+        if (row && !e.target.closest('a, button, input, select, textarea, label') && String(window.getSelection()) === '') {
+            toggleRow(row);
+            return;
+        }
+
         var button = e.target.closest('button');
         if (!button || button.disabled) return;
 
-        if (button.dataset.open) {
-            setPanel(button.dataset.open, button.getAttribute('aria-expanded') !== 'true');
-        } else if (button.dataset.do) {
+        if (button.dataset.do) {
             var panel = button.closest('.sso-panel');
             if (button.dataset.ask) askFirst(button, function () { panelAction(panel, button); });
             else panelAction(panel, button);
@@ -176,6 +189,13 @@
             candidateAction(button.closest('[data-candidate]'), button);
         } else if (button.id === 'findButton') {
             find(button);
+        }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('sso-row')) {
+            e.preventDefault();
+            toggleRow(e.target);
         }
     });
 

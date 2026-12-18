@@ -15,7 +15,7 @@ if (empty($_SESSION['csrf_token'])) {
 }
 
 $page_title = 'Slow Sunday outreach';
-$page_description = 'Find YouTube creators, offer each one a free copy of a game, and follow up.';
+$page_description = 'Find YouTube creators and offer each one a free copy of a game.';
 
 $games = array_keys(SLOWSUNDAY_GAMES);
 $statusLabels = [
@@ -81,26 +81,22 @@ include __DIR__ . '/../admin_header.php';
     <div class="table-container">
         <table class="sso-table">
             <thead>
-                <tr><th>Name</th><th>Game</th><th>Status</th><th>Visits</th><th>Downloads</th><th></th></tr>
+                <tr><th class="sso-name">Name</th><th>Game</th><th>Status</th><th>Visits</th><th>Downloads</th></tr>
             </thead>
             <tbody>
             <?php if (!$creators): ?>
-                <tr><td colspan="6" class="sso-empty">No creators yet. Add one from the channels found below, or by hand.</td></tr>
+                <tr><td colspan="5" class="sso-empty">No creators yet. Add one from the channels found below, or by hand.</td></tr>
             <?php endif; ?>
             <?php foreach ($creators as $c): ?>
-                <tr class="sso-row" data-id="<?= (int) $c['id'] ?>">
-                    <td><strong><?= sso_h($c['name']) ?></strong><?php if (($c['audience'] ?? '') === 'history'): ?> <span class="badge sso-history">History</span><?php endif; ?><div class="sso-sub"><?= sso_h($c['email']) ?></div></td>
+                <tr class="sso-row" data-id="<?= (int) $c['id'] ?>" tabindex="0" aria-expanded="false" aria-controls="panel-<?= (int) $c['id'] ?>">
+                    <td class="sso-name"><span class="sso-caret" aria-hidden="true">&#9656;</span><strong><?= sso_h($c['name']) ?></strong><?php if (($c['audience'] ?? '') === 'history'): ?> <span class="badge sso-history">History</span><?php endif; ?><div class="sso-sub"><?= sso_h($c['email']) ?></div></td>
                     <td><?= sso_h(sso_game_name($c['game'])) ?></td>
-                    <td>
-                        <span class="badge <?= sso_status_badge($c['status']) ?>"><?= sso_h($statusLabels[$c['status']] ?? $c['status']) ?></span>
-                        <?php if ($c['followup_due']): ?><span class="badge badge-pending">Follow-up due</span><?php endif; ?>
-                    </td>
+                    <td><span class="badge <?= sso_status_badge($c['status']) ?>"><?= sso_h($statusLabels[$c['status']] ?? $c['status']) ?></span></td>
                     <td><?= (int) $c['visits'] ?></td>
                     <td><?= (int) $c['downloads'] ?></td>
-                    <td><button type="button" class="btn sso-btn sso-small" data-open="<?= (int) $c['id'] ?>" aria-expanded="false">Open</button></td>
                 </tr>
                 <tr class="sso-panel-row" id="panel-<?= (int) $c['id'] ?>" hidden>
-                    <td colspan="6">
+                    <td colspan="5">
                         <div class="sso-panel" data-creator="<?= (int) $c['id'] ?>">
                             <?php if ($c['channel_url']): ?><p class="sso-sub">Channel: <?= sso_h($c['channel_url']) ?></p><?php endif; ?>
                             <?php if ($c['note']): ?><p class="sso-sub">Note: <?= sso_h($c['note']) ?></p><?php endif; ?>
@@ -114,19 +110,6 @@ include __DIR__ . '/../admin_header.php';
                                 <button type="button" class="btn sso-btn" data-do="save">Save</button>
                                 <button type="button" class="btn sso-btn" data-do="send" data-ask="Send this email and give them a free copy?">Send</button>
                             </div>
-                            <?php endif; ?>
-
-                            <?php if ($c['sent_at'] !== null): ?>
-                            <h3>Follow-up</h3>
-                            <div class="form-group"><label>Subject</label><input type="text" class="sso-fsubject" value="<?= sso_h($c['followup_subject']) ?>" maxlength="255" <?= $c['followed_up_at'] !== null ? 'disabled' : '' ?>></div>
-                            <div class="form-group"><label>Message</label><textarea class="sso-fbody" rows="6" <?= $c['followed_up_at'] !== null ? 'disabled' : '' ?>><?= sso_h($c['followup_body']) ?></textarea></div>
-                            <?php if ($c['followed_up_at'] === null): ?>
-                            <div class="sso-actions">
-                                <button type="button" class="btn sso-btn" data-do="draft_followup">Draft follow-up</button>
-                                <button type="button" class="btn sso-btn" data-do="save_followup">Save</button>
-                                <button type="button" class="btn sso-btn" data-do="send_followup" data-ask="Send this follow-up as a reply to the first email?">Send follow-up</button>
-                            </div>
-                            <?php endif; ?>
                             <?php endif; ?>
 
                             <?php if ($c['sent_at'] !== null): ?>
@@ -147,6 +130,10 @@ include __DIR__ . '/../admin_header.php';
 
                             <h3>Log</h3>
                             <ul class="sso-log" data-log><li class="sso-sub">Opens when the panel is opened.</li></ul>
+
+                            <div class="sso-actions sso-delete">
+                                <button type="button" class="btn sso-btn sso-btn-danger" data-do="delete" data-ask="Delete <?= sso_h($c['name']) ?> and their log? Free copies already given to them or their winners stay.">Delete creator</button>
+                            </div>
                         </div>
                     </td>
                 </tr>

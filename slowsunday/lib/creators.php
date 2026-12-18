@@ -3,7 +3,6 @@ require_once __DIR__ . '/free_copies.php';
 require_once __DIR__ . '/mail.php';
 
 const SLOWSUNDAY_OUTREACH_CONTEXT = 'slowsunday_outreach';
-const SLOWSUNDAY_FOLLOWUP_AFTER_SECONDS = 7 * 86400;
 // The first email offers each creator this many extra copies to give their viewers.
 const SLOWSUNDAY_GIVEAWAY_COPIES = 5;
 
@@ -162,22 +161,19 @@ function slowsunday_call_gemini(string $system, string $user): array
 }
 
 /**
- * Writes the first email, or with $followup the nudge that goes under it, and stores it as the draft.
+ * Writes the first email and stores it as the draft.
  *
  * @return array{ok:true, subject:string, body:string}|array{ok:false, error:string}
  */
-function slowsunday_draft_creator(PDO $pdo, int $id, bool $followup = false): array
+function slowsunday_draft_creator(PDO $pdo, int $id): array
 {
     $creator = slowsunday_creator($pdo, $id);
     $game = $creator ? slowsunday_game($creator['game']) : null;
     if ($creator === null || $game === null) {
         return ['ok' => false, 'error' => 'not_found'];
     }
-    if (!$followup && $creator['sent_at'] !== null) {
+    if ($creator['sent_at'] !== null) {
         return ['ok' => false, 'error' => 'already_sent'];
-    }
-    if ($followup && $creator['draft_body'] === null) {
-        return ['ok' => false, 'error' => 'no_draft'];
     }
 
     $pageUrl = $game['page_url'] . '?from=creator-' . $id;
@@ -196,9 +192,7 @@ function slowsunday_draft_creator(PDO $pdo, int $id, bool $followup = false): ar
     if ($history) {
         $system .= ' State only history given in the facts and never add a historical claim of your own.';
     }
-    if ($followup) {
-        $user = "Write a gentle follow-up of under 80 words to the email below, which got no reply. Use the subject of the first email.\n\n$facts\n\nFirst email subject: {$creator['draft_subject']}\nFirst email:\n{$creator['draft_body']}";
-    } elseif ($history) {
+    if ($history) {
         $user = 'Write the first email, under 170 words, offering a free copy of the game. The creator covers Roman history, so lead with the real history the game shows, '
             . 'picking the parts closest to their channel, and suggest one video idea that suits a history channel, such as setting what the game shows beside the history it comes from. '
             . 'Also say, briefly, that they are free to monetise any videos of it, '
@@ -223,10 +217,10 @@ function slowsunday_draft_creator(PDO $pdo, int $id, bool $followup = false): ar
         return ['ok' => false, 'error' => 'bad_draft'];
     }
 
-    if (!slowsunday_save_draft($pdo, $id, $subject, $body, $followup)) {
-        return ['ok' => false, 'error' => $followup ? 'followup_sent' : 'already_sent'];
+    if (!slowsunday_save_draft($pdo, $id, $subject, $body)) {
+        return ['ok' => false, 'error' => 'already_sent'];
     }
-    slowsunday_creator_log($pdo, $id, $followup ? 'followup_drafted' : 'drafted');
+    slowsunday_creator_log($pdo, $id, 'drafted');
     return ['ok' => true, 'subject' => $subject, 'body' => $body];
 }
 
@@ -239,19 +233,17 @@ function slowsunday_without_signoff(string $body): string
 }
 
 /**
- * Stores a draft, returning false when the creator is gone or the email it belongs to has already been sent.
+ * Stores the first email's draft, returning false when the creator is gone or the email has already been sent.
  */
-function slowsunday_save_draft(PDO $pdo, int $id, string $subject, string $body, bool $followup = false): bool
+function slowsunday_save_draft(PDO $pdo, int $id, string $subject, string $body): bool
 {
-    $prefix = $followup ? 'followup' : 'draft';
-    $unsent = $followup ? 'followed_up_at IS NULL' : 'sent_at IS NULL';
-    $update = $pdo->prepare("UPDATE slowsunday_creators SET {$prefix}_subject = ?, {$prefix}_body = ?, status = IF(status = 'new', 'drafted', status) WHERE id = ? AND environment = ? AND $unsent");
+    $update = $pdo->prepare("UPDATE slowsunday_creators SET draft_subject = ?, draft_body = ?, status = IF(status = 'new', 'drafted', status) WHERE id = ? AND environment = ? AND sent_at IS NULL");
     $update->execute([mb_substr(trim($subject), 0, 255), trim($body), $id, current_environment()]);
     if ($update->rowCount() === 1) {
         return true;
     }
     // MySQL counts only changed rows, so saving an unchanged draft reports 0 and needs this second look.
-    $stmt = $pdo->prepare("SELECT 1 FROM slowsunday_creators WHERE id = ? AND environment = ? AND $unsent");
+    $stmt = $pdo->prepare('SELECT 1 FROM slowsunday_creators WHERE id = ? AND environment = ? AND sent_at IS NULL');
     $stmt->execute([$id, current_environment()]);
     return $stmt->fetchColumn() !== false;
 }
@@ -353,23 +345,19 @@ function slowsunday_giveaway_count(PDO $pdo, int $id): int
 }
 
 /**
- * The draft with the unsubscribe line, and for the first email the steps that unlock the game.
+ * The draft with the steps that unlock the game and the unsubscribe line.
  *
  * @return array{html:string, text:string}
  */
-function slowsunday_creator_mail_body(array $creator, array $game, string $body, bool $withUnlock): array
+function slowsunday_creator_mail_body(array $creator, array $game, string $body): array
 {
     $unsubscribe = slowsunday_unsubscribe_url($creator);
     $pageUrl = $game['page_url'] . '?from=creator-' . $creator['id'];
 
     $body = slowsunday_without_signoff($body);
-    $html = '<p>' . nl2br(slowsunday_h($body)) . '</p>';
-    $text = $body . "\n";
-    if ($withUnlock) {
-        $steps = slowsunday_unlock_steps($pageUrl, $creator['email'], 'To unlock your free copy:');
-        $html .= $steps['html'];
-        $text .= $steps['text'];
-    }
+    $steps = slowsunday_unlock_steps($pageUrl, $creator['email'], 'To unlock your free copy:');
+    $html = '<p>' . nl2br(slowsunday_h($body)) . '</p>' . $steps['html'];
+    $text = $body . "\n" . $steps['text'];
     $html .= '<p style="font-size:13px;color:#7a6a58;">Not interested? <a href="' . slowsunday_h($unsubscribe) . '" style="color:#7a6a58;">Unsubscribe</a></p>';
     $text .= "\nNot interested? Unsubscribe: $unsubscribe\n\nEvan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
     return ['html' => slowsunday_mail_html($html, 'Evan'), 'text' => $text];
@@ -425,7 +413,7 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
         if ($given === 'given') {
             $purchaseId = (int) $pdo->lastInsertId();
         }
-        $mail = slowsunday_creator_mail_body($creator, $game, $creator['draft_body'], true);
+        $mail = slowsunday_creator_mail_body($creator, $game, $creator['draft_body']);
         $sent = $given !== 'bad_email' && slowsunday_send_mail($creator['email'], $creator['draft_subject'], $mail['html'], $mail['text'], [
             'fromEmail' => SLOWSUNDAY_REPLY_TO,
             'fromName' => 'Evan',
@@ -455,82 +443,6 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
     return ['ok' => true];
 }
 
-function slowsunday_followup_due(array $creator, ?int $now = null): bool
-{
-    if (($creator['status'] ?? '') !== 'sent' || empty($creator['sent_at']) || !empty($creator['followed_up_at'])) {
-        return false;
-    }
-    $sentAt = strtotime((string) $creator['sent_at']);
-    return $sentAt !== false && ($now ?? time()) - $sentAt >= SLOWSUNDAY_FOLLOWUP_AFTER_SECONDS;
-}
-
-/**
- * Sends the drafted follow-up as a reply in the first email's thread.
- *
- * @return array{ok:true}|array{ok:false, error:string}
- */
-function slowsunday_send_followup(PDO $pdo, int $id): array
-{
-    $creator = slowsunday_creator($pdo, $id);
-    $game = $creator ? slowsunday_game($creator['game']) : null;
-    if ($creator === null || $game === null) {
-        return ['ok' => false, 'error' => 'not_found'];
-    }
-    if ($error = slowsunday_creator_blocked($pdo, $creator)) {
-        return ['ok' => false, 'error' => $error];
-    }
-    if (!slowsunday_followup_due($creator)) {
-        return ['ok' => false, 'error' => 'not_due'];
-    }
-    if ($creator['followup_body'] === null) {
-        return ['ok' => false, 'error' => 'no_draft'];
-    }
-
-    $claim = $pdo->prepare(
-        "UPDATE slowsunday_creators SET followed_up_at = NOW() WHERE id = ? AND environment = ? AND followed_up_at IS NULL
-         AND (status = 'sent' OR (status IN ('new', 'drafted') AND sent_at IS NOT NULL AND message_id IS NOT NULL))"
-    );
-    $claim->execute([$id, current_environment()]);
-    if ($claim->rowCount() !== 1) {
-        return ['ok' => false, 'error' => 'already_sent'];
-    }
-
-    $subject = (string) ($creator['followup_subject'] ?: $creator['draft_subject']);
-    if (stripos($subject, 'Re:') !== 0) {
-        $subject = 'Re: ' . $subject;
-    }
-    $sent = false;
-    try {
-        $mail = slowsunday_creator_mail_body($creator, $game, $creator['followup_body'], false);
-        $headers = array_merge(['Message-ID: <creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>'], slowsunday_unsubscribe_headers($creator));
-        if ($creator['message_id'] !== null) {
-            $headers[] = 'In-Reply-To: ' . $creator['message_id'];
-            $headers[] = 'References: ' . $creator['message_id'];
-        }
-        $sent = slowsunday_send_mail($creator['email'], $subject, $mail['html'], $mail['text'], [
-            'fromEmail' => SLOWSUNDAY_REPLY_TO,
-            'fromName' => 'Evan',
-            'headers' => $headers,
-        ]);
-    } catch (Throwable $e) {
-        error_log('slowsunday: creator ' . $id . ' follow-up threw: ' . $e->getMessage());
-    }
-
-    if (!$sent) {
-        $pdo->prepare('UPDATE slowsunday_creators SET followed_up_at = NULL WHERE id = ? AND environment = ?')->execute([$id, current_environment()]);
-        slowsunday_creator_log($pdo, $id, 'followup_failed');
-        return ['ok' => false, 'error' => 'send_failed'];
-    }
-    // The follow-up has gone, so a failure here keeps followed_up_at, which already stops a second one.
-    try {
-        $pdo->prepare("UPDATE slowsunday_creators SET status = 'followed_up' WHERE id = ? AND environment = ?")->execute([$id, current_environment()]);
-        slowsunday_creator_log($pdo, $id, 'followed_up');
-    } catch (Throwable $e) {
-        error_log('slowsunday: creator ' . $id . ' was followed up but recording it threw: ' . $e->getMessage());
-    }
-    return ['ok' => true];
-}
-
 function slowsunday_set_creator_status(PDO $pdo, int $id, string $status): void
 {
     if (!in_array($status, ['replied', 'not_interested'], true)) {
@@ -538,6 +450,21 @@ function slowsunday_set_creator_status(PDO $pdo, int $id, string $status): void
     }
     $pdo->prepare('UPDATE slowsunday_creators SET status = ? WHERE id = ? AND environment = ?')->execute([$status, $id, current_environment()]);
     slowsunday_creator_log($pdo, $id, 'status', $status);
+}
+
+/**
+ * Deletes a creator and their log, returning false when there was no such creator.
+ */
+function slowsunday_delete_creator(PDO $pdo, int $id): bool
+{
+    // The free copies, the email suppression and the found channel's added mark stay, so those people keep the game and a later Find does not bring the channel back.
+    $delete = $pdo->prepare('DELETE FROM slowsunday_creators WHERE id = ? AND environment = ?');
+    $delete->execute([$id, current_environment()]);
+    if ($delete->rowCount() !== 1) {
+        return false;
+    }
+    $pdo->prepare('DELETE FROM slowsunday_creator_log WHERE creator_id = ? AND environment = ?')->execute([$id, current_environment()]);
+    return true;
 }
 
 /**
@@ -558,7 +485,6 @@ function slowsunday_creators(PDO $pdo): array
         $row['visits'] = (int) $row['visits'];
         $row['downloads'] = (int) $row['downloads'];
         $row['giveaways'] = (int) $row['giveaways'];
-        $row['followup_due'] = slowsunday_followup_due($row);
     }
     return $rows;
 }

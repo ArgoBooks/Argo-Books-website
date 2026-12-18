@@ -56,7 +56,6 @@ Writes cold emails to small businesses, from the daily `cron/outreach_pipeline.p
 Writes the emails offering YouTube creators a free copy of a Slow Sunday game, from the admin page at `/admin/slowsunday-outreach/`. Text only, with `GEMINI_MODEL`, and only when the owner clicks.
 
 - **Draft the first email:** one call per draft, and one more each time it is regenerated.
-- **Draft the follow-up:** one call per follow-up draft.
 
 ### Marketing agent research
 
@@ -100,7 +99,7 @@ Sends every email the website sends.
 - **Payment portal:** receipts, reminders and refund codes.
 - **Website:** contact form, tool results, Profit Analyzer results, account and license key emails.
 - **Crons:** outreach, marketing broadcasts, invoice reminders and rate reminders.
-- **Slow Sunday Games:** store receipts, restore codes, and the creator outreach first email and follow-up, sent only when the owner clicks Send.
+- **Slow Sunday Games:** store receipts, restore codes, the creator outreach first email and the giveaway winners' emails, sent only when the owner clicks Send or Give copies.
 
 ### Open Exchange Rates
 
