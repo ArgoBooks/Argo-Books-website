@@ -2057,13 +2057,14 @@ CREATE TABLE IF NOT EXISTS slowsunday_purchases (
     refunded_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_ssp_session (session_id),
+    UNIQUE KEY uq_ssp_session_game (session_id, game) COMMENT 'One purchase per game per Checkout Session; a Maximus Bundle session holds one of each of its games.',
     INDEX idx_ssp_env_email (environment, email),
     INDEX idx_ssp_env_intent (environment, payment_intent)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 -- For existing installs:
 -- ALTER TABLE slowsunday_purchases ADD COLUMN kind ENUM('sale','free') NOT NULL DEFAULT 'sale' AFTER status;
 -- ALTER TABLE slowsunday_purchases ADD COLUMN note VARCHAR(255) DEFAULT NULL AFTER kind;
+-- ALTER TABLE slowsunday_purchases DROP INDEX uq_ssp_session, ADD UNIQUE KEY uq_ssp_session_game (session_id, game) COMMENT 'One purchase per game per Checkout Session; a Maximus Bundle session holds one of each of its games.';
 
 CREATE TABLE IF NOT EXISTS slowsunday_unlocks (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,

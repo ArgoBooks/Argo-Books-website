@@ -9,16 +9,27 @@ There are no accounts. A purchase belongs to the email the buyer gave Stripe Che
 1. The game makes an install secret once (64 lowercase hex characters, kept in `user://store.cfg`). The server only ever stores its SHA-256.
 2. The player chooses to unlock. The game asks for a checkout (`checkout`), opens the Stripe Checkout page in the browser and polls `status` every 3 seconds.
 3. The buyer pays on Stripe's page. Stripe sends them to `https://slowsundaygames.com/thanks/?game=<id>`.
-4. The purchase is recorded by whichever comes first: `status`, which asks Stripe about this copy's open checkouts, or the webhook. Recording is keyed on the Checkout Session id, so it happens once, links the copy that opened the checkout, and sends one receipt.
+4. The purchase is recorded by whichever comes first: `status`, which asks Stripe about this copy's open checkouts, or the webhook. Recording is keyed on the Checkout Session id and the game, so it happens once, links the copy that opened the checkout, and sends one receipt.
 5. `status` answers `owned: true` and the game opens up.
 
 On another computer, or after a reinstall, the player chooses Restore purchase: they type their email (`restore-code`), get a 6-digit code by email, and type it (`restore`), which links the new copy to their purchase.
 
 A full refund in Stripe marks the purchase refunded, and every copy it unlocked answers `owned: false` at its next start-up. A partial refund changes nothing.
 
+### The Maximus Bundle
+
+All four games in one purchase for CA\$24.99 (the four separately cost CA\$32.96), bought on the website with no game installed.
+
+1. The site's buy button calls `bundle-checkout` and opens the Stripe Checkout page it gives.
+2. The buyer pays. Stripe sends them to `https://slowsundaygames.com/thanks/?bundle=<session id>`, and the thanks page polls `bundle-status` with that id.
+3. The bundle is recorded by whichever comes first: `bundle-status`, which asks Stripe about the session while it is still open, or the webhook. Recording happens once per session: it gives the buyer's email one paid purchase of each of the four games and sends one receipt, "Your Maximus Bundle", with the four games' downloads.
+4. The buyer installs each game and chooses Restore purchase with that email, which unlocks it like any bought copy, on this computer or any other.
+
+The amount paid is split across the four purchases in proportion to the games' prices, with the rounding remainder on the last, so the stats page's revenue adds up to what the buyer paid. Each of the four counts as a sale of its game. A full refund of the bundle's charge marks all four refunded; a partial refund changes nothing.
+
 ## Games
 
-The game table is `SLOWSUNDAY_GAMES` in `slowsunday/lib/games.php`. The price there is the only price the server charges. Stripe sells through Managed Payments, its merchant of record service: it shows each buyer the price in their own currency and adds their sales tax or VAT on top, which Stripe then owes and files. Managed Payments adds 3.5% to Stripe's fee on each sale.
+The game table is `SLOWSUNDAY_GAMES` in `slowsunday/lib/games.php`. The price there is the only price the server charges. The bundle's price, name and games are `SLOWSUNDAY_BUNDLE` in the same file. Stripe sells through Managed Payments, its merchant of record service: it shows each buyer the price in their own currency and adds their sales tax or VAT on top, which Stripe then owes and files. Managed Payments adds 3.5% to Stripe's fee on each sale.
 
 | Id | Name | Price |
 |---|---|---|
@@ -26,6 +37,7 @@ The game table is `SLOWSUNDAY_GAMES` in `slowsunday/lib/games.php`. The price th
 | `fishus` | Fishus Maximus | CA\$9.99 |
 | `mosaicus` | Mosaicus Maximus | CA\$4.99 |
 | `legionus` | Legionus Maximus | CA\$12.99 |
+| `maximus` | The Maximus Bundle, all four games | CA\$24.99 |
 
 The game's page on the site is `https://slowsundaygames.com/mosaicus-maximus/`, which is also where Stripe sends a buyer who cancels.
 
@@ -56,6 +68,8 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `restore-code` | `{email}` | `{sent: true}`, always. When the email has a paid purchase, it gets a 6-digit code, valid 15 minutes, with 5 tries. Every guess spends a try, the right one included. A new code replaces the last one. |
 | `restore` | `{email, code, game, install}` | `{owned: true}`, and the install is linked to that email's purchase of the game. |
 | `gift` | `{pets}`, 1 or 3 | `{url}`, a Stripe Checkout page for a Pixel Twin photo pet gift. See Gifts in `read-me/Pixel-twin.md`. |
+| `bundle-checkout` | `{}` or `{from}`, a source tag (letters, digits, `-` and `_`, up to 30; anything else is left out) | `{url}`, a Stripe Checkout page for the Maximus Bundle. The tag is kept in the session's metadata as `from`. |
+| `bundle-status` | `{session}`, a Checkout Session id | `{status}`: `waiting` until the bundle is paid, then `paid`, or `refunded`. It asks Stripe first when the webhook has not come yet. 404 `NOT_FOUND` for a session that is not a bundle. |
 | `gift-code` | `{session}`, a Checkout Session id | `{status}`: `waiting` until the gift is paid, then `paid` with `code` and `pets`, or `refunded`. It asks Stripe first when the webhook has not come yet. 404 `NOT_FOUND` for a session that is not a gift. |
 | `links` | `{email}` | `{sent: true}`, always. When the email has paid purchases, it gets one email listing each game with its downloads and receipt details. Used by the website's "Lost your receipt?" form. |
 | `send-link` | `{game, email}` | `{sent: true}`, and the email gets the game's page link to open on a computer. Any game the site offers for download, Pixel Twin included. Used by the box that replaces the download buttons on phones and tablets. 503 `NOT_SENT` when the email cannot be sent. |
@@ -70,6 +84,7 @@ The one exception is `unsubscribe.php`, which answers an HTML page: a `GET` show
 | `STORE_UNAVAILABLE` | 503 | Stripe or the database cannot be reached. `status` also answers this when it cannot ask Stripe about an open checkout and the copy is not yet owned, so a payment waiting at Stripe never reads as "not owned". |
 | `WRONG_CODE` | 400 | `restore` only: the code is wrong, expired, used, or out of tries. |
 | `NOT_OWNED` | 404 | `restore` only: the code was right but the email never bought this game. The code stays usable for a game the email did buy. |
+| `NOT_FOUND` | 404 | `gift-code` and `bundle-status` only: the session is not a gift, or not a bundle, of this server. |
 
 ### Rate limits
 
@@ -79,6 +94,8 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 |---|---|---|
 | `RL_SLOWSUNDAY_PRICE_IP_*` | 300 per 15 minutes | `price`, per IP |
 | `RL_SLOWSUNDAY_CHECKOUT_IP_*` | 30 per hour | `checkout`, per IP |
+| `RL_SLOWSUNDAY_BUNDLE_CHECKOUT_IP_*` | 30 per hour | `bundle-checkout`, per IP |
+| `RL_SLOWSUNDAY_BUNDLE_STATUS_IP_*` | 120 per 15 minutes | `bundle-status`, per IP |
 | `RL_SLOWSUNDAY_STATUS_INSTALL_*` | 600 per 15 minutes | `status` and `started`, per install. Polling every 3 seconds is 300. |
 | `RL_SLOWSUNDAY_STATUS_IP_*` | 1800 per 15 minutes | `status` and `started`, per IP |
 | `RL_SLOWSUNDAY_RESTORE_CODE_IP_*` | 10 per hour | `restore-code`, per IP |
@@ -102,9 +119,10 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 `webhooks/slowsunday-stripe.php`, verified with the webhook signing secret. It handles:
 
 - `checkout.session.completed` and `checkout.session.async_payment_succeeded`: record the purchase and send the receipt, once per Checkout Session. A session whose payment is still pending is recorded by the second event.
+- The same two events for a Checkout Session whose metadata names the bundle (`metadata.bundle`, `maximus`): record the four purchases and send the bundle's receipt, once per session.
 - The same two events for a Checkout Session whose metadata names a Pixel Twin photo pet (`metadata.pixeltwin_order`): mark that order `paid` with three tries instead of recording a store purchase. See `read-me/Pixel-twin.md`.
 - The same two events for a Checkout Session whose metadata names a photo pet gift (`metadata.pixeltwin_gift`): give the gift its code and email it to the buyer.
-- `charge.refunded`: when the charge is fully refunded, mark its purchase refunded. A refunded gift, named in `metadata.pixeltwin_gift`, is cancelled instead. A refunded photo pet, whose charge names its order in `metadata.pixeltwin_order`, ends that order's unused tries instead (see `read-me/Pixel-twin.md`).
+- `charge.refunded`: when the charge is fully refunded, mark its purchase refunded, or all four of a bundle's, which share its payment. A refunded gift, named in `metadata.pixeltwin_gift`, is cancelled instead. A refunded photo pet, whose charge names its order in `metadata.pixeltwin_order`, ends that order's unused tries instead (see `read-me/Pixel-twin.md`).
 
 A session whose `metadata.environment` is not this server's environment is ignored, and so is a session or charge whose `livemode` does not match it: live on production, test on sandbox. If recording fails the webhook answers 500, and Stripe's retry is safe.
 
@@ -114,16 +132,19 @@ A paid session always unlocks the copy that opened it. When the email Stripe giv
 
 Mode `payment`, one line item with `price_data` in CAD from the game table and the game's name as the product name and the tax code `txcd_10201000` (a downloaded video game with permanent rights, which Managed Payments requires), `customer_creation` `if_required` (no Stripe customer is made), `managed_payments` enabled (Checkout collects the email, and Managed Payments asks for what it needs to work out tax), `metadata` of `game` and `environment` (also on the payment), `success_url` `https://slowsundaygames.com/thanks/?game=<id>` and `cancel_url` the game's page.
 
+The bundle's session follows the same rules, with one line item named "The Maximus Bundle", described as "All four games: Farmus Maximus, Fishus Maximus, Mosaicus Maximus and Legionus Maximus.", at the bundle's price from `SLOWSUNDAY_BUNDLE`; `metadata` of `bundle` (`maximus`), `environment` and, when the call gave one, `from` (also on the payment); `success_url` `https://slowsundaygames.com/thanks/?bundle={CHECKOUT_SESSION_ID}`, which Stripe fills with the session id; and `cancel_url` `https://slowsundaygames.com/#bundle`. It is remembered in `slowsunday_checkouts` with the game `maximus` and no install, so `bundle-status` knows it without asking Stripe.
+
 ## Emails
 
-All four go through `create_smtp_mailer()` (Resend), with HTML and plain text, from `SLOWSUNDAY_MAIL_FROM`, with replies to `hello@slowsundaygames.com`, which Porkbun forwards to the Gmail inbox.
+All of them go through `create_smtp_mailer()` (Resend), with HTML and plain text, from `SLOWSUNDAY_MAIL_FROM`, with replies to `hello@slowsundaygames.com`, which Porkbun forwards to the Gmail inbox.
 
 - **Receipt**, "Your copy of Mosaicus Maximus": the game, the amount and currency the buyer actually paid, the date, the payment reference (the Stripe payment id), how to restore on another computer, and the Windows, Mac and Linux downloads. Stripe also sends its own receipt as the seller.
+- **Bundle receipt**, "Your Maximus Bundle": the amount and currency the buyer actually paid, the date and the payment reference, how to unlock the games (install each one, choose Restore purchase and enter this email), and each game's Windows, Mac and Linux downloads. One is sent per bundle, claimed on all four of its purchases.
 - **Restore code**, "Your restore code: 123456".
-- **Links**, "Your Slow Sunday Games receipt": every game the email owns with its downloads and receipt details.
+- **Links**, "Your Slow Sunday Games receipt": every game the email owns with its downloads and receipt details. A game from the bundle shows its share, such as "9.86 CAD, its share of The Maximus Bundle".
 - **Download link**, "Farmus Maximus for your computer": a button to the game's page with `?from=emailed`, so the visit and its download show under `emailed` in Sources. On a phone or tablet, `assets/site.js` in the slowsunday repo swaps each game's download buttons for an email box that calls `send-link`, since the games run only on computers. The email address is used only to send this and is not stored.
 
-A receipt that fails to send goes out when Stripe retries the webhook: the webhook answers 500 while the receipt is unsent, and Stripe retries a live webhook for up to three days. `status` does not resend it, since it only asks about checkouts that are still open.
+A receipt that fails to send goes out when Stripe retries the webhook: the webhook answers 500 while the receipt is unsent, and Stripe retries a live webhook for up to three days. `status` and `bundle-status` do not resend it, since they only ask about checkouts that are still open.
 
 ## Stats
 
@@ -135,7 +156,7 @@ The admin page at `https://slowsundaygames.com/admin/slowsunday-stats/` shows vi
 - **Country**: from the browser's time zone, through PHP's time zone database, so no address is looked up anywhere. A browser in UTC counts as Unknown.
 - **Downloads**: recorded by `download.php` with the source, device and country of the same visitor's landing that day. A download from someone who viewed no page that day is not counted, since bots fetch every game's Windows, Mac and Linux links within seconds without loading a page. The page counts a visitor's downloads of one game once a day.
 - **Players**: `status`, which every copy from the site calls when it starts, notes the copy's install hash with when it first and last started, so the page shows new players and how many played in the period. Pixel Twin is free and has nothing to check at the store, so its website copy calls `started` instead, at the start and every six hours while it runs, which notes the copy the same way.
-- **Sales**: from `slowsunday_purchases` and, for Pixel Twin, from paid website orders in `pixeltwin_orders` and paid gifts in `pixeltwin_gifts`. A gift counts once however many pets it gives, and the Pixel Twin row notes how many of its sales were gifts. Revenue leaves out refunded purchases. Free copies (see [Free copies and creator outreach](#free-copies-and-creator-outreach)) are not counted as sales or as refunds.
+- **Sales**: from `slowsunday_purchases` (each game of a bundle counts as a sale of that game, with its share of the bundle's price) and, for Pixel Twin, from paid website orders in `pixeltwin_orders` and paid gifts in `pixeltwin_gifts`. A gift counts once however many pets it gives, and the Pixel Twin row notes how many of its sales were gifts. Revenue leaves out refunded purchases. Free copies (see [Free copies and creator outreach](#free-copies-and-creator-outreach)) are not counted as sales or as refunds.
 
 Bots (`is_likely_bot()` in `bot_filters.php`), datacenter addresses and `EXCLUDED_TRACKING_IPS` are never counted, so add your own IP there to keep your visits and test starts out.
 
@@ -223,8 +244,8 @@ Every table but `slowsunday_visitor_salts` has an `environment` column, and ever
 
 | Table | What it holds |
 |---|---|
-| `slowsunday_checkouts` | Each Checkout Session opened: session id, game, the install's SHA-256, and `open`, `paid` or `expired`. |
-| `slowsunday_purchases` | Each paid session: game, lowercased email (or the address as Stripe gave it, when it is not usable), session id (unique), payment id, amount and currency paid, `paid` or `refunded`, `kind` (`sale` or `free`), a `note` for free copies, and when the receipt was sent. |
+| `slowsunday_checkouts` | Each Checkout Session opened: session id, game, the install's SHA-256, and `open`, `paid` or `expired`. A bundle's has the game `maximus` and an empty install. |
+| `slowsunday_purchases` | Each paid session: game, lowercased email (or the address as Stripe gave it, when it is not usable), session id (unique with the game, so a bundle's session has one row per game), payment id, amount and currency paid (a bundle's share), `paid` or `refunded`, `kind` (`sale` or `free`), a `note` for free copies and `bundle: maximus` on a bundle's rows, and when the receipt was sent. |
 | `slowsunday_unlocks` | Which installs a purchase unlocked, one row per purchase and install. |
 | `slowsunday_restore_codes` | Restore codes: email, scope (`games` for the store, `pixeltwin` for photo pets, so the two never replace or satisfy each other), SHA-256 of the code, tries, expiry and when it was used. |
 | `slowsunday_visitor_salts` | Today's salt for visitor codes. Older days are deleted. |
@@ -274,17 +295,18 @@ Google does not take part in IndexNow. The site is a URL-prefix property in Sear
 
 ## Testing
 
-`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, and `AdminSiteTest` which admin pages open on which site. `FreeCopyTest` covers giving and unlocking free copies and how they list, and `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, the follow-up and its threading, failed sends, unsubscribing and bounces. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
+`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, and `AdminSiteTest` which admin pages open on which site. `BundleTest` covers the bundle's checkout, recording it once as four purchases with one receipt, the split, `bundle-status`, refunds and restoring each game. `FreeCopyTest` covers giving and unlocking free copies and how they list, and `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, the follow-up and its threading, failed sends, unsubscribing and bounces. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
 
 Locally, `checkout` makes a real test-mode Checkout Session with the store's sandbox key. Paying it in the browser with a Stripe test card and the email `delivered@resend.dev`, Resend's test inbox, and then calling `status` records the purchase and sends the receipt without reaching a real person.
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. The `CREATE TABLE` statements are safe to run again; the `ALTER TABLE` lines at the top are not, and fail with "Duplicate column" once they have run. A table made from its `CREATE` below already has the column, so skip its `ALTER TABLE` line. The two `audience` lines come with the history channels; until they run, Find and adding a creator fail. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
+The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. The `CREATE TABLE` statements are safe to run again; the `ALTER TABLE` lines at the top are not, and fail with "Duplicate column" or "Can't DROP" once they have run. A table made from its `CREATE` below already has the column or key, so skip its `ALTER TABLE` line. The `uq_ssp_session_game` line comes with the Maximus Bundle; until it runs, a bundle records only its first game, the webhook answers 500 and `bundle-status` answers 503, so run it before the bundle goes on sale. Stripe's retry after it runs adds the other three. The two `audience` lines come with the history channels; until they run, Find and adding a creator fail. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
 
 ```sql
 ALTER TABLE slowsunday_purchases ADD COLUMN kind ENUM('sale','free') NOT NULL DEFAULT 'sale' AFTER status;
 ALTER TABLE slowsunday_purchases ADD COLUMN note VARCHAR(255) DEFAULT NULL AFTER kind;
+ALTER TABLE slowsunday_purchases DROP INDEX uq_ssp_session, ADD UNIQUE KEY uq_ssp_session_game (session_id, game) COMMENT 'One purchase per game per Checkout Session; a Maximus Bundle session holds one of each of its games.';
 ALTER TABLE slowsunday_creators ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'A gaming channel, or a Roman history channel pitched the history in the game.' AFTER game;
 ALTER TABLE slowsunday_creator_candidates ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'Which kind of search found the channel: a gaming one or a Roman history one.' AFTER game;
 
@@ -317,7 +339,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_purchases (
     refunded_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_ssp_session (session_id),
+    UNIQUE KEY uq_ssp_session_game (session_id, game) COMMENT 'One purchase per game per Checkout Session; a Maximus Bundle session holds one of each of its games.',
     INDEX idx_ssp_env_email (environment, email),
     INDEX idx_ssp_env_intent (environment, payment_intent)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

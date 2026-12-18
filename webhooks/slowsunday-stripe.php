@@ -1,9 +1,9 @@
 <?php
-// Stripe webhook for the Slow Sunday Games store's own Stripe account: checkout.session.completed, checkout.session.async_payment_succeeded and charge.refunded, for games, photo pets and photo pet gifts.
+// Stripe webhook for the Slow Sunday Games store's own Stripe account: checkout.session.completed, checkout.session.async_payment_succeeded and charge.refunded, for games, the Maximus Bundle, photo pets and photo pet gifts.
 
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../db_connect.php';
-require_once __DIR__ . '/../slowsunday/lib/store.php';
+require_once __DIR__ . '/../slowsunday/lib/bundle.php';
 require_once __DIR__ . '/../pixeltwin/lib/gifts.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -54,7 +54,7 @@ try {
                 }
                 break;
             }
-            $purchaseId = slowsunday_record_paid_session($pdo, $object);
+            $purchaseId = isset($object['metadata']['bundle']) ? slowsunday_record_paid_bundle($pdo, $object) : slowsunday_record_paid_session($pdo, $object);
             if ($purchaseId !== null && slowsunday_receipt_pending($pdo, $purchaseId)) {
                 // Stripe retries a failed webhook for days, which is how a receipt that failed to send goes out later.
                 error_log('slowsunday webhook: receipt not sent for purchase ' . $purchaseId . ', asking Stripe to retry');

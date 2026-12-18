@@ -178,8 +178,8 @@ function slowsunday_record_paid_session(PDO $pdo, array $session): ?int
         strtoupper((string) ($session['currency'] ?? 'cad')),
     ]);
 
-    $stmt = $pdo->prepare('SELECT * FROM slowsunday_purchases WHERE session_id = ? AND environment = ?');
-    $stmt->execute([$sessionId, $env]);
+    $stmt = $pdo->prepare('SELECT * FROM slowsunday_purchases WHERE session_id = ? AND game = ? AND environment = ?');
+    $stmt->execute([$sessionId, $game['id'], $env]);
     $purchase = $stmt->fetch();
     if ($purchase === false) {
         return null;

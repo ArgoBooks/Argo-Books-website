@@ -123,6 +123,9 @@ function rate_limits(): array
         // Slow Sunday Games store. A game waiting on a payment polls status every 3 seconds, 300 calls per 15 minutes.
         'slowsunday_price_ip' => [_rl_env('RL_SLOWSUNDAY_PRICE_IP_MAX', 300), _rl_env('RL_SLOWSUNDAY_PRICE_IP_WINDOW', 900)],
         'slowsunday_checkout_ip' => [_rl_env('RL_SLOWSUNDAY_CHECKOUT_IP_MAX', 30), _rl_env('RL_SLOWSUNDAY_CHECKOUT_IP_WINDOW', 3600)],
+        'slowsunday_bundle_checkout_ip' => [_rl_env('RL_SLOWSUNDAY_BUNDLE_CHECKOUT_IP_MAX', 30), _rl_env('RL_SLOWSUNDAY_BUNDLE_CHECKOUT_IP_WINDOW', 3600)],
+        // The bundle's thanks page asks every few seconds until the payment is recorded.
+        'slowsunday_bundle_status_ip' => [_rl_env('RL_SLOWSUNDAY_BUNDLE_STATUS_IP_MAX', 120), _rl_env('RL_SLOWSUNDAY_BUNDLE_STATUS_IP_WINDOW', 900)],
         'slowsunday_status_install' => [_rl_env('RL_SLOWSUNDAY_STATUS_INSTALL_MAX', 600), _rl_env('RL_SLOWSUNDAY_STATUS_INSTALL_WINDOW', 900)],
         'slowsunday_status_ip' => [_rl_env('RL_SLOWSUNDAY_STATUS_IP_MAX', 1800), _rl_env('RL_SLOWSUNDAY_STATUS_IP_WINDOW', 900)],
         'slowsunday_restore_code_ip' => [_rl_env('RL_SLOWSUNDAY_RESTORE_CODE_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_RESTORE_CODE_IP_WINDOW', 3600)],

@@ -14,6 +14,16 @@ const SLOWSUNDAY_GAMES = [
 ];
 
 /**
+ * The Maximus Bundle: these games in one website purchase, at this price in CAD cents, the only bundle price the server charges.
+ */
+const SLOWSUNDAY_BUNDLE = [
+    'id' => 'maximus',
+    'name' => 'The Maximus Bundle',
+    'price_cents' => 2499,
+    'games' => ['farmus', 'fishus', 'mosaicus', 'legionus'],
+];
+
+/**
  * Games offered only as free downloads, kept apart from SLOWSUNDAY_GAMES so no checkout can ever be made for one.
  */
 const SLOWSUNDAY_FREE_DOWNLOADS = ['pixeltwin'];
@@ -79,6 +89,52 @@ function slowsunday_downloadable(mixed $id): bool
 function slowsunday_price_label(array $game): string
 {
     return 'CA$' . number_format($game['price_cents'] / 100, 2);
+}
+
+/**
+ * The bundle's games, in the bundle's order, each as slowsunday_game() gives it.
+ *
+ * @return array<string, array>
+ */
+function slowsunday_bundle_games(): array
+{
+    $games = [];
+    foreach (SLOWSUNDAY_BUNDLE['games'] as $id) {
+        $games[$id] = slowsunday_game($id);
+    }
+    return $games;
+}
+
+/**
+ * The bundle's games by name, such as "Farmus Maximus, Fishus Maximus, Mosaicus Maximus and Legionus Maximus".
+ */
+function slowsunday_bundle_game_names(): string
+{
+    $names = array_column(slowsunday_bundle_games(), 'name');
+    $last = array_pop($names);
+    return $names === [] ? (string) $last : implode(', ', $names) . ' and ' . $last;
+}
+
+/**
+ * An amount paid for the bundle split across its games in proportion to their prices, with the rounding remainder on the last, so the shares add up to the amount.
+ *
+ * @return array<string, int> each game's share in the same unit as the amount
+ */
+function slowsunday_bundle_split(int $amount): array
+{
+    $prices = [];
+    foreach (SLOWSUNDAY_BUNDLE['games'] as $id) {
+        $prices[$id] = SLOWSUNDAY_GAMES[$id]['price_cents'];
+    }
+    $list = array_sum($prices);
+    $shares = [];
+    $given = 0;
+    $last = array_key_last($prices);
+    foreach ($prices as $id => $price) {
+        $shares[$id] = $id === $last ? $amount - $given : intdiv($amount * $price, $list);
+        $given += $shares[$id];
+    }
+    return $shares;
 }
 
 function slowsunday_site_url(): string

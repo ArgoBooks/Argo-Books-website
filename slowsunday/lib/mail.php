@@ -73,9 +73,13 @@ function slowsunday_receipt_lines(array $purchase, array $game): array
     if (($purchase['kind'] ?? 'sale') === 'free') {
         return ['Game' => $game['name'], 'Paid' => 'Free copy', 'Date' => date('F j, Y', strtotime((string) $purchase['created_at']))];
     }
+    $paid = slowsunday_format_amount((int) $purchase['amount_minor'], (string) $purchase['currency']);
+    if (($purchase['note'] ?? null) === slowsunday_bundle_note()) {
+        $paid .= ', its share of ' . SLOWSUNDAY_BUNDLE['name'];
+    }
     return [
         'Game' => $game['name'],
-        'Paid' => slowsunday_format_amount((int) $purchase['amount_minor'], (string) $purchase['currency']),
+        'Paid' => $paid,
         'Date' => date('F j, Y', strtotime((string) $purchase['created_at'])),
         'Payment reference' => (string) ($purchase['payment_intent'] ?: $purchase['session_id']),
     ];
@@ -87,10 +91,7 @@ function slowsunday_game_block_html(array $purchase, array $game): string
     foreach (slowsunday_receipt_lines($purchase, $game) as $label => $value) {
         $rows .= '<tr><td style="padding:3px 16px 3px 0;color:#7a6a58;">' . slowsunday_h($label) . '</td><td>' . slowsunday_h($value) . '</td></tr>';
     }
-    return '<table style="border-collapse:collapse;margin:12px 0;">' . $rows . '</table>'
-        . '<p><a href="' . slowsunday_h($game['windows_url']) . '" style="color:#8a5a2b;">Download for Windows</a>'
-        . ' &nbsp;&middot;&nbsp; <a href="' . slowsunday_h($game['mac_url']) . '" style="color:#8a5a2b;">Download for Mac</a>'
-        . ' &nbsp;&middot;&nbsp; <a href="' . slowsunday_h($game['linux_url']) . '" style="color:#8a5a2b;">Download for Linux</a></p>';
+    return '<table style="border-collapse:collapse;margin:12px 0;">' . $rows . '</table>' . slowsunday_downloads_html($game);
 }
 
 function slowsunday_game_block_text(array $purchase, array $game): string
@@ -99,7 +100,27 @@ function slowsunday_game_block_text(array $purchase, array $game): string
     foreach (slowsunday_receipt_lines($purchase, $game) as $label => $value) {
         $text .= "$label: $value\n";
     }
-    return $text . "Download for Windows: {$game['windows_url']}\nDownload for Mac: {$game['mac_url']}\nDownload for Linux: {$game['linux_url']}\n";
+    return $text . slowsunday_downloads_text($game);
+}
+
+function slowsunday_downloads_html(array $game): string
+{
+    return '<p><a href="' . slowsunday_h($game['windows_url']) . '" style="color:#8a5a2b;">Download for Windows</a>'
+        . ' &nbsp;&middot;&nbsp; <a href="' . slowsunday_h($game['mac_url']) . '" style="color:#8a5a2b;">Download for Mac</a>'
+        . ' &nbsp;&middot;&nbsp; <a href="' . slowsunday_h($game['linux_url']) . '" style="color:#8a5a2b;">Download for Linux</a></p>';
+}
+
+function slowsunday_downloads_text(array $game): string
+{
+    return "Download for Windows: {$game['windows_url']}\nDownload for Mac: {$game['mac_url']}\nDownload for Linux: {$game['linux_url']}\n";
+}
+
+/**
+ * The note on each purchase a bundle gave, which tells its rows apart from single sales.
+ */
+function slowsunday_bundle_note(): string
+{
+    return 'bundle: ' . SLOWSUNDAY_BUNDLE['id'];
 }
 
 function slowsunday_send_receipt(array $purchase, array $game): bool
@@ -117,6 +138,54 @@ function slowsunday_send_receipt(array $purchase, array $game): bool
         . "\n$restore\n\nIf anything is not right, just reply to this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
     return slowsunday_send_mail((string) $purchase['email'], 'Your copy of ' . $game['name'], $html, $text);
+}
+
+/**
+ * The one receipt for a bundle, listing its games with their downloads.
+ *
+ * @param array<int, array> $purchases the bundle's purchases, one per game
+ */
+function slowsunday_send_bundle_receipt(array $purchases): bool
+{
+    $first = $purchases[0];
+    $paid = slowsunday_format_amount(array_sum(array_map(fn (array $p) => (int) $p['amount_minor'], $purchases)), (string) $first['currency']);
+    $lines = [
+        'Bought' => SLOWSUNDAY_BUNDLE['name'],
+        'Paid' => $paid,
+        'Date' => date('F j, Y', strtotime((string) $first['created_at'])),
+        'Payment reference' => (string) ($first['payment_intent'] ?: $first['session_id']),
+    ];
+    $intro = 'Thank you for buying ' . SLOWSUNDAY_BUNDLE['name'] . '! It holds all four games: ' . slowsunday_bundle_game_names() . '.';
+    $how = 'To play, install each game from the links below, open its settings, choose Restore purchase and enter this email address. '
+        . 'We will send you a code and the full game opens up. It works the same way on any computer.';
+
+    $rows = '';
+    $text = '';
+    foreach ($lines as $label => $value) {
+        $rows .= '<tr><td style="padding:3px 16px 3px 0;color:#7a6a58;">' . slowsunday_h($label) . '</td><td>' . slowsunday_h($value) . '</td></tr>';
+        $text .= "$label: $value\n";
+    }
+    $gamesHtml = '';
+    $gamesText = '';
+    foreach ($purchases as $purchase) {
+        $game = slowsunday_game($purchase['game']);
+        if ($game === null) {
+            continue;
+        }
+        $gamesHtml .= '<h3 style="margin:22px 0 4px;">' . slowsunday_h($game['name']) . '</h3>' . slowsunday_downloads_html($game);
+        $gamesText .= "\n{$game['name']}\n" . slowsunday_downloads_text($game);
+    }
+
+    $html = slowsunday_mail_html(
+        '<p>' . slowsunday_h($intro) . '</p>'
+        . '<table style="border-collapse:collapse;margin:12px 0;">' . $rows . '</table>'
+        . '<p>' . slowsunday_h($how) . '</p>'
+        . $gamesHtml
+        . '<p>If anything is not right, just reply to this email.</p>'
+    );
+    $text = "$intro\n\n$text\n$how\n$gamesText\nIf anything is not right, just reply to this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+
+    return slowsunday_send_mail((string) $first['email'], 'Your Maximus Bundle', $html, $text);
 }
 
 function slowsunday_send_restore_code(string $email, string $code): bool
