@@ -60,7 +60,7 @@ return [
         ['AI spreadsheet import', 'yes', 'yes', 'no'],
         ['Predictive analytics', 'no', 'yes', 'yes'],
         ['Biometric login security', 'no', 'yes', 'no'],
-        ['Payroll (Canada)', 'no', 'yes', 'yes'],
+        ['Payroll (Canada and US)', 'no', 'yes', 'yes'],
         ['Tax filing', 'no', 'no', 'yes'],
         ['Third-party app integrations', 'yes', 'yes', 'yes'],
     ],
@@ -72,10 +72,10 @@ return [
         '<strong>Works offline</strong> as a native desktop app for Windows, macOS, and Linux',
         '<strong>AI built in</strong>: receipt scanning, spreadsheet import, and predictive analytics included',
         '<strong>One flat price</strong>, Premium is $' . $argo_monthly . ' CAD/month with no upsells or yearly hikes',
-        '<strong>Canadian payroll included</strong> in that price: CPP, EI and T4s, with no per-employee fee',
+        '<strong>Payroll included</strong> in that price: CPP, EI and T4s in Canada, or federal, state and local taxes and W-2s in the US, with no per-employee fee',
     ],
     'argo_cons' => [
-        'Payroll covers Canada only, so QuickBooks is the better fit if you pay staff elsewhere',
+        'Payroll covers Canada and the US only, with no direct deposit, and you file and pay the payroll taxes yourself',
         'No integrated tax filing yet',
         'A newer platform with a smaller ecosystem than a 20-year incumbent',
     ],
@@ -133,7 +133,7 @@ return [
                             <p>QuickBooks does not offer a free plan. Pricing starts at $' . $qb_easystart . ' CAD/month after a limited trial.</p>'],
         ['q_html' => 'Does Argo Books work offline?', 'a_html' => '<p>Yes. Argo Books is a desktop application that runs natively on your computer, so it works even without an internet connection. Your data is stored locally with AES-256 encryption, giving you full control and privacy.</p>
                             <p>QuickBooks Online requires a constant internet connection to access your data.</p>'],
-        ['q_html' => 'Does Argo Books support payroll or tax filing?', 'a_html' => '<p>Payroll, yes, for Canada. Premium works out CPP, EI and income tax for every province and territory, prints the pay stubs, and prepares your T4 slips and the CRA\'s XML file at year end, plus an RL-1 worksheet for Quebec staff. It does not pay staff outside Canada, and it does not file or remit on your behalf: you upload the file and make the payment. Integrated tax filing is still something QuickBooks does and Argo Books does not.</p>
+        ['q_html' => 'Does Argo Books support payroll or tax filing?', 'a_html' => '<p>Payroll, yes, for Canada and the US. In Canada, Premium works out CPP, EI and income tax for every province and territory, prints the pay stubs, and prepares your T4 slips and the CRA\'s XML file at year end, plus an RL-1 worksheet for Quebec staff. In the US, it works out federal, state and local taxes for every state, and prepares W-2s, the file the SSA accepts, and worksheets for Form 941, Form 940 and your state returns. It does not pay staff outside those two countries, it has no direct deposit, and it does not file or remit on your behalf: you upload the file and make the payment. Integrated tax filing is still something QuickBooks does and Argo Books does not.</p>
                             <p>We\'re always adding new features based on user feedback.</p>'],
         ['q_html' => 'How does Argo Books pricing compare to QuickBooks?', 'a_html' => '<p>Argo Books is dramatically more affordable. The Free plan covers most small business needs at no cost. Premium is just <strong>$' . $argo_monthly . ' CAD/month</strong>. QuickBooks starts at $' . $qb_easystart . ' CAD/month for EasyStart and goes up to $' . $qb_advanced . '/month for Advanced, and that\'s before add-ons like payroll.</p>
                             <p>Argo Books has no hidden fees or client limits.</p>'],

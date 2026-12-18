@@ -68,7 +68,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
                     "name": "What does Premium include?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "Premium includes Canadian payroll with T4 slips, unlimited invoicing, <?= (int) $pricing['receipt_scan_monthly_limit'] ?> AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support. Premium is available at $<?php echo number_format($monthlyPrice, 0); ?> CAD/month or $<?php echo number_format($yearlyPrice, 0); ?> CAD/year. The annual plan saves you $<?php echo number_format($yearlySavings, 0); ?> per year."
+                        "text": "Premium includes payroll for Canada and the US with T4s or W-2s, unlimited invoicing, <?= (int) $pricing['receipt_scan_monthly_limit'] ?> AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support. Premium is available at $<?php echo number_format($monthlyPrice, 0); ?> CAD/month or $<?php echo number_format($yearlyPrice, 0); ?> CAD/year. The annual plan saves you $<?php echo number_format($yearlySavings, 0); ?> per year."
                     }
                 },
                 {
@@ -194,7 +194,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
                     ['Revenue forecasting', false, true],
                 ],
                 'Premium' => [
-                    ['Canadian payroll with T4 slips', false, true],
+                    ['Payroll for Canada and the US, with T4s or W-2s', false, true],
                     ['API for your store and apps', false, true],
                     ['Sign in with your fingerprint or face', false, true],
                     ['Priority support', false, true],
@@ -244,24 +244,24 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
         <div class="container">
             <div class="premium-intro-inner animate-on-scroll">
                 <h2>What Premium adds</h2>
-                <p>Canadian payroll, receipt scanning and unlimited invoicing with online payments, each explained below.</p>
+                <p>Payroll for Canada and the US, receipt scanning and unlimited invoicing with online payments, each explained below.</p>
             </div>
         </div>
     </section>
 
     <!-- =============================================
-         DETAIL: Canadian Payroll
+         DETAIL: Payroll
          Text left, image right
          ============================================= -->
     <section class="feature-detail-section">
         <div class="container">
             <div class="feature-detail animate-on-scroll">
                 <div class="feature-detail-text">
-                    <h2>Run Canadian payroll in the same app as your books</h2>
-                    <p>Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. Pay salaried and hourly staff on any schedule, then print pay stubs and get your year-end slips ready to file.</p>
+                    <h2>Run payroll in the same app as your books</h2>
+                    <p>In Canada, Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. In the US, it works out federal, state and local taxes for every state. Pay salaried and hourly staff on any schedule, then print pay stubs and get your year-end forms ready to file.</p>
                     <ul class="feature-checklist">
-                        <li><?= svg_icon('check', 20) ?><span>Rates from the CRA's published payroll formulas</span></li>
-                        <li><?= svg_icon('check', 20) ?><span>Pay stubs, T4 slips and the T4 summary file</span></li>
+                        <li><?= svg_icon('check', 20) ?><span>Rates from the CRA's published payroll formulas, and from the IRS and each state</span></li>
+                        <li><?= svg_icon('check', 20) ?><span>Pay stubs, T4 slips and the T4 summary file, or W-2s and the SSA file</span></li>
                         <li><?= svg_icon('check', 20) ?><span>No charge per employee or per pay run</span></li>
                     </ul>
                 </div>
@@ -374,7 +374,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
             ob_start(); ?>What does Premium include?<?php $q = ob_get_clean();
             ob_start(); ?>
 
-                            <p>Premium includes Canadian payroll with T4 slips, unlimited invoicing, <?= (int) $pricing['receipt_scan_monthly_limit'] ?> AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support.</p>
+                            <p>Premium includes payroll for Canada and the US with T4s or W-2s, unlimited invoicing, <?= (int) $pricing['receipt_scan_monthly_limit'] ?> AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support.</p>
                             <p>Premium is available at <strong>$<?php echo number_format($monthlyPrice, 0); ?> CAD/month</strong> or <strong>$<?php echo number_format($yearlyPrice, 0); ?> CAD/year</strong>. The annual plan saves you $<?php echo number_format($yearlySavings, 0); ?> per year.</p>
                         
             <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];

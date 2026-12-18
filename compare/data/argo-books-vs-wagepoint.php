@@ -69,7 +69,7 @@ return [
         ['Accounting included in the price', 'yes', 'yes', 'no'],
         ['Works offline', 'yes', 'yes', 'no'],
         ['Staff data stored locally', 'yes', 'yes', 'no'],
-        ['Payroll outside Canada', 'no', 'no', 'no'],
+        ['US payroll, for a US company', 'no', 'yes', 'no'],
     ],
 
     'pros_cons_h2' => 'Argo Books vs Wagepoint: pros &amp; cons',
@@ -133,7 +133,7 @@ return [
         ['q_html' => 'Does Argo Books handle Quebec payroll?', 'a_html' => '<p>Yes. Quebec administers its own income tax, pension plan and parental insurance, so it is a separate calculation rather than a variation on the federal one. Argo Books calculates QPP, QPIP, Quebec income tax and the federal abatement, and works out the RL-1 figures at year end. Staff in different provinces can appear on the same pay run.</p>'],
         ['q_html' => 'What happens when the CRA changes the rates?', 'a_html' => '<p>Nothing on your side. New tables take effect on 1 January and 1 July each year, and Argo Books fetches the edition covering a pay date the first time it needs it. There is no update to install.</p>
                             <p>If it cannot get that edition it says so and refuses to calculate, rather than quietly using the previous period\'s figures. A wrong deduction is the kind of error nothing downstream catches.</p>'],
-        ['q_html' => 'Can I switch from Wagepoint mid-year?', 'a_html' => '<p>You can, but be careful about it. Your year-to-date figures have to carry across correctly or the T4s will be wrong at year end, so the safest points are the start of a calendar year or the start of a quarter.</p>
+        ['q_html' => 'Can I switch from Wagepoint mid-year?', 'a_html' => '<p>You can. Enter what each person was already paid this year under "Earlier this year" on their employee record, and Argo Books counts it toward the annual maximums and the T4s. The start of a calendar year or of a quarter is still the tidiest point to switch.</p>
                             <p>Whenever you switch, run one pay period in both and compare the deductions line by line before you cancel anything.</p>'],
         ['q_html' => 'Does Argo Books do direct deposit?', 'a_html' => '<p>No. Argo Books works out what each person is owed, produces the pay stub and records the expense in your books. Moving the money is still a transfer you make from your bank. Wagepoint includes direct deposit, which is a real convenience if you are paying more than a handful of people.</p>'],
     ],

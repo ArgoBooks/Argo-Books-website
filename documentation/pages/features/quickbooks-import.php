@@ -33,7 +33,7 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>Your chart of accounts and journal entries.</strong> Argo Books works out your Income Statement, Balance Sheet and General Ledger from your transactions, so there is no separate list of accounts for them to land in. Export transaction reports rather than the General Ledger or Journal.</li>
                 <li><strong>Opening balances.</strong> There is no place to enter what your bank account held on the day you switched, so your figures reflect the transactions you bring across and nothing earlier.</li>
-                <li><strong>Pay history.</strong> Employees come across, but their year-to-date earnings and deductions do not, so a mid-year switch means entering those by hand before your first pay run.</li>
+                <li><strong>Pay history.</strong> Employees come across, but their year-to-date earnings and deductions do not, so a mid-year switch means entering those under "Earlier this year" on each employee before your first pay run.</li>
             </ul>
             <p>Because of the first two, the cleanest time to switch is the start of your financial year. Our guide on <a href="/how-to-switch-from-quickbooks/" class="link">how to switch from QuickBooks</a> covers choosing a date and keeping a permanent archive of the years you leave behind.</p>
 

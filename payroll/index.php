@@ -107,7 +107,7 @@ $faqs = [
     ],
     [
         'q' => 'Can I switch mid-year?',
-        'a' => 'You can, and it is the question to think hardest about with any payroll change. Your year-to-date figures have to carry across exactly or the T4s will be wrong at year end, so the safest moves are the start of a calendar year or the start of a quarter. Whichever point you pick, run one period in both systems and compare before you cancel anything.',
+        'a' => 'You can, and it is the question to think hardest about with any payroll change. Your year-to-date figures have to carry across exactly or the T4s will be wrong at year end, so enter what each person was already paid this year under "Earlier this year" on their employee record, and Argo Books counts it toward the annual maximums and the T4s. The start of a calendar year or of a quarter is still the tidiest point. Whichever point you pick, run one period in both systems and compare before you cancel anything.',
     ],
     [
         'q' => 'Is my staff data sent anywhere?',
@@ -431,7 +431,7 @@ $faqs = [
                 <div class="pr-honest-box">
                     <h2>Where Argo Books is the wrong choice</h2>
                     <ul>
-                        <li><strong>You pay staff outside Canada.</strong> Payroll is Canada only. It cannot run a US or overseas payroll, and it is not going to.</li>
+                        <li><strong>You pay staff outside Canada.</strong> A Canadian company's payroll covers Canadian staff. Argo Books runs US payroll for a US company, so one company cannot pay staff in both countries, and it has no payroll for anywhere else.</li>
                         <li><strong>You want the filing and the remittance done for you.</strong> Argo Books prepares the slips and the XML and tells you what is owed and when. You upload it and you pay it. A full-service provider does both, and that is worth money to some businesses.</li>
                         <li><strong>You need direct deposit run from the payroll tool.</strong> Argo Books works out the pay and records it. Moving the money is still your bank.</li>
                         <li><strong>You file RL-1 slips in Quebec.</strong> The deductions are worked out and the RL-1 figures are put on a worksheet, but Revenu Qu&eacute;bec accepts a printed slip only from software it has certified, and requires XML above five slips. Neither exists here, so the Quebec slips are keyed into My Account by hand.</li>

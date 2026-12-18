@@ -89,6 +89,31 @@ $pricing = get_pricing_config();
     <div class="container">
         <div class="version-grid">
 
+            <!-- Version 2.0.28 -->
+            <div class="version-card">
+                <div class="version-header">
+                    <div class="version-info">
+                        <span class="version-tag">Version 2.0.28</span>
+                        <span class="date-tag">December 18 2026</span>
+                    </div>
+                    <?= svg_icon('chevron-down', 24, 'dropdown-arrow', null, 'stroke-linecap="round" stroke-linejoin="round"') ?>
+                </div>
+
+                <div class="version-content">
+                    <div class="changelog">
+                        <div class="changelog-section">
+                            <h4 class="section-label feature">New Features</h4>
+                            <ul class="changelog-list">
+                                <li><strong>US payroll in every state:</strong> Pay your US employees in all 50 states and Washington, DC. Argo Books works out federal income tax from each employee's W-4, Social Security and Medicare, state income tax, and local taxes such as New York City, Pennsylvania and Ohio, along with your federal and state unemployment and state programs such as California SDI. Each employee's local tax areas are found from their ZIP code, and new rates arrive on their own, with no app update to install. Payroll is part of Premium.</li>
+                                <li><strong>US year-end and quarterly forms:</strong> At year end, print your employees' W-2s and create the file for the Social Security Administration. Worksheets for Form 941, Form 940 and your state returns are ready each quarter and year, with the form's line numbers, so you can copy the figures straight across.</li>
+                                <li><strong>Deductions before tax and paid sick leave:</strong> Take 401(k), SIMPLE IRA, HSA and Section 125 health insurance from your US employees' pay before tax, and track their paid sick leave, with the hours available on every pay stub.</li>
+                                <li><strong>Start payroll partway through the year:</strong> Enter what each employee was already paid this year, and Argo Books counts it toward the yearly limits and your T4s or W-2s. This works for both Canadian and US payroll.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Version 2.0.27 -->
             <div class="version-card">
                 <div class="version-header">

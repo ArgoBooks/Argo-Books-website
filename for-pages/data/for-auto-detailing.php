@@ -45,7 +45,7 @@ return [
 
     'honest_h3' => 'What Argo Books isn\'t',
     'honest' => [
-        'Argo Books is bookkeeping software, not booking software. It does not run a customer-facing booking calendar, take online appointments through your website, or send "on the way" texts before you arrive. Mobile Tech RX, Urable, and DetailPlus handle that side. It also does not run a dedicated ceramic coating warranty database. If you need either, run them alongside Argo Books: those for booking and warranties, Argo Books for the books. Payroll is for staff in Canada only. If those are dealbreakers, that\'s fair. If they\'re not, the desktop app is free, the books stay simple, and your data stays on your computer.',
+        'Argo Books is bookkeeping software, not booking software. It does not run a customer-facing booking calendar, take online appointments through your website, or send "on the way" texts before you arrive. Mobile Tech RX, Urable, and DetailPlus handle that side. It also does not run a dedicated ceramic coating warranty database. If you need either, run them alongside Argo Books: those for booking and warranties, Argo Books for the books. Payroll is for staff in Canada and the US only. If those are dealbreakers, that\'s fair. If they\'re not, the desktop app is free, the books stay simple, and your data stays on your computer.',
     ],
 
     'pricing_h2' => 'Start free, upgrade only if you need more',

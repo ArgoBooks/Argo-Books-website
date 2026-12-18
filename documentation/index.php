@@ -252,14 +252,14 @@ $isDocsLanding = true;
                         <?= svg_icon('users', 20) ?>
                     </div>
                     <h3>Payroll</h3>
-                    <p>Run Canadian payroll and post net pay to your books</p>
+                    <p>Run payroll in Canada or the US and post net pay to your books</p>
                 </a>
                 <a href="pages/features/payroll-year-end.php" class="doc-card">
                     <div class="card-icon">
                         <?= svg_icon('clipboard-check', 20) ?>
                     </div>
                     <h3>Payroll Year-End</h3>
-                    <p>T4 slips, RL-1, ROE, and what you owe CRA</p>
+                    <p>T4s and RL-1 in Canada, W-2s and quarterly returns in the US</p>
                 </a>
                 <a href="pages/features/contractor-slips.php" class="doc-card">
                     <div class="card-icon">

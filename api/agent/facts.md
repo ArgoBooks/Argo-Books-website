@@ -44,7 +44,7 @@ When a line here and the live site disagree, do not use either. Say so in your s
 
 23. Unlimited invoices. (`config/plans.json`.)
 24. Higher monthly limits for receipt scans, spreadsheet imports and bank statement imports. The limits are in `plans_and_prices`. (`config/plans.json`.)
-25. Canadian payroll. (`config/plans.json`.)
+25. Payroll for Canada and the US. (`config/plans.json`.)
 26. Revenue forecasting. (`config/plans.json`.)
 27. Signing in with Windows Hello, Touch ID, or the Linux login. (Pricing page.)
 28. The API. (`config/plans.json`.)
@@ -128,15 +128,15 @@ When a line here and the live site disagree, do not use either. Say so in your s
 77. Each projection comes with a confidence range. (Forecasting page.)
 78. It detects seasonal patterns and allows for them. (Forecasting page.)
 
-### Payroll, on Premium, Canada only
+### Payroll, on Premium, Canada and the US
 
-79. It works out CPP, EI and income tax for every province and territory. (Payroll page.)
+79. In Canada, it works out CPP, EI and income tax for every province and territory. In the US, it works out federal income tax, Social Security, Medicare, and state and local taxes for all 50 states and DC. (Payroll page.)
 80. Quebec is handled through its own system: QPP, QPIP and Quebec income tax. (Payroll page.)
-81. The rates come from the CRA's published payroll formulas, and from Revenu Quebec for Quebec. New rates are fetched when they take effect. (Payroll page.)
+81. The rates come from the CRA's published payroll formulas, from Revenu Quebec for Quebec, and from the IRS and each state for the US. New rates are fetched when they take effect. (Payroll page.)
 82. Staff can be salaried or hourly, paid weekly, biweekly, semi-monthly or monthly, and mixed in one pay run. (Payroll page.)
-83. It produces pay stubs, T4 slips and the T4 summary, the file the CRA accepts, and an RL-1 worksheet for Quebec. (Payroll page.)
-84. It builds the Record of Employment file for ROE Web. (Payroll page.)
-85. It does not file anything or send money to the CRA. It prepares the figures and the files, and the user uploads them and pays. (Payroll page.)
+83. In Canada, it produces pay stubs, T4 slips and the T4 summary, the file the CRA accepts, an RL-1 worksheet for Quebec, and the Record of Employment file for ROE Web. In the US, it produces pay stubs, W-2s, the file the SSA accepts, and worksheets for Form 941, Form 940 and state returns. (Payroll page.)
+84. The company's country decides which payroll it runs: a Canadian company runs Canadian payroll and a US company runs US payroll. One company file cannot pay staff in the other country. (Payroll page, payroll docs.)
+85. It does not file anything or send money to the CRA, the IRS or a state. It prepares the figures and the files, and the user uploads them and pays. (Payroll page.)
 86. Premium is one price, not a charge per employee or per pay run. (Payroll page.)
 
 ### Connecting other things
@@ -178,7 +178,7 @@ These appear on the site. They are either figures that should not be quoted as p
 
 - That Argo Books is the only, the first, the best or the number one anything.
 - How many users or customers there are, or anything about reviews or ratings.
-- That payroll works outside Canada, or that Argo Books files with the CRA or pays it for you.
+- That payroll works outside Canada and the US, that one company can pay staff in both Canada and the US, or that Argo Books files with the CRA, the IRS or a state or pays them for you.
 - That using it makes anyone compliant with tax law. Do not give tax or legal advice in Argo Books' name.
 - That it connects to a bank. It does not: it reads statement files.
 - That it does double-entry accounting, has a chart of accounts, or lets accounts be set up for assets, liabilities or equity. It works from transactions.

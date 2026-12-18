@@ -260,13 +260,21 @@
                 terms</a>. All three are optional, and anything they produce can be typed in by hand
                 instead.</p>
 
+            <h3>Finding a US Employee's Local Tax Area</h3>
+            <p>For US payroll, the employee window has a "Find from address" button. When you click it, the
+                employee's street address, city, state and ZIP code are sent from your computer to the US Census
+                Bureau's free geocoder, which returns
+                the town and school district so Argo Books can choose the right local tax area. Nothing is sent
+                unless you click the button, it does not pass through our server, and the rest of the employee's
+                record stays on your computer. Without it, you pick the area from a list.</p>
+
             <h3>What Stays On Your Computer</h3>
             <p>Your company file lives on your own computer. Your ledger, invoices, customers, suppliers and
-                payroll records, including employee names, social insurance numbers and pay history, are written
+                payroll records, including employee names, social insurance or Social Security numbers and pay history, are written
                 there and are never uploaded to us. Backups are written to a folder you choose on your own
                 machine. When you set a password on a company file, that file is encrypted with AES-256. The
-                only exception is the one described above: files you hand to receipt scanning, bank statement
-                import or spreadsheet import.</p>
+                only exceptions are the ones described above: files you hand to receipt scanning, bank statement
+                import or spreadsheet import, and an address you look up with "Find from address".</p>
 
             <h3>What We Never Collect</h3>
             <p>In the usage data described above we never collect financial data, transaction data, customer
@@ -338,6 +346,8 @@
                 <li><strong>Cloudflare</strong>: checking that form and scanner submissions come from a person.</li>
                 <li><strong>Open Exchange Rates</strong>: currency rates, requested without sending anything
                     that describes you.</li>
+                <li><strong>US Census Bureau</strong>: a street address, city, state and ZIP code, only when you
+                    click "Find from address" for a US employee, to find its local tax area.</li>
             </ul>
             <p>We do not sell your data and we do not share it with advertisers.</p>
 
@@ -375,7 +385,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: December 13, 2026</p>
+            <p class="last-updated">Last updated: December 18, 2026</p>
         </div>
     </div>
 
