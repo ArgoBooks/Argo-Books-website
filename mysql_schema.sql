@@ -987,6 +987,7 @@ CREATE TABLE IF NOT EXISTS outreach_leads (
 --   'community_digest'   - replies / activity digest
 --   'newsletter'         - opt-in list for no-account subscribers (marketing_subscribers)
 --   'all_marketing'      - blanket suppression of all marketing contexts
+--   'slowsunday_news'    - unsubscribed from Slow Sunday Games news (slowsunday_subscribers)
 --   'portal'             - a merchant's customer, suppressed from overdue-invoice
 --                          reminders (cron/portal_invoice_reminders.php). Read but
 --                          not yet written: wiring the Resend webhook to record hard
@@ -2213,3 +2214,21 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
 -- For existing installs:
 -- ALTER TABLE slowsunday_creators ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' AFTER game;
 -- ALTER TABLE slowsunday_creator_candidates ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' AFTER game;
+
+-- People who asked to hear when a new game comes out, by double opt-in. Unsubscribing also adds the address to email_suppressions as slowsunday_news.
+CREATE TABLE IF NOT EXISTS slowsunday_subscribers (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    email VARCHAR(255) NOT NULL COMMENT 'Lowercased.',
+    source VARCHAR(30) NOT NULL DEFAULT '' COMMENT 'The signup form''s from tag, or empty.',
+    status ENUM('pending','confirmed','unsubscribed') NOT NULL DEFAULT 'pending' COMMENT 'Only confirmed addresses gave express consent and may be sent news.',
+    confirm_token CHAR(64) NOT NULL,
+    unsubscribe_token CHAR(64) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    confirmed_at DATETIME DEFAULT NULL,
+    unsubscribed_at DATETIME DEFAULT NULL,
+    UNIQUE KEY uniq_sss_env_email (environment, email),
+    UNIQUE KEY uniq_sss_confirm (confirm_token),
+    UNIQUE KEY uniq_sss_unsubscribe (unsubscribe_token),
+    INDEX idx_sss_env_status (environment, status, confirmed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

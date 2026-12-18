@@ -138,6 +138,9 @@ function rate_limits(): array
         'slowsunday_send_link_email' => [_rl_env('RL_SLOWSUNDAY_SEND_LINK_EMAIL_MAX', 3), _rl_env('RL_SLOWSUNDAY_SEND_LINK_EMAIL_WINDOW', 3600)],
         'slowsunday_visit_ip' => [_rl_env('RL_SLOWSUNDAY_VISIT_IP_MAX', 120), _rl_env('RL_SLOWSUNDAY_VISIT_IP_WINDOW', 900)],
         'slowsunday_unsubscribe_ip' => [_rl_env('RL_SLOWSUNDAY_UNSUBSCRIBE_IP_MAX', 30), _rl_env('RL_SLOWSUNDAY_UNSUBSCRIBE_IP_WINDOW', 3600)],
+        'slowsunday_subscribe_ip' => [_rl_env('RL_SLOWSUNDAY_SUBSCRIBE_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_SUBSCRIBE_IP_WINDOW', 3600)],
+        'slowsunday_subscribe_email' => [_rl_env('RL_SLOWSUNDAY_SUBSCRIBE_EMAIL_MAX', 3), _rl_env('RL_SLOWSUNDAY_SUBSCRIBE_EMAIL_WINDOW', 3600)],
+        'slowsunday_confirm_ip' => [_rl_env('RL_SLOWSUNDAY_CONFIRM_IP_MAX', 30), _rl_env('RL_SLOWSUNDAY_CONFIRM_IP_WINDOW', 3600)],
         'slowsunday_download_ip' => [_rl_env('RL_SLOWSUNDAY_DOWNLOAD_IP_MAX', 20), _rl_env('RL_SLOWSUNDAY_DOWNLOAD_IP_WINDOW', 3600)],
         // A game reports every 5 minutes, 12 an hour, and the per-IP limit leaves room for a household or school sharing one address.
         'slowsunday_play_ip' => [_rl_env('RL_SLOWSUNDAY_PLAY_IP_MAX', 240), _rl_env('RL_SLOWSUNDAY_PLAY_IP_WINDOW', 3600)],

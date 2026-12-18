@@ -87,6 +87,7 @@ $admin_brand = $admin_site === 'slowsunday' ? 'Slow Sunday Games' : 'Argo Books'
                         'slowsunday-stats' => 'Stats',
                         'slowsunday-players' => 'Players',
                         'slowsunday-outreach' => 'Outreach',
+                        'slowsunday-news' => 'News list',
                         'pixel-twin'       => 'Pixel Twin',
                     ],
                     'Growth' => [

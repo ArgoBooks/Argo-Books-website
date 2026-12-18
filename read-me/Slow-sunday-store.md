@@ -72,9 +72,10 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `bundle-status` | `{session}`, a Checkout Session id | `{status}`: `waiting` until the bundle is paid, then `paid`, or `refunded`. It asks Stripe first when the webhook has not come yet. 404 `NOT_FOUND` for a session that is not a bundle. |
 | `gift-code` | `{session}`, a Checkout Session id | `{status}`: `waiting` until the gift is paid, then `paid` with `code` and `pets`, or `refunded`. It asks Stripe first when the webhook has not come yet. 404 `NOT_FOUND` for a session that is not a gift. |
 | `links` | `{email}` | `{sent: true}`, always. When the email has paid purchases, it gets one email listing each game with its downloads and receipt details. Used by the website's "Lost your receipt?" form. |
+| `subscribe` | `{email, from}`, where `from` is a source tag (letters, digits, `-` and `_`, up to 30; anything else is stored as empty) | `{sent: true}`, always for a well-formed email, so the form never shows who is on the list. A new or unconfirmed address gets the confirmation email. See [News signup](#news-signup). |
 | `send-link` | `{game, email}` | `{sent: true}`, and the email gets the game's page link to open on a computer. Any game the site offers for download, Pixel Twin included. Used by the box that replaces the download buttons on phones and tablets. 503 `NOT_SENT` when the email cannot be sent. |
 
-The one exception is `unsubscribe.php`, which answers an HTML page: a `GET` shows an Unsubscribe button and the button's `POST` unsubscribes. See [Free copies and creator outreach](#free-copies-and-creator-outreach).
+The exceptions are `unsubscribe.php` and `confirm.php`, which answer HTML pages: a `GET` shows a button and the button's `POST` does the work. See [Free copies and creator outreach](#free-copies-and-creator-outreach) and [News signup](#news-signup).
 
 | Code | Status | When |
 |---|---|---|
@@ -109,6 +110,9 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_PIXELTWIN_GIFT_CHECKOUT_IP_*` | 20 per hour | `gift`, per IP |
 | `RL_PIXELTWIN_GIFT_CODE_IP_*` | 120 per 15 minutes | `gift-code`, per IP |
 | `RL_SLOWSUNDAY_UNSUBSCRIBE_IP_*` | 30 per hour | `unsubscribe.php`, per IP |
+| `RL_SLOWSUNDAY_SUBSCRIBE_IP_*` | 10 per hour | `subscribe`, per IP |
+| `RL_SLOWSUNDAY_SUBSCRIBE_EMAIL_*` | 3 per hour | `subscribe`, per email |
+| `RL_SLOWSUNDAY_CONFIRM_IP_*` | 30 per hour | `confirm.php`, per IP |
 | `RL_SLOWSUNDAY_VISIT_IP_*` | 120 per 15 minutes | `visit`, per IP. Past it, visits are not counted. |
 | `RL_SLOWSUNDAY_DOWNLOAD_IP_*` | 20 per hour | Downloads counted per IP. Past it, the download still works but is not counted. |
 | `RL_SLOWSUNDAY_PLAY_IP_*` | 240 per hour | `play`, per IP. A game reports 12 times an hour, so this leaves room for a household sharing one address. |
@@ -142,6 +146,7 @@ All of them go through `create_smtp_mailer()` (Resend), with HTML and plain text
 - **Bundle receipt**, "Your Maximus Bundle": the amount and currency the buyer actually paid, the date and the payment reference, how to unlock the games (install each one, choose Restore purchase and enter this email), and each game's Windows, Mac and Linux downloads. One is sent per bundle, claimed on all four of its purchases.
 - **Restore code**, "Your restore code: 123456".
 - **Links**, "Your Slow Sunday Games receipt": every game the email owns with its downloads and receipt details. A game from the bundle shows its share, such as "9.86 CAD, its share of The Maximus Bundle".
+- **News confirmation**, "Confirm your email for Slow Sunday Games news": a Confirm my email button, what the list is for, and an unsubscribe link, with the same `List-Unsubscribe` headers as the outreach emails. See [News signup](#news-signup).
 - **Download link**, "Farmus Maximus for your computer": a button to the game's page with `?from=emailed`, so the visit and its download show under `emailed` in Sources. On a phone or tablet, `assets/site.js` in the slowsunday repo swaps each game's download buttons for an email box that calls `send-link`, since the games run only on computers. The email address is used only to send this and is not stored.
 
 A receipt that fails to send goes out when Stripe retries the webhook: the webhook answers 500 while the receipt is unsent, and Stripe retries a live webhook for up to three days. `status` and `bundle-status` do not resend it, since they only ask about checkouts that are still open.
@@ -160,7 +165,7 @@ The admin page at `https://slowsundaygames.com/admin/slowsunday-stats/` shows vi
 
 Bots (`is_likely_bot()` in `bot_filters.php`), datacenter addresses and `EXCLUDED_TRACKING_IPS` are never counted, so add your own IP there to keep your visits and test starts out.
 
-The same admin answers on both sites, with a separate login on each. On slowsundaygames.com the menu holds only Stats, Players, Outreach and Pixel Twin, with the Slow Sunday logo; on argorobots.com it holds only the Argo Books pages. A page opened on the other site's address is sent to its own site (`admin/admin_site.php`). Dev and local copies show every page.
+The same admin answers on both sites, with a separate login on each. On slowsundaygames.com the menu holds only Stats, Players, Outreach, News list and Pixel Twin, with the Slow Sunday logo; on argorobots.com it holds only the Argo Books pages. A page opened on the other site's address is sent to its own site (`admin/admin_site.php`). Dev and local copies show every page.
 
 ## Play stats
 
@@ -208,7 +213,7 @@ The outreach emails come from Evan <hello@slowsundaygames.com>, with that addres
 
 A follow-up becomes due 7 days after the first email and the creator row shows "Follow-up due". The owner drafts it (Gemini or by hand) and clicks Send follow-up, which goes out as a reply in the first email's thread. Only one follow-up can be sent. A creator can be marked Replied or Not interested by hand.
 
-`https://slowsundaygames.com/api/slowsunday/unsubscribe.php?t=<token>` is the link in every outreach email. It answers an HTML page, not JSON, always with status 200. The token is the creator's 64-character `unsubscribe_token`. A `GET` only shows an Unsubscribe button, since mail scanners open every link in an email. The button sends a `POST` with the token, which marks the creator `unsubscribed` and adds the address to `email_suppressions` with context `slowsunday_outreach`. Both outreach emails also carry `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers, so a mail client's own unsubscribe button sends the same `POST`, with the token in the query string. An unknown or malformed token shows "This link is not recognised." on both. A permanent bounce or spam complaint, which `webhooks/resend.php` hands to `slowsunday_creator_bounced()`, marks the creator `bounced` and suppresses the address the same way. A suppressed or bounced address is never sent outreach again, but the free copy it was given is kept. Restore codes and receipts still go to it.
+`https://slowsundaygames.com/api/slowsunday/unsubscribe.php?t=<token>` is the link in every outreach email, and in every news email (see [News signup](#news-signup)). It answers an HTML page, not JSON, always with status 200. The token is the creator's 64-character `unsubscribe_token`. A `GET` only shows an Unsubscribe button, since mail scanners open every link in an email. The button sends a `POST` with the token, which marks the creator `unsubscribed` and adds the address to `email_suppressions` with context `slowsunday_outreach`. Both outreach emails also carry `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers, so a mail client's own unsubscribe button sends the same `POST`, with the token in the query string. An unknown or malformed token shows "This link is not recognised." on both. A permanent bounce or spam complaint, which `webhooks/resend.php` hands to `slowsunday_creator_bounced()`, marks the creator `bounced` and suppresses the address the same way. A suppressed or bounced address is never sent outreach again, but the free copy it was given is kept. Restore codes and receipts still go to it.
 
 ### Finding creators
 
@@ -238,6 +243,17 @@ Each channel is listed with its subscribers, the matching video and an email. Th
 
 The search needs `YOUTUBE_API_KEY` in `.env`, the same free key the marketing agent uses (see step 6 of `read-me/Marketing-agent.md`). Without it the page says to add the key. One Find costs about 700 of the key's 10,000 daily units (six searches at 100 units, a few cheap reads, and one read of recent uploads per channel), shared with the marketing agent. When the units run out the page says to try again tomorrow. See `read-me/Api-costs.md`.
 
+## News signup
+
+A mailing list of people who want to hear when the next game comes out. Canada's anti-spam law needs express consent and an unsubscribe link in every email, so signing up is double opt-in: an address is on the list only once its owner clicks the link in the confirmation email. The code is in `slowsunday/lib/news.php`.
+
+1. The site's signup form posts the email and a source tag to `subscribe`. It always answers `{sent: true}` for a well-formed address, and 400 `BAD_REQUEST` for a malformed one.
+2. A new address is stored as `pending` with its source and two random 64-character tokens, and gets the confirmation email. An address still `pending` gets it again, with the same link and its first source kept. An address that is already confirmed, or is in `email_suppressions` under any context (an unsubscribe, a bounce or a complaint), gets nothing.
+3. The email's button opens `https://slowsundaygames.com/api/slowsunday/confirm.php?t=<confirm token>`, an HTML page like `unsubscribe.php`. A `GET` only shows a Confirm button, since mail scanners open every link in an email; the button's `POST` marks the address `confirmed` with the time and shows "You're on the list." A confirmed address's link shows the same. An unknown token, or one whose address has since unsubscribed, shows "This link is not recognised."
+4. Every news email links `unsubscribe.php?t=<unsubscribe token>` and carries `List-Unsubscribe` headers. The page takes a subscriber's token as well as a creator's. Its `POST` marks the subscriber `unsubscribed` with the time and adds the address to `email_suppressions` with context `slowsunday_news`, so it is never asked again.
+
+The admin page at `https://slowsundaygames.com/admin/slowsunday-news/`, News list in the menu, shows how many confirmed subscribers there are and a table of them (email, source, confirmed date), newest first, with a Download CSV link. It has no sending yet; any news email sent later must go to confirmed addresses only and carry the subscriber's unsubscribe link and headers.
+
 ## Tables
 
 Every table but `slowsunday_visitor_salts` has an `environment` column, and every query filters on it.
@@ -257,6 +273,7 @@ Every table but `slowsunday_visitor_salts` has an `environment` column, and ever
 | `slowsunday_creators` | Each creator to write to: name, email (unique per environment), channel, game, `audience` (`games` or `history`), note, status, the first email's draft and the follow-up's draft, the sent message id, the free copy's purchase id, the unsubscribe token (unique) and when each email was sent. |
 | `slowsunday_creator_log` | What happened to each creator (added, drafted, sent, followed up, unsubscribed, bounced and failures), newest first on the admin page. |
 | `slowsunday_creator_candidates` | Each channel a Find has found: YouTube channel id (unique per environment), name, handle, subscribers, game, `audience` (`games` or `history`, by the search that found it), the matching video, the email found in the descriptions if any, and a status of new, hidden or added (with the creator it became). |
+| `slowsunday_subscribers` | Each news signup: email (unique per environment), source tag, `pending`, `confirmed` or `unsubscribed`, the confirm and unsubscribe tokens (each unique), and when it was made, confirmed and unsubscribed. |
 
 ## Environment variables
 
@@ -295,13 +312,13 @@ Google does not take part in IndexNow. The site is a URL-prefix property in Sear
 
 ## Testing
 
-`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, and `AdminSiteTest` which admin pages open on which site. `BundleTest` covers the bundle's checkout, recording it once as four purchases with one receipt, the split, `bundle-status`, refunds and restoring each game. `FreeCopyTest` covers giving and unlocking free copies and how they list, and `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, the follow-up and its threading, failed sends, unsubscribing and bounces. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
+`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, and `AdminSiteTest` which admin pages open on which site. `BundleTest` covers the bundle's checkout, recording it once as four purchases with one receipt, the split, `bundle-status`, refunds and restoring each game. `NewsTest` covers signing up, asking again, confirming, suppressed addresses, unsubscribing and the list. `FreeCopyTest` covers giving and unlocking free copies and how they list, and `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, the follow-up and its threading, failed sends, unsubscribing and bounces. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
 
 Locally, `checkout` makes a real test-mode Checkout Session with the store's sandbox key. Paying it in the browser with a Stripe test card and the email `delivered@resend.dev`, Resend's test inbox, and then calling `status` records the purchase and sends the receipt without reaching a real person.
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. The `CREATE TABLE` statements are safe to run again; the `ALTER TABLE` lines at the top are not, and fail with "Duplicate column" or "Can't DROP" once they have run. A table made from its `CREATE` below already has the column or key, so skip its `ALTER TABLE` line. The `uq_ssp_session_game` line comes with the Maximus Bundle; until it runs, a bundle records only its first game, the webhook answers 500 and `bundle-status` answers 503, so run it before the bundle goes on sale. Stripe's retry after it runs adds the other three. The two `audience` lines come with the history channels; until they run, Find and adding a creator fail. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
+The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. The `CREATE TABLE` statements are safe to run again; the `ALTER TABLE` lines at the top are not, and fail with "Duplicate column" or "Can't DROP" once they have run. A table made from its `CREATE` below already has the column or key, so skip its `ALTER TABLE` line. The `uq_ssp_session_game` line comes with the Maximus Bundle; until it runs, a bundle records only its first game, the webhook answers 500 and `bundle-status` answers 503, so run it before the bundle goes on sale. Stripe's retry after it runs adds the other three. Until `slowsunday_subscribers` exists, `subscribe` answers 503 and the News list page shows its missing-table state. The two `audience` lines come with the history channels; until they run, Find and adding a creator fail. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
 
 ```sql
 ALTER TABLE slowsunday_purchases ADD COLUMN kind ENUM('sale','free') NOT NULL DEFAULT 'sale' AFTER status;
@@ -488,5 +505,22 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
     found_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uniq_sscc_env_channel (environment, channel_id),
     INDEX idx_sscc_env_status (environment, status, game)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_subscribers (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    email VARCHAR(255) NOT NULL COMMENT 'Lowercased.',
+    source VARCHAR(30) NOT NULL DEFAULT '' COMMENT 'The signup form''s from tag, or empty.',
+    status ENUM('pending','confirmed','unsubscribed') NOT NULL DEFAULT 'pending' COMMENT 'Only confirmed addresses gave express consent and may be sent news.',
+    confirm_token CHAR(64) NOT NULL,
+    unsubscribe_token CHAR(64) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    confirmed_at DATETIME DEFAULT NULL,
+    unsubscribed_at DATETIME DEFAULT NULL,
+    UNIQUE KEY uniq_sss_env_email (environment, email),
+    UNIQUE KEY uniq_sss_confirm (confirm_token),
+    UNIQUE KEY uniq_sss_unsubscribe (unsubscribe_token),
+    INDEX idx_sss_env_status (environment, status, confirmed_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
