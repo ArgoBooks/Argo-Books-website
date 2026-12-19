@@ -156,6 +156,13 @@
         }
     }
 
+    // Cold emails that leave in a quick burst look like spam to mail providers, so Send all waits this long between them.
+    var SEND_GAP_MS = 15000;
+
+    function wait(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
+
     // Draft all and Send all go through the creators one at a time with the same calls as each creator's own buttons, so every check still applies.
     function bulk(button) {
         var sending = button.dataset.bulk === 'send';
@@ -168,8 +175,10 @@
         busy(bulkButtons, true);
         rows.reduce(function (chain, row, i) {
             return chain.then(function () {
+                return sending && i > 0 ? wait(SEND_GAP_MS) : null;
+            }).then(function () {
                 clearTimeout(noticeTimer);
-                notice.textContent = (sending ? 'Sending ' : 'Drafting ') + (i + 1) + ' of ' + rows.length + '...';
+                notice.textContent = (sending ? 'Sending ' + (i + 1) + ' of ' + rows.length + '... Keep this page open.' : 'Drafting ' + (i + 1) + ' of ' + rows.length + '...');
                 notice.classList.remove('sso-bad');
                 notice.hidden = false;
                 return call(sending ? 'send' : 'draft', { id: row.dataset.id }).then(function (r) {
