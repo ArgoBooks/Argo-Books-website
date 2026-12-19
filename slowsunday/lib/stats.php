@@ -129,16 +129,20 @@ function slowsunday_record_visit(PDO $pdo, string $visitor, string $page, string
 }
 
 /**
- * Records a download with the source, device and country of the visitor's landing today, and skips a download with no page view, since that is a bot following the links.
+ * Records a download with the source, device and country of the visitor's landing today. A download with no page view counts only when itch.io sent it, since otherwise it is a bot following the links.
  */
-function slowsunday_record_download(PDO $pdo, string $game, string $os, string $visitor): void
+function slowsunday_record_download(PDO $pdo, string $game, string $os, string $visitor, ?string $referrer = null, string $device = 'computer'): void
 {
     $env = current_environment();
     $stmt = $pdo->prepare('SELECT source, device, country FROM slowsunday_visits WHERE environment = ? AND visitor = ? AND landing = 1 ORDER BY id LIMIT 1');
     $stmt->execute([$env, $visitor]);
     $landing = $stmt->fetch();
     if ($landing === false) {
-        return;
+        // The itch pages link straight to the download, so an itch player never views a page here.
+        if (slowsunday_stats_source(null, $referrer) !== 'itch') {
+            return;
+        }
+        $landing = ['source' => 'itch', 'device' => $device, 'country' => null];
     }
     $pdo->prepare('INSERT INTO slowsunday_downloads (environment, game, os, visitor, source, device, country) VALUES (?, ?, ?, ?, ?, ?, ?)')
         ->execute([$env, $game, $os, $visitor, $landing['source'], $landing['device'], $landing['country']]);

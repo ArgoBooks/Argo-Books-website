@@ -29,7 +29,8 @@ try {
     $ip = get_client_ip();
     $userAgent = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 500);
     if ($pdo !== null && slowsunday_stats_trackable($ip, $userAgent) && !rate_limit_hit('slowsunday_download_ip', $ip)) {
-        slowsunday_record_download($pdo, $id, (string) $_GET['os'], slowsunday_stats_visitor($pdo, $ip, $userAgent));
+        $referrer = isset($_SERVER['HTTP_REFERER']) ? substr((string) $_SERVER['HTTP_REFERER'], 0, 500) : null;
+        slowsunday_record_download($pdo, $id, (string) $_GET['os'], slowsunday_stats_visitor($pdo, $ip, $userAgent), $referrer, slowsunday_stats_device($userAgent));
     }
 } catch (Throwable $e) {
     error_log('slowsunday download stats: ' . get_class($e) . ': ' . $e->getMessage());
