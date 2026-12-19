@@ -187,7 +187,7 @@ function slowsunday_draft_creator(PDO $pdo, int $id): array
     }
     $system = 'You write short, warm, plain emails from Evan, a solo developer at Slow Sunday Games, to a YouTube creator. '
         . 'No hype, no flattery you cannot back up, no emojis. Offer them a free copy of the game, which they unlock themselves, and say they owe nothing. '
-        . 'Start with "Hi" and the creator\'s name on its own line, then write short paragraphs separated by a blank line. '
+        . 'Start with one line of "Hi", the creator\'s name and a comma, such as "Hi Sam,", then write short paragraphs separated by a blank line. '
         . 'The link is where they get the game; the steps that unlock it for free are added under the email, so never say the link unlocks it. '
         . 'Do not sign off, as the email\'s footer carries Evan\'s name. Reply with only JSON of the form {"subject": "...", "body": "..."}.';
     if ($history) {
@@ -212,7 +212,7 @@ function slowsunday_draft_creator(PDO $pdo, int $id): array
     $json = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $json);
     $data = json_decode($json, true);
     $subject = is_array($data) ? trim((string) ($data['subject'] ?? '')) : '';
-    $body = is_array($data) ? slowsunday_without_signoff(trim((string) ($data['body'] ?? ''))) : '';
+    $body = is_array($data) ? slowsunday_joined_greeting(slowsunday_without_signoff(trim((string) ($data['body'] ?? '')))) : '';
     if ($subject === '' || $body === '') {
         return ['ok' => false, 'error' => 'bad_draft'];
     }
@@ -230,6 +230,14 @@ function slowsunday_draft_creator(PDO $pdo, int $id): array
 function slowsunday_without_signoff(string $body): string
 {
     return rtrim((string) preg_replace('/\s*(?:(?:best|cheers|thanks|thank you|warmly|all the best|kind regards|regards|best wishes),?\s*)?\bevan\.?\s*$/iu', '', $body));
+}
+
+/**
+ * The body with a greeting split over two lines, such as "Hi" and then "Sam,", put back on one line.
+ */
+function slowsunday_joined_greeting(string $body): string
+{
+    return (string) preg_replace('/^(hi|hello|hey|dear)[ \t]*\R+[ \t]*([^\r\n,]{1,60},)/iu', '$1 $2', $body);
 }
 
 /**
@@ -347,7 +355,7 @@ function slowsunday_creator_mail_body(array $creator, array $game, string $body)
     $unsubscribe = slowsunday_unsubscribe_url($creator);
     $pageUrl = $game['page_url'] . '?from=creator-' . $creator['id'];
 
-    $body = slowsunday_without_signoff($body);
+    $body = slowsunday_joined_greeting(slowsunday_without_signoff($body));
     $steps = slowsunday_unlock_steps($pageUrl, $creator['email'], 'To unlock your free copy:');
     $html = '<p>' . nl2br(slowsunday_h($body)) . '</p>' . $steps['html'];
     $text = $body . "\n" . $steps['text'];
