@@ -188,7 +188,8 @@ function slowsunday_draft_creator(PDO $pdo, int $id): array
     $system = 'You write short, warm, plain emails from Evan, a solo developer at Slow Sunday Games, to a YouTube creator. '
         . 'No hype, no flattery you cannot back up, no emojis. Offer them a free copy of the game, which they unlock themselves, and say they owe nothing. '
         . 'Start with one line of "Hi", the creator\'s name and a comma, such as "Hi Sam,", then write short paragraphs separated by a blank line. '
-        . 'The link is where they get the game; the steps that unlock it for free are added under the email, so never say the link unlocks it. '
+        . 'The link is where they download the game, which is free to try. The steps that unlock the full game for free are added under the email, '
+        . 'so never write any steps for getting, buying or unlocking it, never mention a cart or checkout, and never say the link unlocks it. '
         . 'Do not sign off, as the email\'s footer carries Evan\'s name. Reply with only JSON of the form {"subject": "...", "body": "..."}.';
     if ($history) {
         $system .= ' State only history given in the facts and never add a historical claim of your own.';
@@ -204,16 +205,22 @@ function slowsunday_draft_creator(PDO $pdo, int $id): array
             . $giveaway . "and where the press kit is.\n\n$facts";
     }
 
-    $result = slowsunday_call_gemini($system, $user);
-    if (!isset($result['content'])) {
-        return ['ok' => false, 'error' => (string) ($result['error'] ?? 'gemini_failed')];
+    // A draft that mentions a checkout or "your cart" describes a store the site does not have, so it gets one more try.
+    for ($attempt = 1; $attempt <= 2; $attempt++) {
+        $result = slowsunday_call_gemini($system, $user);
+        if (!isset($result['content'])) {
+            return ['ok' => false, 'error' => (string) ($result['error'] ?? 'gemini_failed')];
+        }
+        $json = trim($result['content']);
+        $json = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $json);
+        $data = json_decode($json, true);
+        $subject = is_array($data) ? trim((string) ($data['subject'] ?? '')) : '';
+        $body = is_array($data) ? slowsunday_joined_greeting(slowsunday_without_signoff(trim((string) ($data['body'] ?? '')))) : '';
+        if ($subject !== '' && $body !== '' && !preg_match('/\b(?:checkout|your cart)\b/i', $body)) {
+            break;
+        }
     }
-    $json = trim($result['content']);
-    $json = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $json);
-    $data = json_decode($json, true);
-    $subject = is_array($data) ? trim((string) ($data['subject'] ?? '')) : '';
-    $body = is_array($data) ? slowsunday_joined_greeting(slowsunday_without_signoff(trim((string) ($data['body'] ?? '')))) : '';
-    if ($subject === '' || $body === '') {
+    if ($subject === '' || $body === '' || preg_match('/\b(?:checkout|your cart)\b/i', $body)) {
         return ['ok' => false, 'error' => 'bad_draft'];
     }
 
