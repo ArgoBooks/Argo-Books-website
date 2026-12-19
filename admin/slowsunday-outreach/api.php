@@ -35,6 +35,8 @@ const SSO_ERRORS = [
     'not_found' => 'That creator was not found.',
     'already_sent' => 'The first email has already been sent.',
     'no_draft' => 'There is no draft yet. Write or generate one first.',
+    'daily_limit' => 'That is today\'s limit of first emails reached. Send the rest tomorrow.',
+    'busy' => 'Another email is being sent. Try again in a moment.',
     'bounced' => 'This address bounced before, so it will not be emailed.',
     'suppressed' => 'This address asked not to be emailed.',
     'no_key' => 'Add YOUTUBE_API_KEY to the server\'s .env (read-me/Marketing-agent.md, step 6).',
@@ -118,7 +120,7 @@ try {
         case 'send':
             $result = slowsunday_send_creator($pdo, sso_creator_id($input));
             if (!$result['ok']) {
-                sso_reply(false, sso_error($result['error']));
+                sso_reply(false, sso_error($result['error']), ['error' => $result['error']]);
             }
             sso_reply(true, 'Sent, and the game is unlocked for them.');
 

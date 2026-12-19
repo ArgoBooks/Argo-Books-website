@@ -8,6 +8,22 @@ const SLOWSUNDAY_OUTREACH_CONTEXT = 'slowsunday_outreach';
 // The first email promises each creator this many codes to give their viewers.
 const SLOWSUNDAY_GIVEAWAY_COPIES = 5;
 
+/**
+ * How many first emails may go out in one day, 20 unless SLOWSUNDAY_OUTREACH_DAILY_LIMIT in .env says otherwise.
+ */
+function slowsunday_outreach_daily_limit(): int
+{
+    $limit = (int) ($_ENV['SLOWSUNDAY_OUTREACH_DAILY_LIMIT'] ?? 20);
+    return $limit > 0 ? $limit : 20;
+}
+
+function slowsunday_creators_sent_today(PDO $pdo): int
+{
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM slowsunday_creators WHERE environment = ? AND sent_at >= CURDATE()');
+    $stmt->execute([current_environment()]);
+    return (int) $stmt->fetchColumn();
+}
+
 function slowsunday_creator_log(PDO $pdo, int $id, string $action, string $details = ''): void
 {
     $pdo->prepare('INSERT INTO slowsunday_creator_log (environment, creator_id, action, details) VALUES (?, ?, ?, ?)')
@@ -315,12 +331,23 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
         return ['ok' => false, 'error' => 'no_draft'];
     }
 
-    // The claim stops two clicks from giving the copy and sending twice, and stores the Message-ID before the email goes out.
-    $messageId = '<creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>';
-    $claim = $pdo->prepare('UPDATE slowsunday_creators SET sent_at = NOW(), message_id = ? WHERE id = ? AND environment = ? AND sent_at IS NULL');
-    $claim->execute([$messageId, $id, current_environment()]);
-    if ($claim->rowCount() !== 1) {
-        return ['ok' => false, 'error' => 'already_sent'];
+    // The lock makes the day's count and the claim one step, so two sends at once cannot both take the last place under the daily limit.
+    if ((int) $pdo->query("SELECT GET_LOCK('slowsunday_creator_send', 10)")->fetchColumn() !== 1) {
+        return ['ok' => false, 'error' => 'busy'];
+    }
+    try {
+        if (slowsunday_creators_sent_today($pdo) >= slowsunday_outreach_daily_limit()) {
+            return ['ok' => false, 'error' => 'daily_limit'];
+        }
+        // The claim stops two clicks from giving the copy and sending twice, and stores the Message-ID before the email goes out.
+        $messageId = '<creator-' . $id . '-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>';
+        $claim = $pdo->prepare('UPDATE slowsunday_creators SET sent_at = NOW(), message_id = ? WHERE id = ? AND environment = ? AND sent_at IS NULL');
+        $claim->execute([$messageId, $id, current_environment()]);
+        if ($claim->rowCount() !== 1) {
+            return ['ok' => false, 'error' => 'already_sent'];
+        }
+    } finally {
+        $pdo->query("SELECT RELEASE_LOCK('slowsunday_creator_send')");
     }
 
     $purchaseId = null;

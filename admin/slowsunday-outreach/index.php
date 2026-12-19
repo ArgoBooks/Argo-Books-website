@@ -41,6 +41,14 @@ $unsent = array_values(array_filter($creators, fn (array $c): bool => $c['sent_a
 $sent = array_values(array_filter($creators, fn (array $c): bool => $c['sent_at'] !== null));
 $canDraft = count(array_filter($unsent, fn (array $c): bool => in_array($c['status'], ['new', 'drafted'], true)));
 $canSend = count(array_filter($unsent, fn (array $c): bool => $c['status'] === 'drafted' && $c['draft_body'] !== null));
+$dailyLimit = slowsunday_outreach_daily_limit();
+$sentToday = 0;
+try {
+    $sentToday = slowsunday_creators_sent_today($pdo);
+} catch (PDOException $e) {
+    error_log('admin slowsunday-outreach: ' . $e->getMessage());
+}
+$sendNow = min($canSend, max(0, $dailyLimit - $sentToday));
 $tab = ($_GET['tab'] ?? '') === 'creators-sent' ? 'creators-sent' : 'creators-new';
 
 function sso_h(mixed $value): string
@@ -92,8 +100,9 @@ include __DIR__ . '/../admin_header.php';
     <div id="<?= $tabId ?>" class="tab-content<?= $tab === $tabId ? ' active' : '' ?>">
     <?php if ($tabId === 'creators-new'): ?>
     <div class="sso-actions sso-bulk">
+        <span class="sso-today<?= $sentToday >= $dailyLimit ? ' sso-today-full' : '' ?>">Sent today: <?= $sentToday ?> of <?= $dailyLimit ?></span>
         <button type="button" class="btn sso-btn" data-bulk="draft" data-ask="Draft all <?= $canDraft ?>? Every unsent draft is replaced, edits included." <?= $canDraft === 0 ? 'disabled' : '' ?>>Draft all</button>
-        <button type="button" class="btn sso-btn" data-bulk="send" data-ask="Send all <?= $canSend ?> drafted emails and give each creator a free copy?" <?= $canSend === 0 ? 'disabled' : '' ?>>Send all</button>
+        <button type="button" class="btn sso-btn" data-bulk="send" data-limit="<?= $sendNow ?>" data-ask="Send <?= $sendNow ?> of the <?= $canSend ?> drafted emails, 15 seconds apart, and give each creator a free copy?" <?= $sendNow === 0 ? 'disabled' : '' ?>><?= $sentToday >= $dailyLimit ? 'Daily limit reached' : 'Send all (' . $sendNow . ')' ?></button>
     </div>
     <?php endif; ?>
     <div class="table-container">

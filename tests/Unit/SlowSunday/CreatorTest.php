@@ -103,6 +103,25 @@ final class CreatorTest extends StoreTestCase
         $this->assertSame(['ok' => false, 'error' => 'already_sent'], slowsunday_send_creator($this->pdo, $id));
     }
 
+    public function test_no_more_first_emails_go_out_than_the_daily_limit(): void
+    {
+        $_ENV['SLOWSUNDAY_OUTREACH_DAILY_LIMIT'] = '2';
+        try {
+            $ids = [$this->addCreator('one@example.com'), $this->addCreator('two@example.com'), $this->addCreator('three@example.com')];
+            foreach ($ids as $id) {
+                slowsunday_draft_creator($this->pdo, $id);
+            }
+            $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $ids[0]));
+            $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $ids[1]));
+            $this->assertSame(['ok' => false, 'error' => 'daily_limit'], slowsunday_send_creator($this->pdo, $ids[2]));
+            $this->assertSame(2, slowsunday_creators_sent_today($this->pdo));
+            $this->assertNull($this->creator($ids[2])['sent_at']);
+            $this->assertCount(2, $this->mails);
+        } finally {
+            unset($_ENV['SLOWSUNDAY_OUTREACH_DAILY_LIMIT']);
+        }
+    }
+
     public function test_evan_signs_in_the_footer_and_never_twice(): void
     {
         $id = $this->addCreator();

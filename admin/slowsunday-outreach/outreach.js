@@ -169,21 +169,26 @@
         var rows = Array.from(document.querySelectorAll('#creators-new .sso-row')).filter(function (row) {
             return sending ? row.dataset.status === 'drafted' && row.dataset.drafted === '1' : row.dataset.status === 'new' || row.dataset.status === 'drafted';
         });
+        // Send all stops at what is left of today's limit; the server refuses any send past it as well.
+        if (sending) rows = rows.slice(0, parseInt(button.dataset.limit, 10) || 0);
+        var stopped = false;
         var bulkButtons = Array.from(document.querySelectorAll('[data-bulk]'));
         var failed = [];
         var doneCount = 0;
         busy(bulkButtons, true);
         rows.reduce(function (chain, row, i) {
             return chain.then(function () {
-                return sending && i > 0 ? wait(SEND_GAP_MS) : null;
+                return sending && i > 0 && !stopped ? wait(SEND_GAP_MS) : null;
             }).then(function () {
+                if (stopped) return null;
                 clearTimeout(noticeTimer);
                 notice.textContent = (sending ? 'Sending ' + (i + 1) + ' of ' + rows.length + '... Keep this page open.' : 'Drafting ' + (i + 1) + ' of ' + rows.length + '...');
                 notice.classList.remove('sso-bad');
                 notice.hidden = false;
                 return call(sending ? 'send' : 'draft', { id: row.dataset.id }).then(function (r) {
                     if (r.success) doneCount++;
-                    else failed.push(row.querySelector('.sso-name strong').textContent + ': ' + (r.message || 'failed'));
+                    else if (r.error === 'daily_limit') stopped = true;
+                    if (!r.success) failed.push(row.querySelector('.sso-name strong').textContent + ': ' + (r.message || 'failed'));
                 });
             });
         }, Promise.resolve()).then(function () {
