@@ -156,6 +156,36 @@
         }
     }
 
+    // Draft all and Send all go through the creators one at a time with the same calls as each creator's own buttons, so every check still applies.
+    function bulk(button) {
+        var sending = button.dataset.bulk === 'send';
+        var rows = Array.from(document.querySelectorAll('#creators-new .sso-row')).filter(function (row) {
+            return sending ? row.dataset.status === 'drafted' && row.dataset.drafted === '1' : row.dataset.status === 'new' || row.dataset.status === 'drafted';
+        });
+        var bulkButtons = Array.from(document.querySelectorAll('[data-bulk]'));
+        var failed = [];
+        var doneCount = 0;
+        busy(bulkButtons, true);
+        rows.reduce(function (chain, row, i) {
+            return chain.then(function () {
+                clearTimeout(noticeTimer);
+                notice.textContent = (sending ? 'Sending ' : 'Drafting ') + (i + 1) + ' of ' + rows.length + '...';
+                notice.classList.remove('sso-bad');
+                notice.hidden = false;
+                return call(sending ? 'send' : 'draft', { id: row.dataset.id }).then(function (r) {
+                    if (r.success) doneCount++;
+                    else failed.push(row.querySelector('.sso-name strong').textContent + ': ' + (r.message || 'failed'));
+                });
+            });
+        }, Promise.resolve()).then(function () {
+            var message = (sending ? 'Sent ' : 'Drafted ') + doneCount + ' of ' + rows.length + '.';
+            if (failed.length) message += ' Not done: ' + failed.join('; ');
+            notify({ success: failed.length === 0, message: message });
+            busy(bulkButtons, false);
+            refresh();
+        });
+    }
+
     function find(button) {
         button.disabled = true;
         call('find', { game: button.dataset.game }).then(function (r) {
@@ -193,6 +223,8 @@
             var panel = button.closest('.sso-panel');
             if (button.dataset.ask) askFirst(button, function () { panelAction(panel, button); });
             else panelAction(panel, button);
+        } else if (button.dataset.bulk) {
+            askFirst(button, function () { bulk(button); });
         } else if (button.dataset.cand) {
             candidateAction(button.closest('[data-candidate]'), button);
         } else if (button.id === 'findButton') {

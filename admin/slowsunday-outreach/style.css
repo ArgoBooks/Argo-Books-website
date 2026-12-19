@@ -85,3 +85,4 @@
 .sso-cand-actions { white-space: nowrap; }
 .sso-cand-actions .sso-btn { margin-right: 6px; }
 .sso-table .sso-cand-email { width: 100%; min-width: 180px; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--gray-input-border); border-radius: 4px; font: inherit; font-size: 14px; }
+.sso-bulk { margin: 0 0 12px; }

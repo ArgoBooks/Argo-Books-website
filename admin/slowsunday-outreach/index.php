@@ -37,6 +37,12 @@ try {
     error_log('admin slowsunday-outreach: ' . $e->getMessage());
 }
 
+$unsent = array_values(array_filter($creators, fn (array $c): bool => $c['sent_at'] === null));
+$sent = array_values(array_filter($creators, fn (array $c): bool => $c['sent_at'] !== null));
+$canDraft = count(array_filter($unsent, fn (array $c): bool => in_array($c['status'], ['new', 'drafted'], true)));
+$canSend = count(array_filter($unsent, fn (array $c): bool => $c['status'] === 'drafted' && $c['draft_body'] !== null));
+$tab = ($_GET['tab'] ?? '') === 'creators-sent' ? 'creators-sent' : 'creators-new';
+
 function sso_h(mixed $value): string
 {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
@@ -78,17 +84,29 @@ include __DIR__ . '/../admin_header.php';
 </div>
 
 <div data-live-region>
+    <div class="section-tabs">
+        <button type="button" class="section-tab<?= $tab === 'creators-new' ? ' active' : '' ?>" data-tab="creators-new">New (<?= count($unsent) ?>)</button>
+        <button type="button" class="section-tab<?= $tab === 'creators-sent' ? ' active' : '' ?>" data-tab="creators-sent">Sent (<?= count($sent) ?>)</button>
+    </div>
+    <?php foreach (['creators-new' => $unsent, 'creators-sent' => $sent] as $tabId => $list): ?>
+    <div id="<?= $tabId ?>" class="tab-content<?= $tab === $tabId ? ' active' : '' ?>">
+    <?php if ($tabId === 'creators-new'): ?>
+    <div class="sso-actions sso-bulk">
+        <button type="button" class="btn sso-btn" data-bulk="draft" data-ask="Draft all <?= $canDraft ?>? Every unsent draft is replaced, edits included." <?= $canDraft === 0 ? 'disabled' : '' ?>>Draft all</button>
+        <button type="button" class="btn sso-btn" data-bulk="send" data-ask="Send all <?= $canSend ?> drafted emails and give each creator a free copy?" <?= $canSend === 0 ? 'disabled' : '' ?>>Send all</button>
+    </div>
+    <?php endif; ?>
     <div class="table-container">
         <table class="sso-table">
             <thead>
                 <tr><th class="sso-name">Name</th><th>Game</th><th>Status</th><th>Visits</th><th>Downloads</th></tr>
             </thead>
             <tbody>
-            <?php if (!$creators): ?>
-                <tr><td colspan="5" class="sso-empty">No creators yet. Add one from the channels found below, or by hand.</td></tr>
+            <?php if (!$list): ?>
+                <tr><td colspan="5" class="sso-empty"><?= $tabId === 'creators-new' ? 'No unsent creators. Add one from the channels found below, or by hand.' : 'No emails sent yet.' ?></td></tr>
             <?php endif; ?>
-            <?php foreach ($creators as $c): ?>
-                <tr class="sso-row" data-id="<?= (int) $c['id'] ?>" tabindex="0" aria-expanded="false" aria-controls="panel-<?= (int) $c['id'] ?>">
+            <?php foreach ($list as $c): ?>
+                <tr class="sso-row" data-status="<?= sso_h($c['status']) ?>" data-drafted="<?= $c['draft_body'] !== null ? '1' : '0' ?>" data-id="<?= (int) $c['id'] ?>" tabindex="0" aria-expanded="false" aria-controls="panel-<?= (int) $c['id'] ?>">
                     <td class="sso-name"><span class="sso-caret" aria-hidden="true">&#9656;</span><strong><?= sso_h($c['name']) ?></strong><?php if (($c['audience'] ?? '') === 'history'): ?> <span class="badge sso-history">History</span><?php endif; ?><div class="sso-sub"><?= sso_h($c['email']) ?></div></td>
                     <td><?= sso_h(sso_game_name($c['game'])) ?></td>
                     <td><span class="badge <?= sso_status_badge($c['status']) ?>"><?= sso_h($statusLabels[$c['status']] ?? $c['status']) ?></span></td>
@@ -149,6 +167,8 @@ include __DIR__ . '/../admin_header.php';
             </tbody>
         </table>
     </div>
+    </div>
+    <?php endforeach; ?>
 </div>
 
 <details class="sso-card sso-by-hand">
