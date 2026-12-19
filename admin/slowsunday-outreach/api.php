@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$csrfSession || !is_string($csrfRe
     exit;
 }
 
-// Released now that auth and CSRF are read, because PHP holds the session lock until the request ends and a slow Gemini or SMTP call would hang every other admin request.
+// Released now that auth and CSRF are read, because PHP holds the session lock until the request ends and a slow SMTP or YouTube call would hang every other admin request.
 session_write_close();
 
 const SSO_ERRORS = [
@@ -35,7 +35,6 @@ const SSO_ERRORS = [
     'not_found' => 'That creator was not found.',
     'already_sent' => 'The first email has already been sent.',
     'no_draft' => 'There is no draft yet. Write or generate one first.',
-    'bad_draft' => 'The draft that came back could not be used. Press Draft to try again.',
     'bounced' => 'This address bounced before, so it will not be emailed.',
     'suppressed' => 'This address asked not to be emailed.',
     'no_key' => 'Add YOUTUBE_API_KEY to the server\'s .env (read-me/Marketing-agent.md, step 6).',

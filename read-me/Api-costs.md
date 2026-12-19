@@ -51,12 +51,6 @@ Writes cold emails to small businesses, from the daily `cron/outreach_pipeline.p
 - **Draft follow-ups:** one call per follow-up email.
 - **Read a lead's website:** one call to fill in a lead's name, category and city from its site.
 
-### Slow Sunday creator outreach
-
-Writes the emails offering YouTube creators a free copy of a Slow Sunday game, from the admin page at `/admin/slowsunday-outreach/`. Text only, with `GEMINI_MODEL`, and only when the owner clicks.
-
-- **Draft the first email:** one call per draft, and one more each time it is regenerated.
-
 ### Marketing agent research
 
 Searches the web for the marketing agent through `/api/agent/?action=research`, using Google Search grounding, which is billed per request on top of tokens. Limited to 40 a day.

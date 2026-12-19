@@ -166,7 +166,7 @@ include __DIR__ . '/../admin_header.php';
                     </select>
                 </div>
             </div>
-            <div class="form-group"><label for="addNote">Note for the draft</label><textarea id="addNote" name="note" rows="2"></textarea></div>
+            <div class="form-group"><label for="addNote">Note</label><textarea id="addNote" name="note" rows="2"></textarea></div>
             <button type="submit" class="btn sso-btn">Add creator</button>
         </form>
 

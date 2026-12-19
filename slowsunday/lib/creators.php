@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/creator_emails.php';
 require_once __DIR__ . '/free_copies.php';
 require_once __DIR__ . '/giveaway_codes.php';
 require_once __DIR__ . '/mail.php';
@@ -6,40 +7,6 @@ require_once __DIR__ . '/mail.php';
 const SLOWSUNDAY_OUTREACH_CONTEXT = 'slowsunday_outreach';
 // The first email promises each creator this many codes to give their viewers.
 const SLOWSUNDAY_GIVEAWAY_COPIES = 5;
-
-// What each game shows of real Roman life, taken from the games' own store pages and docs, so a pitch to a history channel never invents a fact.
-const SLOWSUNDAY_HISTORY_IN_GAME = [
-    'farmus' => 'Farmus Maximus is set on a Roman country estate in the hills. The player restores a ruined farmhouse into a villa with a portico, '
-        . 'a peristyle garden and a bathhouse wing; grows wheat, olives, grapes and herbs; works a mill, a bakery, beehives, an olive oil and wine press, '
-        . 'a wine cellar and a dairy with hens and goats; sells at the market town around the festivals of Floralia, Vinalia, Cerealia and Saturnalia; '
-        . 'and makes offerings at the household shrine to Ceres, Bacchus, Minerva, Pomona, Mercury and the Lares.',
-    'fishus' => 'Fishus Maximus is set on the Bay of Naples in AD 72, with Vesuvius green and quiet behind the harbour town. It has sixty kinds of fish '
-        . 'the Romans knew, such as red mullet, gilt-head bream, moray eels, octopus, tuna and swordfish, caught with rod and line, wicker pots, a cast net, '
-        . 'and a trident at night by lamplight. The places are real: the oyster beds of the Lucrine Lake, the sea caves of Capri and the deep water off Cape Misenum. '
-        . 'The player keeps fish in a pond cut into the rock and can give a moray earrings, as the emperor\'s grandmother did for hers, '
-        . 'and restores a garum works making the fish sauce the Romans put on everything. Legends come from the old stories, such as the giant octopus '
-        . 'of Carteia and the mullet Tiberius sold at auction, and Trimalchio is one of the clients.',
-    'mosaicus' => 'Mosaicus Maximus is set in a harbour town on the Bay of Naples in AD 72, while Vespasian builds his great amphitheatre in Rome. '
-        . 'The player designs mosaic floors and lays them stone by stone, following the real history of Roman mosaic in four chapters: black and white geometry, '
-        . 'then coloured marble and terracotta, then detailed picture panels in tiny tiles, and finally glass and gold. Clients ask for real Roman fashions, '
-        . 'such as a guard dog with "Cave Canem" by the door, an octopus for the baths, or a floor that looks like scraps from a feast were dropped on it. '
-        . 'The pattern book holds real Roman designs such as the key pattern, braided borders, rosettes, dolphins and Medusa\'s head, '
-        . 'and the player uncovers and mends old floors buried under the town.',
-    'legionus' => 'Legionus Maximus has a Roman legion march across eight provinces on a map that follows the empire\'s real geography: Germania, Gaul, Britannia, '
-        . 'Hispania, Aegyptus, Parthia, Dacia and Sarmatia, against real leaders such as Arminius, Vercingetorix, Boudica, Viriathus, Decebalus and Rasparaganus. '
-        . 'The legion has legionaries, auxiliary archers and cavalry, a standard bearer, a medicus, a ballista crew and a centurion, fights with the pilum, '
-        . 'the scorpio and the onager, locks shields in the testudo, and wins back lost eagle standards. The game\'s tablinum gives a line of real history '
-        . 'for each soldier and weapon, such as the pilum\'s soft iron shank bending on impact so the enemy could not throw it back, '
-        . 'and the centurion leading about 80 men with a vine stick.',
-];
-
-/**
- * Install (or with null remove) a stand-in for Gemini, called as fn(string $system, string $user) and returning ['content' => ...] or ['error' => ...].
- */
-function slowsunday_gemini_fake(?callable $fn = null): void
-{
-    $GLOBALS['slowsunday_gemini_fake'] = $fn;
-}
 
 function slowsunday_creator_log(PDO $pdo, int $id, string $action, string $details = ''): void
 {
@@ -149,20 +116,7 @@ function slowsunday_import_creators(PDO $pdo, string $csv): array
 }
 
 /**
- * @return array{content?:string, error?:string}
- */
-function slowsunday_call_gemini(string $system, string $user): array
-{
-    $fake = $GLOBALS['slowsunday_gemini_fake'] ?? null;
-    if ($fake !== null) {
-        return $fake($system, $user);
-    }
-    require_once __DIR__ . '/../../cron/lib/outreach_helpers.php';
-    return call_gemini($system, $user);
-}
-
-/**
- * Writes the first email and stores it as the draft.
+ * Fills in one of the written emails and stores it as the draft.
  *
  * @return array{ok:true, subject:string, body:string}|array{ok:false, error:string}
  */
@@ -177,52 +131,9 @@ function slowsunday_draft_creator(PDO $pdo, int $id): array
         return ['ok' => false, 'error' => 'already_sent'];
     }
 
-    $pageUrl = $game['page_url'] . '?from=creator-' . $id;
-    $facts = "Creator name: {$creator['name']}\nChannel: " . ($creator['channel_url'] ?: 'not given') . "\nNote about them: " . ($creator['note'] ?: 'none')
-        . "\nGame: {$game['name']} ({$game['page_url']}, price " . slowsunday_price_label($game) . ")\nLink to put in the email: $pageUrl"
-        . "\nPress kit with screenshots and art: {$game['press_url']}";
-    $history = ($creator['audience'] ?? 'games') === 'history';
-    if ($history) {
-        $facts .= "\nThe creator makes Roman history videos, not gaming videos.\nThe real history in the game: " . SLOWSUNDAY_HISTORY_IN_GAME[$game['id']];
-    }
-    $system = 'You write short, warm, plain emails from Evan, a solo developer at Slow Sunday Games, to a YouTube creator. '
-        . 'No hype, no flattery you cannot back up, no emojis. Offer them a free copy of the game, which they unlock themselves, and say they owe nothing. '
-        . 'Start with one line of "Hi", the creator\'s name and a comma, such as "Hi Sam,", then write short paragraphs separated by a blank line. '
-        . 'The link is where they download the game, which is free to try. The steps that unlock the full game for free are added under the email, '
-        . 'so never write any steps for getting, buying or unlocking it, never mention a cart or checkout, and never say the link unlocks it. '
-        . 'Do not sign off, as the email\'s footer carries Evan\'s name. Reply with only JSON of the form {"subject": "...", "body": "..."}.';
-    if ($history) {
-        $system .= ' State only history given in the facts and never add a historical claim of your own.';
-    }
-    $giveaway = 'that they also get ' . SLOWSUNDAY_GIVEAWAY_COPIES . ' codes for the game to give away to their viewers, which Evan sends in a separate email, ';
-    if ($history) {
-        $user = 'Write the first email, under 170 words, offering a free copy of the game. The creator covers Roman history, so lead with the real history the game shows, '
-            . 'picking the parts closest to their channel, and suggest one video idea that suits a history channel, such as setting what the game shows beside the history it comes from. '
-            . 'Also say, briefly, that they are free to monetise any videos of it, '
-            . $giveaway . "and where the press kit is.\n\n$facts";
-    } else {
-        $user = 'Write the first email, under 150 words, offering a free copy of the game. Also say, briefly, that they are free to monetise any videos of it, '
-            . $giveaway . "and where the press kit is.\n\n$facts";
-    }
-
-    // A draft that mentions a checkout or "your cart" describes a store the site does not have, so it gets one more try.
-    for ($attempt = 1; $attempt <= 2; $attempt++) {
-        $result = slowsunday_call_gemini($system, $user);
-        if (!isset($result['content'])) {
-            return ['ok' => false, 'error' => (string) ($result['error'] ?? 'gemini_failed')];
-        }
-        $json = trim($result['content']);
-        $json = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $json);
-        $data = json_decode($json, true);
-        $subject = is_array($data) ? trim((string) ($data['subject'] ?? '')) : '';
-        $body = is_array($data) ? slowsunday_joined_greeting(slowsunday_without_signoff(trim((string) ($data['body'] ?? '')))) : '';
-        if ($subject !== '' && $body !== '' && !preg_match('/\b(?:checkout|your cart)\b/i', $body)) {
-            break;
-        }
-    }
-    if ($subject === '' || $body === '' || preg_match('/\b(?:checkout|your cart)\b/i', $body)) {
-        return ['ok' => false, 'error' => 'bad_draft'];
-    }
+    $email = slowsunday_creator_email($creator, $game, (string) ($creator['draft_body'] ?? ''));
+    $subject = $email['subject'];
+    $body = $email['body'];
 
     if (!slowsunday_save_draft($pdo, $id, $subject, $body)) {
         return ['ok' => false, 'error' => 'already_sent'];

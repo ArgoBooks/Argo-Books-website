@@ -7,18 +7,6 @@ require_once PROJECT_ROOT . '/slowsunday/lib/creators.php';
 
 final class CreatorTest extends StoreTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        slowsunday_gemini_fake(fn (string $system, string $user): array => ['content' => '{"subject":"Hi","body":"Hello there"}']);
-    }
-
-    protected function tearDown(): void
-    {
-        slowsunday_gemini_fake(null);
-        parent::tearDown();
-    }
-
     private function addCreator(string $email = 'maker@example.com'): int
     {
         $result = slowsunday_add_creator($this->pdo, ['name' => 'Maker', 'email' => $email, 'channel_url' => 'https://youtube.com/@maker', 'game' => 'fishus', 'note' => 'Loves fishing games']);
@@ -92,7 +80,8 @@ final class CreatorTest extends StoreTestCase
     {
         $id = $this->addCreator();
         $draft = slowsunday_draft_creator($this->pdo, $id);
-        $this->assertSame('Hi', $draft['subject']);
+        $this->assertStringContainsString('Fishus Maximus', $draft['subject']);
+        $this->assertStringStartsWith("Hi Maker,\n\n", $draft['body']);
         $this->assertSame('drafted', $this->creator($id)['status']);
 
         $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $id));
@@ -116,9 +105,8 @@ final class CreatorTest extends StoreTestCase
 
     public function test_evan_signs_in_the_footer_and_never_twice(): void
     {
-        slowsunday_gemini_fake(fn (string $system, string $user): array => ['content' => '{"subject":"Hi","body":"Hello there.\\n\\nThanks,\\nEvan"}']);
         $id = $this->addCreator();
-        $this->assertSame("Hello there.", slowsunday_draft_creator($this->pdo, $id)['body']);
+        $this->assertDoesNotMatchRegularExpression('/\bEvan\.?\s*$/', slowsunday_draft_creator($this->pdo, $id)['body']);
         $this->assertTrue(slowsunday_save_draft($this->pdo, $id, 'Hi', "Hello again. Evan"));
         slowsunday_send_creator($this->pdo, $id);
 
@@ -130,41 +118,49 @@ final class CreatorTest extends StoreTestCase
         $this->assertStringNotContainsString('Evan<br>', slowsunday_mail_html('<p>A receipt</p>'));
     }
 
-    public function test_the_draft_offers_giveaway_codes_monetising_and_the_press_kit(): void
+    public function test_every_written_email_offers_the_copy_codes_monetising_and_the_press_kit(): void
     {
-        $asked = '';
-        slowsunday_gemini_fake(function (string $system, string $user) use (&$asked): array {
-            $asked = $user;
-            return ['content' => '{"subject":"Hi","body":"Hello"}'];
-        });
-        slowsunday_draft_creator($this->pdo, $this->addCreator());
-        $this->assertStringContainsString('monetise', $asked);
-        $this->assertStringContainsString('5 codes for the game to give away to their viewers, which Evan sends in a separate email', $asked);
-        $this->assertStringNotContainsString('email addresses', $asked);
-        $this->assertStringContainsString('/press/#', $asked);
+        foreach (slowsunday_creator_templates() as $audience => $templates) {
+            foreach ($templates as [$subject, $body]) {
+                $this->assertStringStartsWith("Hi {name},\n\n", str_replace("\r\n", "\n", $body));
+                foreach (['{game}', '{link}', '{codes} codes', '{press}', 'monetise', 'free'] as $part) {
+                    $this->assertStringContainsString($part, $body);
+                }
+                foreach ($audience === 'history' ? ['{history}', '{idea}'] : ['{pitch}'] as $part) {
+                    $this->assertStringContainsString($part, $body);
+                }
+                $this->assertStringNotContainsStringIgnoringCase('unlock', $body . $subject);
+                $this->assertDoesNotMatchRegularExpression('/\bEvan\.?\s*$/', $body);
+            }
+        }
+    }
+
+    public function test_the_draft_fills_in_the_creator_and_game_and_changes_on_each_press(): void
+    {
+        $id = $this->addCreator();
+        $first = slowsunday_draft_creator($this->pdo, $id);
+        $second = slowsunday_draft_creator($this->pdo, $id);
+
+        foreach ([$first, $second] as $draft) {
+            $this->assertStringNotContainsString('{', $draft['subject'] . $draft['body']);
+            $this->assertStringContainsString("?from=creator-$id", $draft['body']);
+            $this->assertStringContainsString('/press/#fishus-maximus', $draft['body']);
+            $this->assertStringContainsString('5 codes', $draft['body']);
+            $this->assertStringContainsString('Bay of Naples', $draft['body']);
+        }
+        $this->assertNotSame($first['body'], $second['body']);
+        $this->assertSame($second['body'], $this->creator($id)['draft_body']);
     }
 
     public function test_a_history_creator_is_pitched_the_history_in_the_game(): void
     {
-        $asked = [];
-        slowsunday_gemini_fake(function (string $system, string $user) use (&$asked): array {
-            $asked[] = $system . "\n" . $user;
-            return ['content' => '{"subject":"Hi","body":"Hello"}'];
-        });
         $history = slowsunday_add_creator($this->pdo, ['name' => 'Historian', 'email' => 'past@example.com', 'game' => 'fishus', 'audience' => 'history']);
-        slowsunday_draft_creator($this->pdo, $history['id']);
-        slowsunday_draft_creator($this->pdo, $this->addCreator());
+        $pitch = slowsunday_draft_creator($this->pdo, $history['id'])['body'];
+        $plain = slowsunday_draft_creator($this->pdo, $this->addCreator())['body'];
 
-        $this->assertStringContainsString('Roman history videos', $asked[0]);
-        $this->assertStringContainsString('Lucrine Lake', $asked[0]);
-        $this->assertStringContainsString('video idea', $asked[0]);
-        $this->assertStringContainsString('never add a historical claim', $asked[0]);
-        foreach ($asked as $prompt) {
-            $this->assertStringContainsString('monetise', $prompt);
-            $this->assertStringContainsString('5 codes for the game to give away', $prompt);
-            $this->assertStringContainsString('/press/#fishus-maximus', $prompt);
-        }
-        $this->assertStringNotContainsString('history', strtolower($asked[1]));
+        $this->assertStringContainsString('Lucrine Lake', $pitch);
+        $this->assertStringContainsString('Roman passion for fish', $pitch);
+        $this->assertStringNotContainsString('Lucrine Lake', $plain);
         $this->assertSame('history', slowsunday_creator($this->pdo, $history['id'])['audience']);
     }
 

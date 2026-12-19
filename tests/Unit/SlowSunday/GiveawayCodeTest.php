@@ -12,14 +12,7 @@ final class GiveawayCodeTest extends StoreTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        slowsunday_gemini_fake(fn (): array => ['content' => '{"subject":"Hi","body":"Hello there"}']);
         $this->creatorId = $this->addCreator('maker@example.com');
-    }
-
-    protected function tearDown(): void
-    {
-        slowsunday_gemini_fake(null);
-        parent::tearDown();
     }
 
     private function addCreator(string $email, bool $send = true): int
