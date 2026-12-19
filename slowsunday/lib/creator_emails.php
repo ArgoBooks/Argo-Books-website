@@ -63,7 +63,7 @@ My name is Evan. I'm a solo developer, and I made {game}, {pitch}.
 
 I thought it might suit your channel, so here is a free copy if you would like one: {link}
 
-There are no strings attached, and you're welcome to monetise any video you make of it. I'll also email you {codes} codes for the game separately, for a giveaway to your viewers if you like.
+You don't owe me anything, and you're welcome to monetise any video you make of it. I'll also email you {codes} codes for the game separately, for a giveaway to your viewers if you like.
 
 The press kit has screenshots and art: {press}
 TXT],
@@ -124,7 +124,7 @@ One idea for your channel: {idea}.
 
 You can download it here: {link}
 
-There are no strings attached, and any video you make is yours to monetise. In a separate email I'll send you {codes} codes for the game to give away to your viewers.
+You don't owe me anything for it, and any video you make is yours to monetise. In a separate email I'll send you {codes} codes for the game to give away to your viewers.
 
 The press kit has screenshots and art: {press}
 TXT],
