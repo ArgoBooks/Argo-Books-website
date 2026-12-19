@@ -25,6 +25,10 @@ The file must:
 
 Full process, including where the numbers come from and how to verify them against CRA, is in `docs/PayrollRateUpdates.md` in the desktop repository. Commit the file there as well as uploading it here: the upload reaches existing installs, the commit means a fresh install has it offline.
 
+## United States
+
+The US rates live in the `us/` folder next to this one, as gzipped files named `{edition}.json.gz`. See `us/README.md`.
+
 ## What is here
 
 The 2026 editions, which every current build already carries embedded. They are uploaded anyway so the path is live and provably working rather than first exercised on a deadline.

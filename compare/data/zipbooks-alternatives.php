@@ -102,12 +102,12 @@ return [
     'key_cards' => [
         ['icon' => 'credit-card', 'h3' => 'Getting paid', 'p' => 'ZipBooks takes card payments through Square or PayPal on every plan, and Stripe on paid plans. Argo Books connects to your own Stripe or Square account on the free plan.'],
         ['icon' => 'bank', 'h3' => 'Bank transactions', 'p' => 'ZipBooks pulls transactions daily from most US and Canadian banks. Argo Books has no live bank feed: you import statement files instead, ' . $argo_bank_imports . ' a month on the free plan.'],
-        ['icon' => 'users', 'h3' => 'Payroll', 'p' => 'ZipBooks connects to Gusto, a payroll service built for US businesses, so a Canadian employer needs a separate provider. Argo Books Premium has Canadian payroll built in, with T4s and Quebec.'],
+        ['icon' => 'users', 'h3' => 'Payroll', 'p' => 'ZipBooks connects to Gusto, a separate payroll service for US businesses that pays staff by direct deposit and files the payroll taxes for you, so a Canadian employer needs a different provider. Argo Books Premium has payroll built in for Canada and the US, with T4s and Quebec or W-2s and state and local taxes, and you file and pay the taxes yourself.'],
     ],
 
     'honest' => [
         'ZipBooks is a simple, friendly bookkeeping app with a genuinely useful free plan: unlimited invoices and a live bank connection cost nothing, which few free plans offer. If you want your books in a browser and your bank transactions to arrive on their own, that is a real reason to stay.',
-        'If you would rather keep your books on your own computer, scan receipts with AI, track stock, or run Canadian payroll in the same app, Argo Books covers those at a lower premium price, and works offline so you are never locked out of your own data.',
+        'If you would rather keep your books on your own computer, scan receipts with AI, track stock, or run payroll for Canada or the US in the same app, Argo Books covers those at a lower premium price, and works offline so you are never locked out of your own data.',
     ],
 
 

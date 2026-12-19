@@ -334,9 +334,9 @@ A lock file (`/cron/logs/portal_invoice_reminders.lock`) prevents overlapping ru
 
 ### What It Does
 
-Emails a reminder that CRA is about to publish new payroll deduction tables. CRA changes them twice a year, effective 1 January and 1 July, and Argo Books ships no tax numbers in the app, so a new rate file has to be prepared and uploaded before each changeover.
+Emails a reminder that CRA is about to publish new payroll deduction tables, and a separate one for the US payroll rates. CRA changes them twice a year, effective 1 January and 1 July, and Argo Books ships no tax numbers in the app, so a new rate file has to be prepared and uploaded before each changeover.
 
-Runs daily but does nothing outside the two windows: the 10th to the 20th of December, which warns about the January edition, and the same days in June for July's.
+Runs daily. The coming-edition emails go out only in the two windows: the 10th to the 20th of December, which warns about the January edition, and the same days in June for July's. The US edition in force is checked every month (below).
 
 ### Behaviour Worth Knowing
 
@@ -346,11 +346,15 @@ Sends **once per window**, not once per day. It checks `cron_runs` for a success
 
 December warns about `YYYY+1-01`, June about `YYYY-07`.
 
+The US email runs in the same windows and reads `resources/downloads/payroll/us/{edition}.json.gz`. It names the file as missing, a file that says it is another edition, federal figures or deduction limits for another year, the states the file lacks (all 50 states and DC are expected), and the states and local files still carried forward from the previous half-year. It stops once the file is complete with nothing carried forward. Its dedupe key is `Sent {stage} reminder for US {edition}`. Metrics: `us_file_present`, `us_states_missing`, `us_email_sent`, `us_already_sent`.
+
+A state carried into an edition can publish its new rules after the changeover, so the US edition in force is also read every day, in every month. From the 10th, while it has any of the problems above, it sends one email a month naming them. Its dedupe key is `Sent monthly reminder for US {edition} in {YYYY-MM}`, so the month in it allows one email a month. Metrics: `us_states_carried` and `us_local_carried` (the carried-forward states and local files in the edition in force), `us_live_email_sent`, `us_live_already_sent`.
+
 ### Logs
 
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
 
-Full instructions for actually doing the update are in `docs/PayrollRateUpdates.md` in the desktop repository.
+Full instructions for actually doing the update are in `docs/PayrollRateUpdates.md` (Canada) and `docs/UsPayrollRateUpdates.md` (US) in the desktop repository.
 
 ---
 

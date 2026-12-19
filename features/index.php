@@ -15,14 +15,14 @@ require_once __DIR__ . '/../partials/fonts.php';
 
     <!-- SEO Meta Tags -->
     <meta name="description"
-        content="Discover Argo Books features: AI receipt scanning, expense tracking, analytics, inventory, invoicing, Canadian payroll, and more.">
+        content="Discover Argo Books features: AI receipt scanning, expense tracking, analytics, inventory, invoicing, payroll for Canada and the US, and more.">
     <meta name="keywords"
         content="Argo Books features, AI receipt scanning, expense tracking software, predictive analytics, inventory management, invoicing software, rental management, customer management, spreadsheet import">
 
     <!-- Open Graph Meta Tags -->
     <meta property="og:title" content="Features: AI-Powered Business Tools | Argo Books">
     <meta property="og:description"
-        content="Discover Argo Books features: AI receipt scanning, expense tracking, analytics, inventory, invoicing, Canadian payroll, and more.">
+        content="Discover Argo Books features: AI receipt scanning, expense tracking, analytics, inventory, invoicing, payroll for Canada and the US, and more.">
     <meta property="og:url" content="https://argorobots.com/features/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Argo Books">
@@ -35,7 +35,7 @@ require_once __DIR__ . '/../partials/fonts.php';
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Features: AI-Powered Business Tools | Argo Books">
     <meta name="twitter:description"
-        content="Discover Argo Books features: AI receipt scanning, expense tracking, analytics, inventory, invoicing, Canadian payroll, and more.">
+        content="Discover Argo Books features: AI receipt scanning, expense tracking, analytics, inventory, invoicing, payroll for Canada and the US, and more.">
     <meta name="twitter:image" content="https://argorobots.com/resources/images/og/og-home.png">
 
     <!-- Additional SEO Meta Tags -->
@@ -73,7 +73,7 @@ require_once __DIR__ . '/../partials/fonts.php';
     <section class="hero hero--rise">
         <div class="container">
             <h1 class="animate-fade-in">What Argo Books does</h1>
-            <p class="hero-subtitle animate-fade-in">Scan receipts with AI, track expenses and inventory, send invoices, run Canadian payroll, and see how your business is doing in one set of books.</p>
+            <p class="hero-subtitle animate-fade-in">Scan receipts with AI, track expenses and inventory, send invoices, run payroll in Canada or the US, and see how your business is doing in one set of books.</p>
             <div class="hero-ctas animate-fade-in">
                 <a href="../downloads/" class="btn-cta btn-cta-primary">
                     <span>Get Started Free</span>
@@ -211,7 +211,7 @@ require_once __DIR__ . '/../partials/fonts.php';
                         <?= svg_icon('user-focused', 24) ?>
                     </div>
                     <h3>Payroll</h3>
-                    <p>Pay Canadian staff without a separate payroll service. CPP, EI and income tax from the CRA's own tables, pay stubs for your people, and T4s ready in January.</p>
+                    <p>Pay your staff in Canada or the US without a separate payroll service. CPP and EI or federal, state and local taxes worked out for you, pay stubs for your people, and T4s or W-2s ready in January.</p>
                     <span class="feature-card-link">Learn more <?= svg_icon('arrow-right', 16) ?></span>
                 </a>
             </div>

@@ -104,7 +104,7 @@ return [
         'No direct deposit, so paying staff is still a bank transfer you make',
         'No automatic bank transaction import yet, which QuickBooks does well',
         'No mobile app, so payroll runs on a desktop',
-        'Payroll covers Canada only',
+        'A Canadian company\'s payroll covers Canadian staff only',
     ],
     'competitor_cons' => [
         '<strong>Priced per employee</strong> on top of the bundle, so the monthly bill grows with every hire',
@@ -170,8 +170,8 @@ return [
                             <p>If you want the most done for you, ADP. If you want published prices and payroll inside your accounting, QuickBooks or Argo Books, where Argo Books is the one with no per-employee fee.</p>'],
         ['q_html' => 'Will Argo Books file my T4s with the CRA?', 'a_html' => '<p>No. It prepares the T4 slips and summary as PDFs and builds the XML submission file the CRA accepts, including the T619 transmittal record, so the figures are worked out and the file is ready. You upload it through My Business Account and you make the remittance yourself.</p>
                             <p>QuickBooks Online Payroll works the same way for T4s: it builds the XML file and you upload it to the CRA. What QuickBooks adds is direct deposit and paying your remittances from inside the app. If you want somebody else to file and remit for you, that is what Wagepoint and ADP sell.</p>'],
-        ['q_html' => 'Can I move my QuickBooks data into Argo Books?', 'a_html' => '<p>Partly. Argo Books imports spreadsheets with AI-assisted column matching, so customers, products, and transaction history exported from QuickBooks as CSV can be brought across. Payroll year-to-date figures are the part to be careful with: they have to carry over exactly or your T4s will be wrong at year end.</p>
-                            <p>Because of that, the safest time to switch payroll is the start of a calendar year.</p>'],
+        ['q_html' => 'Can I move my QuickBooks data into Argo Books?', 'a_html' => '<p>Partly. Argo Books imports spreadsheets with AI-assisted column matching, so customers, products, and transaction history exported from QuickBooks as CSV can be brought across. Payroll year-to-date figures are the part to be careful with: they have to carry over exactly or your T4s will be wrong at year end, so enter them under "Earlier this year" on each employee before your first pay run.</p>
+                            <p>The start of a calendar year is still the simplest time to switch payroll.</p>'],
         ['q_html' => 'Does Argo Books handle Quebec?', 'a_html' => '<p>Yes. Quebec runs its own income tax, pension plan and parental insurance, so Argo Books calculates QPP, QPIP, Quebec income tax and the federal abatement as a separate system, and works out the RL-1 figures at year end. Employees in different provinces can sit on the same pay run.</p>'],
         ['q_html' => 'What about bank feeds?', 'a_html' => '<p>QuickBooks has automatic bank transaction import and Argo Books does not yet. What Argo Books has is AI-assisted bank statement import, so you bring the statement in as a file rather than connecting the account.</p>
                             <p>If automatic feeds are central to how you work, that is a genuine reason to stay with QuickBooks.</p>'],

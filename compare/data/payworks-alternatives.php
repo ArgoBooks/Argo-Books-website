@@ -106,7 +106,7 @@ return [
         'No direct deposit, time tracking, scheduling or HR administration',
         'No account manager to call, which established employers often want',
         'Desktop only, with no mobile app for running payroll away from your computer',
-        'Payroll covers Canada only',
+        'A Canadian company\'s payroll covers Canadian staff only',
     ],
     'competitor_cons' => [
         '<strong>Charged on every pay run</strong>, so paying weekly costs twice as much as paying every two weeks',

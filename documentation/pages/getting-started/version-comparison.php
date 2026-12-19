@@ -65,7 +65,7 @@ include __DIR__ . '/../../docs-header.php';
                             <td><?= (int) $pricing['premium_bank_import_monthly_limit'] ?> imports / month</td>
                         </tr>
                         <tr>
-                            <td>Canadian Payroll</td>
+                            <td>Payroll (Canada and US)</td>
                             <td>—</td>
                             <td>✓</td>
                         </tr>

@@ -65,6 +65,9 @@ const TELEMETRY_FEATURE_NAMES = [
     'T4XmlGenerated',
     'RoeWorksheetGenerated',
     'RoeXmlGenerated',
+    'W2sGenerated',
+    'Efw2FileGenerated',
+    'UsFormMarkedFiled',
     // The dashboard editor.
     'DashboardCustomized',
     'DashboardReset',
