@@ -4,7 +4,7 @@ require_once __DIR__ . '/store.php';
 /**
  * Gives an email a free copy of a game, which it unlocks through Restore purchase like a bought one.
  *
- * @param string $source 'hand', 'creator' or 'free weekend'; older copies also carry 'giveaway'
+ * @param string $source 'hand', 'creator', 'free weekend' or 'itch bundle'; older copies also carry 'giveaway'
  * @return string 'given', 'owned' when the email already has the game, or 'bad_email'
  */
 function slowsunday_give_free_copy(PDO $pdo, string $email, string $gameId, string $note, string $source): string

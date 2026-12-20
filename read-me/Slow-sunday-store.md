@@ -77,6 +77,7 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `links` | `{email}` | `{sent: true}`, always. When the email has paid purchases, it gets one email listing each game with its downloads and receipt details. Used by the website's "Lost your receipt?" form. |
 | `subscribe` | `{email, from}`, where `from` is a source tag (letters, digits, `-` and `_`, up to 30; anything else is stored as empty) | `{sent: true}`, always for a well-formed email, so the form never shows who is on the list. A new or unconfirmed address gets the confirmation email. See [News signup](#news-signup). |
 | `free-weekend` | `{email, newsletter}`, where `newsletter` is `true` to sign up for news too | `{result, message}`: `given` when the email gets a free copy of the weekend's game, or `owned` when it already has one, each with a message saying how to unlock it. Outside the window it answers 403 `NOT_STARTED` or `ENDED`. See [Free weekend](#free-weekend). |
+| `itch-redeem` | `{download_url_or_key, email}`, where `download_url_or_key` is an itch.io download link (`https://<user>.itch.io/<game>/download/<key>`) or the key alone | `{result, game, message}`: `given` when the key unlocks a game for the email, or `owned` when the email already has it, each with a message saying how to unlock it. See [itch.io bundle keys](#itchio-bundle-keys). |
 | `send-link` | `{game, email}` | `{sent: true}`, and the email gets the game's page link to open on a computer. Any game the site offers for download, Pixel Twin included. Used by the box that replaces the download buttons on phones and tablets. 503 `NOT_SENT` when the email cannot be sent. |
 
 The exceptions are `unsubscribe.php` and `confirm.php`, which answer HTML pages: a `GET` shows a button and the button's `POST` does the work. See [Free copies and creator outreach](#free-copies-and-creator-outreach) and [News signup](#news-signup).
@@ -91,6 +92,10 @@ The exceptions are `unsubscribe.php` and `confirm.php`, which answer HTML pages:
 | `OTHER_GAME` | 400 | `redeem` only: the code is for another game, which the message names, such as "That code is for Fishus Maximus." |
 | `NOT_OWNED` | 404 | `restore` only: the code was right but the email never bought this game. The code stays usable for a game the email did buy. |
 | `NOT_STARTED`, `ENDED` | 403 | `free-weekend` only: the free weekend has not started, or is over. |
+| `BAD_KEY` | 400 | `itch-redeem` only: the link or key is malformed, or itch.io does not know it as a key for any of the four games. |
+| `WRONG_GAME` | 400 | `itch-redeem` only: the link is for someone else's itch.io game. |
+| `ALREADY_REDEEMED` | 409 | `itch-redeem` only: the key has already unlocked a game for another email. |
+| `NOT_CONFIGURED`, `ITCH_UNAVAILABLE` | 503 | `itch-redeem` only: `ITCH_API_KEY` is not set, or itch.io cannot be reached or refuses the API key. |
 | `NOT_FOUND` | 404 | `gift-code` and `bundle-status` only: the session is not a gift, or not a bundle, of this server. |
 
 ### Rate limits
@@ -122,6 +127,8 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_SLOWSUNDAY_SUBSCRIBE_EMAIL_*` | 3 per hour | `subscribe`, per email |
 | `RL_SLOWSUNDAY_FREE_WEEKEND_IP_*` | 10 per hour | `free-weekend`, per IP |
 | `RL_SLOWSUNDAY_FREE_WEEKEND_EMAIL_*` | 3 per hour | `free-weekend`, per email |
+| `RL_SLOWSUNDAY_ITCH_REDEEM_IP_*` | 10 per hour | `itch-redeem`, per IP |
+| `RL_SLOWSUNDAY_ITCH_REDEEM_EMAIL_*` | 5 per hour | `itch-redeem`, per email |
 | `RL_SLOWSUNDAY_CONFIRM_IP_*` | 30 per hour | `confirm.php`, per IP |
 | `RL_SLOWSUNDAY_VISIT_IP_*` | 120 per 15 minutes | `visit`, per IP. Past it, visits are not counted. |
 | `RL_SLOWSUNDAY_DOWNLOAD_IP_*` | 20 per hour | Downloads counted per IP. Past it, the download still works but is not counted. |
@@ -158,6 +165,7 @@ All of them go through `create_smtp_mailer()` (Resend), with HTML and plain text
 - **Links**, "Your Slow Sunday Games receipt": every game the email owns with its downloads and receipt details. A game from the bundle shows its share, such as "9.86 CAD, its share of The Maximus Bundle".
 - **News confirmation**, "Confirm your email for Slow Sunday Games news": a Confirm my email button, what the list is for, and an unsubscribe link, with the same `List-Unsubscribe` headers as the outreach emails. See [News signup](#news-signup).
 - **Free weekend**, "Farmus Maximus is yours to keep": how to unlock it (download, open settings, choose Restore purchase and enter this email) and the Windows, Mac and Linux downloads. Sent only when `free-weekend` gives a new copy. See [Free weekend](#free-weekend).
+- **itch.io key**, "Fishus Maximus is unlocked": the same unlock steps and downloads. Sent only when `itch-redeem` gives a new copy. See [itch.io bundle keys](#itchio-bundle-keys).
 - **Download link**, "Farmus Maximus for your computer": a button to the game's page with `?from=emailed`, so the visit and its download show under `emailed` in Sources. On a phone or tablet, `assets/site.js` in the slowsunday repo swaps each game's download buttons for an email box that calls `send-link`, since the games run only on computers. The email address is used only to send this and is not stored.
 
 A receipt that fails to send goes out when Stripe retries the webhook: the webhook answers 500 while the receipt is unsent, and Stripe retries a live webhook for up to three days. `status` and `bundle-status` do not resend it, since they only ask about checkouts that are still open.
@@ -212,7 +220,7 @@ The page filters by period (7, 30 or 90 days, or all time), game and channel, an
 
 ## Free copies and creator outreach
 
-A free copy is a row in `slowsunday_purchases` with `status` `paid`, `kind` `free`, `amount_minor` 0 and a `note` saying where it came from (`hand: <note>`, `creator: #<id>`, `giveaway code: #<creator id>` or `free weekend: <start date>`). It has a made-up `free-...` session id and `receipt_sent_at` already set, so it never gets a receipt. Everything that asks whether an email owns a game treats it like a bought copy: the person installs the game, chooses Restore purchase and types their email, and the 6-digit code email unlocks it. `slowsunday_give_free_copy()` in `slowsunday/lib/free_copies.php` makes one, and does nothing when the email already has a purchase of that game. Every new free copy comes from sending a creator their first email, from a giveaway code or from the [Free weekend](#free-weekend). A giveaway code's copy has no email, so only its code unlocks it (see [Giveaway codes](#giveaway-codes)). Older copies given by hand carry a `hand:` note, and older ones given to giveaway winners by email carry `giveaway: #<creator id>`; both still unlock. In the "Lost your receipt?" email a free copy shows as "Free copy" instead of an amount.
+A free copy is a row in `slowsunday_purchases` with `status` `paid`, `kind` `free`, `amount_minor` 0 and a `note` saying where it came from (`hand: <note>`, `creator: #<id>`, `giveaway code: #<creator id>`, `free weekend: <start date>` or `itch bundle: <first 8 characters of the key>`). It has a made-up `free-...` session id and `receipt_sent_at` already set, so it never gets a receipt. Everything that asks whether an email owns a game treats it like a bought copy: the person installs the game, chooses Restore purchase and types their email, and the 6-digit code email unlocks it. `slowsunday_give_free_copy()` in `slowsunday/lib/free_copies.php` makes one, and does nothing when the email already has a purchase of that game. Every new free copy comes from sending a creator their first email, from a giveaway code, from the [Free weekend](#free-weekend) or from an [itch.io bundle key](#itchio-bundle-keys). A giveaway code's copy has no email, so only its code unlocks it (see [Giveaway codes](#giveaway-codes)). Older copies given by hand carry a `hand:` note, and older ones given to giveaway winners by email carry `giveaway: #<creator id>`; both still unlock. In the "Lost your receipt?" email a free copy shows as "Free copy" instead of an amount.
 
 The admin page at `https://slowsundaygames.com/admin/slowsunday-outreach/` is one page with two parts. Its notices float at the bottom right of the window, and after each change its lists are fetched again in place, so the page keeps its scroll position and any open creator stays open.
 
@@ -280,6 +288,18 @@ For one weekend a game is free to keep: anyone who enters their email on the sit
 
 On the site, `FREE_WEEKEND` in `tools/make_pages.py` of the slowsunday repo holds the same game and dates. The game's page and the home page show a block from now until the window ends, read from the visitor's clock, so nothing needs rebuilding when it starts or ends: before the start, the dates and a countdown; during, the claim box; after, nothing. The server still refuses outside its own window whatever the page shows.
 
+## itch.io bundle keys
+
+The itch.io pages only link to the website's downloads, so a game that comes in an itch.io bundle has nothing to unlock on itch. The buyer gets an itch download key instead, shown in their itch library as a link ending in `/download/<key>`. The site's page at `/bundle/` takes that link and an email, and `itch-redeem` turns the key into a free copy on the email. The code is in `slowsunday/lib/itch_bundle.php`.
+
+1. The link must be on `slow-sunday-games.itch.io` and name one of the four games' pages, or be the key alone. A link to anyone else's game answers `WRONG_GAME`.
+2. A key already in `slowsunday_itch_keys` answers `ALREADY_REDEEMED`, or `owned` when it is the same email.
+3. The key is checked with itch.io's server-side API, `GET https://api.itch.io/games/<itch game id>/download_keys?download_key=<key>` with `Authorization: Bearer <ITCH_API_KEY>`. The game the link names is asked first, then the others, since itch.io answers "invalid download key" for a key of another game. `SLOWSUNDAY_ITCH_GAMES` holds each game's itch page and itch game id (Farmus 5639377, Fishus 5639386, Mosaicus 5639422, Legionus 5639434, read from each page's `data.json`).
+4. A key itch.io knows is stored in `slowsunday_itch_keys` and `slowsunday_give_free_copy()` gives the game with the note `itch bundle: <first 8 characters of the key>`. The email gets the "is unlocked" email with the same steps as a free copy: download, open settings, choose Restore purchase and enter the email.
+5. An email that already has the game answers `owned`, and the key stays unused.
+
+The API key comes from https://itch.io/user/settings/api-keys on the studio's itch.io account and goes in `.env` as `ITCH_API_KEY`. It costs nothing. Without it, `itch-redeem` answers `NOT_CONFIGURED` and the page shows that message.
+
 ## News signup
 
 A mailing list of people who want to hear when the next game comes out. Canada's anti-spam law needs express consent and an unsubscribe link in every email, so signing up is double opt-in: an address is on the list only once its owner clicks the link in the confirmation email. The code is in `slowsunday/lib/news.php`.
@@ -312,6 +332,7 @@ Every table but `slowsunday_visitor_salts` has an `environment` column, and ever
 | `slowsunday_giveaway_codes` | Each giveaway code: the code in capitals without dashes (unique per environment), its game, the creator it was made for (kept when the creator is deleted), its free copy in `slowsunday_purchases` and `max_installs`, the computers it may unlock (3, or 30 for a classroom code). |
 | `slowsunday_creator_candidates` | Each channel a Find has found: YouTube channel id (unique per environment), name, handle, subscribers, game, `audience` (`games`, `history` or `study`, by the search that found it), the matching video, the email found in the descriptions if any, and a status of new, hidden or added (with the creator it became). |
 | `slowsunday_subscribers` | Each news signup: email (unique per environment), source tag, `pending`, `confirmed` or `unsubscribed`, the confirm and unsubscribe tokens (each unique), and when it was made, confirmed and unsubscribed. |
+| `slowsunday_itch_keys` | Each itch.io download key that has unlocked a game: the key (unique per environment), the game and the lowercased email it went to. |
 
 ## Environment variables
 
@@ -326,6 +347,7 @@ Set in `.env`. `APP_ENV` decides which Stripe keys are used and which rows the c
 | `SLOWSUNDAY_MAIL_FROM` | Optional. Default `Slow Sunday Games <hello@slowsundaygames.com>`. The domain must be verified in Resend. |
 | `SLOWSUNDAY_OUTREACH_DAILY_LIMIT` | Optional. Default `20`. How many first emails to creators may go out a day. |
 | `SLOWSUNDAY_SITE_URL` | Optional. Default `https://slowsundaygames.com`. Used for the thanks page, the game pages and the email footer. |
+| `ITCH_API_KEY` | Optional. An itch.io API key from the studio's account, used by `itch-redeem` to check download keys. Without it bundle keys cannot be unlocked. |
 
 ## Stripe setup
 
@@ -351,13 +373,13 @@ Google does not take part in IndexNow. The site is a URL-prefix property in Sear
 
 ## Testing
 
-`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, and `AdminSiteTest` which admin pages open on which site. `BundleTest` covers the bundle's checkout, recording it once as four purchases with one receipt, the split, `bundle-status`, refunds and restoring each game. `NewsTest` covers signing up, asking again, confirming, suppressed addresses, unsubscribing and the list. `FreeCopyTest` covers giving and unlocking free copies and how they list, `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, failed sends, unsubscribing, bounces and deleting a creator, `FreeWeekendTest` covers the window's edges in Toronto time, a claim giving a copy that unlocks, claims before and after the window, an owner claiming, and the newsletter opt-in, and `GiveawayCodeTest` covers making codes up to 5, redeeming one, the same install twice, the limit of 3 installs, another game's code, wrong codes, typing with dashes, spaces and lower case, `status` after redeeming, and codes working after their creator is deleted. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
+`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, and `AdminSiteTest` which admin pages open on which site. `BundleTest` covers the bundle's checkout, recording it once as four purchases with one receipt, the split, `bundle-status`, refunds and restoring each game. `NewsTest` covers signing up, asking again, confirming, suppressed addresses, unsubscribing and the list. `FreeCopyTest` covers giving and unlocking free copies and how they list, `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, failed sends, unsubscribing, bounces and deleting a creator, `FreeWeekendTest` covers the window's edges in Toronto time, a claim giving a copy that unlocks, claims before and after the window, an owner claiming, and the newsletter opt-in, `ItchBundleTest` covers a bundle link and a bare key unlocking their game, a key used twice, an owner keeping the key unused, bad keys, other people's games, and itch.io down or not set up, with itch.io replaced by a stand-in, and `GiveawayCodeTest` covers making codes up to 5, redeeming one, the same install twice, the limit of 3 installs, another game's code, wrong codes, typing with dashes, spaces and lower case, `status` after redeeming, and codes working after their creator is deleted. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
 
 Locally, `checkout` makes a real test-mode Checkout Session with the store's sandbox key. Paying it in the browser with a Stripe test card and the email `delivered@resend.dev`, Resend's test inbox, and then calling `status` records the purchase and sends the receipt without reaching a real person.
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. The `CREATE TABLE` statements are safe to run again; the `ALTER TABLE` lines at the top are not, and fail with "Duplicate column" or "Can't DROP" once they have run. A table made from its `CREATE` below already has the column or key, so skip its `ALTER TABLE` line. The `uq_ssp_session_game` line comes with the Maximus Bundle; until it runs, a bundle records only its first game, the webhook answers 500 and `bundle-status` answers 503, so run it before the bundle goes on sale. Stripe's retry after it runs adds the other three. Until `slowsunday_subscribers` exists, `subscribe` answers 503 and the News list page shows its missing-table state. The two `audience` lines come with the history channels; until they run, Find and adding a creator fail. The two `MODIFY COLUMN audience` lines and the `max_installs` line come with the study, productivity and classroom creators; until they run, adding one of those creators, making any giveaway code and redeeming a code fail. The two `MODIFY COLUMN` lines are safe to run again; the `max_installs` line is not. Until `slowsunday_giveaway_codes` exists, `redeem` answers 503 and the Outreach page shows its missing-table state. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
+The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. The `CREATE TABLE` statements are safe to run again; the `ALTER TABLE` lines at the top are not, and fail with "Duplicate column" or "Can't DROP" once they have run. A table made from its `CREATE` below already has the column or key, so skip its `ALTER TABLE` line. The `uq_ssp_session_game` line comes with the Maximus Bundle; until it runs, a bundle records only its first game, the webhook answers 500 and `bundle-status` answers 503, so run it before the bundle goes on sale. Stripe's retry after it runs adds the other three. Until `slowsunday_subscribers` exists, `subscribe` answers 503 and the News list page shows its missing-table state. The two `audience` lines come with the history channels; until they run, Find and adding a creator fail. The two `MODIFY COLUMN audience` lines and the `max_installs` line come with the study, productivity and classroom creators; until they run, adding one of those creators, making any giveaway code and redeeming a code fail. The two `MODIFY COLUMN` lines are safe to run again; the `max_installs` line is not. Until `slowsunday_itch_keys` exists, `itch-redeem` answers 503. Until `slowsunday_giveaway_codes` exists, `redeem` answers 503 and the Outreach page shows its missing-table state. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
 
 ```sql
 ALTER TABLE slowsunday_purchases ADD COLUMN kind ENUM('sale','free') NOT NULL DEFAULT 'sale' AFTER status;
@@ -577,5 +599,15 @@ CREATE TABLE IF NOT EXISTS slowsunday_subscribers (
     UNIQUE KEY uniq_sss_confirm (confirm_token),
     UNIQUE KEY uniq_sss_unsubscribe (unsubscribe_token),
     INDEX idx_sss_env_status (environment, status, confirmed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_itch_keys (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    download_key VARCHAR(128) NOT NULL COMMENT 'An itch.io download key, from a bundle or a purchase there, that has unlocked a game once.',
+    game VARCHAR(20) NOT NULL,
+    email VARCHAR(255) NOT NULL COMMENT 'Lowercased. The free copy in slowsunday_purchases is on this email.',
+    redeemed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssik_env_key (environment, download_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```

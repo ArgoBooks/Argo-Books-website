@@ -2250,3 +2250,13 @@ CREATE TABLE IF NOT EXISTS slowsunday_subscribers (
     UNIQUE KEY uniq_sss_unsubscribe (unsubscribe_token),
     INDEX idx_sss_env_status (environment, status, confirmed_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_itch_keys (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    download_key VARCHAR(128) NOT NULL COMMENT 'An itch.io download key, from a bundle or a purchase there, that has unlocked a game once.',
+    game VARCHAR(20) NOT NULL,
+    email VARCHAR(255) NOT NULL COMMENT 'Lowercased. The free copy in slowsunday_purchases is on this email.',
+    redeemed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssik_env_key (environment, download_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
