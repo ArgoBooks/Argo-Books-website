@@ -11,6 +11,9 @@ const SLOWSUNDAY_GIVEAWAY_COPIES = 5;
 /**
  * How many first emails may go out in one day, 20 unless SLOWSUNDAY_OUTREACH_DAILY_LIMIT in .env says otherwise.
  */
+// A follow-up is offered once the first email has gone unanswered this many days.
+const SLOWSUNDAY_FOLLOWUP_DAYS = 7;
+
 function slowsunday_outreach_daily_limit(): int
 {
     $limit = (int) ($_ENV['SLOWSUNDAY_OUTREACH_DAILY_LIMIT'] ?? 20);
@@ -386,6 +389,84 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
     } catch (Throwable $e) {
         error_log('slowsunday: creator ' . $id . ' was emailed but recording it threw: ' . $e->getMessage());
     }
+    return ['ok' => true];
+}
+
+/**
+ * The follow-up shown before it is edited: a short nudge in the same thread as the first email.
+ *
+ * @return array{subject:string, body:string}
+ */
+function slowsunday_followup_text(array $creator): array
+{
+    $game = slowsunday_game($creator['game']);
+    $first = trim((string) strtok((string) $creator['name'], ' '));
+    $body = 'Hi ' . ($first !== '' ? $first : 'there') . ",\n\n"
+        . 'Just following up on my email from last week about ' . ($game['name'] ?? 'the game') . '. '
+        . "Your free copy is still unlocked whenever you want to try it, and I can send a few codes for your viewers too.\n\n"
+        . 'No worries at all if it is not a fit.';
+    $subject = (string) $creator['draft_subject'];
+    return ['subject' => preg_match('/^re:/i', $subject) ? $subject : 'Re: ' . $subject, 'body' => $body];
+}
+
+/**
+ * Sends one follow-up, as a reply to the first email, to a creator who has not answered it.
+ *
+ * @return array{ok:true}|array{ok:false, error:string}
+ */
+function slowsunday_send_followup(PDO $pdo, int $id, string $subject, string $body): array
+{
+    $creator = slowsunday_creator($pdo, $id);
+    $game = $creator ? slowsunday_game($creator['game']) : null;
+    if ($creator === null || $game === null) {
+        return ['ok' => false, 'error' => 'not_found'];
+    }
+    if ($error = slowsunday_creator_blocked($pdo, $creator)) {
+        return ['ok' => false, 'error' => $error];
+    }
+    $creator = slowsunday_with_sent_status($creator);
+    if ($creator['status'] !== 'sent' || $creator['message_id'] === null) {
+        return ['ok' => false, 'error' => 'not_followable'];
+    }
+    if (trim($subject) === '' || trim($body) === '') {
+        return ['ok' => false, 'error' => 'no_draft'];
+    }
+
+    // The claim stops two clicks from sending the follow-up twice.
+    $claim = $pdo->prepare('UPDATE slowsunday_creators SET followed_up_at = NOW(), followup_subject = ?, followup_body = ? WHERE id = ? AND environment = ? AND followed_up_at IS NULL');
+    $claim->execute([mb_substr($subject, 0, 255), $body, $id, current_environment()]);
+    if ($claim->rowCount() !== 1) {
+        return ['ok' => false, 'error' => 'already_followed_up'];
+    }
+
+    $sent = false;
+    try {
+        $unsubscribe = slowsunday_unsubscribe_url($creator);
+        $body = slowsunday_joined_greeting(slowsunday_without_signoff($body));
+        $html = '<p>' . nl2br(slowsunday_h($body)) . '</p>'
+            . '<p style="font-size:13px;color:#7a6a58;">Not interested? <a href="' . slowsunday_h($unsubscribe) . '" style="color:#7a6a58;">Unsubscribe</a></p>';
+        $text = $body . "\n\nNot interested? Unsubscribe: $unsubscribe\n\nEvan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+        $sent = slowsunday_send_mail($creator['email'], $subject, slowsunday_mail_html($html, 'Evan'), $text, [
+            'fromEmail' => SLOWSUNDAY_REPLY_TO,
+            'fromName' => 'Evan',
+            'headers' => array_merge([
+                'Message-ID: <creator-' . $id . '-followup-' . bin2hex(random_bytes(8)) . '@slowsundaygames.com>',
+                'In-Reply-To: ' . $creator['message_id'],
+                'References: ' . $creator['message_id'],
+            ], slowsunday_unsubscribe_headers($creator)),
+        ]);
+    } catch (Throwable $e) {
+        error_log('slowsunday: creator ' . $id . ' follow-up threw: ' . $e->getMessage());
+    }
+
+    if (!$sent) {
+        $pdo->prepare('UPDATE slowsunday_creators SET followed_up_at = NULL WHERE id = ? AND environment = ?')->execute([$id, current_environment()]);
+        slowsunday_creator_log($pdo, $id, 'followup_failed');
+        return ['ok' => false, 'error' => 'send_failed'];
+    }
+    $pdo->prepare("UPDATE slowsunday_creators SET status = 'followed_up' WHERE id = ? AND environment = ? AND status IN ('new', 'drafted', 'sent')")
+        ->execute([$id, current_environment()]);
+    slowsunday_creator_log($pdo, $id, 'followed_up');
     return ['ok' => true];
 }
 

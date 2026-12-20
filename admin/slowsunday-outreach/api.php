@@ -34,6 +34,8 @@ const SSO_ERRORS = [
     'duplicate' => 'A creator with that email is already on the list.',
     'not_found' => 'That creator was not found.',
     'already_sent' => 'The first email has already been sent.',
+    'already_followed_up' => 'The follow-up has already been sent.',
+    'not_followable' => 'Only a creator whose first email went out and who has not answered can be followed up.',
     'no_draft' => 'There is no draft yet. Write or generate one first.',
     'daily_limit' => 'That is today\'s limit of first emails reached. Send the rest tomorrow.',
     'busy' => 'Another email is being sent. Try again in a moment.',
@@ -123,6 +125,13 @@ try {
                 sso_reply(false, sso_error($result['error']), ['error' => $result['error']]);
             }
             sso_reply(true, 'Sent, and the game is unlocked for them.');
+
+        case 'follow_up':
+            $result = slowsunday_send_followup($pdo, sso_creator_id($input), trim((string) ($input['subject'] ?? '')), trim((string) ($input['body'] ?? '')));
+            if (!$result['ok']) {
+                sso_reply(false, sso_error($result['error']), ['error' => $result['error']]);
+            }
+            sso_reply(true, 'Follow-up sent.');
 
         case 'make_codes':
             $result = slowsunday_make_giveaway_codes($pdo, sso_creator_id($input));

@@ -102,6 +102,14 @@
         Array.from(openPanels).forEach(function (id) { setPanel(id, true); });
     });
 
+    function followUp(panel) {
+        return call('follow_up', {
+            id: panel.dataset.creator,
+            subject: panel.querySelector('.sso-fu-subject').value,
+            body: panel.querySelector('.sso-fu-body').value,
+        });
+    }
+
     function panelAction(panel, button) {
         var id = panel.dataset.creator;
         var what = button.dataset.do;
@@ -124,6 +132,11 @@
             call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value }).then(function (saved) {
                 return saved.success ? call('send', { id: id }) : saved;
             }).then(function (r) {
+                notify(r);
+                if (r.success) refresh();
+            }).then(done);
+        } else if (what === 'follow_up') {
+            followUp(panel).then(function (r) {
                 notify(r);
                 if (r.success) refresh();
             }).then(done);
@@ -165,12 +178,13 @@
 
     // Draft all and Send all go through the creators one at a time with the same calls as each creator's own buttons, so every check still applies.
     function bulk(button) {
-        var sending = button.dataset.bulk === 'send';
-        var rows = Array.from(document.querySelectorAll('#creators-new .sso-row')).filter(function (row) {
+        var following = button.dataset.bulk === 'follow_up';
+        var sending = button.dataset.bulk === 'send' || following;
+        var rows = following ? Array.from(document.querySelectorAll('#creators-sent .sso-row[data-due="1"]')) : Array.from(document.querySelectorAll('#creators-new .sso-row')).filter(function (row) {
             return sending ? row.dataset.status === 'drafted' && row.dataset.drafted === '1' : row.dataset.status === 'new' || row.dataset.status === 'drafted';
         });
         // Send all stops at what is left of today's limit; the server refuses any send past it as well.
-        if (sending) rows = rows.slice(0, parseInt(button.dataset.limit, 10) || 0);
+        if (sending && !following) rows = rows.slice(0, parseInt(button.dataset.limit, 10) || 0);
         var stopped = false;
         var bulkButtons = Array.from(document.querySelectorAll('[data-bulk]'));
         var failed = [];
@@ -185,7 +199,8 @@
                 notice.textContent = (sending ? 'Sending ' + (i + 1) + ' of ' + rows.length + '... Keep this page open.' : 'Drafting ' + (i + 1) + ' of ' + rows.length + '...');
                 notice.classList.remove('sso-bad');
                 notice.hidden = false;
-                return call(sending ? 'send' : 'draft', { id: row.dataset.id }).then(function (r) {
+                var request = following ? followUp(document.querySelector('#panel-' + row.dataset.id + ' .sso-panel')) : call(sending ? 'send' : 'draft', { id: row.dataset.id });
+                return request.then(function (r) {
                     if (r.success) doneCount++;
                     else if (r.error === 'daily_limit') stopped = true;
                     if (!r.success) failed.push(row.querySelector('.sso-name strong').textContent + ': ' + (r.message || 'failed'));
