@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../slowsunday/lib/games.php';
 require_once __DIR__ . '/../../slowsunday/lib/stats.php';
 require_once __DIR__ . '/../../slowsunday/lib/mail.php';
+require_once __DIR__ . '/../../slowsunday/lib/free_weekend.php';
 require_once __DIR__ . '/../../country_names.php';
 
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
@@ -94,7 +95,7 @@ $env = current_environment();
 $tableMissing = false;
 $games = [];
 foreach (SLOWSUNDAY_STATS_GAMES as $id => $g) {
-    $games[$id] = $g + ['visitors' => 0, 'downloads' => 0, 'new' => 0, 'played' => 0, 'checkouts' => 0, 'sales' => 0, 'gifts' => 0, 'bundled' => 0, 'refunds' => 0, 'revenue' => []];
+    $games[$id] = $g + ['visitors' => 0, 'downloads' => 0, 'new' => 0, 'played' => 0, 'checkouts' => 0, 'sales' => 0, 'gifts' => 0, 'bundled' => 0, 'weekend' => 0, 'refunds' => 0, 'revenue' => []];
 }
 $bundleId = SLOWSUNDAY_BUNDLE['id'];
 $games[$bundleId] = ['name' => SLOWSUNDAY_BUNDLE['name'], 'page' => null] + $games['farmus'];
@@ -159,6 +160,11 @@ try {
     foreach (ss_rows($pdo, "SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND kind = 'sale' AND created_at >= ? AND note = ? GROUP BY game", [...$p, $bundleNote]) as $r) {
         if (isset($games[$r['game']])) {
             $games[$r['game']]['bundled'] = (int) $r['n'];
+        }
+    }
+    foreach (ss_rows($pdo, "SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND kind = 'free' AND created_at >= ? AND note = ? GROUP BY game", [...$p, slowsunday_free_weekend_note()]) as $r) {
+        if (isset($games[$r['game']])) {
+            $games[$r['game']]['weekend'] = (int) $r['n'];
         }
     }
     $petRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, currency, COUNT(*) AS n, SUM(IF(refunded_at IS NULL, amount_cents, 0)) AS kept FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND paid_at >= ? GROUP BY currency", $p);
@@ -243,7 +249,7 @@ if (isset($_GET['download'])) {
         ],
         'games' => array_values(array_map(fn ($g) => [
             'game' => $g['name'], 'page_visitors' => $g['visitors'], 'downloads' => $g['downloads'], 'new_players' => $g['new'], 'played' => $g['played'],
-            'checkouts' => $g['checkouts'], 'sales' => $g['sales'], 'gifts' => $g['gifts'], 'bundled_copies' => $g['bundled'], 'refunds' => $g['refunds'], 'revenue' => ss_money($g['revenue']),
+            'checkouts' => $g['checkouts'], 'sales' => $g['sales'], 'gifts' => $g['gifts'], 'bundled_copies' => $g['bundled'], 'free_weekend_claims' => $g['weekend'], 'refunds' => $g['refunds'], 'revenue' => ss_money($g['revenue']),
         ], $games)),
         'sources' => $list($sources, 'source', fn ($k) => $k === '' ? 'direct' : $k),
         'devices' => $list($devices, 'device', fn ($k) => $deviceNames[$k] ?? $k),
@@ -352,7 +358,7 @@ include __DIR__ . '/../admin_header.php';
                 <?php $free = $id === 'pixeltwin'; ?>
                 <?php $bundle = $id === $bundleId; ?>
                 <tr>
-                    <td><?= htmlspecialchars($g['name']) ?><?= $free ? ' <span class="ss-note">photo pets</span>' : '' ?></td>
+                    <td><?= htmlspecialchars($g['name']) ?><?= $free ? ' <span class="ss-note">photo pets</span>' : '' ?><?= $g['weekend'] > 0 ? ' <span class="ss-note">' . number_format($g['weekend']) . ' free weekend ' . ($g['weekend'] === 1 ? 'claim' : 'claims') . '</span>' : '' ?></td>
                     <?php if ($bundle): ?>
                     <td>–</td><td>–</td><td>–</td><td>–</td><td>–</td>
                     <?php else: ?>
