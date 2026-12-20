@@ -139,14 +139,20 @@ final class CreatorTest extends StoreTestCase
 
     public function test_every_written_email_offers_the_copy_codes_monetising_and_the_press_kit(): void
     {
+        $parts = [
+            'games' => ['{pitch}', '{codes} codes', 'monetise'],
+            'history' => ['{history}', '{idea}', '{codes} codes', 'monetise'],
+            'study' => ['{companion}', 'stream', 'plays itself', '{codes} codes'],
+            'productivity' => ['{companion}', 'readers', '{codes} codes'],
+            'classroom' => ['{history}', 'classroom code', '{installs} computers', 'students'],
+        ];
+        $this->assertSame(array_keys(SLOWSUNDAY_CREATOR_AUDIENCES), array_keys(slowsunday_creator_templates()));
         foreach (slowsunday_creator_templates() as $audience => $templates) {
+            $this->assertGreaterThanOrEqual(3, count($templates));
             foreach ($templates as [$subject, $body]) {
                 $this->assertStringStartsWith("Hi {name},\n\n", str_replace("\r\n", "\n", $body));
-                foreach (['{game}', '{link}', '{codes} codes', '{press}', 'monetise', 'free'] as $part) {
-                    $this->assertStringContainsString($part, $body);
-                }
-                foreach ($audience === 'history' ? ['{history}', '{idea}'] : ['{pitch}'] as $part) {
-                    $this->assertStringContainsString($part, $body);
+                foreach (array_merge(['{game}', '{link}', '{press}', 'free'], $parts[$audience]) as $part) {
+                    $this->assertStringContainsString($part, $subject . $body, "$audience: $part");
                 }
                 $this->assertStringNotContainsStringIgnoringCase('unlock', $body . $subject);
                 $this->assertDoesNotMatchRegularExpression('/\bEvan\.?\s*$/', $body);
@@ -181,6 +187,66 @@ final class CreatorTest extends StoreTestCase
         $this->assertStringContainsString('Roman passion for fish', $pitch);
         $this->assertStringNotContainsString('Lucrine Lake', $plain);
         $this->assertSame('history', slowsunday_creator($this->pdo, $history['id'])['audience']);
+    }
+
+    public function test_study_productivity_and_classroom_creators_get_their_own_pitch(): void
+    {
+        $drafts = [];
+        foreach (['study' => 'farmus', 'productivity' => 'fishus', 'classroom' => 'mosaicus'] as $audience => $game) {
+            $added = slowsunday_add_creator($this->pdo, ['name' => ucfirst($audience), 'email' => "$audience@example.com", 'game' => $game, 'audience' => $audience]);
+            $this->assertTrue($added['ok']);
+            $this->assertSame($audience, slowsunday_creator($this->pdo, $added['id'])['audience']);
+            $drafts[$audience] = slowsunday_draft_creator($this->pdo, $added['id'])['body'];
+            $this->assertStringNotContainsString('{', $drafts[$audience]);
+            $this->assertStringContainsString("?from=creator-{$added['id']}", $drafts[$audience]);
+        }
+
+        $this->assertStringContainsString('strip along the bottom of the screen', $drafts['study']);
+        $this->assertStringContainsString('farm keeps growing on its own', $drafts['study']);
+        $this->assertStringContainsString('stream', $drafts['study']);
+        $this->assertStringContainsString('5 codes', $drafts['study']);
+        $this->assertStringContainsString('Bay of Naples', $drafts['productivity']);
+        $this->assertStringContainsString('while you work', $drafts['productivity']);
+        $this->assertStringContainsString('readers', $drafts['productivity']);
+        $this->assertStringContainsString('Cave Canem', $drafts['classroom']);
+        $this->assertStringContainsString('classroom code that works on up to 30 computers', $drafts['classroom']);
+        $this->assertStringContainsString('students', $drafts['classroom']);
+        $this->assertStringNotContainsString('5 codes', $drafts['classroom']);
+    }
+
+    public function test_each_audience_takes_only_its_games(): void
+    {
+        $this->assertSame(['ok' => false, 'error' => 'game_not_for_audience'], slowsunday_add_creator($this->pdo, ['name' => 'A', 'email' => 'a@example.com', 'game' => 'legionus', 'audience' => 'study']));
+        $this->assertSame(['ok' => false, 'error' => 'game_not_for_audience'], slowsunday_add_creator($this->pdo, ['name' => 'B', 'email' => 'b@example.com', 'game' => 'mosaicus', 'audience' => 'productivity']));
+        $this->assertSame(['ok' => false, 'error' => 'game_not_for_audience'], slowsunday_add_creator($this->pdo, ['name' => 'C', 'email' => 'c@example.com', 'game' => 'farmus', 'audience' => 'classroom']));
+        $unknown = slowsunday_add_creator($this->pdo, ['name' => 'D', 'email' => 'd@example.com', 'game' => 'legionus', 'audience' => 'podcast']);
+        $this->assertSame('games', slowsunday_creator($this->pdo, $unknown['id'])['audience']);
+    }
+
+    public function test_csv_import_takes_the_new_audiences(): void
+    {
+        $csv = "name,email,channel_url,game,audience,note\n"
+            . "Focus,focus@example.com,https://youtube.com/@focus,fishus,study,\n"
+            . "Letter,letter@example.com,https://deepwork.blog,farmus,Productivity,\n"
+            . "Latin,latin@example.com,,legionus,classroom,Latin teachers' newsletter\n"
+            . "Wrong,wrong@example.com,,legionus,study,\n";
+        $result = slowsunday_import_creators($this->pdo, $csv);
+        $this->assertSame(3, $result['added']);
+        $this->assertSame([['line' => 5, 'error' => 'game_not_for_audience']], $result['skipped']);
+        $stmt = $this->pdo->prepare('SELECT email, audience FROM slowsunday_creators WHERE environment = ? ORDER BY email');
+        $stmt->execute([current_environment()]);
+        $this->assertSame(['focus@example.com' => 'study', 'latin@example.com' => 'classroom', 'letter@example.com' => 'productivity'], $stmt->fetchAll(\PDO::FETCH_KEY_PAIR));
+    }
+
+    public function test_the_follow_up_fits_each_audience(): void
+    {
+        $base = ['name' => 'Sam Smith', 'game' => 'fishus', 'draft_subject' => 'Hello'];
+        $this->assertStringContainsString('codes for your viewers', slowsunday_followup_text($base + ['audience' => 'study'])['body']);
+        $this->assertStringContainsString('codes for your readers', slowsunday_followup_text($base + ['audience' => 'productivity'])['body']);
+        $classroom = slowsunday_followup_text(['audience' => 'classroom', 'game' => 'mosaicus'] + $base);
+        $this->assertStringContainsString('classroom code for up to 30 computers', $classroom['body']);
+        $this->assertStringNotContainsString('viewers', $classroom['body']);
+        $this->assertSame('Re: Hello', $classroom['subject']);
     }
 
     public function test_a_suppressed_address_gets_nothing(): void

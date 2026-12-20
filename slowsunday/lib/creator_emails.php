@@ -1,6 +1,21 @@
 <?php
 // The first email to a creator, written ahead of time so it never states anything untrue about the game or how to get it.
 
+// Who a creator is, by audience, with the label the admin shows and the games their emails can pitch.
+const SLOWSUNDAY_CREATOR_AUDIENCES = [
+    'games' => ['label' => 'Games', 'games' => ['farmus', 'fishus', 'mosaicus', 'legionus']],
+    'history' => ['label' => 'History', 'games' => ['farmus', 'fishus', 'mosaicus', 'legionus']],
+    'study' => ['label' => 'Study stream', 'games' => ['farmus', 'fishus']],
+    'productivity' => ['label' => 'Productivity', 'games' => ['farmus', 'fishus']],
+    'classroom' => ['label' => 'Classroom', 'games' => ['mosaicus', 'legionus']],
+];
+
+// What each game that shrinks into a strip at the bottom of the screen does there, finishing the sentence "{game} is ..." for streamers and writers.
+const SLOWSUNDAY_CREATOR_COMPANIONS = [
+    'farmus' => 'a cozy farming game on a Roman country estate that can shrink to a small strip along the bottom of the screen, where the farm keeps growing on its own while you work',
+    'fishus' => 'a cozy fishing game on the Bay of Naples in AD 72 that can shrink to a small strip along the bottom of the screen and keep playing on its own while you work',
+];
+
 // What each game is, finishing the sentence "{game}, ..." in the email to a gaming channel.
 const SLOWSUNDAY_CREATOR_PITCHES = [
     'farmus' => 'a cozy, semi-idle farming game on a Roman country estate, where you restore a ruined farmhouse into a grand villa and the farm keeps growing whether you play a little or a lot',
@@ -37,9 +52,9 @@ const SLOWSUNDAY_CREATOR_HISTORY = [
 ];
 
 /**
- * The emails to choose from, as [subject, body] with {name}, {game}, {pitch}, {history}, {idea}, {link}, {codes} and {press} filled in when sent.
+ * The emails to choose from by audience, as [subject, body] with {name}, {game}, {pitch}, {companion}, {history}, {idea}, {link}, {codes}, {installs} and {press} filled in when sent.
  *
- * @return array{games: list<array{0:string, 1:string}>, history: list<array{0:string, 1:string}>}
+ * @return array<string, list<array{0:string, 1:string}>>
  */
 function slowsunday_creator_templates(): array
 {
@@ -142,7 +157,133 @@ You owe me nothing, and you're free to monetise any video you make. I'll also se
 Screenshots and art are in the press kit: {press}
 TXT],
         ],
+        'study' => [
+            ['{game} for your study streams', <<<'TXT'
+Hi {name},
+
+I'm Evan, and I make small games on my own at Slow Sunday Games. One of them is {game}, {companion}.
+
+I wondered if you would like to keep it running in that strip along the bottom of your screen during your streams. It plays itself, so it never pulls you away from your work, and it is calm enough to sit quietly under a study session.
+
+Here is a free copy if you'd like to try it: {link}
+
+You don't owe me anything. If it suits your streams, I can also send you {codes} codes for the game to give away to your viewers.
+
+Screenshots and art are in the press kit: {press}
+TXT],
+            ['A calm game for the bottom of your stream', <<<'TXT'
+Hi {name},
+
+My name is Evan. I'm a solo developer, and I made {game}, {companion}.
+
+I think it could sit nicely in that strip at the bottom of your screen while you study or work on stream. It plays itself, so there is nothing to click while you focus, and your viewers get something gentle to glance at.
+
+Your copy is free: {link}
+
+You owe me nothing either way. If you do keep it on screen, I'd be happy to send you {codes} codes for your viewers too.
+
+The press kit has screenshots and art: {press}
+TXT],
+            ['Would {game} fit your work with me streams?', <<<'TXT'
+Hi {name},
+
+I'm Evan from Slow Sunday Games, a one-person studio. I'd like to offer you a free copy of {game}, {companion}.
+
+Would you keep it running in the strip at the bottom of your screen during your streams? It plays itself and stays quiet, so it fits a calm focus session without taking anything away from it.
+
+Here's where to get it: {link}
+
+There's no catch and nothing you owe me. If you like it, I can send you {codes} codes for a giveaway to your viewers.
+
+Screenshots and art are in the press kit: {press}
+TXT],
+        ],
+        'productivity' => [
+            ['A calm companion for working days', <<<'TXT'
+Hi {name},
+
+I'm Evan, and I make small games on my own at Slow Sunday Games. I came across your writing on focus and working well, and I thought one of my games might interest you.
+
+It's called {game}: {companion}. It's meant as a calm companion for the working day rather than something that pulls you away from it.
+
+I'd love to give you a free copy to try: {link}
+
+You don't owe me anything. If you find it helps and want to mention it to your readers, I can also send you {codes} codes for a giveaway.
+
+Screenshots and art are in the press kit: {press}
+TXT],
+            ['{game}: a game that plays while you work', <<<'TXT'
+Hi {name},
+
+My name is Evan. I'm a solo developer, and I made {game}, {companion}.
+
+Because it sits quietly in a strip at the bottom of the screen, it suits people who like a little company while they work, a bit like music in the background.
+
+Here is a free copy if you'd like to try it: {link}
+
+You owe me nothing. If you think your readers would enjoy it, you're welcome to mention it, and I'd be happy to send you {codes} codes to give away.
+
+The press kit has screenshots and art: {press}
+TXT],
+            ['A free copy of {game}, for a remote work day', <<<'TXT'
+Hi {name},
+
+I'm Evan from Slow Sunday Games, a one-person studio. I'd like to offer you a free copy of {game}, {companion}.
+
+Plenty of people who work from home keep something calm in the corner of the screen. This is meant to be that, and it never asks for attention while you focus.
+
+Your copy is free: {link}
+
+There's nothing you owe me. If it earns a mention to your readers, I can send you {codes} codes for them too.
+
+Screenshots and art are in the press kit: {press}
+TXT],
+        ],
+        'classroom' => [
+            ['A free classroom copy of {game}', <<<'TXT'
+Hi {name},
+
+I'm Evan, a solo developer, and I make games set in ancient Rome. I think {game} could be useful in a Latin or classics class because of the real history in it. {history}
+
+I'd like to give you a free classroom code that works on up to {installs} computers, so a whole class can play it. You can try your own copy first: {link}
+
+You don't owe me anything. If you think it would help, would you share it with your students?
+
+Screenshots and art are in the press kit: {press}
+TXT],
+            ['{game}: real Roman history for your students', <<<'TXT'
+Hi {name},
+
+I make small games about Roman life on my own at Slow Sunday Games, and I'm writing to a few classics teachers about {game}. {history}
+
+I'd be glad to send you a free classroom code that works on up to {installs} computers. Here is your own copy to try first: {link}
+
+There's no charge and nothing you owe me. If it fits your lessons, would you share it with your students or your members?
+
+The press kit has screenshots and art: {press}
+TXT],
+            ['A Roman history game for your class', <<<'TXT'
+Hi {name},
+
+I'm Evan from Slow Sunday Games, a one-person studio. {game} follows real Roman history, and I thought it might be a fun way for students to see it. {history}
+
+If you'd like it for a class, I can send you one free classroom code that works on up to {installs} computers. Your own copy is free too: {link}
+
+You owe me nothing either way. If it's useful, I'd be grateful if you shared it with your students or members.
+
+Screenshots and art are in the press kit: {press}
+TXT],
+        ],
     ];
+}
+
+/**
+ * The audience as stored, with anything unknown treated as a gaming channel.
+ */
+function slowsunday_creator_audience(mixed $audience): string
+{
+    $audience = strtolower(trim((string) $audience));
+    return isset(SLOWSUNDAY_CREATOR_AUDIENCES[$audience]) ? $audience : 'games';
 }
 
 /**
@@ -152,15 +293,17 @@ TXT],
  */
 function slowsunday_creator_email(array $creator, array $game, string $current = ''): array
 {
-    $audience = ($creator['audience'] ?? 'games') === 'history' ? 'history' : 'games';
+    $audience = slowsunday_creator_audience($creator['audience'] ?? '');
     $fill = [
         '{name}' => trim((string) $creator['name']),
         '{game}' => $game['name'],
         '{pitch}' => SLOWSUNDAY_CREATOR_PITCHES[$game['id']],
+        '{companion}' => SLOWSUNDAY_CREATOR_COMPANIONS[$game['id']] ?? SLOWSUNDAY_CREATOR_PITCHES[$game['id']],
         '{history}' => SLOWSUNDAY_CREATOR_HISTORY[$game['id']]['history'],
         '{idea}' => SLOWSUNDAY_CREATOR_HISTORY[$game['id']]['idea'],
         '{link}' => $game['page_url'] . '?from=creator-' . $creator['id'],
         '{codes}' => (string) SLOWSUNDAY_GIVEAWAY_COPIES,
+        '{installs}' => (string) SLOWSUNDAY_CLASSROOM_CODE_INSTALLS,
         '{press}' => $game['press_url'],
     ];
     $emails = [];

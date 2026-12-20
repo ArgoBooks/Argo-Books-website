@@ -2164,7 +2164,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_creators (
     email VARCHAR(255) NOT NULL,
     channel_url VARCHAR(255) DEFAULT NULL,
     game VARCHAR(20) NOT NULL,
-    audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'A gaming channel, or a Roman history channel pitched the history in the game.',
+    audience ENUM('games','history','study','productivity','classroom') NOT NULL DEFAULT 'games' COMMENT 'Who the creator is, which picks the first email: a gaming or Roman history channel, a study streamer, a productivity writer or a classics teacher.',
     note TEXT DEFAULT NULL,
     status ENUM('new','drafted','sent','followed_up','replied','not_interested','bounced','unsubscribed') NOT NULL DEFAULT 'new',
     draft_subject VARCHAR(255) DEFAULT NULL,
@@ -2200,7 +2200,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
     handle VARCHAR(100) DEFAULT NULL,
     subscribers INT NOT NULL,
     game VARCHAR(20) NOT NULL,
-    audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'Which kind of search found the channel: a gaming one or a Roman history one.',
+    audience ENUM('games','history','study','productivity','classroom') NOT NULL DEFAULT 'games' COMMENT 'Which kind of search found the channel: a gaming one, a Roman history one or a study stream.',
     video_id VARCHAR(20) NOT NULL,
     video_title VARCHAR(255) NOT NULL,
     video_published_at DATETIME DEFAULT NULL,
@@ -2214,6 +2214,8 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
 -- For existing installs:
 -- ALTER TABLE slowsunday_creators ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' AFTER game;
 -- ALTER TABLE slowsunday_creator_candidates ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' AFTER game;
+-- ALTER TABLE slowsunday_creators MODIFY COLUMN audience ENUM('games','history','study','productivity','classroom') NOT NULL DEFAULT 'games' COMMENT 'Who the creator is, which picks the first email: a gaming or Roman history channel, a study streamer, a productivity writer or a classics teacher.';
+-- ALTER TABLE slowsunday_creator_candidates MODIFY COLUMN audience ENUM('games','history','study','productivity','classroom') NOT NULL DEFAULT 'games' COMMENT 'Which kind of search found the channel: a gaming one, a Roman history one or a study stream.';
 
 -- Codes a creator gives their viewers. Each is a free copy with no email, so only the code unlocks it, and the computers it unlocked are its slowsunday_unlocks rows.
 CREATE TABLE IF NOT EXISTS slowsunday_giveaway_codes (
@@ -2223,10 +2225,13 @@ CREATE TABLE IF NOT EXISTS slowsunday_giveaway_codes (
     game VARCHAR(20) NOT NULL,
     creator_id INT NOT NULL COMMENT 'Kept when the creator is deleted, since their viewers may already hold the code.',
     purchase_id BIGINT NOT NULL COMMENT 'The free copy in slowsunday_purchases that the code unlocks.',
+    max_installs SMALLINT UNSIGNED NOT NULL DEFAULT 3 COMMENT 'How many computers the code unlocks: 3 for a viewer giveaway, 30 for a classroom.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_ssgc_env_code (environment, code),
     INDEX idx_ssgc_env_creator (environment, creator_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- For existing installs:
+-- ALTER TABLE slowsunday_giveaway_codes ADD COLUMN max_installs SMALLINT UNSIGNED NOT NULL DEFAULT 3 COMMENT 'How many computers the code unlocks: 3 for a viewer giveaway, 30 for a classroom.' AFTER purchase_id;
 
 -- People who asked to hear when a new game comes out, by double opt-in. Unsubscribing also adds the address to email_suppressions as slowsunday_news.
 CREATE TABLE IF NOT EXISTS slowsunday_subscribers (

@@ -20,6 +20,6 @@ if ($result['result'] === 'other_game') {
     slowsunday_fail(400, 'OTHER_GAME', 'That code is for ' . (slowsunday_game($result['game'])['name'] ?? 'another game') . '.');
 }
 if ($result['result'] !== 'owned') {
-    slowsunday_fail(400, 'WRONG_CODE', 'That code is not right, or it has already been used on ' . SLOWSUNDAY_GIVEAWAY_CODE_INSTALLS . ' computers.');
+    slowsunday_fail(400, 'WRONG_CODE', 'That code is not right, or it has already been used on all the computers it allows.');
 }
 slowsunday_respond(200, ['owned' => true]);

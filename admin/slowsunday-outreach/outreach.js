@@ -217,7 +217,7 @@
 
     function find(button) {
         button.disabled = true;
-        call('find', { game: button.dataset.game }).then(function (r) {
+        call('find', { game: button.dataset.game, audience: button.dataset.find }).then(function (r) {
             notify(r);
             if (r.success) refresh();
             button.disabled = false;
@@ -256,7 +256,7 @@
             askFirst(button, function () { bulk(button); });
         } else if (button.dataset.cand) {
             candidateAction(button.closest('[data-candidate]'), button);
-        } else if (button.id === 'findButton') {
+        } else if (button.dataset.find) {
             find(button);
         }
     });
@@ -284,7 +284,7 @@
     document.getElementById('addForm').addEventListener('submit', function (e) {
         e.preventDefault();
         var f = e.target;
-        submitForm(f, 'add', { name: f.name.value, email: f.email.value, channel_url: f.channel_url.value, game: f.game.value, note: f.note.value });
+        submitForm(f, 'add', { name: f.name.value, email: f.email.value, channel_url: f.channel_url.value, game: f.game.value, audience: f.audience.value, note: f.note.value });
     });
 
     document.getElementById('importForm').addEventListener('submit', function (e) {

@@ -31,6 +31,7 @@ const SSO_ERRORS = [
     'missing_name' => 'Enter the creator\'s name.',
     'bad_email' => 'That email address is not valid.',
     'unknown_game' => 'Choose one of the four games.',
+    'game_not_for_audience' => 'Study and productivity creators get Farmus or Fishus, and classroom creators get Mosaicus or Legionus.',
     'duplicate' => 'A creator with that email is already on the list.',
     'not_found' => 'That creator was not found.',
     'already_sent' => 'The first email has already been sent.',
@@ -76,6 +77,7 @@ try {
                 'email' => (string) ($input['email'] ?? ''),
                 'channel_url' => (string) ($input['channel_url'] ?? ''),
                 'game' => (string) ($input['game'] ?? ''),
+                'audience' => (string) ($input['audience'] ?? ''),
                 'note' => (string) ($input['note'] ?? ''),
             ]);
             if (!$result['ok']) {
@@ -138,10 +140,11 @@ try {
             if (!$result['ok']) {
                 sso_reply(false, sso_error($result['error']));
             }
+            $classroom = slowsunday_creator($pdo, sso_creator_id($input))['audience'] === 'classroom';
             if ($result['made'] === 0) {
-                sso_reply(false, 'They already have all ' . SLOWSUNDAY_GIVEAWAY_COPIES . ' giveaway copies.');
+                sso_reply(false, $classroom ? 'They already have their classroom code.' : 'They already have all ' . SLOWSUNDAY_GIVEAWAY_COPIES . ' giveaway copies.');
             }
-            sso_reply(true, 'Made ' . $result['made'] . ($result['made'] === 1 ? ' code.' : ' codes.'), $result);
+            sso_reply(true, $classroom ? 'Made their classroom code.' : 'Made ' . $result['made'] . ($result['made'] === 1 ? ' code.' : ' codes.'), $result);
 
         case 'set_status':
             $id = sso_creator_id($input);
@@ -165,7 +168,7 @@ try {
             sso_reply(true, '', ['entries' => slowsunday_creator_log_entries($pdo, sso_creator_id($input))]);
 
         case 'find':
-            $result = slowsunday_find_creators($pdo, (string) ($input['game'] ?? ''));
+            $result = slowsunday_find_creators($pdo, (string) ($input['game'] ?? ''), null, null, ($input['audience'] ?? '') === 'study' ? 'study' : 'games');
             if (!$result['ok']) {
                 sso_reply(false, sso_error($result['error']));
             }

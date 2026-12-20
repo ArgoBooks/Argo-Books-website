@@ -53,7 +53,7 @@ function slowsunday_with_sent_status(array $creator): array
 }
 
 /**
- * @param array{name?:string, email?:string, channel_url?:string, game?:string, audience?:string, note?:string} $fields audience is games or history
+ * @param array{name?:string, email?:string, channel_url?:string, game?:string, audience?:string, note?:string} $fields audience is a key of SLOWSUNDAY_CREATOR_AUDIENCES
  * @return array{ok:true, id:int}|array{ok:false, error:string}
  */
 function slowsunday_add_creator(PDO $pdo, array $fields): array
@@ -70,14 +70,16 @@ function slowsunday_add_creator(PDO $pdo, array $fields): array
     if (slowsunday_game($game) === null) {
         return ['ok' => false, 'error' => 'unknown_game'];
     }
+    $audience = slowsunday_creator_audience($fields['audience'] ?? '');
+    if (!in_array($game, SLOWSUNDAY_CREATOR_AUDIENCES[$audience]['games'], true)) {
+        return ['ok' => false, 'error' => 'game_not_for_audience'];
+    }
 
     $exists = $pdo->prepare('SELECT 1 FROM slowsunday_creators WHERE environment = ? AND email = ?');
     $exists->execute([current_environment(), $email]);
     if ($exists->fetchColumn() !== false) {
         return ['ok' => false, 'error' => 'duplicate'];
     }
-
-    $audience = strtolower(trim((string) ($fields['audience'] ?? ''))) === 'history' ? 'history' : 'games';
 
     $pdo->prepare(
         'INSERT INTO slowsunday_creators (environment, name, email, channel_url, game, audience, note, unsubscribe_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
@@ -236,7 +238,7 @@ function slowsunday_unlock_steps(string $pageUrl, string $email, string $heading
 }
 
 /**
- * Tops a sent creator up to SLOWSUNDAY_GIVEAWAY_COPIES giveaway copies with new codes for their game.
+ * Tops a sent creator up to SLOWSUNDAY_GIVEAWAY_COPIES giveaway codes for their game, or gives a classroom creator their one classroom code.
  *
  * @return array{ok:true, made:int}|array{ok:false, error:string}
  */
@@ -257,9 +259,10 @@ function slowsunday_make_giveaway_codes(PDO $pdo, int $id): array
         $lock = $pdo->prepare('SELECT id FROM slowsunday_creators WHERE id = ? AND environment = ? FOR UPDATE');
         $lock->execute([$id, current_environment()]);
         $lock->fetch();
-        $made = max(0, SLOWSUNDAY_GIVEAWAY_COPIES - slowsunday_giveaway_copies_given($pdo, $id));
+        $classroom = $creator['audience'] === 'classroom';
+        $made = max(0, ($classroom ? 1 : SLOWSUNDAY_GIVEAWAY_COPIES) - slowsunday_giveaway_copies_given($pdo, $id));
         for ($i = 0; $i < $made; $i++) {
-            slowsunday_add_giveaway_code($pdo, $id, $creator['game']);
+            slowsunday_add_giveaway_code($pdo, $id, $creator['game'], $classroom ? SLOWSUNDAY_CLASSROOM_CODE_INSTALLS : SLOWSUNDAY_GIVEAWAY_CODE_INSTALLS);
         }
         $own && $pdo->commit();
     } catch (Throwable $e) {
@@ -267,7 +270,7 @@ function slowsunday_make_giveaway_codes(PDO $pdo, int $id): array
         throw $e;
     }
     if ($made > 0) {
-        slowsunday_creator_log($pdo, $id, 'codes', $made . ' giveaway ' . ($made === 1 ? 'code' : 'codes') . ' made');
+        slowsunday_creator_log($pdo, $id, 'codes', $classroom ? 'classroom code made' : $made . ' giveaway ' . ($made === 1 ? 'code' : 'codes') . ' made');
     }
     return ['ok' => true, 'made' => $made];
 }
@@ -401,9 +404,14 @@ function slowsunday_followup_text(array $creator): array
 {
     $game = slowsunday_game($creator['game']);
     $first = trim((string) strtok((string) $creator['name'], ' '));
+    $offer = match (slowsunday_creator_audience($creator['audience'] ?? '')) {
+        'productivity' => 'and I can send a few codes for your readers too.',
+        'classroom' => 'and the free classroom code for up to ' . SLOWSUNDAY_CLASSROOM_CODE_INSTALLS . ' computers is yours whenever you want it.',
+        default => 'and I can send a few codes for your viewers too.',
+    };
     $body = 'Hi ' . ($first !== '' ? $first : 'there') . ",\n\n"
         . 'Just following up on my email from last week about ' . ($game['name'] ?? 'the game') . '. '
-        . "Your free copy is still unlocked whenever you want to try it, and I can send a few codes for your viewers too.\n\n"
+        . "Your free copy is still unlocked whenever you want to try it, $offer\n\n"
         . 'No worries at all if it is not a fit.';
     $subject = (string) $creator['draft_subject'];
     return ['subject' => preg_match('/^re:/i', $subject) ? $subject : 'Re: ' . $subject, 'body' => $body];

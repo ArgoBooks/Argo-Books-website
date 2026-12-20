@@ -79,8 +79,8 @@
 .sso-log { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .sso-log li { padding: 4px 0; border-bottom: 1px solid var(--gray-border); }
 
-.sso-history { margin-left: 6px; padding: 2px 6px; font-size: 11px; background-color: var(--purple-100); color: var(--purple-700); }
-[data-theme="dark"] .sso-history { background-color: var(--purple-alpha-20); color: var(--purple-300); }
+.sso-audience { margin-left: 6px; padding: 2px 6px; font-size: 11px; background-color: var(--purple-100); color: var(--purple-700); }
+[data-theme="dark"] .sso-audience { background-color: var(--purple-alpha-20); color: var(--purple-300); }
 
 .sso-cand-actions { white-space: nowrap; }
 .sso-cand-actions .sso-btn { margin-right: 6px; }

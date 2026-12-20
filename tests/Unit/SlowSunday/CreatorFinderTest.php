@@ -281,6 +281,36 @@ final class CreatorFinderTest extends StoreTestCase
         $this->assertSame('games', slowsunday_creator($this->pdo, $gamer['id'])['audience']);
     }
 
+    public function test_study_searches_find_streamers_for_the_strip_games_only(): void
+    {
+        $queries = [];
+        $http = function (string $url) use (&$queries): array {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            $path = basename(parse_url($url, PHP_URL_PATH));
+            if ($path === 'search') {
+                $queries[] = $query['q'];
+                return [200, json_encode(['items' => [['id' => ['videoId' => 's1'], 'snippet' => ['channelId' => 'UCstudy', 'title' => '4 hour study with me', 'publishedAt' => '2027-01-10T10:00:00Z']]]])];
+            }
+            if ($path === 'channels') {
+                return [200, json_encode(['items' => [['id' => 'UCstudy', 'snippet' => ['title' => 'Quiet Desk', 'description' => 'Business: desk@mail.tv'], 'statistics' => ['subscriberCount' => '20000']]]])];
+            }
+            if ($path === 'playlistItems') {
+                return [200, json_encode(['items' => $this->uploads([1, 4, 8])])];
+            }
+            return [200, json_encode(['items' => [['id' => 's1', 'snippet' => ['description' => ''], 'contentDetails' => ['duration' => 'PT4H']]]])];
+        };
+
+        $this->assertSame(['ok' => false, 'error' => 'game_not_for_audience'], slowsunday_find_creators($this->pdo, 'legionus', $http, self::NOW, 'study'));
+        $this->assertSame([], $queries);
+
+        $this->assertSame(1, slowsunday_find_creators($this->pdo, 'fishus', $http, self::NOW, 'study')['found']);
+        $this->assertSame(SLOWSUNDAY_FINDER_STUDY_QUERIES, $queries);
+        $row = slowsunday_creator_candidates($this->pdo, 'fishus')[0];
+        $this->assertSame('study', $row['audience']);
+        $added = slowsunday_add_candidate($this->pdo, (int) $row['id']);
+        $this->assertSame('study', slowsunday_creator($this->pdo, $added['id'])['audience']);
+    }
+
     public function test_studios_and_video_lengths_are_read(): void
     {
         $this->assertTrue(slowsunday_finder_is_studio('Pixel Forge Studios', ''));

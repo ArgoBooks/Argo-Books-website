@@ -68,6 +68,12 @@ function sso_status_badge(string $status): string
     };
 }
 
+function sso_audience_badge(array $row): string
+{
+    $audience = slowsunday_creator_audience($row['audience'] ?? '');
+    return $audience === 'games' ? '' : ' <span class="badge sso-audience">' . sso_h(SLOWSUNDAY_CREATOR_AUDIENCES[$audience]['label']) . '</span>';
+}
+
 function sso_game_name(string $id): string
 {
     return slowsunday_game($id)['name'] ?? $id;
@@ -124,7 +130,7 @@ include __DIR__ . '/../admin_header.php';
             <?php endif; ?>
             <?php foreach ($list as $c): ?>
                 <tr class="sso-row" data-status="<?= sso_h($c['status']) ?>" data-due="<?= $followupDue($c) ? '1' : '0' ?>" data-drafted="<?= $c['draft_body'] !== null ? '1' : '0' ?>" data-id="<?= (int) $c['id'] ?>" tabindex="0" aria-expanded="false" aria-controls="panel-<?= (int) $c['id'] ?>">
-                    <td class="sso-name"><span class="sso-caret" aria-hidden="true">&#9656;</span><strong><?= sso_h($c['name']) ?></strong><?php if (($c['audience'] ?? '') === 'history'): ?> <span class="badge sso-history">History</span><?php endif; ?><div class="sso-sub"><?= sso_h($c['email']) ?></div></td>
+                    <td class="sso-name"><span class="sso-caret" aria-hidden="true">&#9656;</span><strong><?= sso_h($c['name']) ?></strong><?= sso_audience_badge($c) ?><div class="sso-sub"><?= sso_h($c['email']) ?></div></td>
                     <td><?= sso_h(sso_game_name($c['game'])) ?></td>
                     <td><span class="badge <?= sso_status_badge($c['status']) ?>"><?= sso_h($statusLabels[$c['status']] ?? $c['status']) ?></span></td>
                     <td><?= (int) $c['visits'] ?></td>
@@ -158,7 +164,10 @@ include __DIR__ . '/../admin_header.php';
                             <?php endif; ?>
                             <?php endif; ?>
 
-                            <?php if ($c['sent_at'] !== null): ?>
+                            <?php if ($c['sent_at'] !== null && $c['audience'] === 'classroom'): ?>
+                            <h3>Classroom code</h3>
+                            <p class="sso-hint">One code for their students, to copy into your own email to them. It unlocks <?= sso_h(sso_game_name($c['game'])) ?> on up to <?= SLOWSUNDAY_CLASSROOM_CODE_INSTALLS ?> computers.</p>
+                            <?php elseif ($c['sent_at'] !== null): ?>
                             <h3>Giveaway codes</h3>
                             <p class="sso-hint">Up to <?= SLOWSUNDAY_GIVEAWAY_COPIES ?> codes for their viewers, to copy into your own email to them. Each code unlocks <?= sso_h(sso_game_name($c['game'])) ?> on up to <?= SLOWSUNDAY_GIVEAWAY_CODE_INSTALLS ?> computers.<?php if ($c['winners_emailed'] > 0): ?> <?= (int) $c['winners_emailed'] ?> of their giveaway copies were already given to winners by email.<?php endif; ?></p>
                             <?php if ($c['codes']): ?>
@@ -166,13 +175,15 @@ include __DIR__ . '/../admin_header.php';
                                 <?php foreach ($c['codes'] as $code): ?>
                                 <li>
                                     <span class="sso-code"><?= sso_h(slowsunday_format_giveaway_code($code['code'])) ?></span>
-                                    <span class="sso-hint"><?= $code['installs'] === 0 ? 'Not used yet' : sso_h('Used on ' . $code['installs'] . ' of ' . SLOWSUNDAY_GIVEAWAY_CODE_INSTALLS . ' computers, first on ' . date('M j, Y', strtotime($code['first_used']))) ?></span>
+                                    <span class="sso-hint"><?= $code['installs'] === 0 ? 'Not used yet' : sso_h('Used on ' . $code['installs'] . ' of ' . $code['max_installs'] . ' computers, first on ' . date('M j, Y', strtotime($code['first_used']))) ?></span>
                                 </li>
                                 <?php endforeach; ?>
                             </ul>
                             <?php endif; ?>
                             <div class="sso-actions">
-                                <?php if (count($c['codes']) + $c['winners_emailed'] < SLOWSUNDAY_GIVEAWAY_COPIES): ?><button type="button" class="btn sso-btn" data-do="codes">Make codes</button><?php endif; ?>
+                                <?php if ($c['audience'] === 'classroom'): ?>
+                                <?php if (count($c['codes']) + $c['winners_emailed'] < 1): ?><button type="button" class="btn sso-btn" data-do="codes">Make classroom code</button><?php endif; ?>
+                                <?php elseif (count($c['codes']) + $c['winners_emailed'] < SLOWSUNDAY_GIVEAWAY_COPIES): ?><button type="button" class="btn sso-btn" data-do="codes">Make codes</button><?php endif; ?>
                                 <?php if ($c['codes']): ?><button type="button" class="btn sso-btn" data-do="copy">Copy all</button><?php endif; ?>
                             </div>
                             <?php endif; ?>
@@ -213,6 +224,12 @@ include __DIR__ . '/../admin_header.php';
                         <?php foreach ($games as $id): ?><option value="<?= sso_h($id) ?>"><?= sso_h(sso_game_name($id)) ?></option><?php endforeach; ?>
                     </select>
                 </div>
+                <div class="form-group">
+                    <label for="addAudience">Audience</label>
+                    <select id="addAudience" name="audience">
+                        <?php foreach (SLOWSUNDAY_CREATOR_AUDIENCES as $key => $audience): ?><option value="<?= sso_h($key) ?>"><?= sso_h($audience['label'] . ($key === 'games' || $key === 'history' ? '' : ' (' . implode(' or ', array_map('sso_game_name', $audience['games'])) . ')')) ?></option><?php endforeach; ?>
+                    </select>
+                </div>
             </div>
             <div class="form-group"><label for="addNote">Note</label><textarea id="addNote" name="note" rows="2"></textarea></div>
             <button type="submit" class="btn sso-btn">Add creator</button>
@@ -221,8 +238,8 @@ include __DIR__ . '/../admin_header.php';
         <form id="importForm">
             <div class="form-group">
                 <label for="importCsv">Or paste a CSV</label>
-                <textarea id="importCsv" rows="6" placeholder="name,email,channel_url,game,note"></textarea>
-                <p class="sso-hint">First row names the columns: name, email, channel_url, game, note.</p>
+                <textarea id="importCsv" rows="6" placeholder="name,email,channel_url,game,audience,note"></textarea>
+                <p class="sso-hint">First row names the columns: name, email, channel_url, game, audience, note. Audience is <?= sso_h(implode(', ', array_keys(SLOWSUNDAY_CREATOR_AUDIENCES))) ?>, and games when left out.</p>
             </div>
             <button type="submit" class="btn sso-btn">Import</button>
         </form>
@@ -231,7 +248,7 @@ include __DIR__ . '/../admin_header.php';
 
 <div class="sso-head" id="find">
     <h2>Find more creators</h2>
-    <span class="sso-sub">Each Find searches YouTube for channels with 1,000 to 50,000 subscribers that posted about this kind of game, or about the Roman history in it, in the last 30 days and post at least 3 videos every 2 months, leaving out studios, trailers and Shorts. History channels carry a History label, and their drafts pitch the history in the game. It uses about 700 of the 10,000 daily units shared with the marketing agent.</span>
+    <span class="sso-sub">Each Find searches YouTube for channels with 1,000 to 50,000 subscribers that posted about this kind of game, or about the Roman history in it, in the last 30 days and post at least 3 videos every 2 months, leaving out studios, trailers and Shorts. History channels carry a History label, and their drafts pitch the history in the game. Farmus and Fishus can also find study and work with me streamers, whose drafts ask them to keep the game in the strip at the bottom of their screen. Each Find uses about 700 of the 10,000 daily units shared with the marketing agent.</span>
 </div>
 
 <div data-live-region>
@@ -244,7 +261,8 @@ include __DIR__ . '/../admin_header.php';
             </div>
         </div>
         <div class="control-group control-spacer">
-            <button type="button" class="btn sso-btn" id="findButton" data-game="<?= sso_h($findGame) ?>">Find <?= sso_h(sso_game_name($findGame)) ?> channels</button>
+            <button type="button" class="btn sso-btn" data-find="games" data-game="<?= sso_h($findGame) ?>">Find <?= sso_h(sso_game_name($findGame)) ?> channels</button>
+            <?php if (in_array($findGame, SLOWSUNDAY_CREATOR_AUDIENCES['study']['games'], true)): ?><button type="button" class="btn sso-btn" data-find="study" data-game="<?= sso_h($findGame) ?>">Find study streams</button><?php endif; ?>
         </div>
     </div>
 
@@ -260,7 +278,7 @@ include __DIR__ . '/../admin_header.php';
             <?php foreach ($candidates as $c): ?>
                 <?php $channelLink = $c['handle'] ? 'https://www.youtube.com/@' . rawurlencode($c['handle']) : 'https://www.youtube.com/channel/' . rawurlencode($c['channel_id']); ?>
                 <tr data-candidate="<?= (int) $c['id'] ?>">
-                    <td><a href="<?= sso_h($channelLink) ?>" target="_blank" rel="noopener"><?= sso_h($c['title']) ?></a><?php if (($c['audience'] ?? '') === 'history'): ?> <span class="badge sso-history">History</span><?php endif; ?></td>
+                    <td><a href="<?= sso_h($channelLink) ?>" target="_blank" rel="noopener"><?= sso_h($c['title']) ?></a><?= sso_audience_badge($c) ?></td>
                     <td><?= number_format((int) $c['subscribers']) ?></td>
                     <td>
                         <a href="https://www.youtube.com/watch?v=<?= sso_h(rawurlencode($c['video_id'])) ?>" target="_blank" rel="noopener"><?= sso_h($c['video_title']) ?></a>

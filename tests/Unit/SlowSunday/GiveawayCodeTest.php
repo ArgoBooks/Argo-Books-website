@@ -15,9 +15,9 @@ final class GiveawayCodeTest extends StoreTestCase
         $this->creatorId = $this->addCreator('maker@example.com');
     }
 
-    private function addCreator(string $email, bool $send = true): int
+    private function addCreator(string $email, bool $send = true, string $game = 'fishus', string $audience = 'games'): int
     {
-        $id = slowsunday_add_creator($this->pdo, ['name' => 'Maker', 'email' => $email, 'game' => 'fishus'])['id'];
+        $id = slowsunday_add_creator($this->pdo, ['name' => 'Maker', 'email' => $email, 'game' => $game, 'audience' => $audience])['id'];
         if ($send) {
             slowsunday_draft_creator($this->pdo, $id);
             $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $id));
@@ -116,6 +116,23 @@ final class GiveawayCodeTest extends StoreTestCase
         $this->assertFalse(slowsunday_install_owns($this->pdo, 'fishus', slowsunday_install_hash($fourth)));
         $this->assertSame(['result' => 'owned'], $this->redeem($code, $installs[0]));
         $this->assertSame(3, $this->codes()[0]['installs']);
+        $this->assertSame(SLOWSUNDAY_GIVEAWAY_CODE_INSTALLS, $this->codes()[0]['max_installs']);
+    }
+
+    public function test_a_classroom_creator_gets_one_code_for_thirty_computers(): void
+    {
+        $teacher = $this->addCreator('teacher@example.com', true, 'mosaicus', 'classroom');
+        $this->assertSame(['ok' => true, 'made' => 1], slowsunday_make_giveaway_codes($this->pdo, $teacher));
+        $this->assertSame(['ok' => true, 'made' => 0], slowsunday_make_giveaway_codes($this->pdo, $teacher));
+        $this->assertCount(1, $this->codes($teacher));
+        $this->assertSame(30, $this->codes($teacher)[0]['max_installs']);
+
+        $code = $this->codes($teacher)[0]['code'];
+        for ($i = 0; $i < 30; $i++) {
+            $this->assertSame(['result' => 'owned'], $this->redeem($code, $this->install(), 'mosaicus'));
+        }
+        $this->assertSame(['result' => 'wrong'], $this->redeem($code, $this->install(), 'mosaicus'));
+        $this->assertSame(30, $this->codes($teacher)[0]['installs']);
     }
 
     public function test_a_code_for_another_game_names_that_game(): void
