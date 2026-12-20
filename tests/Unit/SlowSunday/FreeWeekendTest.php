@@ -43,7 +43,7 @@ final class FreeWeekendTest extends StoreTestCase
         $this->assertSame(0, $this->subscribers());
 
         $code = slowsunday_issue_restore_code($this->pdo, self::EMAIL);
-        $this->assertSame('owned', slowsunday_restore($this->pdo, self::EMAIL, $code, slowsunday_game('farmus'), $this->install()));
+        $this->assertSame('owned', slowsunday_restore($this->pdo, self::EMAIL, $code, slowsunday_game(SLOWSUNDAY_FREE_WEEKEND['game']), $this->install()));
     }
 
     public function test_before_and_after_the_window_nothing_is_given(): void
@@ -58,7 +58,7 @@ final class FreeWeekendTest extends StoreTestCase
 
     public function test_an_owner_is_told_they_have_it_and_gets_no_second_copy(): void
     {
-        slowsunday_record_paid_session($this->pdo, $this->payAtStripe('farmus', $this->install(), self::EMAIL));
+        slowsunday_record_paid_session($this->pdo, $this->payAtStripe(SLOWSUNDAY_FREE_WEEKEND['game'], $this->install(), self::EMAIL));
         $this->mails = [];
 
         $claim = slowsunday_claim_free_weekend($this->pdo, self::EMAIL, false, $this->at('2026-12-25 09:00'));

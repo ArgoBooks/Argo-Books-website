@@ -164,7 +164,7 @@ All of them go through `create_smtp_mailer()` (Resend), with HTML and plain text
 - **Restore code**, "Your restore code: 123456".
 - **Links**, "Your Slow Sunday Games receipt": every game the email owns with its downloads and receipt details. A game from the bundle shows its share, such as "9.86 CAD, its share of The Maximus Bundle".
 - **News confirmation**, "Confirm your email for Slow Sunday Games news": a Confirm my email button, what the list is for, and an unsubscribe link, with the same `List-Unsubscribe` headers as the outreach emails. See [News signup](#news-signup).
-- **Free weekend**, "Farmus Maximus is yours to keep": how to unlock it (download, open settings, choose Restore purchase and enter this email) and the Windows, Mac and Linux downloads. Sent only when `free-weekend` gives a new copy. See [Free weekend](#free-weekend).
+- **Free weekend**, "Legionus Maximus is yours to keep": how to unlock it (download, open settings, choose Restore purchase and enter this email) and the Windows, Mac and Linux downloads. Sent only when `free-weekend` gives a new copy. See [Free weekend](#free-weekend).
 - **itch.io key**, "Fishus Maximus is unlocked": the same unlock steps and downloads. Sent only when `itch-redeem` gives a new copy. See [itch.io bundle keys](#itchio-bundle-keys).
 - **Download link**, "Farmus Maximus for your computer": a button to the game's page with `?from=emailed`, so the visit and its download show under `emailed` in Sources. On a phone or tablet, `assets/site.js` in the slowsunday repo swaps each game's download buttons for an email box that calls `send-link`, since the games run only on computers. The email address is used only to send this and is not stored.
 
@@ -278,7 +278,7 @@ The search needs `YOUTUBE_API_KEY` in `.env`, the same free key the marketing ag
 
 ## Free weekend
 
-For one weekend a game is free to keep: anyone who enters their email on the site gets a free copy. `SLOWSUNDAY_FREE_WEEKEND` in `slowsunday/lib/free_weekend.php` holds the game and the window, Friday 2026-12-25 00:00 until Monday 2026-12-28 00:00 Toronto time, for Farmus Maximus. Change the game and dates there for the next one, and the matching dates in the slowsunday repo (see below).
+For one weekend a game is free to keep: anyone who enters their email on the site gets a free copy. `SLOWSUNDAY_FREE_WEEKEND` in `slowsunday/lib/free_weekend.php` holds the game and the window, Friday 2026-12-25 00:00 until Monday 2026-12-28 00:00 Toronto time, for Legionus Maximus. Change the game and dates there for the next one, and the matching dates in the slowsunday repo (see below).
 
 1. The site's claim box posts the email and the newsletter checkbox to `free-weekend`.
 2. In the window, `slowsunday_give_free_copy()` gives the game with the note `free weekend: <start date>`, and the email gets the "yours to keep" email. The copy unlocks like any free copy: download, open settings, choose Restore purchase and enter the email.

@@ -6,7 +6,7 @@ require_once __DIR__ . '/news.php';
  * The free weekend in Toronto time, with the end as the first moment after it so the last minute of Sunday still counts.
  */
 const SLOWSUNDAY_FREE_WEEKEND = [
-    'game' => 'farmus',
+    'game' => 'legionus',
     'starts' => '2026-12-25 00:00',
     'ends' => '2026-12-28 00:00',
     'zone' => 'America/Toronto',
