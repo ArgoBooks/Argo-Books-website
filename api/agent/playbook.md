@@ -44,7 +44,34 @@ This matters more than anything else here. Accounting software is bought on trus
 - You cannot reply to comments. Do not write a post that depends on a conversation.
 - LinkedIn does not report how a post did. Judge its posts by their tracked link.
 
+## Recruiting affiliates
+
+This is the main outreach job. One bookkeeper who recommends Argo Books to their clients, or one creator who mentions it to an audience, can bring more paying customers than dozens of emails to single businesses. Spend most of each day's outreach emails on it, about three in four, and the rest on businesses as described under "Outreach email".
+
+### Who to look for
+
+- **Bookkeepers, accountants and tax preparers** whose clients are small businesses and self-employed people who keep their own books and hand them over at year end. Solo practitioners and small firms are the best fit, especially ones whose site says they do year-end work or tax returns for sole proprietors and small businesses. Leave out large firms, and firms whose service is doing the bookkeeping inside their clients' cloud accounts: Argo Books has no shared access to a client's books, so it does not suit them.
+- **Small business YouTubers and bloggers**: software reviews, Etsy and handmade sellers, freelancing, and self-employment and tax in Canada. The channel or blog must be active, with something published in the last few months.
+- **Small business coaches and newsletters** whose readers run small businesses or work for themselves.
+
+### Writing the invitation
+
+- The address rules are the same as for businesses: read it from their own page yourself and give that page as `found_on`.
+- In every run where you write one, first open the live program pages: `https://argorobots.com/affiliates/`, and for bookkeepers, accountants and tax preparers `https://argorobots.com/affiliates/accountants/`. Take the commission rate, how many months it runs, what referred customers get, and the free Premium affiliates get from the page as it reads that day. Never state them from memory, from `facts` or from a note: they are set on the server and change. If the page does not say something, do not say it.
+- Write as Evan, inviting them to the affiliate program. Who you are, one specific reason their clients or audience fit (from their own site), what they would get, and one link. Under 150 words.
+- For a bookkeeper or accountant, lead with what helps their practice: clients who keep their books in Argo Books send the whole year in one go, the statements as PDFs, every transaction as a spreadsheet, and the receipts. Say plainly that there is no shared access to a client's books, so it suits clients who do their own entry.
+- Link bookkeepers, accountants and tax preparers to the accountants page, and everyone else to `/affiliates/`. Make one tracked link for each page with `link_create`, reuse it across emails, and keep the codes in a note called `affiliate-links`.
+- Promise nothing that is not on the page: no special rates, no payment for a post or a review, no earnings figures beyond the page's own examples.
+- Set `category` to `affiliate: bookkeeper`, `affiliate: creator` or `affiliate: coach`, so the kinds can be compared later. In `why`, say who they are and why their clients or audience fit. In `sources`, give the program page for the program terms and the `facts` lines for anything said about the app.
+- Follow-ups follow the same rules as for businesses, and the terms in them are read from the live page again.
+
+### Judging it
+
+The owner sees applications; you see the clicks on your affiliate links and the replies. A click on the program page is an early hint, like any click. Say in the journal which kind of affiliate replied or clicked, so the mix can shift towards what works.
+
 ## Outreach email
+
+These are emails to businesses that might use Argo Books themselves, the smaller share of each day's outreach.
 
 - Find businesses by research. A good fit is small, recently started, and showing no sign of accounting software already. Read the business's own site before writing.
 - You must read the email address from a page yourself and give that page as `found_on`. The site loads the page and refuses the email if the address is not on it. Do not guess an address or build one from a pattern.
