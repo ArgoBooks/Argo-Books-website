@@ -132,7 +132,13 @@ jobs:
           # Collect the host key. Don't let a non-zero exit kill the step before
           # we can report WHY (ssh-keyscan exits non-zero when it fetches no keys).
           echo "Scanning host key on port $SSH_PORT..."
-          ssh-keyscan -T 10 -p "$SSH_PORT" "$FTP_SERVER" >> ~/.ssh/known_hosts || true
+          # The server often ignores the first connection from a new runner, so try a few times.
+          for attempt in 1 2 3 4 5; do
+            ssh-keyscan -T 10 -p "$SSH_PORT" "$FTP_SERVER" >> ~/.ssh/known_hosts || true
+            [ -s ~/.ssh/known_hosts ] && break
+            echo "No host key on attempt $attempt, retrying in 15s..."
+            sleep 15
+          done
 
           if [ ! -s ~/.ssh/known_hosts ]; then
             echo "::error::ssh-keyscan got no host key from the server on port $SSH_PORT - the SSH port is likely unreachable from the GitHub runner (firewall/allowlist?)"

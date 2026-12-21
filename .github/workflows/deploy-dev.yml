@@ -126,7 +126,14 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           # Remove passphrase from key so lftp can use it non-interactively
           ssh-keygen -p -f ~/.ssh/deploy_key -P "${{ secrets.SSH_PASSPHRASE }}" -N ""
-          ssh-keyscan -T 10 -p ${{ secrets.SSH_PORT }} ${{ secrets.FTP_SERVER }} >> ~/.ssh/known_hosts 2>/dev/null
+          # The server often ignores the first connection from a new runner, so try a few times.
+          for attempt in 1 2 3 4 5; do
+            ssh-keyscan -T 10 -p ${{ secrets.SSH_PORT }} ${{ secrets.FTP_SERVER }} >> ~/.ssh/known_hosts 2>/dev/null || true
+            [ -s ~/.ssh/known_hosts ] && break
+            echo "No host key on attempt $attempt, retrying in 15s..."
+            sleep 15
+          done
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::ssh-keyscan got no host key after 5 attempts"; exit 1; }
 
       - name: Install lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
