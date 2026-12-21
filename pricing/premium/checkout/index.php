@@ -14,6 +14,13 @@ if (!in_array($cycle, ['monthly', 'yearly'], true)) {
     exit;
 }
 
+// The click is counted before the sign-in step so the funnel shows how many buyers that step loses.
+try {
+    track_referral_event('premium_buy_click', ['event_data' => ['billing_cycle' => $cycle]]);
+} catch (Throwable $e) {
+    error_log('premium checkout: could not track the buy click: ' . $e->getMessage());
+}
+
 // require_login() falls back to REQUEST_URI, so ?billing= survives the login round-trip.
 require_login();
 
@@ -48,6 +55,15 @@ try {
         'source_code' => $sourceCode,
         'ip' => $_SERVER['REMOTE_ADDR'] ?? null,
     ]);
+    try {
+        track_referral_event('premium_checkout', [
+            'source_code' => $sourceCode,
+            'user_id' => $userId,
+            'event_data' => ['billing_cycle' => $cycle],
+        ]);
+    } catch (Throwable $e) {
+        error_log('premium checkout: could not track the trip to Stripe: ' . $e->getMessage());
+    }
     header('Location: ' . $url, true, 303);
     exit;
 } catch (PremiumStripeUnavailable $e) {

@@ -788,7 +788,8 @@ include __DIR__ . '/../admin_header.php';
             ['key' => 'downloads_page',  'label' => 'Downloads page'],
             ['key' => 'download_click',  'label' => 'Download click'],
             ['key' => 'app_first_run',   'label' => 'App first run'],
-            ['key' => 'premium_signup',  'label' => 'Premium signup'],
+            ['key' => 'premium_buy_click', 'label' => 'Clicked buy'],
+            ['key' => 'premium_checkout',  'label' => 'Went to Stripe'],
             ['key' => 'premium_paid',    'label' => 'Premium paid'],
         ];
 

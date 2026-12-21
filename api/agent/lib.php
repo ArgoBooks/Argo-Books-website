@@ -473,7 +473,8 @@ function agent_overview(PDO $pdo): array
     $out = [
         'how_the_funnel_is_counted' => 'Distinct people, with bots left out, exactly as on the admin Funnel page. '
             . 'landing and downloads_page count visitors whose page view was confirmed by the browser. '
-            . 'download_click counts only those visitors. app_first_run counts distinct installs.',
+            . 'download_click and premium_buy_click count only those visitors. app_first_run counts distinct installs. '
+            . 'premium_buy_click is a click on a Premium buy button, before signing in; premium_checkout is a signed-in buyer sent on to Stripe.',
     ];
     foreach (['funnel_all_traffic_7d' => '-7 days', 'funnel_all_traffic_30d' => '-30 days'] as $name => $since) {
         try {
@@ -486,7 +487,7 @@ function agent_overview(PDO $pdo): array
         // Every referral link, including the agent's own, with anything that happened on it.
         $out['funnel_by_link_30d'] = array_values(array_filter(
             get_funnel_per_source(date('Y-m-d 00:00:00', strtotime('-30 days')), $env),
-            fn ($row) => $row['landings'] || $row['dl_clicks'] || $row['first_runs'] || $row['signups'] || $row['paying']
+            fn ($row) => $row['landings'] || $row['dl_clicks'] || $row['first_runs'] || $row['buy_clicks'] || $row['checkouts'] || $row['paying']
         ));
     } catch (PDOException $e) {
         $out['funnel_by_link_30d'] = ['unavailable' => $e->getMessage()];
