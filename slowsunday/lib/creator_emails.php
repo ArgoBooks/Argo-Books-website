@@ -245,33 +245,27 @@ Hi {name},
 
 I'm Evan, a solo developer, and I make games set in ancient Rome. I think {game} could be useful in a Latin or classics class because of the real history in it. {history}
 
-I'd like to give you a free classroom code that works on up to {installs} computers, so a whole class can play it. You can try your own copy first: {link}
+I'd like to give you a free classroom code that works on up to {installs} computers, so a whole class can play it. I've also unlocked the full game for this email address so you can try it first. Download it from {link} and the steps to unlock it are at the bottom of this email.
 
 You don't owe me anything. If you think it would help, would you share it with your students?
-
-Screenshots and art are in the press kit: {press}
 TXT],
             ['{game}: real Roman history for your students', <<<'TXT'
 Hi {name},
 
 I make small games about Roman life on my own at Slow Sunday Games, and I'm writing to a few classics teachers about {game}. {history}
 
-I'd be glad to send you a free classroom code that works on up to {installs} computers. Here is your own copy to try first: {link}
+I'd be glad to send you a free classroom code that works on up to {installs} computers. To try it first, I've unlocked the full game for this email address. Download it from {link} and the steps to unlock it are at the bottom of this email.
 
 There's no charge and nothing you owe me. If it fits your lessons, would you share it with your students or your members?
-
-The press kit has screenshots and art: {press}
 TXT],
             ['A Roman history game for your class', <<<'TXT'
 Hi {name},
 
 I'm Evan from Slow Sunday Games, a one-person studio. {game} follows real Roman history, and I thought it might be a fun way for students to see it. {history}
 
-If you'd like it for a class, I can send you one free classroom code that works on up to {installs} computers. Your own copy is free too: {link}
+If you'd like it for a class, I can send you one free classroom code that works on up to {installs} computers. The full game is already unlocked for this email address: download it from {link} and follow the steps at the bottom of this email.
 
 You owe me nothing either way. If it's useful, I'd be grateful if you shared it with your students or members.
-
-Screenshots and art are in the press kit: {press}
 TXT],
         ],
     ];
