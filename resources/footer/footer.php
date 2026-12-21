@@ -22,6 +22,7 @@
       <li><a href="<?= $base ?>for-contractors/">For Contractors</a></li>
       <li><a href="<?= $base ?>for-landscapers/">For Landscapers</a></li>
       <li><a href="<?= $base ?>for-cleaning-companies/">For Cleaning Companies</a></li>
+      <li><a href="<?= $base ?>affiliates/accountants/">For Accountants</a></li>
       <li><a href="<?= $base ?>who-its-for/">View All Industries</a></li>
     </ul>
   </div>
