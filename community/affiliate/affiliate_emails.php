@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/../../email_sender.php';
+require_once __DIR__ . '/affiliate_functions.php';
 
 if (!function_exists('send_affiliate_application_received_email')) {
     /** Confirmation that an application was received and is under review. */
@@ -62,9 +63,11 @@ HTML;
 }
 
 if (!function_exists('send_affiliate_approved_email')) {
-    /** Approval email containing the affiliate's live referral link + dashboard. */
-    function send_affiliate_approved_email(string $to_email, string $username, string $referral_url, string $dashboard_url): bool
+    /** Approval email containing the affiliate's live referral link + dashboard, at the rate and window stored on their row. */
+    function send_affiliate_approved_email(string $to_email, string $username, string $referral_url, string $dashboard_url, float $rate, int $window_months): bool
     {
+        $pct = affiliate_percent_label($rate);
+        $window = affiliate_months_label($window_months);
         $name = htmlspecialchars($username, ENT_QUOTES, 'UTF-8');
         $link = htmlspecialchars($referral_url, ENT_QUOTES, 'UTF-8');
         $dash = htmlspecialchars($dashboard_url, ENT_QUOTES, 'UTF-8');
@@ -73,7 +76,7 @@ if (!function_exists('send_affiliate_approved_email')) {
             <p>Hi {$name},</p>
             <p>Your application is approved. Here's your unique referral link, share it anywhere you like:</p>
             <p style="font-size:16px;"><strong><a href="{$link}">{$link}</a></strong></p>
-            <p>You earn <strong>50% of every payment</strong> from customers you refer, for the first 12 months of their subscription. Track your clicks, signups, and commission any time from your dashboard:</p>
+            <p>You earn <strong>{$pct}% of every payment</strong> from customers you refer, for the first {$window} of their subscription. Track your clicks, signups, and commission any time from your dashboard:</p>
             <div class="button-container">
                 <a href="{$dash}" class="button">Open my affiliate dashboard</a>
             </div>

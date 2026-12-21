@@ -43,6 +43,21 @@ When re-enabled, PayPal's processing fees are:
 
 ---
 
+## Affiliate Program Settings
+
+The affiliate program's terms are set in `.env`. Every one is optional; leave it out to use the default.
+
+| Variable | Default | What it sets |
+|---|---|---|
+| `AFFILIATE_COMMISSION_RATE` | `0.5` | Commission as a fraction of each payment (`0.5` is 50%). A value outside 0 to 1 falls back to the default. |
+| `AFFILIATE_COMMISSION_MONTHS` | `12` | Months of each referred subscription that earn commission. |
+| `AFFILIATE_HOLD_DAYS` | `30` | Days a commission is held after each payment before it can be paid out. |
+| `AFFILIATE_ATTRIBUTION_DAYS` | `100` | Days after a click during which a purchase is still credited to the affiliate. |
+
+The rate and months are copied onto an affiliate's row when they apply, so changing them affects new affiliates only. Existing affiliates keep the terms they joined on; change one affiliate's terms by editing `commission_rate` or `commission_window_months` on their row in HeidiSQL. The public affiliate page, the terms page, the dashboard and the outreach emails all read these values, so nothing else needs editing.
+
+---
+
 ## Environment Modes
 
 ### Sandbox Mode (Testing)

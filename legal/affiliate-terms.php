@@ -73,9 +73,10 @@
 
             <h2>Commissions</h2>
             <ul>
-                <li>You earn <strong>50% of the subscription price</strong> on every completed payment made by a
-                    customer you refer, for the <strong>first 12 months</strong> of that customer's subscription.
-                    This includes the initial payment and renewals within that window.</li>
+                <li>You earn <strong><?php echo affiliate_percent_label(affiliate_commission_rate()); ?>% of the subscription price</strong> on every completed payment made by a
+                    customer you refer, for the <strong>first <?php echo affiliate_months_label(affiliate_commission_months()); ?></strong> of that customer's subscription.
+                    This includes the initial payment and renewals within that window. If you joined on different
+                    terms, the rate and period shown in your affiliate dashboard apply to you.</li>
                 <li>Commission is calculated on the subscription price, before sales tax, in
                     Canadian dollars (CAD).</li>
                 <li>Commission is earned only on genuine, completed payments. Payments that are pending, failed,

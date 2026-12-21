@@ -46,6 +46,54 @@ if (!function_exists('affiliate_attribution_days')) {
     }
 }
 
+if (!function_exists('affiliate_commission_rate')) {
+    /**
+     * Commission rate given to newly approved affiliates, as a fraction (0.5 = 50%).
+     * Existing affiliates keep the rate stored on their row. Override via
+     * AFFILIATE_COMMISSION_RATE; defaults to 0.5. A value outside 0..1 (such as
+     * 50 typed as a percent) falls back to the default.
+     */
+    function affiliate_commission_rate(): float
+    {
+        $raw = $_ENV['AFFILIATE_COMMISSION_RATE'] ?? getenv('AFFILIATE_COMMISSION_RATE');
+        if ($raw === false || $raw === null || trim((string) $raw) === '' || !is_numeric(trim((string) $raw))) {
+            return 0.5;
+        }
+        $rate = (float) trim((string) $raw);
+        return ($rate >= 0.0 && $rate <= 1.0) ? $rate : 0.5;
+    }
+}
+
+if (!function_exists('affiliate_commission_months')) {
+    /**
+     * Months of each referred subscription that earn commission, for newly
+     * approved affiliates. Existing affiliates keep the window stored on their
+     * row. Override via AFFILIATE_COMMISSION_MONTHS; defaults to 12.
+     */
+    function affiliate_commission_months(): int
+    {
+        $raw = $_ENV['AFFILIATE_COMMISSION_MONTHS'] ?? getenv('AFFILIATE_COMMISSION_MONTHS');
+        $months = (int) ($raw !== false && $raw !== null && $raw !== '' ? $raw : 12);
+        return $months > 0 ? $months : 12;
+    }
+}
+
+if (!function_exists('affiliate_percent_label')) {
+    /** A commission rate as page text without a trailing ".0": 0.5 gives "50", 0.375 gives "37.5". */
+    function affiliate_percent_label(float $rate): string
+    {
+        return rtrim(rtrim(number_format($rate * 100, 1, '.', ''), '0'), '.');
+    }
+}
+
+if (!function_exists('affiliate_months_label')) {
+    /** "12 months", or "1 month". */
+    function affiliate_months_label(int $months): string
+    {
+        return $months . ($months === 1 ? ' month' : ' months');
+    }
+}
+
 if (!function_exists('affiliate_source_within_window')) {
     /**
      * Whether a resolved referral source should still be credited to an affiliate

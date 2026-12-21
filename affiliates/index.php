@@ -7,14 +7,14 @@ require_once __DIR__ . '/../partials/fonts.php';
 
 $hold_days = affiliate_hold_days();
 
-// Real numbers drive both the copy and the calculator, so the page can never
-// drift from actual pricing. Commission is 50% for the first 12 months.
+// Real numbers drive both the copy and the calculator, so the page can never drift from actual pricing or the program terms in .env.
 $pricing         = get_pricing_config();
-$premium_monthly = (float) $pricing['premium_monthly_price'];   // e.g. 10.00
-$premium_yearly  = (float) $pricing['premium_yearly_price'];    // e.g. 100.00
-$rate            = 0.50;
-$commission_rate_pct = (int) round($rate * 100);
-$window_months   = 12;
+$premium_monthly = (float) $pricing['premium_monthly_price'];
+$premium_yearly  = (float) $pricing['premium_yearly_price'];
+$rate            = affiliate_commission_rate();
+$commission_rate_pct = affiliate_percent_label($rate);
+$window_months   = affiliate_commission_months();
+$window_label    = affiliate_months_label($window_months);
 // Read from the same env-backed setting the checkout enforces, so the copy can never claim a window the commission logic does not honour.
 $cookie_days     = affiliate_attribution_days();
 $c_month         = $premium_monthly * $rate;                    // per-month commission, monthly plan
@@ -34,11 +34,11 @@ $fmt = function (float $n): string {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="author" content="Argo">
 
-    <meta name="description" content="Join the Argo Books affiliate program and earn <?php echo $commission_rate_pct; ?>% recurring commission for every customer you refer, for their first 12 months. Free to join, PayPal payouts.">
+    <meta name="description" content="Join the Argo Books affiliate program and earn <?php echo $commission_rate_pct; ?>% recurring commission for every customer you refer, for their first <?php echo $window_label; ?>. Free to join, PayPal payouts.">
     <meta name="keywords" content="Argo Books affiliate program, accounting software affiliate, recurring commission, refer and earn">
 
     <meta property="og:title" content="Affiliate Program: Earn <?php echo $commission_rate_pct; ?>% Recurring | Argo Books">
-    <meta property="og:description" content="Earn <?php echo $commission_rate_pct; ?>% commission for every customer you refer to Argo Books, for their first 12 months.">
+    <meta property="og:description" content="Earn <?php echo $commission_rate_pct; ?>% commission for every customer you refer to Argo Books, for their first <?php echo $window_label; ?>.">
     <meta property="og:url" content="https://argorobots.com/affiliates/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Argo Books">
@@ -46,7 +46,7 @@ $fmt = function (float $n): string {
 
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Affiliate Program: Earn <?php echo $commission_rate_pct; ?>% Recurring | Argo Books">
-    <meta name="twitter:description" content="Earn <?php echo $commission_rate_pct; ?>% commission for every customer you refer to Argo Books, for their first 12 months.">
+    <meta name="twitter:description" content="Earn <?php echo $commission_rate_pct; ?>% commission for every customer you refer to Argo Books, for their first <?php echo $window_label; ?>.">
 
     <link rel="canonical" href="https://argorobots.com/affiliates/">
 
@@ -76,10 +76,10 @@ $fmt = function (float $n): string {
             <div class="aff-hero-grid" aria-hidden="true"></div>
             <div class="aff-hero-inner">
                 <div class="aff-hero-copy">
-                    <h1 class="aff-headline">Earn <?php echo $commission_rate_pct; ?>% of every payment for 12 months</h1>
+                    <h1 class="aff-headline">Earn <?php echo $commission_rate_pct; ?>% of every payment for <?php echo $window_label; ?></h1>
                     <p class="aff-lede">
                         Share your referral link. When someone subscribes to Argo Books Premium through it,
-                        you get <strong><?php echo $commission_rate_pct; ?>% of each payment</strong> they make in their first 12 months.
+                        you get <strong><?php echo $commission_rate_pct; ?>% of each payment</strong> they make in their first <?php echo $window_label; ?>.
                     </p>
                     <div class="aff-hero-actions">
                         <a href="../community/affiliate/" class="aff-btn aff-btn-primary">
@@ -100,7 +100,9 @@ $fmt = function (float $n): string {
                      data-cmonth="<?php echo $c_month; ?>"
                      data-cyear="<?php echo $c_year; ?>"
                      data-monthly="<?php echo $premium_monthly; ?>"
-                     data-yearly="<?php echo $premium_yearly; ?>">
+                     data-yearly="<?php echo $premium_yearly; ?>"
+                     data-ratepct="<?php echo $commission_rate_pct; ?>"
+                     data-window="<?php echo $window_months; ?>">
                     <div class="aff-calc-head">
                         <span class="aff-calc-title">Your earnings</span>
                         <div class="aff-calc-toggle" role="tablist" aria-label="Subscription plan">
@@ -115,7 +117,7 @@ $fmt = function (float $n): string {
                         <span class="aff-calc-unit" id="affUnit">/ month</span>
                     </div>
                     <p class="aff-calc-sub" id="affSub">
-                        <?php echo $fmt($c_month * 12 * 10); ?> over their first year
+                        <?php echo $fmt($c_month * $window_months * 10); ?> over their first <?php echo $window_label; ?>
                     </p>
 
                     <div class="aff-calc-control">
@@ -131,7 +133,7 @@ $fmt = function (float $n): string {
                     <p class="aff-calc-fine" id="affFine">
                         Based on Argo Books Premium at <?php echo $fmt($premium_monthly); ?>/mo. You keep
                         <?php echo $commission_rate_pct; ?>% (<?php echo $fmt($c_month); ?>) of every monthly payment,
-                        for 12 months. Figures in CAD.
+                        for <?php echo $window_label; ?>. Figures in CAD.
                     </p>
                 </div>
             </div>
@@ -154,7 +156,7 @@ $fmt = function (float $n): string {
                     </li>
                     <li class="aff-step">
                         <h3>Get paid</h3>
-                        <p>Earn <?php echo $commission_rate_pct; ?>% of every payment your referrals make in their first 12 months, paid to your PayPal.</p>
+                        <p>Earn <?php echo $commission_rate_pct; ?>% of every payment your referrals make in their first <?php echo $window_label; ?>, paid to your PayPal.</p>
                     </li>
                 </ol>
             </div>
@@ -173,9 +175,9 @@ $fmt = function (float $n): string {
                         <p><?php echo $commission_rate_pct; ?>% of each payment a referred customer makes, before payment processing fees. That's <?php echo $fmt($c_month); ?> a month per customer on monthly Premium, or <?php echo $fmt($c_year); ?> per customer on yearly.</p>
                     </div>
                     <div class="aff-card">
-                        <span class="aff-card-figure">12<span class="aff-card-figure-unit">mo</span></span>
+                        <span class="aff-card-figure"><?php echo $window_months; ?><span class="aff-card-figure-unit">mo</span></span>
                         <h3>Commission period</h3>
-                        <p>You earn on every payment a referred customer makes in the first 12 months of their subscription, not only the first one.</p>
+                        <p>You earn on every payment a referred customer makes in the first <?php echo $window_label; ?> of their subscription, not only the first one.</p>
                     </div>
                     <div class="aff-card">
                         <span class="aff-card-icon"><?php echo svg_icon('clock', 26); ?></span>
@@ -225,7 +227,7 @@ $fmt = function (float $n): string {
                 <div class="aff-faq-list">
                     <details class="aff-faq-item">
                         <summary>How much do I earn?<?php echo svg_icon('chevron-down', 20); ?></summary>
-                        <p><?php echo $commission_rate_pct; ?>% of every payment for the first 12 months of each subscription. On monthly Premium that's <?php echo $fmt($c_month); ?> per customer, every month. On yearly Premium it's <?php echo $fmt($c_year); ?> per customer.</p>
+                        <p><?php echo $commission_rate_pct; ?>% of every payment for the first <?php echo $window_label; ?> of each subscription. On monthly Premium that's <?php echo $fmt($c_month); ?> per customer, every month. On yearly Premium it's <?php echo $fmt($c_year); ?> per customer.</p>
                     </details>
                     <details class="aff-faq-item">
                         <summary>Who can join?<?php echo svg_icon('chevron-down', 20); ?></summary>
@@ -237,7 +239,7 @@ $fmt = function (float $n): string {
                     </details>
                     <details class="aff-faq-item">
                         <summary>How are referrals tracked?<?php echo svg_icon('chevron-down', 20); ?></summary>
-                        <p>Your unique link tags every visitor you send. The tag lasts <?php echo (int) $cookie_days; ?> days, so if they subscribe any time in that window the sale is credited to you automatically, and you earn on their payments for their first 12 months.</p>
+                        <p>Your unique link tags every visitor you send. The tag lasts <?php echo (int) $cookie_days; ?> days, so if they subscribe any time in that window the sale is credited to you automatically, and you earn on their payments for their first <?php echo $window_label; ?>.</p>
                     </details>
                     <details class="aff-faq-item">
                         <summary>Where do I track everything?<?php echo svg_icon('chevron-down', 20); ?></summary>
@@ -278,6 +280,9 @@ $fmt = function (float $n): string {
             var cYear   = parseFloat(calc.dataset.cyear);
             var monthly = parseFloat(calc.dataset.monthly);
             var yearly  = parseFloat(calc.dataset.yearly);
+            var ratePct = calc.dataset.ratepct;
+            var windowMonths = parseInt(calc.dataset.window, 10);
+            var windowLabel = windowMonths + (windowMonths === 1 ? ' month' : ' months');
 
             var refs   = document.getElementById('affRefs');
             var refsOut = document.getElementById('affRefsOut');
@@ -324,14 +329,14 @@ $fmt = function (float $n): string {
                 if (plan === 'monthly') {
                     setBig(cMonth * n);
                     unitEl.textContent = '/ month';
-                    subEl.textContent = money(cMonth * 12 * n) + ' over their first year';
-                    fineEl.innerHTML = 'Based on Argo Books Premium at ' + money(monthly) + '/mo. You keep 50% ('
-                        + money(cMonth) + ') of every monthly payment, for 12 months. Figures in CAD.';
+                    subEl.textContent = money(cMonth * windowMonths * n) + ' over their first ' + windowLabel;
+                    fineEl.textContent = 'Based on Argo Books Premium at ' + money(monthly) + '/mo. You keep ' + ratePct + '% ('
+                        + money(cMonth) + ') of every monthly payment, for ' + windowLabel + '. Figures in CAD.';
                 } else {
                     setBig(cYear * n);
                     unitEl.textContent = '/ year';
                     subEl.textContent = money(cYear) + ' per yearly subscriber, paid upfront';
-                    fineEl.innerHTML = 'Based on Argo Books Premium at ' + money(yearly) + '/yr. You keep 50% ('
+                    fineEl.textContent = 'Based on Argo Books Premium at ' + money(yearly) + '/yr. You keep ' + ratePct + '% ('
                         + money(cYear) + ') of each yearly subscription. Figures in CAD.';
                 }
             }

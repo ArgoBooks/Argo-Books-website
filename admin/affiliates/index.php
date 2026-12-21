@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $u->execute([$affiliate['user_id']]);
             if ($cu = $u->fetch()) {
                 $dash = 'https://argorobots.com/community/affiliate/';
-                send_affiliate_approved_email($cu['email'], $cu['username'], affiliate_referral_url($affiliate['source_code']), $dash);
+                send_affiliate_approved_email($cu['email'], $cu['username'], affiliate_referral_url($affiliate['source_code']), $dash, (float) $affiliate['commission_rate'], (int) $affiliate['commission_window_months']);
             }
             $_SESSION['success_message'] = 'Affiliate approved and link activated.';
         } elseif ($action === 'reject' && $affiliate['status'] === 'pending') {
@@ -238,7 +238,7 @@ include __DIR__ . '/../admin_header.php';
         <div class="stat-card"><h3>Clicks</h3><div class="value"><?php echo number_format($stats['clicks']); ?></div></div>
         <div class="stat-card"><h3>Signups</h3><div class="value"><?php echo number_format($stats['signups']); ?></div></div>
         <div class="stat-card"><h3>Paying customers</h3><div class="value"><?php echo number_format($stats['paying']); ?></div></div>
-        <div class="stat-card"><h3>Commission earned</h3><div class="value money-positive">$<?php echo number_format($money['earned'], 2); ?></div><div class="subtext">CAD, 50% / 12 mo</div></div>
+        <div class="stat-card"><h3>Commission earned</h3><div class="value money-positive">$<?php echo number_format($money['earned'], 2); ?></div><div class="subtext">CAD, <?php echo affiliate_percent_label(affiliate_commission_rate()); ?>% / <?php echo affiliate_commission_months(); ?> mo for new affiliates</div></div>
         <div class="stat-card"><h3>Pending</h3><div class="value">$<?php echo number_format($money['pending'], 2); ?></div><div class="subtext">in the <?php echo (int) affiliate_hold_days(); ?>-day hold</div></div>
         <div class="stat-card"><h3>Paid out</h3><div class="value">$<?php echo number_format($money['paid'], 2); ?></div></div>
         <div class="stat-card"><h3>Owed now</h3><div class="value money-owed">$<?php echo number_format($money['owed'], 2); ?></div><div class="subtext">cleared &amp; unpaid</div></div>
