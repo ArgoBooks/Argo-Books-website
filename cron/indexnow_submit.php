@@ -145,7 +145,9 @@ try {
         cron_run_finish($pdo, $runId, 'ok');
     } else {
         indexnow_log('One or more batches failed; watermark NOT advanced (will retry next run).');
-        cron_run_finish($pdo, $runId, 'error', 'IndexNow submission failed; see batch log.');
+        $failed = array_filter($res['batches'], static fn($b) => !$b['ok']);
+        $reasons = array_unique(array_map(static fn($b) => 'HTTP ' . $b['http'] . ($b['error'] ? ': ' . $b['error'] : ''), $failed));
+        cron_run_finish($pdo, $runId, 'error', 'IndexNow refused the submission (' . substr(implode('; ', $reasons), 0, 300) . ').');
     }
 } catch (Throwable $e) {
     indexnow_log('FATAL: ' . $e->getMessage());
