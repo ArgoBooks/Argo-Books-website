@@ -476,7 +476,7 @@ function funnel_stage_dimension(string $column, ?string $period_start, ?string $
     // different population from the count they sit under.
     $confirmed = funnel_confirmed_visitor_sql('referral_events');
     $first_run = funnel_first_run_key_sql();
-    $where .= " AND (event_type <> 'download_click' OR $confirmed)";
+    $where .= " AND (event_type NOT IN ('download_click', 'premium_buy_click') OR $confirmed)";
 
     $sql = "SELECT event_type, $column AS k,
                    COUNT(DISTINCT CASE WHEN event_type = 'app_first_run'
@@ -793,10 +793,10 @@ function funnel_period_start(string $period): ?string
 /**
  * Count funnel-stage totals for the given period + source filter.
  *
- * Top-of-funnel stages (landing through premium_signup) count distinct
+ * Top-of-funnel stages (landing through premium_checkout) count distinct
  * visitors so a user firing the same event twice doesn't double-count.
  *
- * download_click only counts visitors who also have a JS-confirmed page view,
+ * download_click and premium_buy_click only count visitors who also have a JS-confirmed page view,
  * since bots that fetch the installer URL directly bypass the js_confirmed
  * filter (see the inline comment on $confirmed_visitor_exists).
  *
@@ -838,7 +838,10 @@ function get_funnel_stage_counts(?string $period_start, ?string $source_code): a
                                AND $confirmed_visitor_exists
                               THEN visitor_id END) AS download_click,
           COUNT(DISTINCT CASE WHEN event_type='app_first_run' THEN $first_run_key END) AS app_first_run,
-          COUNT(DISTINCT CASE WHEN event_type='premium_signup' THEN visitor_id END) AS premium_signup,
+          COUNT(DISTINCT CASE WHEN event_type='premium_buy_click'
+                               AND $confirmed_visitor_exists
+                              THEN visitor_id END) AS premium_buy_click,
+          COUNT(DISTINCT CASE WHEN event_type='premium_checkout' THEN visitor_id END) AS premium_checkout,
           COUNT(DISTINCT CASE WHEN event_type='premium_paid'
                                 AND JSON_UNQUOTE(JSON_EXTRACT(event_data, '$.payment_type')) = 'initial'
                                THEN subscription_id END) AS premium_paid,
@@ -855,7 +858,8 @@ function get_funnel_stage_counts(?string $period_start, ?string $source_code): a
         'downloads_page'  => (int)($row['downloads_page'] ?? 0),
         'download_click'  => (int)($row['download_click'] ?? 0),
         'app_first_run'   => (int)($row['app_first_run'] ?? 0),
-        'premium_signup'  => (int)($row['premium_signup'] ?? 0),
+        'premium_buy_click' => (int)($row['premium_buy_click'] ?? 0),
+        'premium_checkout'  => (int)($row['premium_checkout'] ?? 0),
         'premium_paid'    => (int)($row['premium_paid'] ?? 0),
         'premium_churned' => (int)($row['premium_churned'] ?? 0),
     ];
@@ -906,7 +910,8 @@ function get_funnel_per_source(?string $period_start, string $environment): arra
           COALESCE(ev.dl_pages,    0)      AS dl_pages,
           COALESCE(ev.dl_clicks,   0)      AS dl_clicks,
           COALESCE(ev.first_runs,  0)      AS first_runs,
-          COALESCE(ev.signups,     0)      AS signups,
+          COALESCE(ev.buy_clicks,  0)      AS buy_clicks,
+          COALESCE(ev.checkouts,   0)      AS checkouts,
           COALESCE(ev.paying,      0)      AS paying,
           COALESCE(ev.churned,     0)      AS churned,
           COALESCE(sp.total_spend, 0)      AS spend,
@@ -922,7 +927,10 @@ function get_funnel_per_source(?string $period_start, string $environment): arra
                                   THEN visitor_id END) AS dl_clicks,
               COUNT(DISTINCT CASE WHEN event_type='app_first_run'
                                   THEN {$first_run_key} END) AS first_runs,
-              COUNT(DISTINCT CASE WHEN event_type='premium_signup' THEN visitor_id END) AS signups,
+              COUNT(DISTINCT CASE WHEN event_type='premium_buy_click'
+                                   AND {$confirmed_click}
+                                  THEN visitor_id END) AS buy_clicks,
+              COUNT(DISTINCT CASE WHEN event_type='premium_checkout' THEN visitor_id END) AS checkouts,
               COUNT(DISTINCT CASE WHEN event_type='premium_paid'
                                    AND JSON_UNQUOTE(JSON_EXTRACT(event_data, '$.payment_type')) = 'initial'
                                   THEN subscription_id END) AS paying,
