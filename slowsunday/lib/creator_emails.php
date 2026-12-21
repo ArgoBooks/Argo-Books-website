@@ -247,7 +247,7 @@ I'm Evan, a solo developer in Saskatoon, Canada, and I make games set in ancient
 
 Below is a free classroom code that works on up to {installs} computers, so a whole class can play it. I've also given this email address the full game so you can try it first. Download it from {link} and the steps are at the bottom of this email.
 
-You don't owe me anything. If you think it would help, would you share it with your students?
+You don't owe me anything. If you think it would help, would you share it with your students, your members or the schools you work with?
 TXT],
             ['{game}: real Roman history for your students', <<<'TXT'
 Hi {name},
@@ -256,7 +256,7 @@ I'm Evan, and I make small games about Roman life on my own at Slow Sunday Games
 
 At the bottom of this email is a free classroom code that works on up to {installs} computers. To try it first, I've given this email address the full game. Download it from {link} and the steps are at the bottom of this email.
 
-There's no charge and nothing you owe me. If it fits your lessons, would you share it with your students or your members?
+There's no charge and nothing you owe me. If it fits your lessons, would you share it with your students, your members or the schools you work with?
 TXT],
             ['A Roman history game for your class', <<<'TXT'
 Hi {name},
@@ -265,7 +265,7 @@ I'm Evan from Slow Sunday Games, a one-person studio in Saskatoon, Canada. {game
 
 If you'd like it for a class, at the bottom of this email is a free classroom code that works on up to {installs} computers. This email address already has the full game: download it from {link} and follow the steps at the bottom of this email.
 
-You owe me nothing either way. If it's useful, I'd be grateful if you shared it with your students or members.
+You owe me nothing either way. If it's useful, I'd be grateful if you shared it with your students, your members or the schools you work with.
 TXT],
         ],
     ];
