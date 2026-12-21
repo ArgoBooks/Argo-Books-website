@@ -230,6 +230,7 @@ $fmt = function (float $n): string {
                     <div class="aff-audience-item"><?php echo svg_icon('pencil', 22); ?><span>Bloggers &amp; reviewers writing software roundups</span></div>
                     <div class="aff-audience-item"><?php echo svg_icon('users', 22); ?><span>LinkedIn creators posting to a small-business audience</span></div>
                 </div>
+                <p class="aff-audience-note">Bookkeeper, accountant or tax preparer? See <a href="accountants/" class="link">the affiliate program for accountants and bookkeepers</a>.</p>
             </div>
         </section>
 

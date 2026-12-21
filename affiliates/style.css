@@ -570,6 +570,56 @@
 }
 
 /* ============================================================
+   Accountants page: the year-end handover panel and the fit lists
+   ============================================================ */
+.aff-handover-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.aff-handover-list li {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    color: var(--aff-text-inv);
+}
+.aff-handover-list svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--aff-mint);
+}
+.aff-handover-list strong { color: var(--white); font-weight: 600; }
+.aff-calc-fine a.link {
+    color: var(--aff-blue-glow);
+    text-decoration: underline;
+}
+
+.aff-fit-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 22px;
+}
+.aff-fit-list {
+    margin: 12px 0 0;
+    padding-left: 20px;
+    font-size: var(--text-xs);
+    line-height: 1.6;
+    color: var(--aff-text-soft);
+}
+.aff-fit-list li + li { margin-top: 8px; }
+
+.aff-audience-note {
+    margin: 28px 0 0;
+    font-size: var(--text-sm);
+    color: var(--aff-text-soft);
+}
+
+/* ============================================================
    Responsive
    ============================================================ */
 @media (max-width: 960px) {
@@ -583,6 +633,7 @@
     .aff-hero { padding: 140px 0 72px; }
     .aff-why-grid { grid-template-columns: 1fr; }
     .aff-audience-grid { grid-template-columns: 1fr; }
+    .aff-fit-grid { grid-template-columns: 1fr; }
     .aff-calc-head { flex-direction: column; align-items: flex-start; }
     .aff-hero-actions { flex-direction: column; align-items: stretch; }
     .aff-hero-actions .aff-btn { width: 100%; }

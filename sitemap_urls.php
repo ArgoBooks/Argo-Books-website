@@ -76,6 +76,8 @@ function sitemap_build_urls(): array
         sitemap_add_url($urls, site_url($path), $root . '/' . $file, $priority, $changefreq);
     }
 
+    sitemap_add_url($urls, site_url('/affiliates/accountants/'), $root . '/affiliates/accountants/index.php', '0.6', 'monthly');
+
     // --- Auto-discovered page clusters --- Each child directory with an index.php becomes one URL,
     // so adding a new feature / comparison page needs no sitemap edit.
     $clusters = [
