@@ -78,6 +78,20 @@ if (!function_exists('affiliate_commission_months')) {
     }
 }
 
+if (!function_exists('affiliate_free_premium_months')) {
+    /**
+     * Months of free Premium an affiliate gets when approved, so they can use
+     * Argo Books with the people they refer. Override via
+     * AFFILIATE_FREE_PREMIUM_MONTHS; defaults to 12, and 0 turns it off.
+     */
+    function affiliate_free_premium_months(): int
+    {
+        $raw = $_ENV['AFFILIATE_FREE_PREMIUM_MONTHS'] ?? getenv('AFFILIATE_FREE_PREMIUM_MONTHS');
+        $months = (int) ($raw !== false && $raw !== null && $raw !== '' ? $raw : 12);
+        return $months >= 0 ? $months : 12;
+    }
+}
+
 if (!function_exists('affiliate_percent_label')) {
     /** A commission rate as page text without a trailing ".0": 0.5 gives "50", 0.375 gives "37.5". */
     function affiliate_percent_label(float $rate): string

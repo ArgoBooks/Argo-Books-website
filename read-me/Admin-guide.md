@@ -53,6 +53,7 @@ The affiliate program's terms are set in `.env`. Every one is optional; leave it
 | `AFFILIATE_COMMISSION_MONTHS` | `12` | Months of each referred subscription that earn commission. |
 | `AFFILIATE_HOLD_DAYS` | `30` | Days a commission is held after each payment before it can be paid out. |
 | `AFFILIATE_ATTRIBUTION_DAYS` | `100` | Days after a click during which a purchase is still credited to the affiliate. |
+| `AFFILIATE_FREE_PREMIUM_MONTHS` | `12` | Months of free Premium an affiliate gets on approval. The key is made once per affiliate and sent in the approval email. `0` turns it off. |
 
 The rate and months are copied onto an affiliate's row when they apply, so changing them affects new affiliates only. Existing affiliates keep the terms they joined on; change one affiliate's terms by editing `commission_rate` or `commission_window_months` on their row in HeidiSQL. The public affiliate page, the terms page, the dashboard and the outreach emails all read these values, so nothing else needs editing.
 

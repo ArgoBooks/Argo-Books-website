@@ -17,6 +17,7 @@ $window_months   = affiliate_commission_months();
 $window_label    = affiliate_months_label($window_months);
 // Read from the same env-backed setting the checkout enforces, so the copy can never claim a window the commission logic does not honour.
 $cookie_days     = affiliate_attribution_days();
+$free_premium_months = affiliate_free_premium_months();
 $c_month         = $premium_monthly * $rate;                    // per-month commission, monthly plan
 $c_year          = $premium_yearly * $rate;                     // per-customer commission, yearly plan
 
@@ -92,6 +93,9 @@ $fmt = function (float $n): string {
                         <li><?php echo svg_icon('circle-check', 16); ?> Free to join</li>
                         <li><?php echo svg_icon('circle-check', 16); ?> Paid via PayPal</li>
                         <li><?php echo svg_icon('circle-check', 16); ?> No quotas</li>
+                        <?php if ($free_premium_months > 0): ?>
+                        <li><?php echo svg_icon('circle-check', 16); ?> Free Premium for you</li>
+                        <?php endif; ?>
                     </ul>
                 </div>
 
@@ -249,6 +253,12 @@ $fmt = function (float $n): string {
                         <summary>Does it cost anything to join?<?php echo svg_icon('chevron-down', 20); ?></summary>
                         <p>No. Joining is free and there are no quotas. Create a free Argo account and apply.</p>
                     </details>
+                    <?php if ($free_premium_months > 0): ?>
+                    <details class="aff-faq-item">
+                        <summary>Do I get Argo Books Premium?<?php echo svg_icon('chevron-down', 20); ?></summary>
+                        <p>Yes. When your application is approved you get <?php echo affiliate_months_label($free_premium_months); ?> of Premium free, so you can use every feature yourself and show it to the people you refer. Your key comes with your approval email.</p>
+                    </details>
+                    <?php endif; ?>
                 </div>
             </div>
         </section>

@@ -31,6 +31,31 @@ function generate_license_key($type = 'premium')
 }
 
 /**
+ * Create a free Premium key that the holder redeems in the app.
+ *
+ * @return string|false The new key, or false when it could not be saved
+ */
+function generate_premium_subscription_key($email = null, $duration_months = 1, $notes = '')
+{
+    global $pdo;
+
+    // Reuse the shared license key generator with 'premium' type prefix
+    $key = generate_license_key('premium');
+
+    try {
+        $stmt = $pdo->prepare("
+            INSERT INTO premium_subscription_keys (subscription_key, email, duration_months, notes)
+            VALUES (?, ?, ?, ?)
+        ");
+        $stmt->execute([$key, $email ?: null, $duration_months, $notes ?: null]);
+        return $key;
+    } catch (PDOException $e) {
+        error_log("Error generating Premium subscription key: " . $e->getMessage());
+        return false;
+    }
+}
+
+/**
  * Validate a free/promo premium subscription key
  * @param string $key The premium subscription key to validate
  * @return array Response array with validation result
