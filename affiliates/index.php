@@ -18,6 +18,8 @@ $window_label    = affiliate_months_label($window_months);
 // Read from the same env-backed setting the checkout enforces, so the copy can never claim a window the commission logic does not honour.
 $cookie_days     = affiliate_attribution_days();
 $free_premium_months = affiliate_free_premium_months();
+$trial_days      = affiliate_customer_trial_days();
+$customer_offer  = affiliate_customer_offer_label($trial_days);
 $c_month         = $premium_monthly * $rate;                    // per-month commission, monthly plan
 $c_year          = $premium_yearly * $rate;                     // per-customer commission, yearly plan
 
@@ -81,6 +83,7 @@ $fmt = function (float $n): string {
                     <p class="aff-lede">
                         Share your referral link. When someone subscribes to Argo Books Premium through it,
                         you get <strong><?php echo $commission_rate_pct; ?>% of each payment</strong> they make in their first <?php echo $window_label; ?>.
+                        <?php if ($trial_days > 0): ?>Customers you send get <?php echo $customer_offer; ?>.<?php endif; ?>
                     </p>
                     <div class="aff-hero-actions">
                         <a href="../community/affiliate/" class="aff-btn aff-btn-primary">
@@ -198,11 +201,19 @@ $fmt = function (float $n): string {
                         <h3>PayPal payouts</h3>
                         <p>Commission is paid to your PayPal in CAD after a <?php echo (int) $hold_days; ?>-day hold that covers the refund window.</p>
                     </div>
+                    <?php if ($trial_days > 0): ?>
+                    <div class="aff-card">
+                        <span class="aff-card-icon"><?php echo svg_icon('tag', 26); ?></span>
+                        <h3>A free start for your customers</h3>
+                        <p>Customers you send get <?php echo $customer_offer; ?> when they subscribe to Premium. Your <?php echo $window_label; ?> of commission start from their first payment, so the free time costs you nothing.</p>
+                    </div>
+                    <?php else: ?>
                     <div class="aff-card">
                         <span class="aff-card-icon"><?php echo svg_icon('circle-check', 26); ?></span>
                         <h3>Free to join</h3>
                         <p>No cost and no sales quota. Apply with a free Argo account.</p>
                     </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </section>
@@ -233,6 +244,12 @@ $fmt = function (float $n): string {
                         <summary>How much do I earn?<?php echo svg_icon('chevron-down', 20); ?></summary>
                         <p><?php echo $commission_rate_pct; ?>% of every payment for the first <?php echo $window_label; ?> of each subscription. On monthly Premium that's <?php echo $fmt($c_month); ?> per customer, every month. On yearly Premium it's <?php echo $fmt($c_year); ?> per customer.</p>
                     </details>
+                    <?php if ($trial_days > 0): ?>
+                    <details class="aff-faq-item">
+                        <summary>What do the customers I refer get?<?php echo svg_icon('chevron-down', 20); ?></summary>
+                        <p>Anyone who subscribes to Premium through your link gets <?php echo $customer_offer; ?>, as long as they haven't had Premium before. Your commission starts with their first payment and runs for <?php echo $window_label; ?> from there.</p>
+                    </details>
+                    <?php endif; ?>
                     <details class="aff-faq-item">
                         <summary>Who can join?<?php echo svg_icon('chevron-down', 20); ?></summary>
                         <p>Anyone with an audience of small-business owners or self-employed people. You don't need a huge following, just a genuine way to reach people who'd benefit from Argo Books.</p>

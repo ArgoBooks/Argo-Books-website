@@ -1376,7 +1376,7 @@ CREATE TABLE IF NOT EXISTS affiliates (
     source_code VARCHAR(100) NOT NULL UNIQUE COMMENT 'The referral_links.source_code this affiliate owns (e.g. aff-username)',
     status ENUM('pending', 'approved', 'rejected', 'suspended') NOT NULL DEFAULT 'pending',
     commission_rate DECIMAL(5,4) NOT NULL DEFAULT 0.5000 COMMENT '0.5000 = 50%. Per-affiliate so terms can be overridden later.',
-    commission_window_months INT NOT NULL DEFAULT 12 COMMENT 'Months from each subscription start_date during which payments earn commission',
+    commission_window_months INT NOT NULL DEFAULT 12 COMMENT 'Months from each subscription''s first payment during which payments earn commission',
     payout_method VARCHAR(20) NOT NULL DEFAULT 'paypal',
     payout_email VARCHAR(255) DEFAULT NULL COMMENT 'PayPal (or other) email for external payout',
     application_reason TEXT DEFAULT NULL COMMENT 'Why they want to join / audience info',

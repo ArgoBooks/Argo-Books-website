@@ -74,11 +74,16 @@
             <h2>Commissions</h2>
             <ul>
                 <li>You earn <strong><?php echo affiliate_percent_label(affiliate_commission_rate()); ?>% of the subscription price</strong> on every completed payment made by a
-                    customer you refer, for the <strong>first <?php echo affiliate_months_label(affiliate_commission_months()); ?></strong> of that customer's subscription.
-                    This includes the initial payment and renewals within that window. If you joined on different
+                    customer you refer, for the <strong>first <?php echo affiliate_months_label(affiliate_commission_months()); ?></strong> of that customer's paid subscription,
+                    counted from their first payment. This includes the first payment and renewals within that window. If you joined on different
                     terms, the rate and period shown in your affiliate dashboard apply to you.</li>
                 <li>Commission is calculated on the subscription price, before sales tax, in
                     Canadian dollars (CAD).</li>
+                <?php if (affiliate_customer_trial_days() > 0): ?>
+                <li>Customers who subscribe through your link and have not had Premium before get
+                    <?php echo affiliate_customer_offer_label(affiliate_customer_trial_days()); ?>. Nothing is paid during
+                    that time, so no commission is earned on it; your commission period starts with their first payment.</li>
+                <?php endif; ?>
                 <li>Commission is earned only on genuine, completed payments. Payments that are pending, failed,
                     or refunded do not earn commission.</li>
             </ul>

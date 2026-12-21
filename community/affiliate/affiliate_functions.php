@@ -92,6 +92,28 @@ if (!function_exists('affiliate_free_premium_months')) {
     }
 }
 
+if (!function_exists('affiliate_customer_trial_days')) {
+    /**
+     * Free days a customer gets when they subscribe through an approved
+     * affiliate's link. Override via AFFILIATE_CUSTOMER_TRIAL_DAYS; defaults
+     * to 30, and 0 turns the offer off.
+     */
+    function affiliate_customer_trial_days(): int
+    {
+        $raw = $_ENV['AFFILIATE_CUSTOMER_TRIAL_DAYS'] ?? getenv('AFFILIATE_CUSTOMER_TRIAL_DAYS');
+        $days = (int) ($raw !== false && $raw !== null && $raw !== '' ? $raw : 30);
+        return $days >= 0 ? min($days, 730) : 30;
+    }
+}
+
+if (!function_exists('affiliate_customer_offer_label')) {
+    /** The customer offer as page text: "their first month free" for 30 days, otherwise "their first 14 days free". */
+    function affiliate_customer_offer_label(int $days): string
+    {
+        return $days === 30 ? 'their first month free' : 'their first ' . $days . ($days === 1 ? ' day' : ' days') . ' free';
+    }
+}
+
 if (!function_exists('affiliate_percent_label')) {
     /** A commission rate as page text without a trailing ".0": 0.5 gives "50", 0.375 gives "37.5". */
     function affiliate_percent_label(float $rate): string
@@ -158,13 +180,15 @@ if (!function_exists('compute_commission')) {
     /**
      * Pure commission math (no DB) so it can be unit-tested in isolation.
      *
-     * Given the completed payments for ONE referred subscription and that
-     * subscription's start_date, return the commission earned: rate × the sum
-     * of payment amounts that fall within [start_date, start_date + window).
+     * Given the completed payments for ONE referred subscription and the date
+     * its paid billing began (its first real payment, which is after any free
+     * trial), return the commission earned: rate × the sum of payment amounts
+     * that fall within [start_date, start_date + window). A $0 trial invoice
+     * is never recorded as a payment, so it earns nothing.
      *
      * @param array  $payments   Each: ['amount' => float|string, 'status' => string,
      *                            'created_at' => 'Y-m-d H:i:s', 'environment' => string]
-     * @param string $start_date Subscription start_date ('Y-m-d H:i:s')
+     * @param string $start_date When the subscription's paid billing began ('Y-m-d H:i:s')
      * @param float  $rate       e.g. 0.5 for 50%
      * @param int    $window_months Commission window length in months
      * @param string $environment   Only payments in this environment count
@@ -176,8 +200,7 @@ if (!function_exists('compute_commission')) {
         if ($start === false) {
             return 0.0;
         }
-        // Anchor the window to the subscription's own start_date. strtotime with
-        // a relative "+N months" matches MySQL DATE_ADD(..., INTERVAL N MONTH).
+        // strtotime with a relative "+N months" matches MySQL DATE_ADD(..., INTERVAL N MONTH).
         $window_end = strtotime('+' . $window_months . ' months', $start);
 
         $base_total = 0.0;
@@ -249,7 +272,7 @@ if (!function_exists('affiliate_earnings_breakdown')) {
      * pending (still inside the hold window, could still be refunded). Attribution
      * is via the premium_signup event's subscription_id; money comes from
      * premium_subscription_payments. Self-referral-guarded and
-     * windowed per-subscription to its own start_date.
+     * windowed per-subscription from its first real payment.
      *
      * @param int $affiliate_user_id community_users.id of the affiliate, so
      *                               their own purchases never earn commission.
@@ -262,6 +285,7 @@ if (!function_exists('affiliate_earnings_breakdown')) {
         $hold = affiliate_hold_days();
 
         // Payments are recorded at the subscription price before tax. seasoned = charge is older than the hold window (past refund risk).
+        // The window runs from the first real payment, so a customer's free first month does not use up a month of the affiliate's commission.
         $sql = "
             SELECT
               COALESCE(SUM(CASE WHEN t.seasoned = 1 THEN t.base ELSE 0 END), 0) AS eligible_base,
@@ -282,12 +306,18 @@ if (!function_exists('affiliate_earnings_breakdown')) {
                   ON ps.subscription_id = sub.subscription_id
                  AND ps.environment = :env2
                  AND (ps.user_id IS NULL OR ps.user_id <> :aff_user)
+                JOIN (
+                    SELECT subscription_id, MIN(created_at) AS first_paid_at
+                    FROM premium_subscription_payments
+                    WHERE environment = :env4 AND amount > 0
+                    GROUP BY subscription_id
+                ) fp ON fp.subscription_id = sub.subscription_id
                 JOIN premium_subscription_payments p
                   ON p.subscription_id = sub.subscription_id
                  AND p.status = 'completed'
                  AND p.environment = :env3
                  AND p.created_at >= ps.start_date
-                 AND p.created_at <  DATE_ADD(ps.start_date, INTERVAL :win MONTH)
+                 AND p.created_at <  DATE_ADD(fp.first_paid_at, INTERVAL :win MONTH)
             ) t";
 
         $stmt = $pdo->prepare($sql);
@@ -296,6 +326,7 @@ if (!function_exists('affiliate_earnings_breakdown')) {
             ':env'       => $environment,
             ':env2'      => $environment,
             ':env3'      => $environment,
+            ':env4'      => $environment,
             ':aff_user'  => $affiliate_user_id,
             ':win'       => $window_months,
             ':hold'      => $hold,

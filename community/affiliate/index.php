@@ -82,6 +82,8 @@ $status = $affiliate['status'] ?? 'none';
 // An affiliate's own row holds the terms they joined on; anyone not yet in sees the current program terms.
 $terms_pct = affiliate_percent_label($affiliate ? (float) $affiliate['commission_rate'] : affiliate_commission_rate());
 $terms_months = affiliate_months_label($affiliate ? (int) $affiliate['commission_window_months'] : affiliate_commission_months());
+$trial_days = affiliate_customer_trial_days();
+$customer_offer_sentence = $trial_days > 0 ? ' Customers you send get ' . affiliate_customer_offer_label($trial_days) . '.' : '';
 
 // Compute dashboard figures only when approved.
 if ($status === 'approved') {
@@ -122,7 +124,7 @@ if ($status === 'approved') {
         <?php
         // State-aware hero copy (same centered dark hero as the community page).
         $hero = [
-            'none'      => ['Become an Argo Books affiliate', 'Earn ' . $terms_pct . '% commission for every customer you refer, for their first ' . $terms_months . '.'],
+            'none'      => ['Become an Argo Books affiliate', 'Earn ' . $terms_pct . '% commission for every customer you refer, for their first ' . $terms_months . '.' . $customer_offer_sentence],
             'approved'  => ['Your affiliate dashboard', 'Your referral link, clicks, signups, and commission.'],
             'pending'   => ['Application under review', 'Your application has been received.'],
             'rejected'  => ['Affiliate application', 'An update on your application.'],
@@ -144,7 +146,7 @@ if ($status === 'approved') {
                 <!-- ================= APPLY ================= -->
                 <section class="aff-card">
                     <h2 class="aff-card-title">Apply to join</h2>
-                    <p class="aff-card-note">You'll earn <?php echo $terms_pct; ?>% of every payment your referrals make, for the first <?php echo $terms_months; ?> of each subscription. We review every application by hand, usually within a day or two, and your unique link appears right here once you're in.</p>
+                    <p class="aff-card-note">You'll earn <?php echo $terms_pct; ?>% of every payment your referrals make, for the first <?php echo $terms_months; ?> of each subscription.<?php echo htmlspecialchars($customer_offer_sentence); ?> We review every application by hand, usually within a day or two, and your unique link appears right here once you're in.</p>
 
                     <form method="POST">
                         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
@@ -194,6 +196,10 @@ if ($status === 'approved') {
                         <button type="button" class="btn btn-blue aff-copy" id="copyBtn" onclick="copyRefLink()">Copy link</button>
                     </div>
                 </div>
+
+                <?php if ($trial_days > 0): ?>
+                <p class="aff-fineprint">Customers you send get <?php echo affiliate_customer_offer_label($trial_days); ?> when they subscribe to Premium, so mention it when you share your link. Your commission starts with their first payment.</p>
+                <?php endif; ?>
 
                 <div class="aff-stats">
                     <div class="aff-stat">

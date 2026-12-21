@@ -13,7 +13,7 @@ require_once PROJECT_ROOT . '/community/affiliate/affiliate_functions.php';
  */
 final class AffiliateTermsTest extends TestCase
 {
-    private const KEYS = ['AFFILIATE_COMMISSION_RATE', 'AFFILIATE_COMMISSION_MONTHS'];
+    private const KEYS = ['AFFILIATE_COMMISSION_RATE', 'AFFILIATE_COMMISSION_MONTHS', 'AFFILIATE_CUSTOMER_TRIAL_DAYS'];
 
     private array $saved = [];
 
@@ -76,6 +76,17 @@ final class AffiliateTermsTest extends TestCase
         $this->assertSame(12, affiliate_commission_months());
         $_ENV['AFFILIATE_COMMISSION_MONTHS'] = '-3';
         $this->assertSame(12, affiliate_commission_months());
+    }
+
+    public function test_the_customer_trial_defaults_to_thirty_days_and_zero_turns_it_off(): void
+    {
+        $this->assertSame(30, affiliate_customer_trial_days());
+        $_ENV['AFFILIATE_CUSTOMER_TRIAL_DAYS'] = '0';
+        $this->assertSame(0, affiliate_customer_trial_days());
+        $_ENV['AFFILIATE_CUSTOMER_TRIAL_DAYS'] = '14';
+        $this->assertSame(14, affiliate_customer_trial_days());
+        $this->assertSame('their first month free', affiliate_customer_offer_label(30));
+        $this->assertSame('their first 14 days free', affiliate_customer_offer_label(14));
     }
 
     public function test_labels_read_naturally(): void

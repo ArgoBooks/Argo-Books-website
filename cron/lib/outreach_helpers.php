@@ -1419,6 +1419,8 @@ function generate_draft_for_lead($pdo, $lead)
     // A template with the creator's name is honest and predictable, where a drafted one invents specifics about their channel.
     if ($isCreator) {
         $affiliateTerms = affiliate_percent_label(affiliate_commission_rate()) . '% recurring commission on the first ' . affiliate_months_label(affiliate_commission_months());
+        $trialDays = affiliate_customer_trial_days();
+        $customerOffer = $trialDays > 0 ? ' People who subscribe through your link get ' . affiliate_customer_offer_label($trialDays) . '.' : '';
         $creatorName = outreach_display_name($lead['contact_name'] ?? '')
             ?: outreach_display_name($lead['business_name'] ?? '');
         $greeting = $creatorName !== '' ? "Hi {$creatorName}," : 'Hi there,';
@@ -1427,7 +1429,7 @@ function generate_draft_for_lead($pdo, $lead)
         $body =
             $greeting . "\n\n"
             . "I'm Evan, the developer of Argo Books, a free, simple bookkeeping and accounting app for small businesses. It runs on Windows, macOS, and Linux, and is easy to use.\n\n"
-            . "I think your audience would be a good fit, so I'd like to invite you to join our affiliate program. You'd earn {$affiliateTerms} of Premium for anyone who upgrades through your referral link. It's free to join, with a real-time dashboard and PayPal payouts: https://argorobots.com/affiliates\n\n"
+            . "I think your audience would be a good fit, so I'd like to invite you to join our affiliate program. You'd earn {$affiliateTerms} of Premium for anyone who upgrades through your referral link.{$customerOffer} It's free to join, with a real-time dashboard and PayPal payouts: https://argorobots.com/affiliates\n\n"
             . "I can give you Premium access to Argo Books so you can try it yourself and see whether it's a fit for your audience.\n\n"
             . "If you're interested, just reply and I'll send over the details.\n\n"
             // No unsubscribe line here by request, and the send-time fallback is skipped for creator leads so it cannot re-append one, which departs from CASL deliberately.
