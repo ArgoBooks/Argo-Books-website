@@ -9,7 +9,7 @@
 .aff-page {
     /* Page-scoped tokens, layered over the site palette this page loads. */
     --aff-heading: #101728;
-    --aff-heading-soft: #26314a;
+    --aff-heading-soft: var(--black);
     --aff-panel: #16223c;
     --aff-panel-line: rgba(255, 255, 255, 0.09);
     --aff-blue: var(--primary-blue);
@@ -19,10 +19,10 @@
     --aff-paper: #f7f8fb;
     --aff-card: var(--white);
     --aff-line: #e6e9f0;
-    --aff-text: #1f2937;
-    --aff-text-soft: #5a6577;
-    --aff-text-inv: #e8ecf6;
-    --aff-text-inv-soft: #9fabc4;
+    --aff-text: var(--black);
+    --aff-text-soft: var(--black);
+    --aff-text-inv: var(--white);
+    --aff-text-inv-soft: var(--white);
 
     --aff-display: "Fraunces", Georgia, "Times New Roman", serif;
     --aff-body: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
