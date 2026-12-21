@@ -243,7 +243,7 @@ TXT],
             ['A free classroom copy of {game}', <<<'TXT'
 Hi {name},
 
-I'm Evan, a solo developer, and I make games set in ancient Rome. I think {game} could be useful in a Latin or classics class because of the real history in it. {history}
+I'm Evan, a solo developer in Saskatoon, Canada, and I make games set in ancient Rome. I think {game} could be useful in a Latin or classics class because of the real history in it. {history}
 
 Below is a free classroom code that works on up to {installs} computers, so a whole class can play it. I've also given this email address the full game so you can try it first. Download it from {link} and the steps are at the bottom of this email.
 
@@ -252,7 +252,7 @@ TXT],
             ['{game}: real Roman history for your students', <<<'TXT'
 Hi {name},
 
-I make small games about Roman life on my own at Slow Sunday Games, and I'm writing to a few classics teachers about {game}. {history}
+I'm Evan, and I make small games about Roman life on my own at Slow Sunday Games in Saskatoon, Canada. I'm writing to a few classics teachers about {game}. {history}
 
 At the bottom of this email is a free classroom code that works on up to {installs} computers. To try it first, I've given this email address the full game. Download it from {link} and the steps are at the bottom of this email.
 
@@ -261,7 +261,7 @@ TXT],
             ['A Roman history game for your class', <<<'TXT'
 Hi {name},
 
-I'm Evan from Slow Sunday Games, a one-person studio. {game} follows real Roman history, and I thought it might be a fun way for students to see it. {history}
+I'm Evan from Slow Sunday Games, a one-person studio in Saskatoon, Canada. {game} follows real Roman history, and I thought it might be a fun way for students to see it. {history}
 
 If you'd like it for a class, at the bottom of this email is a free classroom code that works on up to {installs} computers. This email address already has the full game: download it from {link} and follow the steps at the bottom of this email.
 
