@@ -151,7 +151,8 @@ final class CreatorTest extends StoreTestCase
             $this->assertGreaterThanOrEqual(3, count($templates));
             foreach ($templates as [$subject, $body]) {
                 $this->assertStringStartsWith("Hi {name},\n\n", str_replace("\r\n", "\n", $body));
-                foreach (array_merge(['{game}', '{link}', '{press}', 'free'], $parts[$audience]) as $part) {
+                // A teacher has no use for thumbnails, so only the creator emails carry the press kit.
+                foreach (array_merge(['{game}', '{link}', 'free'], $audience === 'classroom' ? [] : ['{press}'], $parts[$audience]) as $part) {
                     $this->assertStringContainsString($part, $subject . $body, "$audience: $part");
                 }
                 $this->assertStringNotContainsStringIgnoringCase('unlock', $body . $subject);

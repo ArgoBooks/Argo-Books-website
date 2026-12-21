@@ -290,7 +290,7 @@ function slowsunday_giveaway_copies_given(PDO $pdo, int $id): int
  *
  * @return array{html:string, text:string}
  */
-function slowsunday_creator_mail_body(array $creator, array $game, string $body): array
+function slowsunday_creator_mail_body(array $creator, array $game, string $body, ?string $classCode = null): array
 {
     $unsubscribe = slowsunday_unsubscribe_url($creator);
     $pageUrl = $game['page_url'] . '?from=creator-' . $creator['id'];
@@ -299,6 +299,15 @@ function slowsunday_creator_mail_body(array $creator, array $game, string $body)
     $steps = slowsunday_unlock_steps($pageUrl, $creator['email'], 'To unlock your free copy:');
     $html = '<p>' . nl2br(slowsunday_h($body)) . '</p>' . $steps['html'];
     $text = $body . "\n" . $steps['text'];
+    if ($classCode !== null) {
+        $shown = slowsunday_format_giveaway_code($classCode);
+        $installs = SLOWSUNDAY_CLASSROOM_CODE_INSTALLS;
+        $html .= '<p><strong>Your classroom code: ' . slowsunday_h($shown) . '</strong></p>'
+            . '<ol><li>Install the game on each computer from its page: <a href="' . slowsunday_h($pageUrl) . '">' . slowsunday_h($pageUrl) . '</a></li>'
+            . '<li>Open its settings and choose Redeem a code.</li><li>Type ' . slowsunday_h($shown) . ' and the full game unlocks on that computer.</li></ol>'
+            . '<p>The code works on up to ' . $installs . ' computers, with no student emails needed.</p>';
+        $text .= "\nYour classroom code: $shown\n1. Install the game on each computer from its page: $pageUrl\n2. Open its settings and choose Redeem a code.\n3. Type $shown and the full game unlocks on that computer.\nThe code works on up to $installs computers, with no student emails needed.\n";
+    }
     $html .= '<p style="font-size:13px;color:#7a6a58;">Not interested? <a href="' . slowsunday_h($unsubscribe) . '" style="color:#7a6a58;">Unsubscribe</a></p>';
     $text .= "\nNot interested? Unsubscribe: $unsubscribe\n\nEvan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
     return ['html' => slowsunday_mail_html($html, 'Evan'), 'text' => $text];
@@ -357,6 +366,7 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
     }
 
     $purchaseId = null;
+    $classCode = null;
     $given = '';
     $sent = false;
     // A throw after the claim must undo it the same way a failed send does, or the creator can never be sent again.
@@ -365,7 +375,11 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
         if ($given === 'given') {
             $purchaseId = (int) $pdo->lastInsertId();
         }
-        $mail = slowsunday_creator_mail_body($creator, $game, $creator['draft_body']);
+        // A teacher gets the class's code in the first email, so the class can play without writing back for it.
+        if (slowsunday_creator_audience($creator['audience'] ?? '') === 'classroom' && $given !== 'bad_email') {
+            $classCode = slowsunday_add_giveaway_code($pdo, $id, $creator['game'], SLOWSUNDAY_CLASSROOM_CODE_INSTALLS);
+        }
+        $mail = slowsunday_creator_mail_body($creator, $game, $creator['draft_body'], $classCode);
         $sent = $given !== 'bad_email' && slowsunday_send_mail($creator['email'], $creator['draft_subject'], $mail['html'], $mail['text'], [
             'fromEmail' => SLOWSUNDAY_REPLY_TO,
             'fromName' => 'Evan',
@@ -376,6 +390,15 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
     }
 
     if (!$sent) {
+        if ($classCode !== null) {
+            $row = $pdo->prepare('SELECT purchase_id FROM slowsunday_giveaway_codes WHERE code = ? AND environment = ?');
+            $row->execute([$classCode, current_environment()]);
+            $codePurchase = $row->fetchColumn();
+            $pdo->prepare('DELETE FROM slowsunday_giveaway_codes WHERE code = ? AND environment = ?')->execute([$classCode, current_environment()]);
+            if ($codePurchase !== false) {
+                $pdo->prepare("DELETE FROM slowsunday_purchases WHERE id = ? AND environment = ? AND kind = 'free'")->execute([(int) $codePurchase, current_environment()]);
+            }
+        }
         if ($purchaseId !== null) {
             $pdo->prepare("DELETE FROM slowsunday_purchases WHERE id = ? AND environment = ? AND kind = 'free'")->execute([$purchaseId, current_environment()]);
         }
@@ -406,7 +429,7 @@ function slowsunday_followup_text(array $creator): array
     $first = trim((string) strtok((string) $creator['name'], ' '));
     $offer = match (slowsunday_creator_audience($creator['audience'] ?? '')) {
         'productivity' => 'and I can send a few codes for your readers too.',
-        'classroom' => 'and the free classroom code for up to ' . SLOWSUNDAY_CLASSROOM_CODE_INSTALLS . ' computers is yours whenever you want it.',
+        'classroom' => 'and the classroom code for up to ' . SLOWSUNDAY_CLASSROOM_CODE_INSTALLS . ' computers in my last email works whenever you want to use it.',
         default => 'and I can send a few codes for your viewers too.',
     };
     $body = 'Hi ' . ($first !== '' ? $first : 'there') . ",\n\n"

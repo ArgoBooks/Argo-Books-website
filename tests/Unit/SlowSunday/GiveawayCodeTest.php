@@ -122,12 +122,16 @@ final class GiveawayCodeTest extends StoreTestCase
     public function test_a_classroom_creator_gets_one_code_for_thirty_computers(): void
     {
         $teacher = $this->addCreator('teacher@example.com', true, 'mosaicus', 'classroom');
-        $this->assertSame(['ok' => true, 'made' => 1], slowsunday_make_giveaway_codes($this->pdo, $teacher));
+        $this->assertCount(1, $this->codes($teacher));
         $this->assertSame(['ok' => true, 'made' => 0], slowsunday_make_giveaway_codes($this->pdo, $teacher));
         $this->assertCount(1, $this->codes($teacher));
         $this->assertSame(30, $this->codes($teacher)[0]['max_installs']);
 
         $code = $this->codes($teacher)[0]['code'];
+        $mail = end($this->mails);
+        $this->assertStringContainsString('Your classroom code: ' . slowsunday_format_giveaway_code($code), $mail['text']);
+        $this->assertStringContainsString('choose Redeem a code', $mail['text']);
+        $this->assertStringNotContainsString('classroom code', $this->mails[0]['text']);
         for ($i = 0; $i < 30; $i++) {
             $this->assertSame(['result' => 'owned'], $this->redeem($code, $this->install(), 'mosaicus'));
         }
