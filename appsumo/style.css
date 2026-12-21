@@ -33,3 +33,8 @@
 .info-box ol li:last-child {
   margin-bottom: 0;
 }
+
+.action-buttons {
+  justify-content: center;
+  margin-bottom: 24px;
+}
