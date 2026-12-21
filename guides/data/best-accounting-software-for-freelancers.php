@@ -166,5 +166,6 @@ HTML,
     'cheapest-accounting-software-for-self-employed',
     'best-quickbooks-alternatives',
     'best-invoicing-software-for-small-business',
+    'best-accounting-software-for-photographers',
   ],
 ];
