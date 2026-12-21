@@ -23,6 +23,7 @@
 
 require_once __DIR__ . '/../../config/pricing.php';
 require_once __DIR__ . '/../../premium_entitlement.php';
+require_once __DIR__ . '/../../appsumo/appsumo_limits.php';
 
 if (!function_exists('receipt_scan_quota_identity')) {
     /**
@@ -61,7 +62,8 @@ if (!function_exists('receipt_scan_quota_identity')) {
                     ");
                     $stmt->execute([$premiumKey['subscription_id'], current_environment()]);
                     if ($stmt->fetch()) {
-                        return ['tier' => 'premium', 'limit' => (int)$config['receipt_scan_monthly_limit'], 'identifier' => $licenseKey];
+                        $limit = appsumo_monthly_limit_for_key($pdo, $licenseKey) ?? (int)$config['receipt_scan_monthly_limit'];
+                        return ['tier' => 'premium', 'limit' => $limit, 'identifier' => $licenseKey];
                     }
                 }
 

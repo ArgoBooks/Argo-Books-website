@@ -1,0 +1,35 @@
+.appsumo-key {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 24px;
+}
+
+.appsumo-key code {
+  flex: 1;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--slate-1a202c);
+  background: var(--neutral-f7fafc);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  user-select: all;
+}
+
+.info-box ol {
+  padding-left: 20px;
+  margin: 0;
+}
+
+.info-box ol li {
+  color: var(--black);
+  margin-bottom: 8px;
+  padding-left: 5px;
+  font-size: var(--text-sm);
+}
+
+.info-box ol li:last-child {
+  margin-bottom: 0;
+}

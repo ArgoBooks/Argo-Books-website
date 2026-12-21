@@ -8,6 +8,7 @@
  */
 
 require_once __DIR__ . '/../portal/portal-helper.php';
+require_once __DIR__ . '/../../appsumo/appsumo_limits.php';
 
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
@@ -231,6 +232,8 @@ try {
     // Resolve the limit by tier + import type. Bank imports use a separate, prefixed
     // identifier so they get their own monthly counter row, distinct from spreadsheet imports.
     $config = get_pricing_config();
+    // A key from AppSumo carries its tier's limit, which is the same for spreadsheet and bank statement imports.
+    $appsumoLimit = $tier === 'premium' ? appsumo_monthly_limit_for_key($pdo, $identifier) : null;
     if ($type === 'bank') {
         $identifier = 'bank:' . $identifier;
         $monthly_limit = $tier === 'premium'
@@ -240,6 +243,9 @@ try {
         $monthly_limit = $tier === 'premium'
             ? $config['premium_ai_import_monthly_limit']
             : $config['ai_import_monthly_limit'];
+    }
+    if ($appsumoLimit !== null) {
+        $monthly_limit = $appsumoLimit;
     }
 
     $usage = getOrCreateUsageRecord($pdo, $identifier, $monthly_limit);

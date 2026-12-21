@@ -2260,3 +2260,31 @@ CREATE TABLE IF NOT EXISTS slowsunday_itch_keys (
     redeemed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_ssik_env_key (environment, download_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- AppSumo lifetime deals. Each AppSumo license unlocks one Argo Books Premium key; the webhook keeps it in step.
+CREATE TABLE IF NOT EXISTS appsumo_licenses (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    license_key VARCHAR(64) NOT NULL UNIQUE COMMENT 'AppSumo license UUID',
+    subscription_key VARCHAR(50) DEFAULT NULL UNIQUE COMMENT 'Premium key in premium_subscription_keys that this license unlocks. Moves to the new license on an upgrade or downgrade',
+    tier TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'AppSumo tier, which sets the monthly scan and import limit (appsumo/appsumo_limits.php)',
+    partner_plan_name VARCHAR(200) DEFAULT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'inactive' COMMENT 'inactive, active or deactivated, as AppSumo reports it',
+    replaced_by VARCHAR(64) DEFAULT NULL COMMENT 'License that took over the Premium key on an upgrade or downgrade',
+    is_test TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Created by an AppSumo test webhook',
+    last_event VARCHAR(20) DEFAULT NULL,
+    last_event_created_at BIGINT DEFAULT NULL COMMENT 'created_at in ms of the last applied event; older events are skipped',
+    last_event_rank TINYINT DEFAULT NULL COMMENT 'Orders events created in the same ms: purchase 0, activate/upgrade/downgrade/migrate 1, deactivate 2',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS appsumo_license_events (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    license_key VARCHAR(64) NOT NULL,
+    event VARCHAR(20) NOT NULL,
+    event_created_at BIGINT NOT NULL COMMENT 'created_at in ms, the same on every retry',
+    payload JSON NOT NULL,
+    received_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_appsumo_event (license_key, event, event_created_at),
+    INDEX idx_appsumo_event_license (license_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
