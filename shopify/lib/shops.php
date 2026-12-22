@@ -25,10 +25,11 @@ function shopify_shop(PDO $pdo, int $shopId): ?array
 }
 
 /**
- * The shop's row, created on its first install and marked installed again after an uninstall.
+ * The shop's row, created on its first install and marked installed again after an uninstall; $created is true only for the call that made the row.
  */
-function shopify_shop_upsert(PDO $pdo, string $domain): array
+function shopify_shop_upsert(PDO $pdo, string $domain, ?bool &$created = null): array
 {
+    $created = false;
     if (!shopify_valid_shop_domain($domain)) {
         throw new InvalidArgumentException('Not a myshopify.com store address: ' . $domain);
     }
@@ -39,10 +40,13 @@ function shopify_shop_upsert(PDO $pdo, string $domain): array
     }
 
     // The update runs only when two requests race to create the row, or on a reinstall.
-    $pdo->prepare(
+    $stmt = $pdo->prepare(
         'INSERT INTO shopify_shops (environment, shop_domain, installed_at) VALUES (?, ?, NOW())
          ON DUPLICATE KEY UPDATE installed_at = IF(uninstalled_at IS NULL, installed_at, NOW()), uninstalled_at = NULL'
-    )->execute([current_environment(), $domain]);
+    );
+    $stmt->execute([current_environment(), $domain]);
+    // MySQL counts 1 for a new row and 2 or 0 when the duplicate key took the update.
+    $created = $stmt->rowCount() === 1;
 
     return shopify_shop_by_domain($pdo, $domain);
 }

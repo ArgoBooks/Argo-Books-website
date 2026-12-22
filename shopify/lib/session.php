@@ -124,9 +124,9 @@ function shopify_session_reject(int $status, string $error): never
 }
 
 /**
- * The shop behind this request's session token, or the request ends with a JSON error.
+ * The shop behind this request's session token, or the request ends with a JSON error; created is true on the request that first stored the shop.
  *
- * @return array{shop: array, id_token: string}
+ * @return array{shop: array, id_token: string, created: bool}
  */
 function shopify_require_session(PDO $pdo): array
 {
@@ -147,8 +147,8 @@ function shopify_require_session(PDO $pdo): array
         shopify_session_reject(401, 'INVALID_SESSION');
     }
 
-    $shop = shopify_shop_upsert($pdo, $claims['shop']);
+    $shop = shopify_shop_upsert($pdo, $claims['shop'], $created);
     shopify_plan_refresh($pdo, (int) $shop['id']);
 
-    return ['shop' => shopify_shop($pdo, (int) $shop['id']) ?? $shop, 'id_token' => $idToken];
+    return ['shop' => shopify_shop($pdo, (int) $shop['id']) ?? $shop, 'id_token' => $idToken, 'created' => $created];
 }
