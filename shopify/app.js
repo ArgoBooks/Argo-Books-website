@@ -725,6 +725,7 @@
                 h('s-section', { heading: 'Add older orders' }, stack('block', [
                     paragraph(reach ? 'Orders from ' + longDay(reach) + ' on are ready for Argo Books. Choose an earlier date to add older ones.' : 'Choose the first day you want in your books.'),
                     data.reads_all_orders || !data.readable_from ? null : subdued(fullHistoryNote(data.readable_from)),
+                    data.backfill_capped ? text('Shopify has not sent your older orders after several tries. Contact support and we will bring them in.', { tone: 'critical' }) : null,
                     stack('inline', [field, add], { alignItems: 'end' }),
                     result
                 ], { gap: 'small' })),

@@ -224,6 +224,7 @@ function shopify_embedded_settings(PDO $pdo, array $shop, DateTimeImmutable $now
         'import_from' => $shop['import_from'] ?? null,
         'indexed_from' => $shop['indexed_from'] ?? null,
         'backfill_running' => ($shop['bulk_status'] ?? null) === 'running',
+        'backfill_capped' => shopify_backfill_capped($shop, $now),
         'reads_all_orders' => shopify_reads_all_orders($shop),
         'readable_from' => shopify_readable_from($shop, $now),
         'today' => shopify_shop_today($shop, $now)->format('Y-m-d'),

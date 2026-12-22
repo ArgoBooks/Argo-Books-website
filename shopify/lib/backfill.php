@@ -264,8 +264,7 @@ function shopify_backfill_catch_up(PDO $pdo, array $shop, DateTimeImmutable $now
         return 'waiting';
     }
     if (($shop['bulk_status'] ?? null) === 'failed') {
-        $sameRead = is_string($shop['bulk_from'] ?? null) && $shop['bulk_from'] <= $target;
-        if ($sameRead && (int) ($shop['bulk_retries'] ?? 0) >= SHOPIFY_BACKFILL_MAX_RETRIES) {
+        if (shopify_backfill_capped($shop, $now)) {
             return 'failed';
         }
         $stmt = $pdo->prepare('SELECT bulk_started_at > DATE_SUB(NOW(), INTERVAL ' . SHOPIFY_BACKFILL_RETRY_HOURS . ' HOUR) FROM shopify_shops WHERE id = ? AND environment = ?');
@@ -281,11 +280,37 @@ function shopify_backfill_catch_up(PDO $pdo, array $shop, DateTimeImmutable $now
         throw $e;
     } catch (Throwable $e) {
         error_log('shopify backfill: catching up from ' . $target . ' for shop ' . $shop['id'] . ' did not start: ' . $e->getMessage());
-        shopify_backfill_start_failed($pdo, (int) $shop['id'], $target);
+        // Only Shopify's own refusal counts toward the cap; a token or network trouble is tried again on the next run.
+        if (shopify_backfill_start_is_refusal($e)) {
+            shopify_backfill_start_failed($pdo, (int) $shop['id'], $target);
+        }
         return 'waiting';
     }
     $after = shopify_shop($pdo, (int) $shop['id']);
     return ($after['bulk_status'] ?? null) === 'running' && ($after['bulk_from'] ?? null) === $target ? 'started' : 'waiting';
+}
+
+/**
+ * Whether a failed start was Shopify refusing the read, rather than a token that could not be renewed or a call that did not get through.
+ */
+function shopify_backfill_start_is_refusal(Throwable $e): bool
+{
+    if ($e instanceof ShopifyTokenUnavailable) {
+        return false;
+    }
+    return !($e instanceof ShopifyApiError) || $e->errors !== [];
+}
+
+/**
+ * Whether the shop's failed read has been started again as often as it may be, so catch-up leaves it for support.
+ */
+function shopify_backfill_capped(array $shop, DateTimeImmutable $now): bool
+{
+    if (($shop['bulk_status'] ?? null) !== 'failed') {
+        return false;
+    }
+    $sameRead = is_string($shop['bulk_from'] ?? null) && $shop['bulk_from'] <= shopify_backfill_target($shop, $now);
+    return $sameRead && (int) ($shop['bulk_retries'] ?? 0) >= SHOPIFY_BACKFILL_MAX_RETRIES;
 }
 
 /**

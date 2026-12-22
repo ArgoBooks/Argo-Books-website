@@ -132,6 +132,10 @@ The free plan offers the first 50 counting orders of each month in the store's t
 */15 * * * * /usr/bin/php /home/argorobots/public_html/cron/shopify_sync.php
 ```
 
+## When a store's order read gives up
+
+A store's order history is read from Shopify in one bulk read. When Shopify refuses it or it finishes failed three times for the same days, the cron stops trying and the store's Settings page tells the merchant to contact support. Open the Shopify page of the admin: the "Order reads that gave up" table lists each such store. Press "Read orders again" on its row to reset the tries and start the read at once; the page then shows what happened. If it gives up again, check the cron's `error_log` lines for the store.
+
 ## Testing
 
 Locally, run `./vendor/bin/phpunit --filter Shopify`. No test reaches Shopify: every call goes through `shopify_http()`, which the tests replace with `shopify_http_fake()`.

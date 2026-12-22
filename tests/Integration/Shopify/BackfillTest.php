@@ -438,4 +438,40 @@ final class BackfillTest extends DatabaseTestCase
 
         $this->assertCount(1, $started);
     }
+
+    public function testStartThatFailsForAShortReasonIsNotCounted(): void
+    {
+        $now = new \DateTimeImmutable('now');
+        $target = shopify_backfill_target($this->shopRow(), $now);
+        $this->setBackfill(self::OPERATION, 'failed', null, $target, 0, 1);
+        $this->pdo->prepare('UPDATE shopify_shops SET bulk_retries = 1 WHERE id = ? AND environment = ?')->execute([$this->shopId, current_environment()]);
+        $before = $this->shopRow();
+        $calls = 0;
+        shopify_http_fake(function () use (&$calls): array {
+            $calls++;
+            return ['status' => 503, 'headers' => [], 'body' => 'Service Unavailable'];
+        });
+
+        $this->assertSame('waiting', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+        $this->assertSame('waiting', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+
+        $after = $this->shopRow();
+        $this->assertSame(2, $calls, 'the next run asks Shopify again');
+        $this->assertSame(1, (int) $after['bulk_retries']);
+        $this->assertSame('failed', $after['bulk_status']);
+        $this->assertSame($before['bulk_started_at'], $after['bulk_started_at']);
+    }
+
+    public function testRefusedStartCountsTowardTheCap(): void
+    {
+        $now = new \DateTimeImmutable('now');
+        $target = shopify_backfill_target($this->shopRow(), $now);
+        $this->setBackfill(self::OPERATION, 'failed', null, $target, 0, 1);
+        $started = [];
+        shopify_http_fake($this->bulkFake($started, true));
+
+        $this->assertSame('waiting', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+
+        $this->assertSame(1, (int) $this->shopRow()['bulk_retries']);
+    }
 }

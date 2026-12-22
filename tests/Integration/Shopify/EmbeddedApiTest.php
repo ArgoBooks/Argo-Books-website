@@ -573,6 +573,21 @@ final class EmbeddedApiTest extends TestCase
         $this->assertSame(0, preg_match('/<script(?![^>]*\bsrc=)[^>]*>/', $body), 'no inline script, which the policy would block');
     }
 
+    public function testSettingsFlagsABackfillThatGaveUp(): void
+    {
+        $now = new DateTimeImmutable('now');
+        $target = shopify_backfill_target($this->shop(), $now);
+        $this->assertFalse(shopify_embedded_settings($this->pdo, $this->shop(), $now)['backfill_capped']);
+
+        $this->setShop('bulk_status', 'failed');
+        $this->setShop('bulk_from', $target);
+        $this->setShop('bulk_retries', (string) SHOPIFY_BACKFILL_MAX_RETRIES);
+        $this->assertTrue(shopify_embedded_settings($this->pdo, $this->shop(), $now)['backfill_capped']);
+
+        $this->setShop('bulk_retries', '1');
+        $this->assertFalse(shopify_embedded_settings($this->pdo, $this->shop(), $now)['backfill_capped']);
+    }
+
     private static function graphql(array $data): array
     {
         return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => $data])];
