@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../community_functions.php';
 require_once __DIR__ . '/user_functions.php';
 require_once __DIR__ . '/../affiliate/affiliate_functions.php';
+require_once __DIR__ . '/../../premium_entitlement.php';
 
 require_once __DIR__ . '/../../resources/icons.php';
 
@@ -135,7 +136,7 @@ if ($has_applied_affiliate) {
         <section class="account-card account-plan <?php echo $has_premium ? 'is-premium' : 'is-free'; ?>">
             <div class="account-plan-text">
                 <div class="account-plan-name">
-                    <h2><?php echo $has_premium ? 'Argo Books Premium' : 'Free plan'; ?></h2>
+                    <h2><?php echo $has_premium ? htmlspecialchars(premium_plan_name($subscription['plan_tier'] ?? 'premium')) : 'Free plan'; ?></h2>
                     <?php if ($has_premium): ?>
                         <span class="account-badge status-<?php echo htmlspecialchars($status); ?>"><?php echo htmlspecialchars($status_labels[$status]); ?></span>
                     <?php endif; ?>

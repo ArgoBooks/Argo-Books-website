@@ -531,6 +531,27 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertSame('yearly', $this->row($row['subscription_id'])['billing_cycle']);
     }
 
+    public function test_a_late_notice_is_synced_from_the_subscription_stripe_holds_now(): void
+    {
+        $row = $this->buy('sub_late_notice', 'month', 3000, 'argo_books_premium_payroll');
+        $stale = $this->stripeSubscription('sub_late_notice');
+
+        premium_sync_latest_subscription($this->pdo, $stale);
+
+        $this->assertContains(['subscription.retrieve', 'sub_late_notice'], $this->stripeCalls);
+        $this->assertSame('premium_payroll', $this->row($row['subscription_id'])['plan_tier']);
+    }
+
+    public function test_a_notice_is_synced_from_its_own_copy_when_stripe_cannot_be_reached(): void
+    {
+        $row = $this->buy('sub_notice_only', 'month', 3000, 'argo_books_premium_payroll');
+        premium_stripe_fake(fn(string $op, mixed $arg): ?array => null);
+
+        premium_sync_latest_subscription($this->pdo, $this->stripeSubscription('sub_notice_only'));
+
+        $this->assertSame('premium', $this->row($row['subscription_id'])['plan_tier']);
+    }
+
     private function portalCalls(): array
     {
         return array_values(array_map(fn($call) => $call[1], array_filter($this->stripeCalls, fn($call) => $call[0] === 'portal.create')));

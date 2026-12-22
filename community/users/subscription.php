@@ -117,8 +117,8 @@ $payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - prem
                 <div class="subscription-card">
                     <div class="subscription-header">
                         <div class="subscription-plan">
-                            <span class="plan-name">Argo Books Premium</span>
-                            <span class="billing-cycle"><?= htmlspecialchars(premium_plan_name($planTier)) ?>, <?= $isYearly ? 'Yearly' : 'Monthly' ?></span>
+                            <span class="plan-name"><?= htmlspecialchars(premium_plan_name($planTier)) ?></span>
+                            <span class="billing-cycle"><?= $isYearly ? 'Yearly' : 'Monthly' ?></span>
                         </div>
                         <div class="subscription-status <?php echo htmlspecialchars($status); ?>">
                             <span class="status-badge"><?php echo htmlspecialchars($statusLabels[$status] ?? ucfirst($status)); ?></span>

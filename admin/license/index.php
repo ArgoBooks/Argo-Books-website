@@ -1109,9 +1109,10 @@ include __DIR__ . '/../admin_header.php';
                     </div>
                     <div class="form-group">
                         <label for="batch_plan_tier">Plan</label>
+                        <?php // Reseller deals sell Canadian payroll, so a batch starts on that plan. ?>
                         <select id="batch_plan_tier" name="plan_tier">
                             <?php foreach (PREMIUM_PLAN_TIERS as $planOption): ?>
-                                <option value="<?php echo $planOption; ?>"><?php echo htmlspecialchars(premium_plan_name($planOption)); ?></option>
+                                <option value="<?php echo $planOption; ?>"<?php echo $planOption === 'premium_payroll_ca' ? ' selected' : ''; ?>><?php echo htmlspecialchars(premium_plan_name($planOption)); ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>

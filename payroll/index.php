@@ -204,7 +204,7 @@ $faqs = [
                         </a>
                         <a href="#cost" class="btn-cta btn-cta-outline"><span>What you pay now</span></a>
                     </div>
-                    <p class="pr-hero-note">Set the company up and add your people on the free plan. Payroll needs Premium with payroll.</p>
+                    <p class="pr-hero-note">Try payroll free for 14 days: set the company up, add your people and see the deductions. After that, payroll needs Premium with payroll.</p>
                 </div>
 
                 <!-- Real markup rather than a screenshot: the numbers are the argument. -->

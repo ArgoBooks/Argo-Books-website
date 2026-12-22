@@ -12,6 +12,8 @@ require_once __DIR__ . '/community/affiliate/affiliate_functions.php';
 const PREMIUM_STRIPE_PRODUCT_ID = 'argo_books_premium';
 const PREMIUM_PAYROLL_STRIPE_PRODUCT_ID = 'argo_books_premium_payroll';
 const PREMIUM_STRIPE_TAX_CODE = 'txcd_10103001';
+// Raise this when the billing page's settings change, so Stripe gets a page setup with the new settings.
+const PREMIUM_PORTAL_VERSION = '2';
 
 /** Stripe could not be reached or refused the call. */
 class PremiumStripeUnavailable extends RuntimeException
@@ -90,7 +92,7 @@ function premium_stripe(string $op, mixed $arg = null): array
             'subscription.retrieve' => $client->subscriptions->retrieve($arg, ['expand' => ['latest_invoice']]),
             'subscription.tag' => $client->subscriptions->update($arg['id'], ['metadata' => $arg['metadata']]),
             'subscription.cancel' => $client->subscriptions->cancel($arg),
-            'subscription.cancel_at_period_end' => $client->subscriptions->update($arg, ['cancel_at_period_end' => true]),
+            'subscription.cancel_at_period_end' => premium_stripe_cancel_at_period_end($client, $arg),
             'invoice_payments.for_payment_intent' => $client->invoicePayments->all([
                 'payment' => ['type' => 'payment_intent', 'payment_intent' => $arg],
                 'limit' => 1,
@@ -104,6 +106,17 @@ function premium_stripe(string $op, mixed $arg = null): array
         error_log("premium: Stripe $op failed: " . $e->getMessage());
         throw new PremiumStripeUnavailable("Stripe $op failed", 0, $e);
     }
+}
+
+/** Stop a subscription from renewing, dropping a plan change still waiting for the period end. */
+function premium_stripe_cancel_at_period_end(\Stripe\StripeClient $client, string $subscriptionId): \Stripe\Subscription
+{
+    $scheduleId = premium_stripe_id($client->subscriptions->retrieve($subscriptionId)->toArray()['schedule'] ?? '');
+    // Stripe refuses to change the cancel setting of a subscription that a schedule manages.
+    if ($scheduleId !== '') {
+        $client->subscriptionSchedules->release($scheduleId);
+    }
+    return $client->subscriptions->update($subscriptionId, ['cancel_at_period_end' => true]);
 }
 
 /** The active price for a plan and billing cycle at the amount in config/pricing.php, made on first use and again whenever that amount changes. */
@@ -161,7 +174,9 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
 
     $configurationId = null;
     foreach ($client->billingPortal->configurations->all(['active' => true, 'limit' => 100])->data as $configuration) {
-        if (($configuration->metadata['argo_premium_prices'] ?? '') === $prices) {
+        // A page setup made before the settings below last changed has an older version, so a fresh one replaces it.
+        if (($configuration->metadata['argo_premium_prices'] ?? '') === $prices
+            && ($configuration->metadata['argo_portal_version'] ?? '') === PREMIUM_PORTAL_VERSION) {
             $configurationId = $configuration->id;
             break;
         }
@@ -181,9 +196,11 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
                         ['product' => PREMIUM_PAYROLL_STRIPE_PRODUCT_ID, 'prices' => array_values($priceIds['premium_payroll'])],
                     ],
                     'proration_behavior' => 'always_invoice',
+                    // A move down keeps payroll to the end of the period already paid for, so switching up and straight back can't buy payroll for a few cents.
+                    'schedule_at_period_end' => ['conditions' => [['type' => 'decreasing_item_amount']]],
                 ],
             ],
-            'metadata' => ['argo_premium_prices' => $prices],
+            'metadata' => ['argo_premium_prices' => $prices, 'argo_portal_version' => PREMIUM_PORTAL_VERSION],
         ])->id;
     }
 
@@ -553,6 +570,21 @@ function premium_record_invoice_paid(PDO $pdo, array $invoice): void
             'payment_method' => 'stripe',
         ]);
     }
+}
+
+/** Bring a row in line with the subscription as Stripe holds it now, since Stripe's notices can arrive late and out of order; the notice's own copy stands in when Stripe can't be reached. */
+function premium_sync_latest_subscription(PDO $pdo, array $subscription): void
+{
+    $id = (string) ($subscription['id'] ?? '');
+    if ($id === '' || !premium_stripe_mode_matches($subscription) || premium_row_for_stripe_subscription($pdo, $id) === null) {
+        return;
+    }
+    try {
+        $subscription = premium_stripe('subscription.retrieve', $id);
+    } catch (PremiumStripeUnavailable $e) {
+        error_log("premium: subscription $id not fetched from Stripe, syncing from the notice instead: " . $e->getMessage());
+    }
+    premium_sync_subscription($pdo, $subscription);
 }
 
 /** Bring a premium_subscriptions row in line with Stripe's subscription, and send the emails a change of state calls for. */

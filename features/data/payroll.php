@@ -154,5 +154,5 @@ return [
     ],
 
     'outro_h2' => 'Run your next payday in Argo Books',
-    'outro_p' => 'Download it free, add your people, and see the deductions before you pay for anything. Payroll is on Premium with payroll at $' . $argo_payroll_monthly . ' CAD a month.',
+    'outro_p' => 'Download it free, add your people during the 14-day free trial, and see the deductions before you pay for anything. Payroll is on Premium with payroll at $' . $argo_payroll_monthly . ' CAD a month.',
 ];

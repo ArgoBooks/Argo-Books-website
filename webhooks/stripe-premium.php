@@ -45,7 +45,7 @@ try {
             break;
         case 'customer.subscription.updated':
         case 'customer.subscription.deleted':
-            premium_sync_subscription($pdo, $object);
+            premium_sync_latest_subscription($pdo, $object);
             break;
         case 'charge.refunded':
             premium_record_refund($pdo, $object);

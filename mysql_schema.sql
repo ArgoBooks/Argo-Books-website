@@ -351,6 +351,9 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
 -- ALTER TABLE premium_subscriptions ADD plan_tier ENUM('premium','premium_payroll') NOT NULL DEFAULT 'premium', ADD shopify_shop_id INT NULL, ADD UNIQUE KEY uq_shopify_shop (shopify_shop_id);
 -- ALTER TABLE premium_subscriptions MODIFY plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll for Canada and the US; premium_payroll_ca adds Canadian payroll only, for lifetime deals and Premium bought before payroll had its own plan.';
 -- ALTER TABLE premium_subscription_keys ADD plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'The plan a redemption of this key creates.' AFTER duration_months;
+-- Run once at release, right after the two ALTERs above: Premium sold before then included Canadian payroll, in both environments, and only rows still on plain Premium change.
+-- UPDATE premium_subscriptions SET plan_tier = 'premium_payroll_ca' WHERE shopify_shop_id IS NULL AND plan_tier = 'premium';
+-- UPDATE premium_subscription_keys k LEFT JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id SET k.plan_tier = 'premium_payroll_ca' WHERE s.shopify_shop_id IS NULL AND k.plan_tier = 'premium';
 
 -- Premium Subscription Payments table
 CREATE TABLE IF NOT EXISTS premium_subscription_payments (

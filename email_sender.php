@@ -837,7 +837,7 @@ function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate,
         <table class="details-table">
             <tr>
                 <td><strong>Plan</strong></td>
-                <td>{$billingText}</td>
+                <td>{$planName}, {$billingText}</td>
             </tr>
             <tr>
                 <td><strong>Next renewal</strong></td>
@@ -855,7 +855,7 @@ function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate,
         <p>Have a question or some feedback? Just reply to this email or reach me at <a href="mailto:contact@argorobots.com">contact@argorobots.com</a>. I read every message, and I'm always looking for ways to make Argo Books better.</p>
         HTML;
 
-    return send_styled_email($email, 'Your Argo Books Premium License Key', $body, 'premium');
+    return send_styled_email($email, "Your Argo Books {$planName} License Key", $body, 'premium');
 }
 
 /**
