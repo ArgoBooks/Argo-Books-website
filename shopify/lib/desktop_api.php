@@ -480,6 +480,7 @@ function shopify_desktop_order_details(PDO $pdo, array $shop, array $gids): arra
             }
             if ($lineTax !== $order['tax']) {
                 error_log('shopify desktop: ' . $gid . ' has tax ' . $order['tax'] . ' but its tax lines add up to ' . $lineTax);
+                $order = shopify_desktop_balance_tax($order);
             }
             if (isset($redacted[$gid])) {
                 $order['customer_name'] = null;
@@ -491,6 +492,68 @@ function shopify_desktop_order_details(PDO $pdo, array $shop, array $gids): arra
         array_push($missing, ...array_values(array_diff($chunk, $returned)));
     }
     return ['orders' => $details, 'missing' => $missing];
+}
+
+/**
+ * The order with its line and shipping tax lines made to add up to its total tax, so the sale's tax and its tax parts agree.
+ */
+function shopify_desktop_balance_tax(array $order): array
+{
+    $target = (int) $order['tax'];
+    $refs = [];
+    $sum = 0;
+    foreach ($order['lines'] as $i => $line) {
+        foreach ($line['tax_lines'] as $j => $taxLine) {
+            $refs[] = [$i, $j, (int) $taxLine['amount']];
+            $sum += (int) $taxLine['amount'];
+        }
+    }
+    foreach ($order['shipping_tax_lines'] as $j => $taxLine) {
+        $refs[] = [null, $j, (int) $taxLine['amount']];
+        $sum += (int) $taxLine['amount'];
+    }
+    if ($sum === $target) {
+        return $order;
+    }
+
+    if ($sum === 0) {
+        $unknown = ['title' => 'Tax', 'rate_percent' => 0.0, 'amount' => $target];
+        // The largest line takes it, so a price that includes tax still holds the tax it is reduced by.
+        $largest = null;
+        foreach ($order['lines'] as $i => $line) {
+            $charge = (int) $line['unit_price'] * (int) $line['quantity'] - (int) $line['discount'];
+            if ($largest === null || $charge > $largest[1]) {
+                $largest = [$i, $charge];
+            }
+        }
+        if ($largest === null) {
+            $order['shipping_tax_lines'][] = $unknown;
+        } else {
+            $order['lines'][$largest[0]]['tax_lines'][] = $unknown;
+        }
+        return $order;
+    }
+
+    $assigned = 0;
+    $largest = null;
+    foreach ($refs as $k => [$i, $j, $amount]) {
+        $scaled = intdiv($amount * $target, $sum);
+        $refs[$k][3] = $scaled;
+        $assigned += $scaled;
+        if ($largest === null || abs($amount) > abs($refs[$largest][2])) {
+            $largest = $k;
+        }
+    }
+    $refs[$largest][3] += $target - $assigned;
+
+    foreach ($refs as [$i, $j, , $scaled]) {
+        if ($i === null) {
+            $order['shipping_tax_lines'][$j]['amount'] = $scaled;
+        } else {
+            $order['lines'][$i]['tax_lines'][$j]['amount'] = $scaled;
+        }
+    }
+    return $order;
 }
 
 /**

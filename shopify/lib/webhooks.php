@@ -194,11 +194,13 @@ function shopify_shop_uninstalled(PDO $pdo, int $shopId): void
 {
     $env = current_environment();
     shopify_webhook_atomically($pdo, static function () use ($pdo, $shopId, $env): void {
+        // The plan goes back to free so a reinstalled store has no paid access until its plan is read again.
         $pdo->prepare(
-            'UPDATE shopify_shops
+            "UPDATE shopify_shops
              SET access_token_enc = NULL, access_expires_at = NULL, refresh_token_enc = NULL, refresh_expires_at = NULL,
-                 uninstalled_at = COALESCE(uninstalled_at, NOW())
-             WHERE id = ? AND environment = ?'
+                 uninstalled_at = COALESCE(uninstalled_at, NOW()),
+                 plan_handle = 'free', plan_cycle_end_at = NULL, trial_ends_at = NULL, cancel_at_cycle_end = 0, plan_checked_at = NULL
+             WHERE id = ? AND environment = ?"
         )->execute([$shopId, $env]);
 
         $pdo->prepare(

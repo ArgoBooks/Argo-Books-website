@@ -111,4 +111,62 @@ final class DesktopOrderTest extends TestCase
         $this->assertNull($shaped['country']);
         $this->assertNull($shaped['region']);
     }
+
+    private static function taxed(int $tax, array $lineTaxes, array $shippingTaxes = []): array
+    {
+        $line = static fn (int $price, array $amounts): array => [
+            'title' => 'Item', 'variant_title' => null, 'sku' => null, 'quantity' => 1, 'unit_price' => $price, 'discount' => 0,
+            'tax_lines' => array_map(static fn (int $a): array => ['title' => 'GST', 'rate_percent' => 5.0, 'amount' => $a], $amounts),
+        ];
+        return [
+            'tax' => $tax,
+            'lines' => array_map(static fn (array $l): array => $line($l[0], $l[1]), $lineTaxes),
+            'shipping_tax_lines' => array_map(static fn (int $a): array => ['title' => 'GST', 'rate_percent' => 5.0, 'amount' => $a], $shippingTaxes),
+        ];
+    }
+
+    private static function taxSum(array $order): int
+    {
+        $sum = 0;
+        foreach ($order['lines'] as $line) {
+            $sum += array_sum(array_column($line['tax_lines'], 'amount'));
+        }
+        return $sum + array_sum(array_column($order['shipping_tax_lines'], 'amount'));
+    }
+
+    public function testTaxLinesThatAddUpAreKept(): void
+    {
+        $order = self::taxed(150, [[1000, [100]], [500, [25]]], [25]);
+
+        $this->assertSame($order, shopify_desktop_balance_tax($order));
+    }
+
+    public function testTaxLinesAreScaledToTheOrderTax(): void
+    {
+        // The lines add up to 300 but the order charged 301, so each grows by its share and the rounding cent lands on the largest.
+        $balanced = shopify_desktop_balance_tax(self::taxed(301, [[2000, [200]], [500, [50]]], [50]));
+
+        $this->assertSame(301, self::taxSum($balanced));
+        $this->assertSame(201, $balanced['lines'][0]['tax_lines'][0]['amount']);
+        $this->assertSame(50, $balanced['lines'][1]['tax_lines'][0]['amount']);
+        $this->assertSame(50, $balanced['shipping_tax_lines'][0]['amount']);
+        $this->assertSame(5.0, $balanced['lines'][0]['tax_lines'][0]['rate_percent']);
+
+        $down = shopify_desktop_balance_tax(self::taxed(200, [[2000, [200]], [500, [100]]]));
+        $this->assertSame(200, self::taxSum($down));
+        $this->assertSame(134, $down['lines'][0]['tax_lines'][0]['amount']);
+        $this->assertSame(66, $down['lines'][1]['tax_lines'][0]['amount']);
+    }
+
+    public function testZeroTaxLinesGetOneLineWithoutARate(): void
+    {
+        $balanced = shopify_desktop_balance_tax(self::taxed(120, [[500, [0]], [1500, []]]));
+
+        $this->assertSame(120, self::taxSum($balanced));
+        $this->assertSame([['title' => 'Tax', 'rate_percent' => 0.0, 'amount' => 120]], $balanced['lines'][1]['tax_lines']);
+        $this->assertSame([0], array_column($balanced['lines'][0]['tax_lines'], 'amount'));
+
+        $shippingOnly = shopify_desktop_balance_tax(self::taxed(40, []));
+        $this->assertSame([['title' => 'Tax', 'rate_percent' => 0.0, 'amount' => 40]], $shippingOnly['shipping_tax_lines']);
+    }
 }

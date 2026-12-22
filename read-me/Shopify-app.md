@@ -27,6 +27,8 @@ Plans are set in the Partner Dashboard with Shopify App Pricing, never in code:
 | `premium` | US\$11 every 30 days | CA\$15 a month | 14 days |
 | `premium-payroll` | US\$22 every 30 days | CA\$30 a month | 14 days |
 
+A development store can approve a paid plan at no charge and keep it. On production a paid plan whose price Shopify reports as US\$0 therefore gives the free plan, unless the store is listed in `SHOPIFY_NO_CHARGE_SHOPS`. The dev server gives such a plan its Premium, so testing on the dev app still works.
+
 ## Where the code lives
 
 - `shopify/index.php` and `shopify/api/`: the embedded pages and the JSON they call, signed in with App Bridge session tokens.
@@ -52,6 +54,7 @@ Set these in each server's `.env`: production values in the production file, dev
 | `SHOPIFY_APP_GID` | `gid://shopify/App/{app id}` |
 | `SHOPIFY_PARTNER_ID` | The Partner organization id, for the Partner API |
 | `SHOPIFY_PARTNER_TOKEN` | A Partner API client token with **Manage apps** |
+| `SHOPIFY_NO_CHARGE_SHOPS` | Optional, empty by default. Comma-separated myshopify.com addresses that keep a paid plan approved at no charge on production, such as Shopify's App Store review store |
 
 `shopify_configured()` is false until the key and secret are both set. Every Shopify API call uses version `2026-10` (`SHOPIFY_API_VERSION` in `shopify/lib/config.php`).
 
@@ -94,7 +97,7 @@ Every table has an `environment` column, and every query filters on `current_env
 
 `premium_subscriptions` gains `plan_tier` (`premium`, `premium_payroll` or `premium_payroll_ca`) and `shopify_shop_id`, the store whose plan bills the row.
 
-On `app/uninstalled` the tokens are deleted, the desktop connection ends and the store's Premium row expires. Shopify sends `shop/redact` 48 hours after the uninstall, and every row for the store is deleted then; the Premium row stays with its email cleared and its store link removed. Merchants are told the data is gone within 30 days of uninstalling. A store still marked installed when `shop/redact` arrives is ended and deleted only when it was installed more than 49 hours before the request and holds no tokens, the signs of a lost `app/uninstalled` webhook. Any other store marked installed may be a live reinstall and is kept. `customers/redact` clears the destination country and region of the listed orders.
+On `app/uninstalled` the tokens are deleted, the desktop connection ends, the store's Premium row expires and the store goes back to the free plan, so a reinstall has no paid access until its plan is read again. Shopify sends `shop/redact` 48 hours after the uninstall, and every row for the store is deleted then; the Premium row stays with its email cleared and its store link removed. Merchants are told the data is gone within 30 days of uninstalling. A store still marked installed when `shop/redact` arrives is ended and deleted only when it was installed more than 49 hours before the request and holds no tokens, the signs of a lost `app/uninstalled` webhook. Any other store marked installed may be a live reinstall and is kept. `customers/redact` clears the destination country and region of the listed orders.
 
 ## The desktop endpoints
 
@@ -148,7 +151,7 @@ On the dev store:
 2. Install "Argo Books (dev)" and check the Overview opens inside the admin.
 3. Place test orders shipping to Ontario, Quebec, British Columbia and Texas, refund one, and wait for a payout. Test orders count only on the dev server.
 4. Pair Argo Books on a computer with the code on the Connect page, then bring the orders in from the Revenue page.
-5. Choose each plan on Shopify's plan page; dev stores in the Partner organization are not charged.
+5. Choose each plan on Shopify's plan page. Dev stores in the Partner organization are not charged, and the dev server gives them the plan's Premium.
 
 This store's address is the listing's demo store.
 
@@ -156,7 +159,7 @@ This store's address is the listing's demo store.
 
 1. **Partner account and apps.** In the Shopify Partner Dashboard, open the Dev Dashboard and create two apps in the Partner organization: "Argo Books" (app URL `https://argorobots.com/shopify/`) and "Argo Books (dev)" (`https://dev.argorobots.com/shopify/`). Put each client id in `shopify-app/shopify.app.toml` and `shopify-app/shopify.app.dev.toml`. On your own computer, with Shopify CLI installed, run `shopify app deploy` in the `shopify-app` folder for each config (`--config dev` for the dev one). This also creates the webhook subscriptions in the config files; only if a deploy reports them missing, add the same topics and URL under the app's Versions in the Dev Dashboard.
 2. **Keys in `.env`.** On each server's `.env` (production values in the production file, dev values in the sandbox file): `SHOPIFY_API_KEY` (client id), `SHOPIFY_API_SECRET` (client secret), `SHOPIFY_APP_HANDLE` (`argo-books` or `argo-books-dev`), `SHOPIFY_APP_GID` (`gid://shopify/App/{app id}`). Create a Partner API client under Settings > Partner API clients with **Manage apps**, and set `SHOPIFY_PARTNER_ID` and `SHOPIFY_PARTNER_TOKEN` in both files.
-3. **Shopify App Pricing.** In the app's listing, Pricing: choose Shopify App Pricing and add three public plans: `free` (US\$0, "Up to 50 orders a month"), `premium` (US\$11 every 30 days, 14-day trial), `premium-payroll` (US\$22 every 30 days, 14-day trial), with the features from the plan table above; welcome link `/`; mark the paid plans free to test.
+3. **Shopify App Pricing.** In the app's listing, Pricing: choose Shopify App Pricing and add three public plans: `free` (US\$0, "Up to 50 orders a month"), `premium` (US\$11 every 30 days, 14-day trial), `premium-payroll` (US\$22 every 30 days, 14-day trial), with the features from the plan table above; welcome link `/`. Test the paid plans with the dev app on the dev store. If Shopify's review needs a paid plan, mark the paid plans free to test and put the review store's address in `SHOPIFY_NO_CHARGE_SHOPS` on the production server; any other store that approves a paid plan at no charge gets the free plan.
 4. **Data access requests.** In the Dev Dashboard, app Settings > Access requests: Protected customer data, select Customer data with the reason "Record each sale in the merchant's own books", then the fields **Name** ("customer on the sale") and **Address** ("which province, state or country the sale's tax is owed to"), and complete Data protection details. Request **Read all orders** ("bring a full year of past orders into the merchant's books"). Enable bulk operations if the Dev Dashboard asks.
 5. **Database.** Run the HeidiSQL block below once. It reaches production and dev, since they share the database.
 6. **IP allowlist.** In the Dev Dashboard, set the Admin API IP allowlist for both apps to the server's outbound address (cPanel, General Information, Shared IP Address).

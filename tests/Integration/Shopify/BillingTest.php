@@ -8,6 +8,7 @@ use Tests\Helpers\DatabaseTestCase;
 require_once PROJECT_ROOT . '/shopify/lib/billing.php';
 require_once PROJECT_ROOT . '/shopify/lib/session.php';
 require_once PROJECT_ROOT . '/shopify/lib/webhooks.php';
+require_once PROJECT_ROOT . '/shopify/lib/desktop_api.php';
 
 final class BillingTest extends DatabaseTestCase
 {
@@ -366,6 +367,24 @@ final class BillingTest extends DatabaseTestCase
         $this->assertSame('expired', $this->premiumRow()['status']);
         $this->assertSame(0, (int) $this->premiumRow()['auto_renew']);
         $this->assertSame('expired', validate_license($subscriptionId, $this->deviceId)['status']);
+    }
+
+    public function testUninstallPutsTheShopOnTheFreePlan(): void
+    {
+        shopify_plan_apply($this->pdo, $this->shopId, self::paid('premium-payroll'));
+        $this->assertSame('premium-payroll', $this->shop()['plan_handle']);
+
+        shopify_shop_uninstalled($this->pdo, $this->shopId);
+        shopify_shop_upsert($this->pdo, $this->domain);
+
+        $shop = $this->shop();
+        $this->assertNull($shop['uninstalled_at']);
+        $this->assertSame('free', $shop['plan_handle']);
+        $this->assertNull($shop['plan_checked_at']);
+        $this->assertNull($shop['plan_cycle_end_at']);
+        $this->assertSame(['plan' => 'free', 'license_key' => null], shopify_desktop_plan($shop));
+        $this->assertSame(SHOPIFY_FREE_ORDERS_PER_MONTH, shopify_desktop_month_cap($shop));
+        $this->assertSame('free', shopify_plan_stored(shopify_plan_row($this->pdo, $this->shopId))['handle']);
     }
 
     public function testAnswerWithoutActiveSubscriptionKeepsThePlan(): void

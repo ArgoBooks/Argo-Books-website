@@ -28,7 +28,13 @@ function shopify_active_subscription(string $shopGid): ?array
                 trialEndsAt
                 cancelAtEndOfCycle
                 currentBillingCycle { startTime endTime }
-                items { handle }
+                items {
+                    handle
+                    price {
+                        ... on FlatRatePrice { amount }
+                        ... on TieredPrice { tiers { amount amountPerUnit } }
+                    }
+                }
                 pendingUpdate { items { handle } }
             }
         }',
@@ -44,17 +50,61 @@ function shopify_active_subscription(string $shopGid): ?array
 }
 
 /**
+ * The store addresses, from SHOPIFY_NO_CHARGE_SHOPS, that keep a paid plan approved at no charge, such as Shopify's App Store review store.
+ *
+ * @return list<string>
+ */
+function shopify_no_charge_shops(): array
+{
+    $shops = array_map(static fn (string $s): string => strtolower(trim($s)), explode(',', (string) env('SHOPIFY_NO_CHARGE_SHOPS', '')));
+    return array_values(array_filter($shops, static fn (string $s): bool => $s !== ''));
+}
+
+/**
+ * Whether a subscription item's recurring price reads as zero, which is how a paid plan approved at no charge on a Partner's development store looks.
+ */
+function shopify_item_price_is_zero(array $item): bool
+{
+    $price = $item['price'] ?? null;
+    if (!is_array($price)) {
+        return false;
+    }
+    $zero = static fn (mixed $amount): bool => $amount === null || (is_numeric($amount) && (float) $amount == 0.0);
+    if (array_key_exists('amount', $price)) {
+        return is_numeric($price['amount']) && (float) $price['amount'] == 0.0;
+    }
+    if (is_array($price['tiers'] ?? null) && $price['tiers'] !== []) {
+        foreach ($price['tiers'] as $tier) {
+            if (!is_array($tier) || !$zero($tier['amount'] ?? null) || !$zero($tier['amountPerUnit'] ?? null)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+/**
  * The plan a subscription gives: its handle, the Premium tier it unlocks (null on free), when the paid time ends and whether it stops then.
  *
+ * @param ?string $shopDomain the store, which keeps a paid plan at no charge only on sandbox or when listed in SHOPIFY_NO_CHARGE_SHOPS
  * @return array{handle: string, tier: ?string, ends_at: ?string, trial_ends_at: ?string, cancel_at_end: bool}
  */
-function shopify_plan_from_subscription(?array $subscription): array
+function shopify_plan_from_subscription(?array $subscription, ?string $shopDomain = null): array
 {
+    $chargeChecked = current_environment() === 'production'
+        && !in_array(strtolower((string) $shopDomain), shopify_no_charge_shops(), true);
     $handles = [];
     foreach (is_array($subscription['items'] ?? null) ? $subscription['items'] : [] as $item) {
-        if (is_array($item) && is_string($item['handle'] ?? null)) {
-            $handles[] = $item['handle'];
+        if (!is_array($item) || !is_string($item['handle'] ?? null)) {
+            continue;
         }
+        // Shopify lets any Partner's development store approve a paid plan at no charge and keep it, so only a charged plan unlocks Premium.
+        if ($chargeChecked && isset(SHOPIFY_PLAN_TIERS[$item['handle']]) && shopify_item_price_is_zero($item)) {
+            error_log('shopify billing: ' . ($shopDomain ?? 'a shop') . ' has plan ' . $item['handle'] . ' at no charge, treated as free');
+            continue;
+        }
+        $handles[] = $item['handle'];
     }
     $handle = in_array('premium-payroll', $handles, true) ? 'premium-payroll' : (in_array('premium', $handles, true) ? 'premium' : 'free');
 
@@ -248,7 +298,7 @@ function shopify_plan_sync(PDO $pdo, int $shopId): array
     }
 
     $startedAt = (string) $pdo->query('SELECT NOW()')->fetchColumn();
-    $plan = shopify_plan_from_subscription(shopify_active_subscription((string) $shop['shop_gid']));
+    $plan = shopify_plan_from_subscription(shopify_active_subscription((string) $shop['shop_gid']), (string) $shop['shop_domain']);
     if (shopify_plan_apply($pdo, $shopId, $plan, $startedAt)) {
         return $plan;
     }

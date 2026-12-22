@@ -9,6 +9,34 @@ require_once PROJECT_ROOT . '/shopify/lib/billing.php';
 
 final class PlanMappingTest extends TestCase
 {
+    private const ENV_KEYS = ['APP_ENV', 'SHOPIFY_NO_CHARGE_SHOPS'];
+
+    private array $savedEnv = [];
+
+    protected function setUp(): void
+    {
+        foreach (self::ENV_KEYS as $key) {
+            $this->savedEnv[$key] = $_ENV[$key] ?? null;
+        }
+        unset($_ENV['SHOPIFY_NO_CHARGE_SHOPS']);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->savedEnv as $key => $value) {
+            if ($value === null) {
+                unset($_ENV[$key]);
+            } else {
+                $_ENV[$key] = $value;
+            }
+        }
+    }
+
+    private static function priced(string $handle, string $amount): array
+    {
+        return self::subscription($handle, ['items' => [['handle' => $handle, 'price' => ['amount' => $amount]]]]);
+    }
+
     private static function subscription(string $handle, array $extra = []): array
     {
         return array_merge([
@@ -82,5 +110,57 @@ final class PlanMappingTest extends TestCase
         $this->assertTrue($plan['cancel_at_end']);
         $this->assertSame('premium', $plan['tier']);
         $this->assertSame('2026-12-31T00:00:00Z', $plan['ends_at']);
+    }
+
+    public function testNoChargePaidPlanIsFreeInProduction(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+
+        $plan = shopify_plan_from_subscription(self::priced('premium-payroll', '0.0'), 'partner.myshopify.com');
+        $this->assertSame('free', $plan['handle']);
+        $this->assertNull($plan['tier']);
+        $this->assertNull($plan['ends_at']);
+
+        $tiered = self::subscription('premium', ['items' => [[
+            'handle' => 'premium',
+            'price' => ['tiers' => [['amount' => '0', 'amountPerUnit' => null], ['amount' => null, 'amountPerUnit' => '0.00']]],
+        ]]]);
+        $this->assertSame('free', shopify_plan_from_subscription($tiered, 'partner.myshopify.com')['handle']);
+    }
+
+    public function testNoChargePaidPlanKeepsItsHandleOnSandbox(): void
+    {
+        $_ENV['APP_ENV'] = 'sandbox';
+
+        $plan = shopify_plan_from_subscription(self::priced('premium', '0.0'), 'partner.myshopify.com');
+        $this->assertSame('premium', $plan['handle']);
+        $this->assertSame('premium', $plan['tier']);
+    }
+
+    public function testListedShopKeepsANoChargePaidPlan(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $_ENV['SHOPIFY_NO_CHARGE_SHOPS'] = 'other.myshopify.com, Review-Store.myshopify.com';
+
+        $plan = shopify_plan_from_subscription(self::priced('premium-payroll', '0'), 'review-store.myshopify.com');
+        $this->assertSame('premium-payroll', $plan['handle']);
+        $this->assertSame('premium_payroll', $plan['tier']);
+
+        $this->assertSame('free', shopify_plan_from_subscription(self::priced('premium-payroll', '0'), 'unlisted.myshopify.com')['handle']);
+    }
+
+    public function testChargedPaidPlanIsPaidInProduction(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+
+        $plan = shopify_plan_from_subscription(self::priced('premium', '11.0'), 'merchant.myshopify.com');
+        $this->assertSame('premium', $plan['handle']);
+        $this->assertSame('premium', $plan['tier']);
+
+        $tiered = self::subscription('premium-payroll', ['items' => [[
+            'handle' => 'premium-payroll',
+            'price' => ['tiers' => [['amount' => '22.00', 'amountPerUnit' => null]]],
+        ]]]);
+        $this->assertSame('premium_payroll', shopify_plan_from_subscription($tiered, 'merchant.myshopify.com')['tier']);
     }
 }
