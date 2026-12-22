@@ -458,6 +458,13 @@ $isDocsLanding = true;
                     <h3>Shopify Integration</h3>
                     <p>Bring your Shopify orders, refunds, fees, and payouts into your books</p>
                 </a>
+                <a href="pages/integrations/steam-integration.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('play', 20) ?>
+                    </div>
+                    <h3>Steam Integration</h3>
+                    <p>Import your Steam game sales, refunds and Steam's share</p>
+                </a>
             </div>
         </section>
 
