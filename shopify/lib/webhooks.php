@@ -1,0 +1,244 @@
+<?php
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/shops.php';
+
+const SHOPIFY_ORDER_GID_PREFIX = 'gid://shopify/Order/';
+
+/**
+ * Whether the X-Shopify-Hmac-Sha256 header is the base64 HMAC-SHA256 of the raw body under the app's secret.
+ */
+function shopify_webhook_verified(string $rawBody, string $hmacHeader, string $secret): bool
+{
+    if ($secret === '' || $hmacHeader === '') {
+        return false;
+    }
+    $expected = base64_encode(hash_hmac('sha256', $rawBody, $secret, true));
+    return hash_equals($expected, $hmacHeader);
+}
+
+/**
+ * Record a webhook id, returning false when it was already recorded.
+ */
+function shopify_webhook_first_time(PDO $pdo, string $webhookId, string $topic, string $shopDomain): bool
+{
+    try {
+        $pdo->prepare(
+            'INSERT INTO shopify_webhook_seen (webhook_id, environment, topic, shop_domain, received_at) VALUES (?, ?, ?, ?, NOW())'
+        )->execute([$webhookId, current_environment(), $topic, $shopDomain]);
+        return true;
+    } catch (PDOException $e) {
+        if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+            return false;
+        }
+        throw $e;
+    }
+}
+
+/**
+ * Forget a webhook id, so Shopify's retry of a delivery that failed is handled rather than skipped.
+ */
+function shopify_webhook_forget(PDO $pdo, string $webhookId): void
+{
+    $pdo->prepare('DELETE FROM shopify_webhook_seen WHERE webhook_id = ? AND environment = ?')
+        ->execute([$webhookId, current_environment()]);
+}
+
+/**
+ * Handle one verified webhook.
+ */
+function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, array $payload): void
+{
+    switch ($topic) {
+        case 'customers/data_request':
+            // The app keeps no customer name, email or phone, so there is nothing to send the merchant.
+            error_log('shopify webhook: customers/data_request for ' . $shopDomain . ', no customer data held');
+            return;
+        case 'customers/redact':
+            $orderIds = is_array($payload['orders_to_redact'] ?? null) ? $payload['orders_to_redact'] : [];
+            shopify_customers_redact($pdo, $shopDomain, $orderIds);
+            return;
+        case 'shop/redact':
+            shopify_shop_redact($pdo, $shopDomain);
+            return;
+    }
+
+    $shop = shopify_shop_by_domain($pdo, $shopDomain);
+    if ($shop === null) {
+        return;
+    }
+    $shopId = (int) $shop['id'];
+
+    switch ($topic) {
+        case 'app/uninstalled':
+            shopify_shop_uninstalled($pdo, $shopId);
+            return;
+        case 'orders/create':
+        case 'orders/updated':
+        case 'orders/paid':
+        case 'orders/cancelled':
+            $gid = $payload['admin_graphql_api_id'] ?? null;
+            if (!is_string($gid) || !str_starts_with($gid, SHOPIFY_ORDER_GID_PREFIX)) {
+                error_log('shopify webhook: ' . $topic . ' for ' . $shopDomain . ' has no order gid');
+                return;
+            }
+            if ($shop['uninstalled_at'] === null) {
+                shopify_queue_order($pdo, $shopId, $gid);
+            }
+            return;
+        case 'refunds/create':
+        case 'order_transactions/create':
+            // These payloads carry the refund's or transaction's own gid, and the index is refreshed by reading the whole order.
+            $orderId = shopify_webhook_positive_id($payload['order_id'] ?? null);
+            if ($orderId === null) {
+                error_log('shopify webhook: ' . $topic . ' for ' . $shopDomain . ' has no order_id');
+                return;
+            }
+            if ($shop['uninstalled_at'] === null) {
+                shopify_queue_order($pdo, $shopId, SHOPIFY_ORDER_GID_PREFIX . $orderId);
+            }
+            return;
+        case 'app_subscriptions/update':
+        case 'bulk_operations/finish':
+            return;
+        default:
+            error_log('shopify webhook: unhandled topic ' . $topic . ' for ' . $shopDomain);
+    }
+}
+
+/**
+ * Work done after the response has gone back to Shopify, so it never counts against Shopify's five-second limit.
+ */
+function shopify_webhook_after_response(PDO $pdo, string $topic, string $shopDomain): void
+{
+}
+
+/**
+ * Queue an order to be read again from Shopify; an order already waiting keeps its place.
+ */
+function shopify_queue_order(PDO $pdo, int $shopId, string $orderGid): void
+{
+    $pdo->prepare(
+        'INSERT INTO shopify_refresh_queue (environment, shop_id, gid, queued_at) VALUES (?, ?, ?, NOW())
+         ON DUPLICATE KEY UPDATE gid = gid'
+    )->execute([current_environment(), $shopId, $orderGid]);
+}
+
+/**
+ * End everything the app holds open for a shop that has uninstalled it.
+ */
+function shopify_shop_uninstalled(PDO $pdo, int $shopId): void
+{
+    $env = current_environment();
+    shopify_webhook_atomically($pdo, static function () use ($pdo, $shopId, $env): void {
+        $pdo->prepare(
+            'UPDATE shopify_shops
+             SET access_token_enc = NULL, access_expires_at = NULL, refresh_token_enc = NULL, refresh_expires_at = NULL,
+                 uninstalled_at = COALESCE(uninstalled_at, NOW())
+             WHERE id = ? AND environment = ?'
+        )->execute([$shopId, $env]);
+
+        $pdo->prepare(
+            "UPDATE shopify_connections SET ended_at = NOW(), ended_reason = 'uninstalled'
+             WHERE shop_id = ? AND environment = ? AND ended_at IS NULL"
+        )->execute([$shopId, $env]);
+
+        $pdo->prepare(
+            "UPDATE premium_subscriptions SET status = 'expired', end_date = LEAST(end_date, NOW()), auto_renew = 0
+             WHERE shopify_shop_id = ? AND environment = ?"
+        )->execute([$shopId, $env]);
+    });
+}
+
+/**
+ * Delete every row the app holds for a shop, keeping its Premium row without the email or the link to the shop.
+ */
+function shopify_shop_redact(PDO $pdo, string $shopDomain): void
+{
+    $shop = shopify_shop_by_domain($pdo, $shopDomain);
+    $env = current_environment();
+
+    shopify_webhook_atomically($pdo, static function () use ($pdo, $shop, $shopDomain, $env): void {
+        $pdo->prepare('DELETE FROM shopify_webhook_seen WHERE shop_domain = ? AND environment = ?')
+            ->execute([$shopDomain, $env]);
+        if ($shop === null) {
+            return;
+        }
+        $shopId = (int) $shop['id'];
+
+        $tables = [
+            'shopify_order_taxes', 'shopify_refunds', 'shopify_orders', 'shopify_payouts', 'shopify_import_batches',
+            'shopify_pairing_codes', 'shopify_connections', 'shopify_refresh_queue', 'shopify_books_summaries',
+        ];
+        foreach ($tables as $table) {
+            $pdo->prepare('DELETE FROM ' . $table . ' WHERE shop_id = ? AND environment = ?')->execute([$shopId, $env]);
+        }
+
+        $pdo->prepare(
+            'UPDATE premium_subscriptions SET email = NULL, shopify_shop_id = NULL WHERE shopify_shop_id = ? AND environment = ?'
+        )->execute([$shopId, $env]);
+
+        $pdo->prepare('DELETE FROM shopify_shops WHERE id = ? AND environment = ?')->execute([$shopId, $env]);
+    });
+}
+
+/**
+ * Clear the destination country and region of the listed orders, given as Shopify's numeric order ids.
+ */
+function shopify_customers_redact(PDO $pdo, string $shopDomain, array $orderIds): void
+{
+    $shop = shopify_shop_by_domain($pdo, $shopDomain);
+    if ($shop === null) {
+        return;
+    }
+
+    $gids = [];
+    foreach ($orderIds as $orderId) {
+        $id = shopify_webhook_positive_id($orderId);
+        if ($id !== null) {
+            $gids[] = SHOPIFY_ORDER_GID_PREFIX . $id;
+        }
+    }
+    if ($gids === []) {
+        return;
+    }
+
+    $placeholders = implode(', ', array_fill(0, count($gids), '?'));
+    $pdo->prepare(
+        'UPDATE shopify_orders SET country = NULL, region = NULL
+         WHERE shop_id = ? AND environment = ? AND order_gid IN (' . $placeholders . ')'
+    )->execute(array_merge([(int) $shop['id'], current_environment()], $gids));
+}
+
+/**
+ * A Shopify numeric id from a payload, as digits, or null when the value is not one.
+ */
+function shopify_webhook_positive_id(mixed $value): ?string
+{
+    if (is_int($value) && $value > 0) {
+        return (string) $value;
+    }
+    if (is_string($value) && preg_match('/^[1-9][0-9]{0,19}$/D', $value) === 1) {
+        return $value;
+    }
+    return null;
+}
+
+/**
+ * Run the writes in one transaction, joining the caller's when one is already open.
+ */
+function shopify_webhook_atomically(PDO $pdo, callable $writes): void
+{
+    if ($pdo->inTransaction()) {
+        $writes();
+        return;
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $writes();
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
