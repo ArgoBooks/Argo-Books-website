@@ -162,7 +162,8 @@ final class EmbeddedApiTest extends TestCase
         $this->assertSame(1, $exchanges);
         $this->assertCount(1, $bulkQueries);
         $yearStart = $now->setTimezone(new \DateTimeZone('America/Toronto'))->format('Y-01-01');
-        $this->assertStringContainsString('processed_at:>=' . $yearStart, $bulkQueries[0]);
+        // Without read_all_orders the first read starts at the first day Shopify lets the app see.
+        $this->assertStringContainsString('processed_at:>=' . max($yearStart, (string) $opened['readable_from']), $bulkQueries[0]);
         $this->assertSame(1, $payoutReads);
 
         $this->assertTrue($first['created']);
@@ -456,29 +457,37 @@ final class EmbeddedApiTest extends TestCase
         $this->assertSame('2025-06-01', $this->shop()['bulk_from']);
     }
 
-    public function testBackfillWithoutFullHistoryRecordsWhatShopifyCouldRead(): void
+    public function testBackfillWithoutFullHistoryReadsFromWhatShopifyAllows(): void
     {
-        shopify_http_fake(static fn (): array => self::graphql(['bulkOperation' => [
-            'id' => 'gid://shopify/BulkOperation/7', 'status' => 'COMPLETED', 'errorCode' => null, 'objectCount' => '0', 'url' => null,
-        ]]));
+        $bulkQueries = [];
+        shopify_http_fake(function (string $method, string $url, array $headers, ?string $body) use (&$bulkQueries): array {
+            $sent = json_decode((string) $body, true);
+            if (str_contains((string) $sent['query'], 'bulkOperationRunQuery')) {
+                $bulkQueries[] = (string) $sent['variables']['query'];
+                return self::graphql(['bulkOperationRunQuery' => ['bulkOperation' => ['id' => 'gid://shopify/BulkOperation/7', 'status' => 'CREATED'], 'userErrors' => []]]);
+            }
+            return self::graphql(['bulkOperation' => [
+                'id' => 'gid://shopify/BulkOperation/7', 'status' => 'COMPLETED', 'errorCode' => null, 'objectCount' => '0', 'url' => null,
+            ]]);
+        });
         $this->setShop('scopes', 'read_orders,read_shopify_payments_payouts,read_shopify_payments_accounts');
         $this->setShop('indexed_from', null);
-        $this->setShop('bulk_operation_id', 'gid://shopify/BulkOperation/7');
-        $this->setShop('bulk_status', 'running');
-        $this->setShop('bulk_from', '2026-01-01');
-        $this->pdo->prepare('UPDATE shopify_shops SET bulk_started_at = NOW() WHERE id = ? AND environment = ?')
-            ->execute([$this->shopId, current_environment()]);
+        $now = new DateTimeImmutable('now');
+        $readable = shopify_readable_from($this->shop(), $now);
 
+        shopify_backfill_start($this->pdo, $this->shopId, '2025-01-01', $now);
+        $this->assertSame($readable, $this->shop()['bulk_from']);
+        $this->assertStringContainsString('processed_at:>=' . $readable, $bulkQueries[0]);
         $this->assertSame('done', shopify_backfill_finish($this->pdo, $this->shopId));
 
-        $floor = (string) $this->pdo->query('SELECT DATE_SUB(CURDATE(), INTERVAL ' . SHOPIFY_READABLE_INDEX_DAYS . ' DAY)')->fetchColumn();
-        $this->assertSame(max('2026-01-01', $floor), $this->shop()['indexed_from']);
+        $this->assertSame($readable, $this->shop()['indexed_from']);
     }
 
     public function testApprovedFullHistoryIsReadBackToTheStartOfTheYear(): void
     {
-        $floor = (string) $this->pdo->query('SELECT DATE_SUB(CURDATE(), INTERVAL ' . SHOPIFY_READABLE_INDEX_DAYS . ' DAY)')->fetchColumn();
+        $now = new DateTimeImmutable('now');
         $this->setShop('scopes', 'read_orders,read_shopify_payments_payouts,read_shopify_payments_accounts');
+        $floor = shopify_readable_from($this->shop(), $now);
         $this->setShop('indexed_from', $floor);
         $this->setShop('bulk_status', 'done');
         $this->setShop('shop_gid', 'gid://shopify/Shop/911');
@@ -504,7 +513,6 @@ final class EmbeddedApiTest extends TestCase
                 'ianaTimezone' => 'America/Toronto', 'billingAddress' => ['countryCodeV2' => 'CA']]]);
         });
         $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $this->sessionToken();
-        $now = new DateTimeImmutable('now');
 
         $before = shopify_session_open($this->pdo, shopify_require_session($this->pdo), $now);
         $this->assertSame([], $bulkQueries, 'the 60 days Shopify allows are already read');

@@ -357,4 +357,85 @@ final class BackfillTest extends DatabaseTestCase
         $this->assertSame('done', $this->shopRow()['bulk_status']);
         $this->assertSame([0, 0], $this->orderCounts());
     }
+
+    /**
+     * A fake Shopify that starts every backfill it is asked for and reports each one finished with no orders.
+     */
+    private function bulkFake(array &$started, bool $refuse = false): callable
+    {
+        return static function (string $method, string $url, array $headers, ?string $body) use (&$started, $refuse): array {
+            $sent = json_decode((string) $body, true);
+            if (str_contains((string) $sent['query'], 'bulkOperationRunQuery')) {
+                $started[] = (string) $sent['variables']['query'];
+                $errors = $refuse ? [['field' => null, 'message' => 'A bulk query operation for this app and shop is already in progress']] : [];
+                return self::reply(['data' => ['bulkOperationRunQuery' => [
+                    'bulkOperation' => $refuse ? null : ['id' => self::OPERATION, 'status' => 'CREATED'], 'userErrors' => $errors,
+                ]]]);
+            }
+            return self::reply(['data' => ['bulkOperation' => [
+                'id' => self::OPERATION, 'status' => 'COMPLETED', 'errorCode' => null, 'objectCount' => '0', 'url' => null,
+            ]]]);
+        };
+    }
+
+    public function testNoFullHistoryFinishInAZoneBehindTheDatabaseIsCovered(): void
+    {
+        $zone = 'Pacific/Pago_Pago';
+        $this->pdo->prepare("UPDATE shopify_shops SET scopes = 'read_orders', iana_timezone = ? WHERE id = ? AND environment = ?")
+            ->execute([$zone, $this->shopId, current_environment()]);
+        // 1 a.m. on the database's date is still the day before in a zone eleven hours behind UTC.
+        $databaseDay = (string) $this->pdo->query('SELECT CURDATE()')->fetchColumn();
+        $now = new \DateTimeImmutable('@' . (int) $this->pdo->query("SELECT UNIX_TIMESTAMP(CONCAT(CURDATE(), ' 01:00:00'))")->fetchColumn());
+        $shopDay = $now->setTimezone(new \DateTimeZone($zone))->format('Y-m-d');
+        $this->assertLessThan($databaseDay, $shopDay);
+        $readable = (new \DateTimeImmutable($shopDay))->modify('-' . SHOPIFY_READABLE_INDEX_DAYS . ' days')->format('Y-m-d');
+        $started = [];
+        shopify_http_fake($this->bulkFake($started));
+
+        $this->assertSame('started', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+        $this->pdo->prepare("UPDATE shopify_shops SET bulk_started_at = CONCAT(CURDATE(), ' 01:00:00') WHERE id = ? AND environment = ?")
+            ->execute([$this->shopId, current_environment()]);
+        $this->assertSame('done', shopify_backfill_finish($this->pdo, $this->shopId));
+
+        $this->assertSame(max($readable, substr($shopDay, 0, 4) . '-01-01'), $this->shopRow()['indexed_from']);
+        $this->assertSame('covered', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+        $this->assertCount(1, $started);
+    }
+
+    public function testFailedBackfillIsStartedAgainAtMostThreeTimes(): void
+    {
+        $now = new \DateTimeImmutable('now');
+        $target = shopify_backfill_target($this->shopRow(), $now);
+        $this->setBackfill(self::OPERATION, 'failed', null, $target, 0, 1);
+        $started = [];
+        shopify_http_fake($this->bulkFake($started));
+
+        for ($retry = 1; $retry <= SHOPIFY_BACKFILL_MAX_RETRIES; $retry++) {
+            $this->assertSame('started', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+            $this->assertSame($retry, (int) $this->shopRow()['bulk_retries']);
+            $this->setBackfill(self::OPERATION, 'failed', null, $target, 0, 1);
+        }
+        $this->assertSame('failed', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+        $this->assertCount(SHOPIFY_BACKFILL_MAX_RETRIES, $started);
+
+        // An earlier date is a new read, so it gets its own tries.
+        $earlier = (new \DateTimeImmutable($target))->modify('-1 year')->format('Y-m-d');
+        $this->pdo->prepare('UPDATE shopify_shops SET import_from = ? WHERE id = ? AND environment = ?')
+            ->execute([$earlier, $this->shopId, current_environment()]);
+        $this->assertSame('started', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+        $this->assertSame(0, (int) $this->shopRow()['bulk_retries']);
+    }
+
+    public function testRefusedStartRestsBeforeTryingAgain(): void
+    {
+        $now = new \DateTimeImmutable('now');
+        $started = [];
+        shopify_http_fake($this->bulkFake($started, true));
+
+        $this->assertSame('waiting', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+        $this->assertSame('failed', $this->shopRow()['bulk_status']);
+        $this->assertSame('waiting', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+
+        $this->assertCount(1, $started);
+    }
 }

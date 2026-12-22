@@ -11,11 +11,13 @@ const SHOPIFY_BACKFILL_MAX_AGE_DAYS = 6;
 const SHOPIFY_READABLE_INDEX_DAYS = 59;
 // A backfill that failed is started again only after this long, so a store Shopify keeps refusing is not asked every 15 minutes.
 const SHOPIFY_BACKFILL_RETRY_HOURS = 6;
+// A read that keeps failing is started again this many times, then waits for an earlier date or for support.
+const SHOPIFY_BACKFILL_MAX_RETRIES = 3;
 
 /**
- * Ask Shopify to read every order processed on or after $fromDate (YYYY-MM-DD) in one bulk operation; nothing happens while one runs.
+ * Ask Shopify to read every order processed on or after $fromDate (YYYY-MM-DD), or the first day it lets the app read if later, in one bulk operation; nothing happens while one runs.
  */
-function shopify_backfill_start(PDO $pdo, int $shopId, string $fromDate): void
+function shopify_backfill_start(PDO $pdo, int $shopId, string $fromDate, ?DateTimeImmutable $now = null): void
 {
     $date = DateTimeImmutable::createFromFormat('!Y-m-d', $fromDate);
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $fromDate) !== 1 || $date === false || $date->format('Y-m-d') !== $fromDate) {
@@ -29,6 +31,11 @@ function shopify_backfill_start(PDO $pdo, int $shopId, string $fromDate): void
         $shop = shopify_shop($pdo, $shopId);
         if ($shop === null || $shop['bulk_status'] === 'running') {
             return;
+        }
+        // The floor is a day in the shop's own calendar, the same one catch-up measures against, so a finished read always covers its target.
+        $readable = shopify_readable_from($shop, $now ?? new DateTimeImmutable('now'));
+        if ($readable !== null && $readable > $fromDate) {
+            $fromDate = $readable;
         }
 
         $query = '{ orders(query: "processed_at:>=' . $fromDate . '", sortKey: PROCESSED_AT) { edges { node { '
@@ -46,11 +53,13 @@ function shopify_backfill_start(PDO $pdo, int $shopId, string $fromDate): void
             throw new ShopifyApiError('Shopify refused the order backfill for shop ' . $shopId . ': ' . shopify_graphql_error_text($errors), $errors);
         }
 
+        // MySQL applies the assignments in order, so the retry count is read against the failed read's status and first day.
         $pdo->prepare(
             "UPDATE shopify_shops
-             SET bulk_operation_id = ?, bulk_status = 'running', bulk_from = ?, bulk_started_at = NOW(), bulk_failures = 0
+             SET bulk_retries = IF(bulk_status = 'failed' AND bulk_from <= ?, bulk_retries + 1, 0),
+                 bulk_operation_id = ?, bulk_status = 'running', bulk_from = ?, bulk_started_at = NOW(), bulk_failures = 0
              WHERE id = ? AND environment = ?"
-        )->execute([$operationId, $fromDate, $shopId, current_environment()]);
+        )->execute([$fromDate, $operationId, $fromDate, $shopId, current_environment()]);
     } finally {
         shopify_backfill_unlock($pdo, $shopId);
     }
@@ -100,13 +109,10 @@ function shopify_backfill_finish(PDO $pdo, int $shopId): string
             }
         }
 
-        // Without read_all_orders the read reached back only 60 days from its start, so the index starts no earlier than that.
-        $reached = "IF(FIND_IN_SET('read_all_orders', REPLACE(COALESCE(scopes, ''), ' ', '')) > 0, bulk_from,
-                       GREATEST(bulk_from, DATE_SUB(DATE(COALESCE(bulk_started_at, NOW())), INTERVAL " . SHOPIFY_READABLE_INDEX_DAYS . ' DAY)))';
         $pdo->prepare(
             "UPDATE shopify_shops
              SET bulk_status = 'done', payouts_checked_at = NULL,
-                 indexed_from = CASE WHEN bulk_from IS NULL THEN indexed_from WHEN indexed_from IS NULL THEN {$reached} ELSE LEAST(indexed_from, {$reached}) END
+                 indexed_from = CASE WHEN bulk_from IS NULL THEN indexed_from WHEN indexed_from IS NULL THEN bulk_from ELSE LEAST(indexed_from, bulk_from) END
              WHERE id = ? AND environment = ? AND bulk_operation_id = ? AND bulk_status = 'running'"
         )->execute([$shopId, current_environment(), $operationId]);
         return 'done';
@@ -243,7 +249,7 @@ function shopify_backfill_target(array $shop, DateTimeImmutable $now): string
 }
 
 /**
- * Start a backfill when the index does not reach back to its target; returns started, running, covered, or waiting while another backfill runs or a failed one rests.
+ * Start a backfill when the index does not reach back to its target; returns started, running, covered, waiting while another backfill runs or a failed one rests, or failed once the same read has failed too often.
  */
 function shopify_backfill_catch_up(PDO $pdo, array $shop, DateTimeImmutable $now): string
 {
@@ -258,6 +264,10 @@ function shopify_backfill_catch_up(PDO $pdo, array $shop, DateTimeImmutable $now
         return 'waiting';
     }
     if (($shop['bulk_status'] ?? null) === 'failed') {
+        $sameRead = is_string($shop['bulk_from'] ?? null) && $shop['bulk_from'] <= $target;
+        if ($sameRead && (int) ($shop['bulk_retries'] ?? 0) >= SHOPIFY_BACKFILL_MAX_RETRIES) {
+            return 'failed';
+        }
         $stmt = $pdo->prepare('SELECT bulk_started_at > DATE_SUB(NOW(), INTERVAL ' . SHOPIFY_BACKFILL_RETRY_HOURS . ' HOUR) FROM shopify_shops WHERE id = ? AND environment = ?');
         $stmt->execute([(int) $shop['id'], current_environment()]);
         if ((int) $stmt->fetchColumn() === 1) {
@@ -266,15 +276,29 @@ function shopify_backfill_catch_up(PDO $pdo, array $shop, DateTimeImmutable $now
     }
 
     try {
-        shopify_backfill_start($pdo, (int) $shop['id'], $target);
+        shopify_backfill_start($pdo, (int) $shop['id'], $target, $now);
     } catch (ShopifyReauthNeeded $e) {
         throw $e;
     } catch (Throwable $e) {
         error_log('shopify backfill: catching up from ' . $target . ' for shop ' . $shop['id'] . ' did not start: ' . $e->getMessage());
+        shopify_backfill_start_failed($pdo, (int) $shop['id'], $target);
         return 'waiting';
     }
     $after = shopify_shop($pdo, (int) $shop['id']);
     return ($after['bulk_status'] ?? null) === 'running' && ($after['bulk_from'] ?? null) === $target ? 'started' : 'waiting';
+}
+
+/**
+ * Record a read Shopify would not start as a failed one, so it rests and counts toward the retry limit like a read that failed later.
+ */
+function shopify_backfill_start_failed(PDO $pdo, int $shopId, string $fromDate): void
+{
+    $pdo->prepare(
+        "UPDATE shopify_shops
+         SET bulk_retries = IF(bulk_status = 'failed' AND bulk_from <= ?, bulk_retries + 1, 0),
+             bulk_status = 'failed', bulk_from = ?, bulk_started_at = NOW()
+         WHERE id = ? AND environment = ? AND (bulk_status IS NULL OR bulk_status <> 'running')"
+    )->execute([$fromDate, $fromDate, $shopId, current_environment()]);
 }
 
 function shopify_backfill_set_status(PDO $pdo, int $shopId, string $operationId, string $status): void

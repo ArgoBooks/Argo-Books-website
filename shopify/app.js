@@ -508,6 +508,12 @@
                     select.removeAttribute('error');
                     start.setAttribute('loading', '');
                     api('POST', 'import.php', { from: from }).then(function (answer) {
+                        if (answer.backfill === 'failed') {
+                            start.removeAttribute('loading');
+                            stopped.replaceChildren(stoppedNote(readableStart(from, session)));
+                            stopped.hidden = false;
+                            return;
+                        }
                         shopify.toast.show(answer.backfill === 'waiting'
                             ? 'Saved. Older orders start once the current read finishes.'
                             : 'Orders from ' + longDay(readableStart(from, session)) + ' on will come into Argo Books');
@@ -524,6 +530,8 @@
                 }
             }
         }, 'Start syncing');
+        const stopped = text('', { tone: 'critical' });
+        stopped.hidden = true;
 
         const steps = [
             session.reads_all_orders === false && session.readable_from ? h('s-banner', { tone: 'info' }, paragraph(fullHistoryNote(session.readable_from))) : null,
@@ -540,6 +548,7 @@
             ]),
             step(3, 'Choose how far back to bring in orders', [
                 stack('inline', [select, dateField, start], { alignItems: 'end' }),
+                stopped,
                 subdued('Older orders can be added later from Settings.')
             ]),
             h('s-link', {
@@ -555,6 +564,10 @@
         if (!session.paired) {
             getCode();
         }
+    }
+
+    function stoppedNote(from) {
+        return 'Shopify has not sent orders from ' + longDay(from) + ' on after several tries. Contact support and we will bring them in.';
     }
 
     function fullHistoryNote(readableFrom) {
@@ -688,7 +701,9 @@
                     api('POST', 'import.php', { from: field.value }).then(function (answer) {
                         add.removeAttribute('loading');
                         const from = longDay(readableStart(answer.import_from, data));
-                        if (answer.backfill === 'waiting') {
+                        if (answer.backfill === 'failed') {
+                            result.replaceChildren(stoppedNote(readableStart(answer.import_from, data)));
+                        } else if (answer.backfill === 'waiting') {
                             result.replaceChildren('Saved. Older orders start once the current read finishes.');
                         } else if (answer.backfill === 'covered') {
                             result.replaceChildren('Orders from ' + from + ' on are ready for Argo Books.');

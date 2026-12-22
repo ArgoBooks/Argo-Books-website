@@ -2267,6 +2267,7 @@ CREATE TABLE IF NOT EXISTS shopify_shops (
     bulk_from DATE NULL COMMENT 'The first day the running backfill reads; indexed_from moves to it once the backfill is done.',
     bulk_started_at DATETIME NULL,
     bulk_failures INT NOT NULL DEFAULT 0 COMMENT 'Failed downloads or reads of the backfill''s results; the backfill is given up after 5.',
+    bulk_retries INT NOT NULL DEFAULT 0 COMMENT 'Times a failed backfill was started again for the same days; it is not started again after 3.',
     payouts_checked_at DATETIME NULL,
     setup_dismissed TINYINT(1) NOT NULL DEFAULT 0,
     installed_at DATETIME DEFAULT CURRENT_TIMESTAMP,

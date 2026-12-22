@@ -154,7 +154,7 @@ function shopify_session_open(PDO $pdo, array $session, DateTimeImmutable $now):
     $shop = shopify_shop($pdo, $shopId);
 
     if ($created) {
-        shopify_session_step('first backfill', $shopId, static fn () => shopify_backfill_start($pdo, $shopId, shopify_shop_today($shop, $now)->format('Y-01-01')));
+        shopify_session_step('first backfill', $shopId, static fn () => shopify_backfill_start($pdo, $shopId, shopify_shop_today($shop, $now)->format('Y-01-01'), $now));
         shopify_session_step('first payouts', $shopId, static fn () => shopify_payouts_refresh($pdo, $shopId, microtime(true) + SHOPIFY_SESSION_PAYOUT_SECONDS));
     } else {
         shopify_session_step('backfill catch-up', $shopId, static fn () => shopify_backfill_catch_up($pdo, $shop, $now));
