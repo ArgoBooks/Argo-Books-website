@@ -40,6 +40,10 @@ include __DIR__ . '/../../docs-header.php';
             </ol>
 
             <div class="info-box">
+                <strong>Sales tax:</strong> the <strong>Tax code</strong> beside the <strong>Tax</strong> amount is filled in from the customer or supplier, the product and its category. Pick another code, or type the tax amount yourself, and tick <strong>Prices include tax</strong> when the amounts already hold the tax. See <a class="link" href="tax-codes.php">Tax Codes</a>.
+            </div>
+
+            <div class="info-box">
                 <strong>New items:</strong> An item or category you type that doesn't exist yet is created when you save, so there's no need to set up products first. A new item takes the price from its line.
             </div>
 

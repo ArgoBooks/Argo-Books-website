@@ -20,7 +20,8 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>Contact Information:</strong> First name, last name, email, and phone number</li>
                 <li><strong>Company Name:</strong> The customer's business or company name (optional)</li>
-                <li><strong>Address:</strong> Street, city, state or province, postal code, and country</li>
+                <li><strong>Address:</strong> Street, city, state or province, postal code, and country. The country and province or state decide the tax code your sales to the customer get (see <a class="link" href="tax-codes.php">Tax Codes</a>)</li>
+                <li><strong>Tax number (VAT, GST or similar):</strong> For business customers. A customer with a tax number counts as a business for sales tax, such as for the reverse charge on services sold abroad</li>
                 <li><strong>Photo:</strong> An optional profile photo, shown in lists so you can pick people out at a glance</li>
                 <li><strong>Status:</strong> Track whether customers are Active or Inactive</li>
                 <li><strong>Tags:</strong> Labels you choose, such as "Top customer" or "Do not serve" (see below)</li>

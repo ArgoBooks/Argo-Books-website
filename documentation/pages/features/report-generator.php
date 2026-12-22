@@ -34,7 +34,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>General Ledger:</strong> Every transaction, listed by category with its debit or credit and a running balance</li>
                 <li><strong>Accounts Receivable Aging:</strong> Outstanding customer payments grouped by age</li>
                 <li><strong>Customer Statement:</strong> What one customer owes you, ready to send to them (see below)</li>
-                <li><strong>Tax Summary:</strong> Tax-related totals for the selected period</li>
+                <li><strong>Tax Summary:</strong> Your sales tax for the selected period, grouped by agency and then by each tax, with what was collected, refunded, claimable and owed under the reverse charge, and what each agency is owed</li>
                 <li><strong>Sales by Product:</strong> Revenue and units sold, broken down per product</li>
                 <li><strong>Sales by Customer:</strong> Each customer's sales before tax, less refunds, and their share of the total. It adds up to the Income Statement's revenue</li>
                 <li><strong>Expenses by Supplier:</strong> How many expenses each supplier had and what you spent with them, before and after tax</li>

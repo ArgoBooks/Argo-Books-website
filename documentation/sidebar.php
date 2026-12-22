@@ -36,6 +36,11 @@ $sidebarSections = [
             'owner-money' => ['title' => 'Owner Money'],
             'loans' => ['title' => 'Loans'],
             'sales-tax' => ['title' => 'Sales Tax'],
+            'tax-codes' => ['title' => 'Tax Codes'],
+            'tax-registrations' => ['title' => 'Tax Registrations'],
+            'simplified-tax-schemes' => ['title' => 'Simplified Tax Schemes'],
+            'reverse-charge-and-partly-claimable' => ['title' => 'Reverse Charge & Partly Claimable'],
+            'prices-include-tax' => ['title' => 'Prices That Include Tax'],
             'payment-portal' => ['title' => 'Payment Portal'],
             'quotes' => ['title' => 'Quotes'],
             'invoicing' => ['title' => 'Invoicing & Payments'],
@@ -89,6 +94,7 @@ $sidebarSections = [
         'pages' => [
             'how-numbers-are-calculated' => ['title' => 'How Numbers Are Calculated'],
             'supported-currencies' => ['title' => 'Supported Currencies'],
+            'sales-tax-by-country' => ['title' => 'Sales Tax by Country'],
             'supported-languages' => ['title' => 'Supported Languages'],
             'keyboard_shortcuts' => ['title' => 'Keyboard Shortcuts']
         ]

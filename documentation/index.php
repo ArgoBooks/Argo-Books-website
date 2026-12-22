@@ -226,6 +226,41 @@ $isDocsLanding = true;
                     <h3>Sales Tax</h3>
                     <p>See what you owe each period and record your returns</p>
                 </a>
+                <a href="pages/features/tax-codes.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('tag', 20) ?>
+                    </div>
+                    <h3>Tax Codes</h3>
+                    <p>The taxes on each sale, purchase and invoice line</p>
+                </a>
+                <a href="pages/features/tax-registrations.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('flag', 20) ?>
+                    </div>
+                    <h3>Tax Registrations</h3>
+                    <p>The agencies you file with and how often</p>
+                </a>
+                <a href="pages/features/simplified-tax-schemes.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('pie-chart', 20) ?>
+                    </div>
+                    <h3>Simplified Tax Schemes</h3>
+                    <p>Quick Method, Flat Rate Scheme and cash basis</p>
+                </a>
+                <a href="pages/features/reverse-charge-and-partly-claimable.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('refresh', 20) ?>
+                    </div>
+                    <h3>Reverse Charge &amp; Partly Claimable</h3>
+                    <p>Meals, entertainment and services from abroad</p>
+                </a>
+                <a href="pages/features/prices-include-tax.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('receipt', 20) ?>
+                    </div>
+                    <h3>Prices That Include Tax</h3>
+                    <p>Work out the tax inside a price</p>
+                </a>
                 <a href="pages/features/payment-portal.php" class="doc-card">
                     <div class="card-icon">
                         <?= svg_icon('dollar', 20) ?>
@@ -550,6 +585,13 @@ $isDocsLanding = true;
                     </div>
                     <h3>Supported Currencies</h3>
                     <p><?= count(argo_currencies_all()) ?> currencies available</p>
+                </a>
+                <a href="pages/reference/sales-tax-by-country.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('globe', 20) ?>
+                    </div>
+                    <h3>Sales Tax by Country</h3>
+                    <p>Countries whose sales tax rules are checked</p>
                 </a>
                 <a href="pages/reference/supported-languages.php" class="doc-card">
                     <div class="card-icon">

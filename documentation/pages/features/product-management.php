@@ -35,6 +35,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Enter the category name</li>
                 <li>Optionally add a description, pick a colour and an emoji icon so it stands out in lists and charts</li>
                 <li>Optionally choose a parent category to nest it underneath an existing one</li>
+                <li>For an expense category, optionally choose its <strong>Tax treatment</strong>, such as Meals or Entertainment, and a <strong>Tax code</strong> its purchases start with (see <a class="link" href="reverse-charge-and-partly-claimable.php">Reverse Charge &amp; Partly Claimable</a>)</li>
                 <li>Save the category</li>
             </ol>
 
@@ -67,7 +68,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Description:</strong> Additional notes about the product</li>
                 <li><strong>Unit Price:</strong> The default price used when you add this item to a transaction or invoice</li>
                 <li><strong>Cost Price:</strong> What the item costs you, as a reference figure</li>
-                <li><strong>Tax Rate:</strong> The default tax rate applied when the item is used</li>
+                <li><strong>Tax type:</strong> For items taxed at a different rate than usual, such as groceries, books or children's clothing. Items left on Standard take the usual rate (see <a class="link" href="tax-codes.php">Tax Codes</a>)</li>
                 <li><strong>Track Inventory:</strong> Whether stock levels are kept for this item. Turning it on doesn't add any stock by itself: add it on Stock Levels or record a purchase. See <a class="link" href="inventory.php">Inventory Management</a>.</li>
                 <li><strong>Reorder Point:</strong> Minimum stock level before a low-stock alert is triggered</li>
                 <li><strong>Overstock Threshold:</strong> Maximum stock level before an overstock alert appears</li>
@@ -75,7 +76,7 @@ include __DIR__ . '/../../docs-header.php';
             </ul>
 
             <div class="info-box">
-                <strong>Note:</strong> Unit price, cost price and tax rate are defaults, not fixed values. You can change any of them on an individual transaction or invoice line without editing the product.
+                <strong>Note:</strong> Unit price and cost price are defaults, not fixed values. You can change either on an individual transaction or invoice line without editing the product, and you can change the tax code there too.
             </div>
 
             <h2>Managing Existing Products</h2>

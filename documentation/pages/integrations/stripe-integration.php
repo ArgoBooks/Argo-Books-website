@@ -22,6 +22,7 @@ include __DIR__ . '/../../docs-header.php';
 
             <h2>What Gets Imported</h2>
             <p>Each Stripe charge becomes a revenue entry with the product, the customer (created automatically), sales tax, and any discount. Processing fees are recorded as expenses linked to the sale. Refunds mark the original sale as returned. Payouts are remembered so that when you later import your bank statement, the matching deposit is skipped and your revenue is never double-counted.</p>
+            <p>Each charge keeps the sales tax Stripe recorded, on the tax code for the customer's place. An Ontario business's charge with CA$13.00 tax gets <strong>HST 13% (ON)</strong> with all CA$13.00 on it, and a charge with no tax gets <strong>No tax</strong>. Processing fees get the purchase tax code for their own tax. See <a class="link" href="../features/tax-codes.php">Tax Codes</a>.</p>
 
             <h2>Good to Know</h2>
             <ul>

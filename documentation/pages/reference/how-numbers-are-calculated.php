@@ -122,12 +122,13 @@ include __DIR__ . '/../../docs-header.php';
             </ul>
 
             <h2 id="tax">Tax</h2>
-            <p>Argo Books tracks two tax numbers:</p>
+            <p>Every sale, purchase and invoice line carries a tax code, which splits its tax into parts, such as GST and QST, each owed to its own agency. See <a href="../features/tax-codes.php" class="link">Tax Codes</a>.</p>
             <ul>
-                <li><strong>Tax Collected:</strong> the sales tax you charged customers on your invoices.</li>
-                <li><strong>Tax Paid:</strong> the sales tax you paid suppliers on your expenses (when you record it).</li>
+                <li><strong>Tax Collected:</strong> the sales tax you charged customers on your sales and invoices.</li>
+                <li><strong>Tax Paid:</strong> the sales tax you paid suppliers on your purchases. The part you can claim back comes off what you owe. The part you can't, such as half the tax on a business meal, is part of what the purchase cost you, so it counts in your expenses for profit. See <a href="../features/reverse-charge-and-partly-claimable.php" class="link">Reverse Charge and Partly Claimable Purchases</a>.</li>
             </ul>
-            <p>The <a href="../features/sales-tax.php" class="link">Sales Tax</a> page takes the tax you can claim back off the tax you collected, for each filing period, and shows what each return owes.</p>
+            <p>The <a href="../features/sales-tax.php" class="link">Sales Tax</a> page works out, for each agency and filing period, the tax collected, less refunds, less what you can claim back, plus any reverse charge, and shows what each return owes.</p>
+            <p>Under a simplified scheme, such as the Quick Method or the Flat Rate Scheme, what you owe is set by the scheme, and the tax you collected beyond that is yours to keep. That kept tax counts as income in your profit. See <a href="../features/simplified-tax-schemes.php" class="link">Simplified Tax Schemes</a>.</p>
 
             <p>Argo Books does not file or send the return for you. Once you have paid a return, record it on the Sales Tax page so your reports show it as paid.</p>
 
