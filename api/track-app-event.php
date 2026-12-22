@@ -20,8 +20,7 @@
  *   2. If no visitor matches, we still log the event with visitor_id=null so
  *      the funnel sees "first run without attribution" rather than dropping it.
  *
- * Dedupes on (visitor_id|null, machine_uuid) so a retry from the app doesn't
- * double-count.
+ * Dedupes on machine_uuid, so a retry or a reinstall never counts twice.
  */
 
 header('Content-Type: application/json');
@@ -276,30 +275,17 @@ if ($visitor_id !== null) {
     }
 }
 
-// Dedup: skip if we've already logged a first_run for this machine in this environment.
+// A computer is counted once, so a reinstall through a new download link is not a new user.
 if ($machine_uuid !== '') {
     try {
-        if ($visitor_id !== null) {
-            $dedup = $pdo->prepare(
-                "SELECT 1 FROM referral_events
-                  WHERE event_type = 'app_first_run'
-                    AND environment = ?
-                    AND visitor_id = ?
-                    AND JSON_UNQUOTE(JSON_EXTRACT(event_data, '$.machine_uuid')) = ?
-                  LIMIT 1"
-            );
-            $dedup->execute([current_environment(), $visitor_id, $machine_uuid]);
-        } else {
-            $dedup = $pdo->prepare(
-                "SELECT 1 FROM referral_events
-                  WHERE event_type = 'app_first_run'
-                    AND environment = ?
-                    AND visitor_id IS NULL
-                    AND JSON_UNQUOTE(JSON_EXTRACT(event_data, '$.machine_uuid')) = ?
-                  LIMIT 1"
-            );
-            $dedup->execute([current_environment(), $machine_uuid]);
-        }
+        $dedup = $pdo->prepare(
+            "SELECT 1 FROM referral_events
+              WHERE event_type = 'app_first_run'
+                AND environment = ?
+                AND JSON_UNQUOTE(JSON_EXTRACT(event_data, '$.machine_uuid')) = ?
+              LIMIT 1"
+        );
+        $dedup->execute([current_environment(), $machine_uuid]);
         if ($dedup->fetch() !== false) {
             echo json_encode(['success' => true, 'duplicate' => true]);
             exit;

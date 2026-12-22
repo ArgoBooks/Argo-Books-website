@@ -442,131 +442,6 @@ function get_campaign_spend_rows(): array
 }
 
 /**
- * Anonymous in-app activation + early retention, read from the desktop app's
- * telemetry uploads (admin/data-logs/telemetry/). Powers the info popover on the
- * "App first run" funnel stage: of users whose app sent telemetry, how many did a
- * real bookkeeping action and how many came back on a later day.
- *
- * Keyed by the app's anonymous per-device / per-subscription id, so it can't be
- * joined to individual website funnel visitors: it's a separate aggregate view of
- * "what happens after install." Telemetry carries no environment or source, so
- * these counts are all-environment and all-source.
- *
- * Scoped to the same period as the funnel via $period_start (only events on/after
- * it count; null = all time). Note this counts ACTIVE app users in the window
- * (new + returning), which is a different population from the "App first run"
- * install count above, so the two intentionally won't match.
- *
- * @param ?string $period_start 'Y-m-d H:i:s' lower bound, or null for all time.
- * @return array{seen:int, activated:int, returned:int, onboarded:int, skipped:int, activated_pct:float, returned_pct:float, onboarded_pct:float, skipped_pct:float, has_data:bool}
- */
-function get_app_activation_stats(?string $period_start = null): array
-{
-    require_once __DIR__ . '/../../founder_identity.php'; // is_founder_auth_id()
-
-    // Activation means a real bookkeeping action, as against setting up records, changing the theme or looking around.
-    $activationFeatures = [
-        'InvoiceCreated', 'ExpenseCreated', 'RevenueCreated', 'PaymentRecorded',
-        'ReceiptScanned', 'DataImported', 'ReportGenerated',
-        'PurchaseOrderCreated', 'StockAdjusted', 'RentalRecordCreated',
-    ];
-    $dirs = [__DIR__ . '/../data-logs/telemetry/', __DIR__ . '/../data-logs/'];
-    $period_ts = ($period_start !== null) ? strtotime($period_start) : null;
-
-    $seenFiles = [];
-    $users = [];
-
-    foreach ($dirs as $dir) {
-        if (!is_dir($dir)) {
-            continue;
-        }
-        foreach (glob($dir . '*.json') ?: [] as $file) {
-            $name = basename($file);
-            if (isset($seenFiles[$name])) {
-                continue; // same file in both dirs: count once
-            }
-            $seenFiles[$name] = true;
-
-            $raw = @file_get_contents($file);
-            if ($raw === false || trim($raw) === '') {
-                continue;
-            }
-            $data = json_decode($raw, true);
-            if (!is_array($data) || empty($data['events']) || !is_array($data['events'])) {
-                continue;
-            }
-
-            $authId = (string)($data['authId'] ?? '');
-            if ($authId === '' || is_founder_auth_id($authId)) {
-                continue; // unattributable or the founder's own machine
-            }
-
-            foreach ($data['events'] as $ev) {
-                if (!is_array($ev)) {
-                    continue;
-                }
-                $ts = isset($ev['timestamp']) ? strtotime((string)$ev['timestamp']) : false;
-                if ($ts === false) {
-                    continue;
-                }
-                // Scope to the funnel's period: skip events before the window.
-                // A user only counts if they have at least one in-window event.
-                if ($period_ts !== null && $ts < $period_ts) {
-                    continue;
-                }
-                if (!isset($users[$authId])) {
-                    $users[$authId] = ['days' => [], 'activated' => false, 'onboarded' => false, 'skipped' => false];
-                }
-                $users[$authId]['days'][gmdate('Y-m-d', $ts)] = true;
-                if (($ev['dataType'] ?? '') === 'FeatureUsage') {
-                    $fn = $ev['featureName'] ?? '';
-                    if (in_array($fn, $activationFeatures, true)) {
-                        $users[$authId]['activated'] = true;
-                    } elseif ($fn === 'OnboardingCompleted') {
-                        $users[$authId]['onboarded'] = true;
-                    } elseif ($fn === 'OnboardingSkipped') {
-                        $users[$authId]['skipped'] = true;
-                    }
-                }
-            }
-        }
-    }
-
-    $seen = count($users);
-    $activated = 0;
-    $returned = 0;
-    $onboarded = 0;
-    $skipped = 0;
-    foreach ($users as $u) {
-        if ($u['activated']) {
-            $activated++;
-        }
-        if (count($u['days']) >= 2) {
-            $returned++;
-        }
-        if ($u['onboarded']) {
-            $onboarded++;
-        }
-        if ($u['skipped']) {
-            $skipped++;
-        }
-    }
-
-    return [
-        'seen'          => $seen,
-        'activated'     => $activated,
-        'returned'      => $returned,
-        'onboarded'     => $onboarded,
-        'skipped'       => $skipped,
-        'activated_pct' => $seen > 0 ? round($activated / $seen * 100, 1) : 0.0,
-        'returned_pct'  => $seen > 0 ? round($returned / $seen * 100, 1) : 0.0,
-        'onboarded_pct' => $seen > 0 ? round($onboarded / $seen * 100, 1) : 0.0,
-        'skipped_pct'   => $seen > 0 ? round($skipped / $seen * 100, 1) : 0.0,
-        'has_data'      => $seen > 0,
-    ];
-}
-
-/**
  * Invoice-generator tool metrics, all derived from the statistics table.
  *
  * Event shape (see api/invoice-generator/track.php and statistics.php):
@@ -835,10 +710,6 @@ include __DIR__ . '/../admin_header.php';
             ];
             $prev_count = $c;
         }
-
-        // Anonymous in-app activation/retention for the "App first run" info
-        // popover, scoped to the same period as the funnel.
-        $app_activation = get_app_activation_stats($funnel_period_start_dt);
 
         $biggest_drop_index = null;
         $biggest_drop_pct = 101;
@@ -1825,7 +1696,6 @@ include __DIR__ . '/../admin_header.php';
     ?>
     (function () {
         const FUNNEL      = <?php echo json_encode($funnel_stages, JSON_UNESCAPED_SLASHES); ?>;
-        const APP_ACTIVATION = <?php echo json_encode($app_activation, JSON_UNESCAPED_SLASHES); ?>;
         const CHANNELS    = <?php echo json_encode($channels_js, JSON_UNESCAPED_SLASHES); ?>;
         const MAP_VALUES  = <?php echo json_encode($map_values ?: new stdClass(), JSON_UNESCAPED_SLASHES); ?>;
 
@@ -1943,56 +1813,15 @@ include __DIR__ . '/../admin_header.php';
             }
             pills += '</div>';
 
-            // Labels centred under each section. The "App first run" label always
-            // gets an info button opening the anonymous in-app activation popover.
+            // Labels centred under each section.
             let labels = '<div class="funnel-labels">';
             FUNNEL.forEach((s, i) => {
                 const left = ((i + 0.5) * colW) / W * 100;
-                const info = (s.key === 'app_first_run')
-                    ? ` <button type="button" class="fl-info" aria-label="After install: activation and retention"></button>`
-                    : '';
-                labels += `<div class="funnel-lbl" style="left:${left.toFixed(2)}%;transform:translateX(-50%);text-align:center"><span class="fl-count">${fmtCount(s.count)}</span><span class="fl-name">${escapeHtml(s.label)}${info}</span></div>`;
+                labels += `<div class="funnel-lbl" style="left:${left.toFixed(2)}%;transform:translateX(-50%);text-align:center"><span class="fl-count">${fmtCount(s.count)}</span><span class="fl-name">${escapeHtml(s.label)}</span></div>`;
             });
             labels += '</div>';
 
             host.innerHTML = svg + pills + labels;
-
-            // ----- "After install" activation popover on the App-first-run stage -----
-            const actBtn = host.querySelector('.fl-info');
-            if (actBtn) {
-                const a = APP_ACTIVATION || {};
-                const pop = document.createElement('div');
-                pop.className = 'funnel-activation-pop';
-                pop.hidden = true;
-                pop.innerHTML = a.has_data
-                    ? (`<div class="fap-title">After install &middot; anonymous app data</div>` +
-                       `<div class="fap-row"><span>Active app users</span><b>${fmtCount(a.seen)}</b></div>` +
-                       `<div class="fap-row"><span>Finished setup tutorial</span><b>${fmtCount(a.onboarded)} &middot; ${a.onboarded_pct}%</b></div>` +
-                       `<div class="fap-row"><span>Skipped setup tutorial</span><b>${fmtCount(a.skipped)} &middot; ${a.skipped_pct}%</b></div>` +
-                       `<div class="fap-row"><span>Did a bookkeeping action</span><b>${fmtCount(a.activated)} &middot; ${a.activated_pct}%</b></div>` +
-                       `<div class="fap-row"><span>Came back another day</span><b>${fmtCount(a.returned)} &middot; ${a.returned_pct}%</b></div>` +
-                       `<div class="fap-note">Active app users in this period (new and returning), so it won't match the install count above. Anonymous in-app usage, not tied to individual visitors. Activated = a real bookkeeping action: invoice, expense, revenue, payment, receipt scan, bank/spreadsheet import, report, purchase order, stock change, or rental record. Setup-tutorial figures need app 2.0.11+.</div>`)
-                    : (`<div class="fap-title">After install &middot; anonymous app data</div>` +
-                       `<div class="fap-note">No in-app usage data for this period yet. Once people run the app and it uploads anonymous telemetry, this shows how many finished setup, did a bookkeeping action (invoice, receipt, or expense), and came back another day.</div>`);
-                document.body.appendChild(pop);
-
-                const closePop = () => { pop.hidden = true; };
-                actBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (pop.hidden) {
-                        const r = actBtn.getBoundingClientRect();
-                        pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 300)) + 'px';
-                        pop.style.top = (r.bottom + window.scrollY + 8) + 'px';
-                        pop.hidden = false;
-                    } else {
-                        closePop();
-                    }
-                });
-                document.addEventListener('click', (e) => {
-                    if (e.target !== actBtn && !pop.contains(e.target)) closePop();
-                }, { signal: funnelSignal });
-                document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); }, { signal: funnelSignal });
-            }
 
             const tip = document.getElementById('funnelTip');
             const showTip = (e, i) => {
