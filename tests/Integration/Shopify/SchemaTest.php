@@ -59,7 +59,7 @@ final class SchemaTest extends TestCase
         }
 
         $this->assertArrayHasKey('plan_tier', $columns);
-        $this->assertSame("enum('premium','premium_payroll')", $columns['plan_tier']['type']);
+        $this->assertSame("enum('premium','premium_payroll','premium_payroll_ca')", $columns['plan_tier']['type']);
         $this->assertSame('NO', $columns['plan_tier']['nullable']);
         $this->assertSame('premium', $columns['plan_tier']['dflt']);
 
@@ -73,5 +73,19 @@ final class SchemaTest extends TestCase
         )->fetchColumn();
         $this->assertNotFalse($unique, 'uq_shopify_shop is missing');
         $this->assertSame(0, (int) $unique);
+    }
+
+    public function testKeysHavePlanTier(): void
+    {
+        $column = $this->pdo->query(
+            "SELECT COLUMN_TYPE AS type, IS_NULLABLE AS nullable, COLUMN_DEFAULT AS dflt
+             FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = 'premium_subscription_keys' AND column_name = 'plan_tier'"
+        )->fetch();
+
+        $this->assertNotFalse($column, 'premium_subscription_keys has no plan_tier column');
+        $this->assertSame("enum('premium','premium_payroll','premium_payroll_ca')", $column['type']);
+        $this->assertSame('NO', $column['nullable']);
+        $this->assertSame('premium', $column['dflt']);
     }
 }

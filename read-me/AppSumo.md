@@ -1,6 +1,6 @@
 # AppSumo lifetime deal
 
-Argo Books Premium is sold as a lifetime deal on AppSumo through AppSumo's Licensing API. Each AppSumo license unlocks one ordinary Premium key (`PREM-...`) that the buyer enters in the app with Upgrade, then Enter a Key.
+Argo Books Premium is sold as a lifetime deal on AppSumo through AppSumo's Licensing API. Each AppSumo license unlocks one Premium key (`PREM-...`) that the buyer enters in the app with Upgrade, then Enter a Key. The key's `plan_tier` is `premium_payroll_ca`, Premium with Canadian payroll, because the deal includes Canadian payroll in every tier.
 
 ## Tiers
 
@@ -23,7 +23,7 @@ Both URLs are saved on the Redemption page of the AppSumo Partner Portal. The re
 
 ## How a license maps to a key
 
-- **purchase:** creates the `appsumo_licenses` row and a new unredeemed lifetime key in `premium_subscription_keys` (batch `AppSumo`, or `AppSumo test` for test webhooks).
+- **purchase:** creates the `appsumo_licenses` row and a new unredeemed lifetime key in `premium_subscription_keys` with `plan_tier` `premium_payroll_ca` (batch `AppSumo`, or `AppSumo test` for test webhooks).
 - **activate:** marks the license active.
 - **upgrade and downgrade:** AppSumo issues a new license with `prev_license_key`. The Premium key moves to the new license, so the buyer keeps the key already in their app, and the new tier's limits apply at once.
 - **deactivate (refund):** disables the key and ends its Premium subscription.

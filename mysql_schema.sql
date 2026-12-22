@@ -333,7 +333,7 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
     stripe_subscription_id VARCHAR(255) DEFAULT NULL COMMENT 'Stripe subscription that bills this row; Stripe runs renewals, plan changes and cancellations',
     auto_renew TINYINT(1) DEFAULT 1 COMMENT 'Whether to auto-renew the subscription',
     cancelled_at DATETIME DEFAULT NULL,
-    plan_tier ENUM('premium','premium_payroll') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll; set by the Shopify app''s plans.',
+    plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll for Canada and the US; premium_payroll_ca adds Canadian payroll only, for lifetime deals and Premium bought before payroll had its own plan.',
     shopify_shop_id INT NULL COMMENT 'The shopify_shops.id whose Shopify plan bills this row.',
     environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'Which environment created this row (APP_ENV at insert time). Admin dashboards filter by current env so dev test data does not pollute prod stats.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -349,6 +349,8 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 -- For existing installs:
 -- ALTER TABLE premium_subscriptions ADD plan_tier ENUM('premium','premium_payroll') NOT NULL DEFAULT 'premium', ADD shopify_shop_id INT NULL, ADD UNIQUE KEY uq_shopify_shop (shopify_shop_id);
+-- ALTER TABLE premium_subscriptions MODIFY plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll for Canada and the US; premium_payroll_ca adds Canadian payroll only, for lifetime deals and Premium bought before payroll had its own plan.';
+-- ALTER TABLE premium_subscription_keys ADD plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'The plan a redemption of this key creates.' AFTER duration_months;
 
 -- Premium Subscription Payments table
 CREATE TABLE IF NOT EXISTS premium_subscription_payments (
@@ -380,6 +382,7 @@ CREATE TABLE IF NOT EXISTS premium_subscription_keys (
     subscription_key VARCHAR(50) NOT NULL UNIQUE,
     email VARCHAR(100) DEFAULT NULL COMMENT 'Optional: restrict to specific email',
     duration_months INT NOT NULL DEFAULT 1 COMMENT 'Duration in months (0 = permanent)',
+    plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'The plan a redemption of this key creates.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     redeemed_at DATETIME DEFAULT NULL,
     device_id VARCHAR(255) DEFAULT NULL COMMENT 'Hashed machine identifier of redeeming device',
