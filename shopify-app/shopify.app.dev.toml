@@ -1,6 +1,6 @@
 # Shopify CLI config for the "Argo Books (dev)" app; deploy it with `shopify app deploy --config dev` from this folder (read-me/Shopify-app.md).
 
-client_id = "REPLACE_WITH_CLIENT_ID"
+client_id = "84b48c6b4b34c98c6a474b150d5efc90"
 name = "Argo Books (dev)"
 handle = "argo-books-dev"
 application_url = "https://dev.argorobots.com/shopify/"
@@ -10,7 +10,7 @@ embedded = true
 include_config_on_deploy = true
 
 [access_scopes]
-scopes = "read_orders,read_all_orders,read_shopify_payments_payouts,read_shopify_payments_accounts"
+scopes = "read_orders,read_shopify_payments_payouts,read_shopify_payments_accounts"
 
 [auth]
 redirect_urls = [ "https://dev.argorobots.com/shopify/" ]
