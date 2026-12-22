@@ -84,6 +84,13 @@ $niches = [
         'tone'  => 'green',
         'blurb' => 'Connect Stripe with a read-only key and your charges, fees, and refunds land in the books for you.',
     ],
+    [
+        'slug'  => 'game-studios',
+        'name'  => 'Game Studios',
+        'icon'  => 'gamepad',
+        'tone'  => 'purple',
+        'blurb' => 'Steam sales per game per day, Steam\'s share and refunds, straight into your books.',
+    ],
 ];
 ?>
 <!DOCTYPE html>
@@ -102,7 +109,7 @@ $niches = [
 
     <meta property="og:title" content="Who Argo Books is For: Industries and Trades We Built It For">
     <meta property="og:description"
-        content="Landscapers, contractors, repair shops, rental businesses, cleaning companies, wholesalers, resellers, auto detailers, solo operators with inventory, and software companies.">
+        content="Landscapers, contractors, repair shops, rental businesses, cleaning companies, wholesalers, resellers, auto detailers, solo operators with inventory, software companies, and game studios.">
     <meta property="og:url" content="https://argorobots.com/who-its-for/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Argo Books">
@@ -114,7 +121,7 @@ $niches = [
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Who Argo Books is For: Industries and Trades We Built It For">
     <meta name="twitter:description"
-        content="Bookkeeping built for the way small businesses actually work, across ten industries.">
+        content="Bookkeeping built for the way small businesses actually work, across eleven industries.">
     <meta name="twitter:image" content="https://argorobots.com/resources/images/og/og-home.png">
 
     <meta name="geo.region" content="CA-SK">
@@ -165,7 +172,7 @@ $niches = [
                     <p class="hero-reassurance animate-fade-in">Free desktop app for Windows, macOS, and Linux. No account, no credit card.</p>
                 </div>
                 <div class="wif-hero-intro animate-fade-in">
-                    <h2>Ten industries, one app</h2>
+                    <h2>Eleven industries, one app</h2>
                     <p>Each page below covers how Argo Books handles the billing patterns, supply costs, and reporting that matter for that line of work. If your industry is not listed, the core bookkeeping still works the same way: invoices, expenses, reports, and (where it applies) inventory or rentals.</p>
                 </div>
             </div>
