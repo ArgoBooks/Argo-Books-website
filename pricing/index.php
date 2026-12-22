@@ -449,40 +449,6 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
         </div>
     </section>
 
-    <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Pricing cycle toggle
-        document.querySelectorAll('.pcards-cycle-btn').forEach(btn => {
-            btn.addEventListener('click', function(e) {
-                e.preventDefault();
-                const cycle = this.dataset.cycle;
-                document.querySelectorAll('.pcards-cycle-btn').forEach(b => {
-                    const isActive = b === this;
-                    b.classList.toggle('active', isActive);
-                    b.setAttribute('aria-selected', isActive ? 'true' : 'false');
-                });
-                document.querySelectorAll('[data-active-cycle]').forEach(c => {
-                    c.dataset.activeCycle = cycle;
-                });
-                // Carry the chosen cycle through so /pricing/premium/ can hand it
-                // straight to checkout instead of asking a second time.
-                document.querySelectorAll('[data-premium-cta]').forEach(a => {
-                    a.href = a.dataset.baseUrl + '?billing=' + cycle + (a.dataset.plan ? '&plan=' + a.dataset.plan : '');
-                });
-                // Slide the new price in from the side the toggle moved toward.
-                // Only the paid cards animate; the free card's $0 doesn't change.
-                const from = cycle === 'yearly' ? 'price-swap-right' : 'price-swap-left';
-                document.querySelectorAll('.pcard-premium .pcard-price, .pcard-payroll .pcard-price').forEach(p => {
-                    p.classList.remove('price-swap-right', 'price-swap-left');
-                    void p.offsetWidth; // reflow, so the animation restarts on repeat switches
-                    p.classList.add(from);
-                });
-            });
-        });
-
-    });
-    </script>
-
     </main>
 
     <div class="dark-section-wrapper">

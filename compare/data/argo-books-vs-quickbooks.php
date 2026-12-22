@@ -41,7 +41,7 @@ return [
         '<strong>A genuinely free plan.</strong> All the core features forever, no trial and no credit card. QuickBooks has no free tier at all.',
         '<strong>Yours, and offline.</strong> A native desktop app for Windows, macOS, and Linux. Your books open instantly and keep working with no internet, and your data stays on your machine.',
         '<strong>AI that\'s included, not upsold.</strong> Receipt scanning, spreadsheet import, and predictive analytics come built in, not bolted on as pricey add-ons.',
-        '<strong>One predictable price.</strong> Everything in Premium for $' . $argo_monthly . ' CAD/month. No per-client fees, no upsells, no yearly price hikes.',
+        '<strong>One predictable price.</strong> Everything in Premium for $' . $argo_monthly . ' CAD/month. No per-client fees and no yearly price hikes.',
     ],
 
     // Feature, Argo Free, Argo Premium, QuickBooks.
@@ -71,7 +71,7 @@ return [
         '<strong>No accounting jargon</strong>, built for business owners rather than accountants',
         '<strong>Works offline</strong> as a native desktop app for Windows, macOS, and Linux',
         '<strong>AI built in</strong>: receipt scanning, spreadsheet import, and predictive analytics included',
-        '<strong>One flat price</strong>, Premium is $' . $argo_monthly . ' CAD/month with no upsells or yearly hikes',
+        '<strong>One flat price</strong>, Premium is $' . $argo_monthly . ' CAD/month with no per-client fees or yearly hikes',
         '<strong>Payroll on Premium with payroll</strong>, $' . $argo_payroll_monthly . ' CAD/month for the books and payroll together: CPP, EI and T4s in Canada, or federal, state and local taxes and W-2s in the US, with no per-employee fee',
     ],
     'argo_cons' => [
@@ -94,7 +94,7 @@ return [
     'key_desc' => 'QuickBooks assumes double-entry knowledge, surfaces accounting jargon throughout the UI, and gates useful features behind expensive tiers. Argo Books was built for business owners who want to manage finances without the learning curve or the price creep.',
     'key_cards' => [
         ['icon' => 'dollar', 'h3' => 'No price creep', 'p' => 'QuickBooks has raised their prices twice since we launched this comparison page, and we\'ve had to update these numbers each time. They increased their prices by 70% in the last 5 years. How much will they increase it in the next 5 years?'],
-        ['icon' => 'bolt', 'h3' => 'No feature gating', 'p' => 'QuickBooks locks inventory management and other core features behind their $' . $qb_plus . '+/month plans. Argo Books Premium gives you inventory and every other bookkeeping feature for $' . $argo_monthly . ' CAD/month, with no surprises.'],
+        ['icon' => 'bolt', 'h3' => 'Inventory included', 'p' => 'QuickBooks locks inventory management and other core features behind their $' . $qb_plus . '+/month plans. Argo Books includes inventory on the free plan, and Premium is $' . $argo_monthly . ' CAD/month.'],
         ['icon' => 'map-pin', 'h3' => 'Made in Canada', 'p' => 'Built in Saskatchewan for Canadian small businesses, with pricing in CAD.'],
     ],
 

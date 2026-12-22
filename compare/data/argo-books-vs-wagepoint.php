@@ -26,10 +26,7 @@ $wp_at_ten    = payroll_monthly_cost('wagepoint', 'unlimited', 10);
 $wp_solo_one  = payroll_monthly_cost('wagepoint', 'solo', 1);
 
 // Lite undercuts the flat price for the smallest teams, so the price FAQ says up to what size.
-$wp_lite_cheaper_to = 0;
-while (($wp_lite_cost = payroll_monthly_cost('wagepoint', 'solo', $wp_lite_cheaper_to + 1)) !== null && $wp_lite_cost < $argo_payroll_monthly) {
-    $wp_lite_cheaper_to++;
-}
+$wp_lite_cheaper_to = (int) payroll_cheaper_up_to((float) $wp_solo_base, (float) $wp_solo_per, $argo_payroll_monthly);
 $wp_lite_note = $wp_lite_cheaper_to > 0
     ? ' For ' . ($wp_lite_cheaper_to === 1 ? 'one person' : 'up to ' . $wp_lite_cheaper_to . ' people') . ' paid once a month, Lite costs less than Argo Books; from ' . ($wp_lite_cheaper_to + 1) . ' people, Argo Books costs less.'
     : '';

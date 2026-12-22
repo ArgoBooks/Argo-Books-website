@@ -316,32 +316,6 @@ $faqs = $d['faqs'];
     </div>
 
     <script defer src="../resources/scripts/reveal.js"></script>
-    <script>
-        // The pricing cards' Monthly and Annual buttons switch the shown prices and carry the cycle and plan through to checkout.
-        document.querySelectorAll('.pcards-cycle-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const cycle = this.dataset.cycle;
-                document.querySelectorAll('.pcards-cycle-btn').forEach(b => {
-                    const isActive = b === this;
-                    b.classList.toggle('active', isActive);
-                    b.setAttribute('aria-selected', isActive ? 'true' : 'false');
-                });
-                document.querySelectorAll('[data-active-cycle]').forEach(c => {
-                    c.dataset.activeCycle = cycle;
-                });
-                document.querySelectorAll('[data-premium-cta]').forEach(a => {
-                    a.href = a.dataset.baseUrl + '?billing=' + cycle + (a.dataset.plan ? '&plan=' + a.dataset.plan : '');
-                });
-                // Slide the new price in from the side the toggle moved toward.
-                const from = cycle === 'yearly' ? 'price-swap-right' : 'price-swap-left';
-                document.querySelectorAll('.pcard-premium .pcard-price, .pcard-payroll .pcard-price').forEach(p => {
-                    p.classList.remove('price-swap-right', 'price-swap-left');
-                    void p.offsetWidth; // reflow, so the animation restarts on repeat switches
-                    p.classList.add(from);
-                });
-            });
-        });
-    </script>
 <?php include __DIR__ . '/../resources/smartscreen-guide/lp-direct-download.php'; ?>
 </body>
 

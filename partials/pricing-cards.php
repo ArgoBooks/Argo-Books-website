@@ -9,8 +9,8 @@
  * Monthly is the default cycle. The paid CTAs carry the selected cycle
  * through as ?billing=monthly|yearly so /pricing/premium/ can hand it straight
  * to checkout instead of asking again, and the payroll CTA adds
- * &plan=premium_payroll from its data-plan. The page-level toggle script
- * rewrites the href on every [data-premium-cta] when the cycle changes.
+ * &plan=premium_payroll from its data-plan. The toggle script at the end of
+ * this file rewrites the href on every [data-premium-cta] when the cycle changes.
  *
  * Optional caller-provided overrides (set $pricingCardsOptions before include):
  *   - free_cta_url, free_cta_text
@@ -156,3 +156,36 @@ $pcPremiumBase = $pcPremiumUrl;
         </ul>
     </div>
 </div>
+<?php
+// The script is printed once per page, and its click listener covers every set of cards on it.
+if (!defined('ARGO_PRICING_CARDS_SCRIPT')):
+    define('ARGO_PRICING_CARDS_SCRIPT', true);
+?>
+<script>
+document.addEventListener('click', function (e) {
+    const btn = e.target.closest('.pcards-cycle-btn');
+    if (!btn) return;
+    e.preventDefault();
+    const cycle = btn.dataset.cycle;
+    document.querySelectorAll('.pcards-cycle-btn').forEach(b => {
+        const isActive = b.dataset.cycle === cycle;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-active-cycle]').forEach(c => {
+        c.dataset.activeCycle = cycle;
+    });
+    // Carry the chosen cycle and plan through so /pricing/premium/ can hand them straight to checkout.
+    document.querySelectorAll('[data-premium-cta]').forEach(a => {
+        a.href = a.dataset.baseUrl + '?billing=' + cycle + (a.dataset.plan ? '&plan=' + a.dataset.plan : '');
+    });
+    // Slide the new price in from the side the toggle moved toward; the free card's $0 never changes.
+    const from = cycle === 'yearly' ? 'price-swap-right' : 'price-swap-left';
+    document.querySelectorAll('.pcard-premium .pcard-price, .pcard-payroll .pcard-price').forEach(p => {
+        p.classList.remove('price-swap-right', 'price-swap-left');
+        void p.offsetWidth; // reflow, so the animation restarts on repeat switches
+        p.classList.add(from);
+    });
+});
+</script>
+<?php endif; ?>

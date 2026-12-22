@@ -123,7 +123,7 @@ return [
     ],
 
     'key_h2' => 'Two very different purchases',
-    'key_desc' => 'This is less a feature comparison than a choice about what you are buying. A managed payroll service costs more and takes the work away. Software costs less and leaves the filing with you. Neither is the right answer in general, and the deciding factors are usually headcount and how often you pay.',
+    'key_desc' => 'This is less a feature comparison than a choice about what you are buying. A managed payroll service takes the work away. Software leaves the filing with you, and it costs less for most teams, though a very small team paid once a month can pay less on a per-run service. Neither is the right answer in general, and the deciding factors are usually headcount and how often you pay.',
     'key_cards' => [
         ['icon' => 'users', 'h3' => 'Where the run fee bites', 'p' => 'For two people, Payworks\' $' . $pw_run . ' run fee is about ' . $pw_two_share . '% of each run\'s cost. Paid every two weeks, two people come to about $' . number_format($pw_two) . ' a month on Payworks, against $' . $argo_payroll_monthly . ' for Argo Books Premium with payroll.'],
         ['icon' => 'calendar', 'h3' => 'Pay as often as you like', 'p' => 'Payworks charges for every run, so weekly pay costs twice as much as every two weeks, and a bonus run costs the same as a regular one. Argo Books charges nothing per run.'],

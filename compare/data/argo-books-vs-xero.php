@@ -39,7 +39,7 @@ return [
         '<strong>A genuinely free plan.</strong> All the core features forever, no trial and no credit card. Xero has no free tier at all.',
         '<strong>Yours, and offline.</strong> A native desktop app for Windows, macOS, and Linux. Your books open instantly and keep working with no internet, and your data stays on your machine.',
         '<strong>AI that\'s included, not upsold.</strong> Receipt scanning, spreadsheet import, and predictive analytics come built in, not bolted on as pricey add-ons.',
-        '<strong>One predictable price.</strong> Everything in Premium for $' . $argo_monthly . ' CAD/month, with no invoice caps and no per-tier upsells.',
+        '<strong>One predictable price.</strong> Everything in Premium for $' . $argo_monthly . ' CAD/month, with no invoice caps.',
     ],
 
     // Feature, Argo Free, Argo Premium, Xero.
@@ -70,7 +70,7 @@ return [
         '<strong>No accounting jargon</strong>, built for business owners rather than accountants and bookkeepers',
         '<strong>Works offline</strong> as a native desktop app for Windows, macOS, and Linux, with your data stored locally',
         '<strong>AI built in</strong>: receipt scanning, spreadsheet import, and predictive analytics included',
-        '<strong>One flat price</strong>, Premium is $' . $argo_monthly . ' CAD/month with unlimited invoices and no upsells',
+        '<strong>One flat price</strong>, Premium is $' . $argo_monthly . ' CAD/month with unlimited invoices',
     ],
     'argo_cons' => [
         'No automatic bank feeds yet, so Xero is the better fit if that\'s core to your workflow',

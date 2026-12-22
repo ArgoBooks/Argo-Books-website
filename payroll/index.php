@@ -30,10 +30,8 @@ $argo_payroll_yearly  = (int) $pricing['premium_payroll_yearly_price'];
 $providers = get_payroll_competitors();
 
 // Wagepoint's one-run-a-month tier undercuts the flat price for the smallest teams, and the note under the table says up to what size.
-$lite_cheaper_to = 0;
-while (($lite_cost = payroll_monthly_cost('wagepoint', 'solo', $lite_cheaper_to + 1)) !== null && $lite_cost < $argo_payroll_monthly) {
-    $lite_cheaper_to++;
-}
+$lite = get_competitors()['wagepoint']['plans']['solo'] ?? null;
+$lite_cheaper_to = $lite ? (int) payroll_cheaper_up_to((float) $lite['monthly'], (float) ($lite['per_employee'] ?? 0), $argo_payroll_monthly) : 0;
 
 // The headcount on first paint, chosen because the per-employee fee has clearly overtaken the base fee at that size.
 $default_headcount = 5;

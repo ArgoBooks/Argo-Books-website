@@ -47,7 +47,7 @@ return [
         '<strong>A more capable free plan.</strong> Both are free to start, but Argo\'s Free tier adds AI receipt scanning and inventory that ZipBooks\' free plan doesn\'t include.',
         '<strong>Yours, and offline.</strong> A native desktop app for Windows, macOS, and Linux. Your books open instantly and keep working with no internet, and your data stays on your machine. ZipBooks is cloud-only.',
         '<strong>AI that\'s built in.</strong> Receipt scanning, spreadsheet import, and predictive analytics come included, features ZipBooks doesn\'t offer.',
-        '<strong>One predictable price.</strong> Everything in Premium for $' . $argo_monthly . ' CAD/month, less than ZipBooks Smarter at about $' . $zb_smarter . ', with no per-client fees or upsells.',
+        '<strong>One predictable price.</strong> Everything in Premium for $' . $argo_monthly . ' CAD/month, less than ZipBooks Smarter at about $' . $zb_smarter . ', with no per-client fees.',
     ],
 
     // Feature, Argo Free, Argo Premium, ZipBooks.
@@ -77,7 +77,7 @@ return [
         '<strong>No accounting jargon</strong>, built for business owners rather than accountants',
         '<strong>Works offline</strong> as a native desktop app for Windows, macOS, and Linux, with your data stored locally',
         '<strong>AI built in</strong>: receipt scanning, spreadsheet import, and predictive analytics included',
-        '<strong>One flat price</strong>, Premium is $' . $argo_monthly . ' CAD/month, cheaper than ZipBooks Smarter, with no upsells',
+        '<strong>One flat price</strong>, Premium is $' . $argo_monthly . ' CAD/month, cheaper than ZipBooks Smarter',
     ],
     'argo_cons' => [
         'Desktop-first, so there\'s no browser or mobile-web access the way a cloud tool offers',
