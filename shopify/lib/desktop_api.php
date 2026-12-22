@@ -397,7 +397,7 @@ function shopify_pending_refunds(PDO $pdo, int $shopId, string $where, array $pa
  */
 function shopify_desktop_line_fields(): string
 {
-    return 'title variantTitle sku quantityoriginalUnitPriceSet { shopMoney { amount } }'
+    return 'title variantTitle sku quantity originalUnitPriceSet { shopMoney { amount } }'
         . ' discountAllocations { allocatedAmountSet { shopMoney { amount } } }'
         . ' taxLines { title ratePercentage priceSet { shopMoney { amount } } }';
 }

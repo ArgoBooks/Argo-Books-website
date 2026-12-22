@@ -67,6 +67,14 @@ final class DesktopOrderTest extends TestCase
         $this->assertSame($order['tax'], $sum);
     }
 
+    public function testLineFieldsKeepTheirSeparators(): void
+    {
+        $fields = shopify_desktop_line_fields();
+        $this->assertStringContainsString(" variantTitle ", $fields);
+        $this->assertStringContainsString(" quantity ", $fields);
+        $this->assertStringContainsString(" originalUnitPriceSet {", $fields);
+    }
+
     public function testRatePercentIsANumberInJson(): void
     {
         $json = json_encode(shopify_desktop_order(self::fixture(), 'America/Vancouver'));
