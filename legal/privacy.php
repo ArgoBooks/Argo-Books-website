@@ -351,7 +351,8 @@
             <p>Our server keeps what the app needs to show the store's numbers inside Shopify and to know what
                 has already been brought into Argo Books:</p>
             <ul>
-                <li>Each order's totals: subtotal, discounts, shipping, tax, refunds and fees.</li>
+                <li>Each order's name, such as #1001, and its totals: subtotal, discounts, shipping, tax,
+                    refunds and fees.</li>
                 <li>Each order's tax lines, by name and rate.</li>
                 <li>The country and province or state each order was sent to, used to work out where its
                     tax is owed.</li>
@@ -374,6 +375,10 @@
                 to delete their data, we clear the country and province or state of that customer's
                 orders. A record that a paid plan existed stays in our billing records, without an email
                 address or a link to the store.</p>
+            <p>A Premium key issued through a paid Shopify plan, and the identifier of the computer it was
+                activated on, are kept as a licence record after the store's data is deleted. Argo Books on
+                that computer checks its key against this record, which is how it learns that the plan has
+                ended. The record has no set end date; email us to have it removed.</p>
 
             <h3>Asking for Deletion</h3>
             <p>Uninstalling the app from the store's Shopify admin deletes the store's data as described

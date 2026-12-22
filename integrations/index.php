@@ -112,7 +112,7 @@ require_once __DIR__ . '/../partials/fonts.php';
                     </div>
                     <h3>Shopify</h3>
                     <p>Bring your Shopify orders, refunds, fees, and payouts into your books, with sales tax split by agency.</p>
-                    <div style="display: flex; flex-wrap: wrap; gap: 16px;">
+                    <div class="feature-card-links">
                         <a href="<?= $base ?>documentation/pages/integrations/shopify-integration.php" class="feature-card-link">Read the guide <?= svg_icon('arrow-right', 16) ?></a>
                         <a href="https://apps.shopify.com/argo-books" class="feature-card-link" target="_blank" rel="noopener">Shopify App Store <?= svg_icon('arrow-right', 16) ?></a>
                     </div>
