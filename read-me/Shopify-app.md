@@ -96,6 +96,33 @@ Every table has an `environment` column, and every query filters on `current_env
 
 On `app/uninstalled` the tokens are deleted, the desktop connection ends and the store's Premium row expires. Shopify sends `shop/redact` 48 hours after the uninstall, and every row for the store is deleted then; the Premium row stays with its email cleared and its store link removed. Merchants are told the data is gone within 30 days of uninstalling. A store still marked installed when `shop/redact` arrives is ended and deleted only when it was installed more than 49 hours before the request and holds no tokens, the signs of a lost `app/uninstalled` webhook. Any other store marked installed may be a live reinstall and is kept. `customers/redact` clears the destination country and region of the listed orders.
 
+## The desktop endpoints
+
+The paired desktop calls `api/shopify/`. Pairing sends `X-Device-Id`; every other call sends the connection token as `Authorization: Bearer sc_...`. Errors use the site's usual body with `errorCode`.
+
+| Endpoint | Does |
+|---|---|
+| `POST pair-claim.php` | Claims a pairing code (`k7q-4px` works as well as `K7Q4PX`), ends the store's earlier connection and answers with the token, the store, the first import day, the plan and, on a paid plan, the store's Premium key, which it binds to this computer |
+| `GET pending.php?count_only=1` | Counts of what can be brought in, the plan, the key and the last import time |
+| `GET pending.php?cursor=&limit=50` | A page of orders, each read from Shopify at that moment, with their refunds; refunds of orders already in the books and payouts come on the first page |
+| `POST claim.php` | Marks orders, refunds and payouts as in the books, as one batch; the same `idempotency_key` gives the same batch |
+| `POST release.php` | Puts a batch back to pending when the merchant undoes the import |
+| `POST summary.php` | Keeps the books summary the Overview shows and marks the payouts the books matched; at most 64 KB |
+| `POST disconnect.php` | Ends the connection |
+
+The free plan offers the first 50 counting orders of each month in the store's time zone; the rest wait until the store pays. Nothing is offered before the merchant's chosen start day, or before the start of the order index until they choose one.
+
+| Code | Status | Means |
+|---|---|---|
+| `INVALID_CODE` | 400 | The pairing code is unknown, expired or used |
+| `INVALID_CONNECTION` | 401 | The token is unknown |
+| `CONNECTION_REPLACED` | 409 | Another computer paired with the store |
+| `DISCONNECTED` | 409 | The connection was disconnected |
+| `SHOP_UNINSTALLED` | 410 | The store uninstalled the app |
+| `ALREADY_CLAIMED` | 409 | Something in the claim is already in the books; nothing was claimed |
+| `PAYLOAD_TOO_LARGE` | 413 | The body is over the limit |
+| `RATE_LIMITED` | 429 | Too many failed pairing codes from one address, or too many calls on one connection |
+
 ## The cron
 
 `cron/shopify_sync.php` runs every 15 minutes on each host. It reads new payouts, reads again the orders the webhooks queued, checks a store's plan once its billing cycle ends, finishes a bulk read whose webhook did not arrive, deletes the data of stores uninstalled over 30 days ago in case `shop/redact` never came, and deletes webhook ids older than 7 days and pairing codes expired over a day. A store whose token Shopify refuses with 401 is treated as uninstalled. It reports on the admin crons page. The crontab line, with the dev site's own folder in place of `public_html` for the dev host (read-me/Cron-jobs.md):

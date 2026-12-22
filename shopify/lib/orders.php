@@ -199,23 +199,51 @@ function shopify_order_fees(array $order, string $currency): array
 {
     $fees = 0;
     $feeTax = 0;
+    foreach (shopify_order_successful_fees($order) as $fee) {
+        $feeCurrency = shopify_order_fee_currency($fee, $currency);
+        if ($feeCurrency !== $currency) {
+            error_log('shopify_order_row: ' . ($order['id'] ?? '?') . ' has a fee in ' . $feeCurrency . ', not the shop\'s ' . $currency . ', so its fees are left unknown');
+            return [null, null];
+        }
+        $fees += shopify_minor((string) ($fee['amount']['amount'] ?? '0'), $currency);
+        $feeTax += shopify_minor((string) ($fee['taxAmount']['amount'] ?? '0'), $currency);
+    }
+    return [$fees, $feeTax];
+}
+
+/**
+ * Every fee on the order's successful transactions, as Shopify sent it.
+ *
+ * @return list<array>
+ */
+function shopify_order_successful_fees(array $order): array
+{
+    $fees = [];
     foreach ($order['transactions'] ?? [] as $transaction) {
         if (($transaction['status'] ?? '') !== 'SUCCESS') {
             continue;
         }
         foreach ($transaction['fees'] ?? [] as $fee) {
-            foreach (['amount', 'taxAmount'] as $part) {
-                $feeCurrency = strtoupper((string) ($fee[$part]['currencyCode'] ?? $currency));
-                if ($feeCurrency !== $currency) {
-                    error_log('shopify_order_row: ' . ($order['id'] ?? '?') . ' has a fee in ' . $feeCurrency . ', not the shop\'s ' . $currency . ', so its fees are left unknown');
-                    return [null, null];
-                }
+            if (is_array($fee)) {
+                $fees[] = $fee;
             }
-            $fees += shopify_minor((string) ($fee['amount']['amount'] ?? '0'), $currency);
-            $feeTax += shopify_minor((string) ($fee['taxAmount']['amount'] ?? '0'), $currency);
         }
     }
-    return [$fees, $feeTax];
+    return $fees;
+}
+
+/**
+ * The currency of a fee: the shop's when the fee and its tax are both in it, otherwise the first other currency found.
+ */
+function shopify_order_fee_currency(array $fee, string $currency): string
+{
+    foreach (['amount', 'taxAmount'] as $part) {
+        $feeCurrency = strtoupper((string) ($fee[$part]['currencyCode'] ?? $currency));
+        if ($feeCurrency !== $currency) {
+            return $feeCurrency;
+        }
+    }
+    return $currency;
 }
 
 /**
