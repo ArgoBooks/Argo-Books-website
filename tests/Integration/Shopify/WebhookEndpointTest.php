@@ -66,9 +66,16 @@ final class WebhookEndpointTest extends TestCase
     /**
      * @return array{status: int, body: string}
      */
-    private function deliver(string $topic, array $payload, ?string $webhookId = null, ?string $hmac = null, string $method = 'POST', ?string $domain = null): array
-    {
-        $body = json_encode($payload);
+    private function deliver(
+        string $topic,
+        array|string $payload,
+        ?string $webhookId = null,
+        ?string $hmac = null,
+        string $method = 'POST',
+        ?string $domain = null,
+        array $headers = [],
+    ): array {
+        $body = is_string($payload) ? $payload : json_encode($payload);
         $ch = curl_init(self::$baseUrl . '/webhooks/shopify.php');
         curl_setopt_array($ch, [
             CURLOPT_CUSTOMREQUEST => $method,
@@ -81,6 +88,7 @@ final class WebhookEndpointTest extends TestCase
                 'X-Shopify-Shop-Domain: ' . ($domain ?? $this->domain),
                 'X-Shopify-Webhook-Id: ' . ($webhookId ?? self::webhookId()),
                 'X-Shopify-Hmac-Sha256: ' . ($hmac ?? base64_encode(hash_hmac('sha256', $body, self::$secret, true))),
+                ...$headers,
             ],
         ]);
         $response = curl_exec($ch);
@@ -217,5 +225,102 @@ final class WebhookEndpointTest extends TestCase
         } finally {
             $this->pdo->prepare('DELETE FROM shopify_webhook_seen WHERE shop_domain = ? AND environment = ?')->execute([$unknown, current_environment()]);
         }
+    }
+
+    private function seenCount(?string $webhookId = null): int
+    {
+        $sql = 'SELECT COUNT(*) FROM shopify_webhook_seen WHERE shop_domain = ? AND environment = ?';
+        $params = [$this->domain, current_environment()];
+        if ($webhookId !== null) {
+            $sql .= ' AND webhook_id = ?';
+            $params[] = $webhookId;
+        }
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** Shopify's X-Shopify-Triggered-At, with the nine fractional digits it sends. */
+    private static function triggeredAt(int $time): string
+    {
+        return gmdate('Y-m-d\TH:i:s', $time) . '.877041743Z';
+    }
+
+    public function testMalformedBodyIs400(): void
+    {
+        $this->assertSame(400, $this->deliver('orders/create', 'not json')['status']);
+        $this->assertSame(0, $this->seenCount());
+    }
+
+    public function testMissingSecretIs500(): void
+    {
+        $response = $this->deliver('orders/create', ['admin_graphql_api_id' => 'gid://shopify/Order/1001'], headers: ['X-Harness-Unset-Env: SHOPIFY_API_SECRET']);
+
+        $this->assertSame(500, $response['status']);
+        $this->assertSame([], $this->queuedGids());
+    }
+
+    public function testFailedHandlerLeavesNoSeenRowAndRedeliveryRuns(): void
+    {
+        $id = self::webhookId();
+        // Longer than the queue's gid column, so the insert fails the way a dropped connection would.
+        $tooLong = 'gid://shopify/Order/' . str_repeat('9', 90);
+
+        try {
+            shopify_webhook_process($this->pdo, 'orders/create', $this->domain, $id, ['admin_graphql_api_id' => $tooLong]);
+            $this->fail('the handler should have thrown');
+        } catch (\PDOException) {
+        }
+        $this->assertSame(0, $this->seenCount($id));
+
+        $this->assertTrue(shopify_webhook_process($this->pdo, 'orders/create', $this->domain, $id, ['admin_graphql_api_id' => 'gid://shopify/Order/1001']));
+        $this->assertSame(1, $this->seenCount($id));
+        $this->assertSame(['gid://shopify/Order/1001'], $this->queuedGids());
+        $this->assertFalse(shopify_webhook_process($this->pdo, 'orders/create', $this->domain, $id, ['admin_graphql_api_id' => 'gid://shopify/Order/1002']));
+    }
+
+    public function testRepeatUninstallKeepsTheFirstUninstalledAt(): void
+    {
+        $this->pdo->prepare("UPDATE shopify_shops SET uninstalled_at = '2026-12-01 10:00:00' WHERE id = ? AND environment = ?")
+            ->execute([$this->shopId, current_environment()]);
+
+        $this->assertSame(200, $this->deliver('app/uninstalled', ['id' => 1])['status']);
+
+        $this->assertSame('2026-12-01 10:00:00', $this->shopRow()['uninstalled_at']);
+    }
+
+    public function testShopRedactDeletesAnUninstalledShopAndKeepsItsOwnSeenRow(): void
+    {
+        $this->pdo->prepare(
+            'UPDATE shopify_shops SET installed_at = NOW() - INTERVAL 10 DAY, uninstalled_at = NOW() - INTERVAL 3 DAY WHERE id = ? AND environment = ?'
+        )->execute([$this->shopId, current_environment()]);
+        $id = self::webhookId();
+
+        $response = $this->deliver('shop/redact', ['shop_domain' => $this->domain], $id, headers: ['X-Shopify-Triggered-At: ' . self::triggeredAt(time() - 86400)]);
+
+        $this->assertSame(200, $response['status']);
+        $this->assertNull(shopify_shop_by_domain($this->pdo, $this->domain));
+        $this->assertSame(1, $this->seenCount($id));
+        $this->assertSame(200, $this->deliver('shop/redact', ['shop_domain' => $this->domain], $id)['status']);
+    }
+
+    public function testDuplicateShopRedactAfterReinstallKeepsTheNewInstall(): void
+    {
+        $this->pdo->prepare(
+            'UPDATE shopify_shops SET installed_at = NOW() - INTERVAL 10 DAY, uninstalled_at = NOW() - INTERVAL 3 DAY WHERE id = ? AND environment = ?'
+        )->execute([$this->shopId, current_environment()]);
+        $requested = self::triggeredAt(time() - 86400);
+        shopify_shop_upsert($this->pdo, $this->domain);
+        $this->pdo->prepare("INSERT INTO shopify_refresh_queue (environment, shop_id, gid) VALUES (?, ?, 'gid://shopify/Order/1001')")
+            ->execute([current_environment(), $this->shopId]);
+
+        $this->assertSame(200, $this->deliver('shop/redact', ['shop_domain' => $this->domain], headers: ['X-Shopify-Triggered-At: ' . $requested])['status']);
+        $this->assertSame($this->shopId, (int) shopify_shop_by_domain($this->pdo, $this->domain)['id']);
+        $this->assertSame(['gid://shopify/Order/1001'], $this->queuedGids());
+
+        // Uninstalled again since the request was made: a later shop/redact covers the new install, so this one still keeps it.
+        $this->assertSame(200, $this->deliver('app/uninstalled', ['id' => 1])['status']);
+        $this->assertSame(200, $this->deliver('shop/redact', ['shop_domain' => $this->domain], headers: ['X-Shopify-Triggered-At: ' . $requested])['status']);
+        $this->assertSame($this->shopId, (int) shopify_shop_by_domain($this->pdo, $this->domain)['id']);
     }
 }

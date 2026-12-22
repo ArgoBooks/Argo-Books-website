@@ -121,6 +121,8 @@ final class ComplianceTest extends DatabaseTestCase
         $shopId = $this->seedShop($domain);
         $otherDomain = self::domain('a3-keep');
         $otherId = $this->seedShop($otherDomain);
+        $this->pdo->prepare('UPDATE shopify_shops SET uninstalled_at = NOW() - INTERVAL 2 DAY WHERE id IN (?, ?) AND environment = ?')
+            ->execute([$shopId, $otherId, current_environment()]);
 
         shopify_webhook_dispatch($this->pdo, 'shop/redact', $domain, ['shop_id' => 1, 'shop_domain' => $domain]);
 
@@ -136,6 +138,17 @@ final class ComplianceTest extends DatabaseTestCase
         $this->assertNull(shopify_shop_by_domain($this->pdo, $domain));
         $reinstalled = shopify_shop_upsert($this->pdo, $domain);
         $this->assertNotSame($shopId, (int) $reinstalled['id']);
+    }
+
+    public function testShopRedactSkipsAnInstalledShop(): void
+    {
+        $domain = self::domain('a3-installed');
+        $shopId = $this->seedShop($domain);
+        $before = $this->rowsFor($shopId, $domain);
+
+        shopify_webhook_dispatch($this->pdo, 'shop/redact', $domain, ['shop_domain' => $domain]);
+
+        $this->assertSame($before, $this->rowsFor($shopId, $domain));
     }
 
     public function testCustomersRedactClearsOnlyListedOrders(): void

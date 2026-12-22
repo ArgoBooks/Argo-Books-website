@@ -39,21 +39,11 @@ if (!$pdo instanceof PDO) {
     exit;
 }
 
-$handled = false;
 try {
-    if (shopify_webhook_first_time($pdo, $webhookId, $topic, $shopDomain)) {
-        $handled = true;
-        shopify_webhook_dispatch($pdo, $topic, $shopDomain, $payload);
-    }
+    $triggeredAt = shopify_webhook_time((string) ($_SERVER['HTTP_X_SHOPIFY_TRIGGERED_AT'] ?? ''));
+    $handled = shopify_webhook_process($pdo, $topic, $shopDomain, $webhookId, $payload, $triggeredAt);
 } catch (Throwable $e) {
     error_log('shopify webhook: ' . $topic . ' ' . $webhookId . ' for ' . $shopDomain . ' failed: ' . $e->getMessage());
-    if ($handled) {
-        try {
-            shopify_webhook_forget($pdo, $webhookId);
-        } catch (Throwable $forgetError) {
-            error_log('shopify webhook: could not forget ' . $webhookId . ': ' . $forgetError->getMessage());
-        }
-    }
     http_response_code(500);
     exit;
 }
@@ -62,8 +52,14 @@ http_response_code(200);
 header('Content-Type: application/json');
 echo json_encode(['received' => true]);
 
-if ($handled && function_exists('fastcgi_finish_request')) {
-    fastcgi_finish_request();
+if ($handled) {
+    if (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
+    } elseif (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    } else {
+        exit;
+    }
     try {
         shopify_webhook_after_response($pdo, $topic, $shopDomain);
     } catch (Throwable $e) {

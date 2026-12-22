@@ -35,18 +35,47 @@ function shopify_webhook_first_time(PDO $pdo, string $webhookId, string $topic, 
 }
 
 /**
- * Forget a webhook id, so Shopify's retry of a delivery that failed is handled rather than skipped.
+ * Whether a webhook id has already been handled.
  */
-function shopify_webhook_forget(PDO $pdo, string $webhookId): void
+function shopify_webhook_already_seen(PDO $pdo, string $webhookId): bool
 {
-    $pdo->prepare('DELETE FROM shopify_webhook_seen WHERE webhook_id = ? AND environment = ?')
-        ->execute([$webhookId, current_environment()]);
+    $stmt = $pdo->prepare('SELECT 1 FROM shopify_webhook_seen WHERE webhook_id = ? AND environment = ?');
+    $stmt->execute([$webhookId, current_environment()]);
+    return $stmt->fetchColumn() !== false;
 }
 
 /**
- * Handle one verified webhook.
+ * Handle a delivery unless its id was already handled, returning false for a duplicate.
+ *
+ * The id is recorded only after the handler succeeds, so a delivery that fails or times out part way is handled again on Shopify's retry.
  */
-function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, array $payload): void
+function shopify_webhook_process(PDO $pdo, string $topic, string $shopDomain, string $webhookId, array $payload, ?int $triggeredAt = null): bool
+{
+    if (shopify_webhook_already_seen($pdo, $webhookId)) {
+        return false;
+    }
+    shopify_webhook_dispatch($pdo, $topic, $shopDomain, $payload, $triggeredAt);
+    shopify_webhook_first_time($pdo, $webhookId, $topic, $shopDomain);
+    return true;
+}
+
+/**
+ * The X-Shopify-Triggered-At header as a Unix time, or null when it is missing or unreadable.
+ */
+function shopify_webhook_time(string $header): ?int
+{
+    // Shopify sends up to nine digits of fractional seconds, more than PHP's date parser reads.
+    if (preg_match('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/D', trim($header), $m) !== 1) {
+        return null;
+    }
+    $time = DateTimeImmutable::createFromFormat('Y-m-d\TH:i:sP', $m[1] . ($m[2] === 'Z' ? '+00:00' : $m[2]));
+    return $time === false ? null : $time->getTimestamp();
+}
+
+/**
+ * Handle one verified webhook; $triggeredAt is when Shopify created it, from X-Shopify-Triggered-At.
+ */
+function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, array $payload, ?int $triggeredAt = null): void
 {
     switch ($topic) {
         case 'customers/data_request':
@@ -58,7 +87,7 @@ function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, a
             shopify_customers_redact($pdo, $shopDomain, $orderIds);
             return;
         case 'shop/redact':
-            shopify_shop_redact($pdo, $shopDomain);
+            shopify_shop_redact($pdo, $shopDomain, $triggeredAt);
             return;
     }
 
@@ -151,16 +180,32 @@ function shopify_shop_uninstalled(PDO $pdo, int $shopId): void
 
 /**
  * Delete every row the app holds for a shop, keeping its Premium row without the email or the link to the shop.
+ *
+ * $requestedAt is when Shopify created the request; a shop installed since then, or installed now, is a newer install and is kept.
  */
-function shopify_shop_redact(PDO $pdo, string $shopDomain): void
+function shopify_shop_redact(PDO $pdo, string $shopDomain, ?int $requestedAt = null): void
 {
-    $shop = shopify_shop_by_domain($pdo, $shopDomain);
     $env = current_environment();
 
-    shopify_webhook_atomically($pdo, static function () use ($pdo, $shop, $shopDomain, $env): void {
+    shopify_webhook_atomically($pdo, static function () use ($pdo, $shopDomain, $requestedAt, $env): void {
+        $stmt = $pdo->prepare(
+            'SELECT id, uninstalled_at IS NULL AS installed, UNIX_TIMESTAMP(installed_at) AS installed_ts
+             FROM shopify_shops WHERE shop_domain = ? AND environment = ? FOR UPDATE'
+        );
+        $stmt->execute([$shopDomain, $env]);
+        $shop = $stmt->fetch();
+
+        if ($shop !== false) {
+            $reinstalled = $requestedAt !== null && $shop['installed_ts'] !== null && (int) $shop['installed_ts'] >= $requestedAt;
+            if ((int) $shop['installed'] === 1 || $reinstalled) {
+                error_log('shopify webhook: shop/redact for ' . $shopDomain . ' skipped, the shop has been installed again');
+                return;
+            }
+        }
+
         $pdo->prepare('DELETE FROM shopify_webhook_seen WHERE shop_domain = ? AND environment = ?')
             ->execute([$shopDomain, $env]);
-        if ($shop === null) {
+        if ($shop === false) {
             return;
         }
         $shopId = (int) $shop['id'];

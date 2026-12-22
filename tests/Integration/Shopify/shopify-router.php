@@ -22,6 +22,13 @@ if (($_ENV['DB_NAME'] ?? '') !== 'argo_books_test') {
 foreach (shopify_test_server_env($root) as $key => $value) {
     $_ENV[$key] = $value;
 }
+// A test can blank Shopify settings for one request, for example to see an endpoint refuse to run without its secret.
+foreach (explode(',', (string) ($_SERVER['HTTP_X_HARNESS_UNSET_ENV'] ?? '')) as $key) {
+    $key = trim($key);
+    if (str_starts_with($key, 'SHOPIFY_')) {
+        $_ENV[$key] = '';
+    }
+}
 
 $uri = (string) parse_url((string) $_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $script = null;
