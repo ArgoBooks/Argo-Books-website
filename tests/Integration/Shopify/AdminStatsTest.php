@@ -159,4 +159,29 @@ final class AdminStatsTest extends DatabaseTestCase
         $this->assertSame('missing', shopify_admin_read_orders_again($this->pdo, $id, new DateTimeImmutable('now')));
         $this->assertSame(3, (int) $this->pdo->query('SELECT bulk_retries FROM shopify_shops WHERE id = ' . $id)->fetchColumn());
     }
+
+    public function testAResetShopIsPickedUpByTheCronsCatchUpWhenTheFirstStartFails(): void
+    {
+        $id = $this->seedShop();
+        $this->pdo->prepare(
+            "UPDATE shopify_shops
+             SET access_token_enc = ?, access_expires_at = DATE_ADD(NOW(), INTERVAL 30 MINUTE), iana_timezone = 'America/Toronto', currency = 'CAD',
+                 scopes = 'read_orders,read_all_orders', bulk_status = 'failed', bulk_from = '2026-01-01', bulk_retries = 3, bulk_started_at = NOW()
+             WHERE id = ?"
+        )->execute([portal_encrypt('shpat_live'), $id]);
+        shopify_http_fake(static fn (): array => ['status' => 503, 'headers' => [], 'body' => '']);
+        $now = new DateTimeImmutable('now');
+
+        $this->assertSame('waiting', shopify_admin_read_orders_again($this->pdo, $id, $now));
+
+        $started = 0;
+        shopify_http_fake(function () use (&$started): array {
+            $started++;
+            return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => ['bulkOperationRunQuery' => [
+                'bulkOperation' => ['id' => 'gid://shopify/BulkOperation/3', 'status' => 'CREATED'], 'userErrors' => [],
+            ]]])];
+        });
+        $this->assertSame('started', shopify_backfill_catch_up($this->pdo, shopify_shop($this->pdo, $id), $now));
+        $this->assertSame(1, $started);
+    }
 }

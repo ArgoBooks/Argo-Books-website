@@ -474,4 +474,18 @@ final class BackfillTest extends DatabaseTestCase
 
         $this->assertSame(1, (int) $this->shopRow()['bulk_retries']);
     }
+
+    public function testStartRefusedWithAClientErrorStatusCounts(): void
+    {
+        $now = new \DateTimeImmutable('now');
+        $target = shopify_backfill_target($this->shopRow(), $now);
+        foreach ([402, 403, 404, 423] as $status) {
+            $this->setBackfill(self::OPERATION, 'failed', null, $target, 0, 1);
+            $this->pdo->prepare('UPDATE shopify_shops SET bulk_retries = 1 WHERE id = ? AND environment = ?')->execute([$this->shopId, current_environment()]);
+            shopify_http_fake(static fn (): array => ['status' => $status, 'headers' => [], 'body' => 'Forbidden']);
+
+            $this->assertSame('waiting', shopify_backfill_catch_up($this->pdo, $this->shopRow(), $now));
+            $this->assertSame(2, (int) $this->shopRow()['bulk_retries'], "HTTP $status counts");
+        }
+    }
 }

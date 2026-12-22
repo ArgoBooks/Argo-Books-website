@@ -137,7 +137,7 @@ include __DIR__ . '/../admin_header.php';
                                     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
                                     <input type="hidden" name="action" value="read_orders_again">
                                     <input type="hidden" name="shop_id" value="<?= (int) $shop['id'] ?>">
-                                    <button type="submit" class="btn btn-small">Read orders again</button>
+                                    <button type="submit" class="btn btn-blue">Read orders again</button>
                                 </form>
                             </td>
                         </tr>

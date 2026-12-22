@@ -291,14 +291,19 @@ function shopify_backfill_catch_up(PDO $pdo, array $shop, DateTimeImmutable $now
 }
 
 /**
- * Whether a failed start was Shopify refusing the read, rather than a token that could not be renewed or a call that did not get through.
+ * Whether a failed start was Shopify refusing the read, rather than a token that could not be renewed or a call that did not get through for now.
  */
 function shopify_backfill_start_is_refusal(Throwable $e): bool
 {
     if ($e instanceof ShopifyTokenUnavailable) {
         return false;
     }
-    return !($e instanceof ShopifyApiError) || $e->errors !== [];
+    if (!($e instanceof ShopifyApiError) || $e->errors !== []) {
+        return true;
+    }
+    // The HTTP status is the exception's code; no status, a network failure, throttling, a server error or an unreadable 200 pass, while 402, 403, 404 and 423 will not.
+    $status = $e->getCode();
+    return !($status === 0 || $status === 200 || $status === 429 || $status >= 500);
 }
 
 /**

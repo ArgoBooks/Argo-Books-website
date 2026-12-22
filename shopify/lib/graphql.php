@@ -53,7 +53,7 @@ function shopify_graphql(PDO $pdo, int $shopId, string $query, array $variables 
             throw new ShopifyApiError('Shopify GraphQL error for shop ' . $shopId . ': ' . shopify_graphql_error_text($errors), $errors);
         }
         if ($response['status'] !== 200 || !is_array($json)) {
-            throw new ShopifyApiError('Shopify GraphQL request for shop ' . $shopId . ' failed with HTTP ' . $response['status']);
+            throw new ShopifyApiError('Shopify GraphQL request for shop ' . $shopId . ' failed with HTTP ' . $response['status'], [], (int) $response['status']);
         }
 
         return is_array($json['data'] ?? null) ? $json['data'] : [];

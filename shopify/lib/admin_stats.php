@@ -14,7 +14,7 @@ function shopify_admin_stats(PDO $pdo, string $range): array
 {
     $env = current_environment();
     $days = array_key_exists($range, SHOPIFY_ADMIN_RANGES) ? SHOPIFY_ADMIN_RANGES[$range] : SHOPIFY_ADMIN_RANGES['30d'];
-    $since = $days === null ? '1970-01-01 00:00:00' : date('Y-m-d H:i:s', time() - $days * 86400);
+    $sinceSql = $days === null ? "'1970-01-01 00:00:00'" : 'DATE_SUB(NOW(), INTERVAL ' . (int) $days . ' DAY)';
 
     $stmt = $pdo->prepare(
         'SELECT COUNT(*) AS installed,
@@ -34,10 +34,10 @@ function shopify_admin_stats(PDO $pdo, string $range): array
     }
 
     $stmt = $pdo->prepare(
-        'SELECT COALESCE(SUM(installed_at >= ?), 0) AS installs, COALESCE(SUM(uninstalled_at IS NOT NULL AND uninstalled_at >= ?), 0) AS uninstalls
+        'SELECT COALESCE(SUM(installed_at >= ' . $sinceSql . '), 0) AS installs, COALESCE(SUM(uninstalled_at IS NOT NULL AND uninstalled_at >= ' . $sinceSql . '), 0) AS uninstalls
          FROM shopify_shops WHERE environment = ?'
     );
-    $stmt->execute([$since, $since, $env]);
+    $stmt->execute([$env]);
     $moves = $stmt->fetch();
 
     $stmt = $pdo->prepare(
@@ -50,9 +50,9 @@ function shopify_admin_stats(PDO $pdo, string $range): array
     $recent = $pdo->prepare(
         'SELECT s.id, s.shop_name, s.shop_domain, s.plan_handle, s.installed_at, s.uninstalled_at,
                 EXISTS (SELECT 1 FROM shopify_connections c WHERE c.shop_id = s.id AND c.environment = s.environment AND c.ended_at IS NULL) AS paired
-         FROM shopify_shops s WHERE s.environment = ? AND s.installed_at >= ? ORDER BY s.installed_at DESC, s.id DESC LIMIT 20'
+         FROM shopify_shops s WHERE s.environment = ? AND s.installed_at >= ' . $sinceSql . ' ORDER BY s.installed_at DESC, s.id DESC LIMIT 20'
     );
-    $recent->execute([$env, $since]);
+    $recent->execute([$env]);
 
     return [
         'installed' => (int) $totals['installed'],
