@@ -7,7 +7,6 @@ application_url = "https://dev.argorobots.com/shopify/"
 embedded = true
 
 [build]
-include_config_on_deploy = true
 
 [access_scopes]
 scopes = "read_orders,read_shopify_payments_payouts,read_shopify_payments_accounts"
@@ -38,3 +37,7 @@ api_version = "2026-10"
 
 [pos]
 embedded = false
+
+[legal_compliance]
+buyer_privacy_policy_url = "https://argorobots.com/legal/privacy.php"
+buyer_terms_of_service_url = "https://argorobots.com/legal/terms.php"
