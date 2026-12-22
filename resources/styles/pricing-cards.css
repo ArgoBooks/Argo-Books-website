@@ -14,7 +14,7 @@
     padding: 4px;
     background: var(--gray-100);
     border-radius: var(--radius-sm);
-    max-width: 360px;
+    max-width: 400px;
     width: 100%;
     justify-content: center;
 }
@@ -61,23 +61,24 @@
 /* Card grid */
 .pcards-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     column-gap: 24px;
     /* No row gap: with subgrid below, the card's internal rows ARE this grid's
        rows, so any row-gap here would open a 24px hole between every row inside
        the cards. Spacing between rows is set by margins on the card children.
        The mobile breakpoint puts the row gap back for stacked cards. */
     row-gap: 0;
-    max-width: 800px;
+    max-width: 1120px;
     margin: 0 auto;
-    /* Default `stretch` alignment: both cards match the taller one's height,
+    /* Default `stretch` alignment: every card matches the tallest one's height,
        and .pcard-features absorbs the slack via flex: 1. */
 }
 
 .pcards-grid[data-active-cycle="monthly"] [data-cycle="yearly"] { display: none; }
 .pcards-grid[data-active-cycle="yearly"] [data-cycle="monthly"] { display: none; }
 
-@media (max-width: 768px) {
+/* Three cards need more room than two, so they stack below 960px rather than squeeze the prices. */
+@media (max-width: 960px) {
     .pcards-grid {
         grid-template-columns: 1fr;
         row-gap: 24px;
@@ -103,6 +104,10 @@
     padding: 31px;
 }
 
+.pcard-payroll {
+    border-color: var(--premium-200);
+}
+
 /* Row alignment across the two cards.
    Each card exposes the same six children (name, pitch, price, CTA, list
    lead-in, features) and adopts the grid's rows via subgrid, so a pitch that
@@ -114,7 +119,7 @@
    fallback for browsers without subgrid, where the cards are still equal height
    and only the CTAs can drift. */
 @supports (grid-template-rows: subgrid) {
-    @media (min-width: 769px) {
+    @media (min-width: 961px) {
         .pcards-grid {
             /* name, pitch, price, CTA, lead-in, features */
             grid-template-rows: auto auto auto auto auto 1fr;
@@ -170,6 +175,8 @@
     font-weight: 700;
     letter-spacing: 0.04em;
     line-height: 1;
+    /* Uppercase in CSS only, so the payroll card's name still reads as "Premium with payroll" to screen readers and search engines. */
+    text-transform: uppercase;
 }
 
 .pcard-chip-premium {
@@ -197,6 +204,7 @@
 
 .pcard-amount-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 4px;
 }
@@ -242,7 +250,9 @@
 }
 
 .pcard-premium .pcard-currency,
-.pcard-premium .pcard-number {
+.pcard-premium .pcard-number,
+.pcard-payroll .pcard-currency,
+.pcard-payroll .pcard-number {
     color: var(--premium-600);
 }
 
@@ -252,7 +262,8 @@
     color: var(--black);
 }
 
-.pcard-premium .pcard-period {
+.pcard-premium .pcard-period,
+.pcard-payroll .pcard-period {
     color: var(--premium-600);
 }
 
@@ -294,13 +305,15 @@
     cursor: pointer;
 }
 
-.pcard-cta-free {
+.pcard-cta-free,
+.pcard-cta-payroll {
     background: var(--white);
     color: var(--premium-600);
     border: 2px solid var(--premium-500);
 }
 
-.pcard-cta-free:hover {
+.pcard-cta-free:hover,
+.pcard-cta-payroll:hover {
     background: var(--premium-50);
     transform: translateY(-1px);
     box-shadow: var(--elevation-brand-strong);
@@ -321,7 +334,7 @@
     color: var(--white);
 }
 
-/* "Everything in Free, plus..." lead-in above the Premium feature list */
+/* "Everything in Free, plus..." lead-in above the paid plans' feature lists */
 .pcard-plus {
     margin: 28px 0 0;
     padding-top: 24px;
@@ -363,7 +376,8 @@
     margin-top: 1px;
 }
 
-.pcard-premium .pcard-features li svg {
+.pcard-premium .pcard-features li svg,
+.pcard-payroll .pcard-features li svg {
     color: var(--premium-500);
 }
 

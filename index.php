@@ -849,12 +849,12 @@ if (is_array($velopack_release) && is_string($velopack_release['version'] ?? nul
                 // Carry the chosen cycle through so /pricing/premium/ can hand it
                 // straight to checkout instead of asking a second time.
                 document.querySelectorAll('[data-premium-cta]').forEach(a => {
-                    a.href = a.dataset.baseUrl + '?billing=' + cycle;
+                    a.href = a.dataset.baseUrl + '?billing=' + cycle + (a.dataset.plan ? '&plan=' + a.dataset.plan : '');
                 });
                 // Slide the new price in from the side the toggle moved toward.
-                // Only the Premium card animates; the free card's $0 doesn't change.
+                // Only the paid cards animate; the free card's $0 doesn't change.
                 const from = cycle === 'yearly' ? 'price-swap-right' : 'price-swap-left';
-                document.querySelectorAll('.pcard-premium .pcard-price').forEach(p => {
+                document.querySelectorAll('.pcard-premium .pcard-price, .pcard-payroll .pcard-price').forEach(p => {
                     p.classList.remove('price-swap-right', 'price-swap-left');
                     void p.offsetWidth; // reflow, so the animation restarts on repeat switches
                     p.classList.add(from);

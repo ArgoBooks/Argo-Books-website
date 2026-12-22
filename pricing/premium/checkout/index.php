@@ -1,5 +1,5 @@
 <?php
-// The buy button lands here, and a logged-in user without Premium goes on to Stripe's checkout page for the billing cycle they picked on the pricing page.
+// The buy button lands here, and a logged-in user without Premium goes on to Stripe's checkout page for the plan and billing cycle they picked on the pricing page.
 
 session_start();
 require_once __DIR__ . '/../../../premium_stripe.php';
@@ -7,21 +7,23 @@ require_once __DIR__ . '/../../../community/users/user_functions.php';
 require_once __DIR__ . '/../../../community/affiliate/affiliate_functions.php';
 require_once __DIR__ . '/../../../resources/icons.php';
 
+$plan = premium_checkout_plan($_GET['plan'] ?? null);
+
 // Stripe's page sells one plan per visit, so a link without a cycle goes to the plan cards where the toggle is.
 $cycle = $_GET['billing'] ?? '';
 if (!in_array($cycle, ['monthly', 'yearly'], true)) {
-    header('Location: ../../#plans');
+    header('Location: ../../#' . ($plan === 'premium_payroll' ? 'premium-payroll' : 'plans'));
     exit;
 }
 
 // The click is counted before the sign-in step so the funnel shows how many buyers that step loses.
 try {
-    track_referral_event('premium_buy_click', ['event_data' => ['billing_cycle' => $cycle]]);
+    track_referral_event('premium_buy_click', ['event_data' => ['billing_cycle' => $cycle, 'plan' => $plan]]);
 } catch (Throwable $e) {
     error_log('premium checkout: could not track the buy click: ' . $e->getMessage());
 }
 
-// require_login() falls back to REQUEST_URI, so ?billing= survives the login round-trip.
+// require_login() falls back to REQUEST_URI, so ?billing= and ?plan= survive the login round-trip.
 require_login();
 
 $userId = (int) $_SESSION['user_id'];
@@ -54,12 +56,12 @@ try {
         'visitor_id' => $visitorId,
         'source_code' => $sourceCode,
         'ip' => $_SERVER['REMOTE_ADDR'] ?? null,
-    ]);
+    ], $plan);
     try {
         track_referral_event('premium_checkout', [
             'source_code' => $sourceCode,
             'user_id' => $userId,
-            'event_data' => ['billing_cycle' => $cycle],
+            'event_data' => ['billing_cycle' => $cycle, 'plan' => $plan],
         ]);
     } catch (Throwable $e) {
         error_log('premium checkout: could not track the trip to Stripe: ' . $e->getMessage());
@@ -99,7 +101,7 @@ try {
         <h1>Checkout isn't available right now</h1>
         <p class="subtitle">You haven't been charged. Please try again in a few minutes.</p>
         <div class="cta-buttons">
-            <a href="?billing=<?= htmlspecialchars($cycle) ?>" class="btn btn-premium">Try again</a>
+            <a href="?<?= htmlspecialchars(http_build_query(['billing' => $cycle, 'plan' => $plan])) ?>" class="btn btn-premium">Try again</a>
             <a href="../../../contact-us/" class="btn btn-outline-premium">Contact support</a>
         </div>
     </div>

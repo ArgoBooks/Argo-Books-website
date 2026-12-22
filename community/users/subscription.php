@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../community_functions.php';
 require_once __DIR__ . '/user_functions.php';
 require_once __DIR__ . '/../../config/pricing.php';
+require_once __DIR__ . '/../../premium_stripe.php';
 require_once __DIR__ . '/../../resources/icons.php';
 
 $pricing = get_pricing_config();
@@ -47,6 +48,15 @@ $hasBillingPage = $premium_subscription
     && ($premium_subscription['payment_method'] ?? '') === 'stripe'
     && !empty($premium_subscription['stripe_customer_id'])
     && $status !== 'expired';
+$canAddPayroll = $premium_subscription && premium_can_add_payroll($premium_subscription);
+$planTier = premium_plan_tier($premium_subscription['plan_tier'] ?? null);
+$planFeatures = get_plan_features()['premium']['features'];
+if ($planTier !== 'premium') {
+    $planFeatures = array_merge($planFeatures, get_plan_features()['premium_payroll']['features']);
+}
+$isYearly = ($premium_subscription['billing_cycle'] ?? '') === 'yearly';
+$payrollCycle = $isYearly ? 'yearly' : 'monthly';
+$payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - premium_plan_price('premium', $payrollCycle);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -104,7 +114,7 @@ $hasBillingPage = $premium_subscription
                     <div class="subscription-header">
                         <div class="subscription-plan">
                             <span class="plan-name">Argo Books Premium</span>
-                            <span class="billing-cycle"><?php echo ucfirst($premium_subscription['billing_cycle']); ?> Plan</span>
+                            <span class="billing-cycle"><?= htmlspecialchars(premium_plan_name($planTier)) ?>, <?= $isYearly ? 'Yearly' : 'Monthly' ?></span>
                         </div>
                         <div class="subscription-status <?php echo htmlspecialchars($status); ?>">
                             <span class="status-badge"><?php echo htmlspecialchars($statusLabels[$status] ?? ucfirst($status)); ?></span>
@@ -167,18 +177,30 @@ $hasBillingPage = $premium_subscription
                     <?php endif; ?>
 
                     <?php if ($hasBillingPage): ?>
-                        <form method="post" action="billing-portal.php" class="subscription-actions">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
-                            <button type="submit" class="btn btn-premium">Manage Billing</button>
-                        </form>
-                        <p class="billing-hint">Update your card, switch between monthly and yearly, download invoices or cancel.</p>
+                        <div class="subscription-actions">
+                            <form method="post" action="billing-portal.php">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                <button type="submit" class="btn btn-premium">Manage Billing</button>
+                            </form>
+                            <?php if ($canAddPayroll): ?>
+                                <form method="post" action="billing-portal.php">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                    <input type="hidden" name="switch" value="premium_payroll">
+                                    <button type="submit" class="btn btn-outline-premium">Add payroll</button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                        <p class="billing-hint">Update your card, switch plans or between monthly and yearly, download invoices or cancel.</p>
+                        <?php if ($canAddPayroll): ?>
+                            <p class="billing-hint">Add payroll for CA$<?= number_format($payrollDifference, 0) ?> more a <?= $isYearly ? 'year' : 'month' ?>. You pay the difference for the rest of this period today.</p>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
 
                 <div class="features-section">
                     <h3>Features Included</h3>
                     <div class="features-grid">
-                        <?php foreach (get_plan_features()['premium']['features'] as $feature): ?>
+                        <?php foreach ($planFeatures as $feature): ?>
                             <div class="feature-item">
                                 <?= svg_icon('check-rounded') ?>
                                 <span><?= render_feature_label($feature) ?></span>

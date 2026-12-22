@@ -1,5 +1,5 @@
 <?php
-// The Manage Billing button posts here, and the subscriber goes on to Stripe's billing page to change their card, switch plans, see invoices or cancel.
+// The Manage Billing and Add payroll buttons post here, and the subscriber goes on to Stripe's billing page to change their card, switch plans, see invoices or cancel.
 
 session_start();
 require_once __DIR__ . '/../../premium_stripe.php';
@@ -19,8 +19,10 @@ if (!$subscription || ($subscription['payment_method'] ?? '') !== 'stripe' || em
     exit;
 }
 
+$switchTo = ($_POST['switch'] ?? '') === 'premium_payroll' && premium_can_add_payroll($subscription) ? 'premium_payroll' : null;
+
 try {
-    header('Location: ' . premium_billing_portal_url($subscription), true, 303);
+    header('Location: ' . premium_billing_portal_url($subscription, $switchTo), true, 303);
 } catch (PremiumStripeUnavailable $e) {
     $_SESSION['subscription_error'] = "Your billing page isn't available right now. Please try again in a few minutes.";
     header('Location: subscription.php');
