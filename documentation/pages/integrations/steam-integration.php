@@ -18,7 +18,7 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Connect It in Argo Books</h2>
             <ol class="steps-list">
                 <li>Open <strong>Settings</strong>, then <strong>Integrations</strong>, then <strong>Steam</strong>.</li>
-                <li>Under <strong>Bring in sales from</strong>, choose the first day to bring in. It starts at 1 January of this year.</li>
+                <li>Under <strong>Bring in sales from</strong>, choose the first day to bring in. It starts at the first day of the current year.</li>
                 <li>Paste your key and click <strong>Connect</strong>.</li>
             </ol>
 
@@ -29,7 +29,7 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>Game sales</strong> become one sale per game per day. Steam reports in US dollars, so each sale is shown in your currency at that day's exchange rate. The sale has a line for each package, with the units sold.</li>
                 <li><strong>In-game purchases</strong> become their own sale for each game and day, with a line for each item.</li>
-                <li><strong>Refunds</strong> are recorded as a return against that day's sale.</li>
+                <li><strong>Refunds</strong> are recorded as a return against that day's sale. When a day's refunds are more than its sales, they are recorded as an expense instead.</li>
                 <li><strong>Steam's share</strong> is recorded as an expense from the supplier "Steam", at the rate Steam marks on each sale: 30%, 25%, or 20%.</li>
                 <li><strong>Sales tax and VAT</strong> that Steam collected are left out of your sales, because Steam pays that tax itself.</li>
             </ul>
