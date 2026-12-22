@@ -58,11 +58,11 @@ if (!$to) {
 }
 
 // One email per stage per window. Checking cron_runs rather than adding a table keeps the state where every other cron already keeps it, and a re-run on the same day cannot send twice.
-$alreadySent = function (string $key) use ($pdo): bool {
+$alreadySent = function (string $key, bool $countErrors = false) use ($pdo): bool {
     $already = $pdo->prepare("
         SELECT COUNT(*) FROM cron_runs
         WHERE cron_name = 'payroll_rate_reminder'
-          AND status = 'ok'
+          AND status IN ('ok'" . ($countErrors ? ", 'error'" : '') . ")
           AND error_message LIKE ?
           AND started_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
     ");
@@ -149,67 +149,74 @@ if ($day >= 10 && $liveProblems) {
 }
 
 // Sales tax rules: checked every month because each country carries its own review date.
-$stToday  = new DateTimeImmutable('today');
-$stStatus = sales_tax_rules_status(__DIR__ . '/../resources/downloads/sales-tax', $stToday);
+// A failure here is recorded and must not stop the payroll emails below.
+try {
+    $stToday  = new DateTimeImmutable('today');
+    $stStatus = sales_tax_rules_status(__DIR__ . '/../resources/downloads/sales-tax', $stToday);
 
-cron_metric_set('st_files', $stStatus['files']);
-cron_metric_set('st_review_due', count($stStatus['reviewDue']));
-cron_metric_set('st_missing', count($stStatus['missing']) + count($stStatus['unreadable']));
+    cron_metric_set('st_files', $stStatus['files']);
+    cron_metric_set('st_review_due', count($stStatus['reviewDue']));
+    cron_metric_set('st_missing', count($stStatus['missing']) + count($stStatus['unreadable']));
 
-$stCodes = array_unique(array_merge(
-    $stStatus['missing'],
-    $stStatus['unreadable'],
-    array_column($stStatus['reviewDue'], 'code')
-));
+    $stCodes = array_unique(array_merge(
+        $stStatus['missing'],
+        $stStatus['unreadable'],
+        array_column($stStatus['reviewDue'], 'code')
+    ));
 
-if ($day >= 10 && $stCodes) {
-    // This wording IS the dedupe key: "Sent sales tax reminder for <YYYY-MM>" allows one email a month.
-    $stKey = 'sales tax reminder for ' . date('Y-m');
+    if ($day >= 10 && $stCodes) {
+        // This wording IS the dedupe key: "Sent sales tax reminder for <YYYY-MM>" allows one email a month.
+        $stKey = 'sales tax reminder for ' . date('Y-m');
 
-    if ($alreadySent('Sent ' . $stKey)) {
-        cron_metric_set('st_already_sent', 1);
-    } else {
-        $stItems = '';
-        foreach ($stStatus['reviewDue'] as $due) {
-            $stItems .= '<li><strong>' . htmlspecialchars($due['code']) . '</strong> ' . htmlspecialchars($due['name'])
-                      . ': review by ' . htmlspecialchars($due['reviewBy']) . '</li>';
-        }
-        foreach ($stStatus['missing'] as $code) {
-            $stItems .= '<li><strong>' . htmlspecialchars($code) . '</strong>: ' . htmlspecialchars($code) . '.json.gz is not on the server</li>';
-        }
-        foreach ($stStatus['unreadable'] as $code) {
-            $stItems .= '<li><strong>' . htmlspecialchars($code) . '</strong>: ' . htmlspecialchars($code) . '.json.gz will not open</li>';
-        }
-
-        $stBody = '
-        <p>These countries\' sales tax rules need attention.</p>
-        <ul>' . $stItems . '</ul>
-
-        <p>Rough steps:</p>
-        <ol>
-            <li>Update the sources and <code>rules.json</code> per <code>docs/SalesTaxRuleUpdates.md</code>
-                in the desktop repository.</li>
-            <li>Raise <code>revision</code>, or installs that already hold the file never fetch the correction.</li>
-            <li>Run <code>dotnet run --project tools/ArgoBooks.SalesTaxRules -- build {CC} --website C:\laragon\www\argo-books-website\resources\downloads\sales-tax</code>.</li>
-            <li>Upload <code>{CC}.json.gz</code> and <code>index.json</code> to
-                <code>resources/downloads/sales-tax/</code> on this server.</li>
-            <li>Commit the embedded copy in the desktop repository.</li>
-        </ol>
-
-        <p>This email stops once every file is on the server and no review date is within 30 days.</p>
-    ';
-
-        $stSubject = 'Check the sales tax rules for ' . count($stCodes) . ' ' . (count($stCodes) === 1 ? 'country' : 'countries');
-        $stSent = send_styled_email($to, $stSubject, $stBody, 'orange');
-        cron_metric_set('st_email_sent', $stSent ? 1 : 0);
-
-        if ($stSent) {
-            $summaries[] = 'Sent ' . $stKey;
+        if ($alreadySent('Sent ' . $stKey, true)) {
+            cron_metric_set('st_already_sent', 1);
         } else {
-            error_log('payroll_rate_reminder: failed to send sales tax reminder for ' . date('Y-m'));
-            $failed[] = 'Could not send sales tax reminder for ' . date('Y-m');
+            $stItems = '';
+            foreach ($stStatus['reviewDue'] as $due) {
+                $stItems .= '<li><strong>' . htmlspecialchars($due['code']) . '</strong> ' . htmlspecialchars($due['name'])
+                          . ': review by ' . htmlspecialchars($due['reviewBy']) . '</li>';
+            }
+            foreach ($stStatus['missing'] as $code) {
+                $stItems .= '<li><strong>' . htmlspecialchars($code) . '</strong>: ' . htmlspecialchars($code) . '.json.gz is not on the server</li>';
+            }
+            foreach ($stStatus['unreadable'] as $code) {
+                $stItems .= '<li><strong>' . htmlspecialchars($code) . '</strong>: ' . htmlspecialchars($code) . '.json.gz will not open</li>';
+            }
+
+            $stBody = '
+            <p>These countries\' sales tax rules need attention.</p>
+            <ul>' . $stItems . '</ul>
+
+            <p>Rough steps:</p>
+            <ol>
+                <li>Update the sources and <code>rules.json</code> per <code>docs/SalesTaxRuleUpdates.md</code>
+                    in the desktop repository.</li>
+                <li>Raise <code>revision</code>, or installs that already hold the file never fetch the correction.</li>
+                <li>Run <code>dotnet run --project tools/ArgoBooks.SalesTaxRules -- build all --website C:\laragon\www\argo-books-website\resources\downloads\sales-tax</code>.</li>
+                <li>Upload the changed <code>{CC}.json.gz</code> files and <code>index.json</code> to
+                    <code>resources/downloads/sales-tax/</code> on this server.</li>
+                <li>Commit the embedded copy in the desktop repository.</li>
+            </ol>
+
+            <p>This email stops once every file is on the server and no review date is within 30 days.</p>
+        ';
+
+            $stSubject = 'Check the sales tax rules for ' . count($stCodes) . ' ' . (count($stCodes) === 1 ? 'country' : 'countries');
+            $stSent = send_styled_email($to, $stSubject, $stBody, 'orange');
+            cron_metric_set('st_email_sent', $stSent ? 1 : 0);
+
+            if ($stSent) {
+                $summaries[] = 'Sent ' . $stKey;
+            } else {
+                error_log('payroll_rate_reminder: failed to send sales tax reminder for ' . date('Y-m'));
+                $failed[] = 'Could not send sales tax reminder for ' . date('Y-m');
+            }
         }
     }
+} catch (Throwable $e) {
+    error_log('payroll_rate_reminder: sales tax check failed: ' . $e->getMessage());
+    cron_metric_set('st_failed', 1);
+    $failed[] = 'Sales tax check failed: ' . $e->getMessage();
 }
 
 // December warns about the January edition, June about July's.
@@ -364,6 +371,7 @@ $finish();
 
 } catch (Throwable $e) {
     error_log('payroll_rate_reminder: ' . $e->getMessage());
-    cron_run_finish($pdo, $runId, 'error', $e->getMessage());
+    // The summaries carry the Sent lines the once-a-month guards read, so an email already sent is not repeated tomorrow.
+    cron_run_finish($pdo, $runId, 'error', implode('; ', array_merge([$e->getMessage()], $summaries)));
     exit(1);
 }

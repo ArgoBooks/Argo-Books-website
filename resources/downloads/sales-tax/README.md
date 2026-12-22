@@ -12,13 +12,13 @@ The desktop app fetches `{host}/resources/downloads/sales-tax/{CC}.json.gz` to p
 
 Full process, including where the rules come from, is in `docs/SalesTaxRuleUpdates.md` in the desktop repository. Raise `revision` in the country's `rules.json` first: installs that already hold a revision never fetch a file with the same number.
 
-Build from the desktop repository:
+Build from the desktop repository. Only `build all` writes `index.json`, so use it even when one country changed:
 
 ```
-dotnet run --project tools/ArgoBooks.SalesTaxRules -- build {CC} --website C:\laragon\www\argo-books-website\resources\downloads\sales-tax
+dotnet run --project tools/ArgoBooks.SalesTaxRules -- build all --website C:\laragon\www\argo-books-website\resources\downloads\sales-tax
 ```
 
-Upload `{CC}.json.gz` and `index.json` to this folder on the server, and commit the embedded copy in the desktop repository so a fresh install has it offline.
+Upload the changed `{CC}.json.gz` files and `index.json` to this folder on the server, and commit the embedded copy in the desktop repository so a fresh install has it offline.
 
 ## Reminder
 

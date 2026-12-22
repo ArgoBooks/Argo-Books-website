@@ -94,6 +94,7 @@ $cronConfig = [
             'st_review_due'   => 'Sales tax countries due for review',
             'st_missing'      => 'Sales tax files missing or unreadable',
             'st_email_sent'   => 'Monthly sales tax reminder emails sent',
+            'st_failed'       => 'Sales tax check failed',
             'st_already_sent' => 'Sales tax skipped, already sent this month',
         ],
     ],
