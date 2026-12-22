@@ -2329,6 +2329,7 @@ CREATE TABLE IF NOT EXISTS shopify_orders (
     fee_tax BIGINT NOT NULL DEFAULT 0,
     country CHAR(2) NULL COMMENT 'Where the sale was supplied; cleared by customers/redact.',
     region VARCHAR(10) NULL,
+    place_redacted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 once customers/redact cleared the place, so a later read of the order never restores it.',
     tax_charged TINYINT(1) NOT NULL DEFAULT 0,
     shopify_updated_at DATETIME NOT NULL COMMENT 'The order''s updatedAt, so an older copy never replaces a newer one.',
     import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
@@ -2414,6 +2415,8 @@ CREATE TABLE IF NOT EXISTS shopify_refresh_queue (
     gid VARCHAR(100) NOT NULL COMMENT 'The order to read again from Shopify.',
     queued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     attempts INT NOT NULL DEFAULT 0,
+    claim_token CHAR(32) NULL COMMENT 'The drain reading the order now; cleared when the order is queued again meanwhile.',
+    claimed_at DATETIME NULL COMMENT 'When a drain took the row; a claim older than 10 minutes is abandoned and taken over.',
     UNIQUE KEY uq_ssrq_shop_gid (shop_id, gid),
     INDEX idx_ssrq_env_queued (environment, queued_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

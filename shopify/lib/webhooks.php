@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/shops.php';
+require_once __DIR__ . '/orders.php';
+require_once __DIR__ . '/backfill.php';
 
 const SHOPIFY_ORDER_GID_PREFIX = 'gid://shopify/Order/';
 
@@ -126,8 +128,10 @@ function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, a
                 shopify_queue_order($pdo, $shopId, SHOPIFY_ORDER_GID_PREFIX . $orderId);
             }
             return;
-        case 'app_subscriptions/update':
         case 'bulk_operations/finish':
+            // Reading the results can take longer than Shopify waits for an answer, so it runs after the response.
+            return;
+        case 'app_subscriptions/update':
             return;
         default:
             error_log('shopify webhook: unhandled topic ' . $topic . ' for ' . $shopDomain);
@@ -139,16 +143,32 @@ function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, a
  */
 function shopify_webhook_after_response(PDO $pdo, string $topic, string $shopDomain): void
 {
+    $shop = shopify_shop_by_domain($pdo, $shopDomain);
+    if ($shop === null || $shop['uninstalled_at'] !== null) {
+        return;
+    }
+    $shopId = (int) $shop['id'];
+
+    if ($topic === 'bulk_operations/finish') {
+        try {
+            shopify_backfill_finish($pdo, $shopId);
+        } catch (Throwable $e) {
+            error_log('shopify webhook: backfill finish for ' . $shopDomain . ' failed: ' . $e->getMessage());
+        }
+    }
+    shopify_queue_drain($pdo, $shopId);
 }
 
 /**
  * Queue an order to be read again from Shopify; an order already waiting keeps its place.
+ *
+ * Clearing the claim token tells a drain reading the order now that it changed again, so the drain leaves the row queued.
  */
 function shopify_queue_order(PDO $pdo, int $shopId, string $orderGid): void
 {
     $pdo->prepare(
         'INSERT INTO shopify_refresh_queue (environment, shop_id, gid, queued_at) VALUES (?, ?, ?, NOW())
-         ON DUPLICATE KEY UPDATE gid = gid'
+         ON DUPLICATE KEY UPDATE claim_token = NULL, attempts = 0'
     )->execute([current_environment(), $shopId, $orderGid]);
 }
 
@@ -249,7 +269,7 @@ function shopify_customers_redact(PDO $pdo, string $shopDomain, array $orderIds)
 
     $placeholders = implode(', ', array_fill(0, count($gids), '?'));
     $pdo->prepare(
-        'UPDATE shopify_orders SET country = NULL, region = NULL
+        'UPDATE shopify_orders SET country = NULL, region = NULL, place_redacted = 1
          WHERE shop_id = ? AND environment = ? AND order_gid IN (' . $placeholders . ')'
     )->execute(array_merge([(int) $shop['id'], current_environment()], $gids));
 }

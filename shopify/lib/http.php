@@ -83,6 +83,45 @@ function shopify_http(string $method, string $url, array $headers, ?string $body
 }
 
 /**
+ * Save the body of a GET request straight to a file, for results too large to hold in memory; returns the HTTP status, 0 when the request could not be made.
+ */
+function shopify_http_download(string $url, string $path, int $timeout = 900): int
+{
+    $fake = $GLOBALS['shopify_http_fake'] ?? null;
+    if ($fake !== null) {
+        $response = $fake('GET', $url, [], null);
+        file_put_contents($path, $response['body']);
+        return $response['status'];
+    }
+
+    $file = fopen($path, 'wb');
+    if ($file === false) {
+        error_log('shopify_http_download: cannot write ' . $path);
+        return 0;
+    }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_FILE => $file,
+        CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_USERAGENT => 'ArgoBooks-Shopify/1.0',
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS => 3,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+    ]);
+    $ok = curl_exec($ch);
+    $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    if ($ok === false) {
+        error_log('shopify_http_download: GET ' . strtok($url, '?') . ' failed: ' . curl_error($ch));
+    }
+    curl_close($ch);
+    fclose($file);
+
+    return $ok === false ? 0 : $status;
+}
+
+/**
  * Install (or with null remove) a stand-in for shopify_sleep(), so tests that hit Shopify's rate limit finish at once.
  */
 function shopify_sleep_fake(?callable $fn): void
