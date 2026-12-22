@@ -144,34 +144,35 @@ When a line here and the live site disagree, do not use either. Say so in your s
 87. A Stripe account can be connected with a read-only key. Sales import with their product, customer, tax and discount filled in, and Stripe's fees are tracked. (Stripe integration page.)
 88. The API lets a store, a booking system or an in-house tool send sales, expenses, customers and suppliers into the books. Everything is reviewed before it is imported. It is on Premium. (API integration page, `config/plans.json`.)
 89. Invoice payments by card go through the business's own Stripe or Square account. (Site code: these are the two providers the payment portal accepts.)
+90. A Steamworks partner account can be connected with a Financial API key, which can only read sales reports. Each day's game sales, in-game purchases and refunds import per game, Steam's revenue share is recorded as an expense, and the tax Steam collects is kept out of the sales. (Steam integration page.)
 
 ## Free tools on the website, with nothing to install
 
-90. An invoice generator, an estimate generator and a purchase order generator.
-91. A receipt scanner.
-92. Invoice templates.
-93. A profit analyzer.
-94. Calculators: break-even, hourly rate, markup and margin, late fees, mileage deduction, self-employed tax, Etsy fees, and pricing calculators for crafts, candles, soap, cakes, tumblers and craft fairs.
+91. An invoice generator, an estimate generator and a purchase order generator.
+92. A receipt scanner.
+93. Invoice templates.
+94. A profit analyzer.
+95. Calculators: break-even, hourly rate, markup and margin, late fees, mileage deduction, self-employed tax, Etsy fees, and pricing calculators for crafts, candles, soap, cakes, tumblers and craft fairs.
 
 (Each of these is a page on the site, listed in `site_pages`. Link to the page itself, through a tracked link.)
 
 ## Who it is for
 
-95. The site has pages written for contractors, landscapers, cleaning companies, auto detailing, repair shops, resellers, rental businesses, local wholesalers, software companies and solo operators. (The `for-...` pages. Link to the one that fits.)
+96. The site has pages written for contractors, landscapers, cleaning companies, auto detailing, repair shops, resellers, rental businesses, local wholesalers, software companies, game studios and solo operators. (The `for-...` pages. Link to the one that fits.)
 
 ## Getting help
 
-96. There is written documentation on the site. (Documentation pages.)
-97. There is a community forum for reporting problems, suggesting features and sharing tips. (Community page.)
+97. There is written documentation on the site. (Documentation pages.)
+98. There is a community forum for reporting problems, suggesting features and sharing tips. (Community page.)
 
 ## The affiliate program
 
-98. There is an affiliate program: people who refer customers earn a share of what those customers pay for Premium. Its commission rate, how many months it runs, what referred customers get, and the free Premium affiliates get are on `https://argorobots.com/affiliates/`. Read them from that page every time; they are not given here because they are set on the server and change. (Affiliates page.)
-99. There is a page for bookkeepers, accountants and tax preparers at `https://argorobots.com/affiliates/accountants/`. (Accountants page.)
-100. Joining is free, applications are reviewed by hand, and commission is paid by PayPal in Canadian dollars after a hold that covers the refund window. (Affiliates page.)
-101. The year can be sent to an accountant as one zip file or by email: the Income Statement, Balance Sheet, Cash Flow Statement, General Ledger and Tax Summary as PDFs, every revenue, expense, invoice and payment in one spreadsheet, and the receipt files. The accountant does not need Argo Books to open any of it. (Send to Accountant documentation.)
-102. There is no shared or online access to a client's books. The company file stays on the client's computer, and the accountant works from what the client sends. (Accountants page, Send to Accountant documentation.)
-103. Evan gives Premium access to a writer or creator who wants to try Argo Books before telling their audience about it. (The owner's own outreach emails to creators.)
+99. There is an affiliate program: people who refer customers earn a share of what those customers pay for Premium. Its commission rate, how many months it runs, what referred customers get, and the free Premium affiliates get are on `https://argorobots.com/affiliates/`. Read them from that page every time; they are not given here because they are set on the server and change. (Affiliates page.)
+100. There is a page for bookkeepers, accountants and tax preparers at `https://argorobots.com/affiliates/accountants/`. (Accountants page.)
+101. Joining is free, applications are reviewed by hand, and commission is paid by PayPal in Canadian dollars after a hold that covers the refund window. (Affiliates page.)
+102. The year can be sent to an accountant as one zip file or by email: the Income Statement, Balance Sheet, Cash Flow Statement, General Ledger and Tax Summary as PDFs, every revenue, expense, invoice and payment in one spreadsheet, and the receipt files. The accountant does not need Argo Books to open any of it. (Send to Accountant documentation.)
+103. There is no shared or online access to a client's books. The company file stays on the client's computer, and the accountant works from what the client sends. (Accountants page, Send to Accountant documentation.)
+104. Evan gives Premium access to a writer or creator who wants to try Argo Books before telling their audience about it. (The owner's own outreach emails to creators.)
 
 ## On the site, but do not repeat
 
