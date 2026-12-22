@@ -3,6 +3,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/shops.php';
 require_once __DIR__ . '/orders.php';
 require_once __DIR__ . '/backfill.php';
+require_once __DIR__ . '/billing.php';
 
 const SHOPIFY_ORDER_GID_PREFIX = 'gid://shopify/Order/';
 // Shopify sends shop/redact 48 hours after an uninstall; the extra hour allows for its delivery time.
@@ -134,6 +135,10 @@ function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, a
             // Reading the results can take longer than Shopify waits for an answer, so it runs after the response.
             return;
         case 'app_subscriptions/update':
+            // A plan that cannot be read fails the delivery, so Shopify sends it again.
+            if ($shop['uninstalled_at'] === null) {
+                shopify_plan_sync($pdo, $shopId);
+            }
             return;
         default:
             error_log('shopify webhook: unhandled topic ' . $topic . ' for ' . $shopDomain);

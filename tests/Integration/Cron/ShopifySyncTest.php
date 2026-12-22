@@ -20,6 +20,8 @@ final class ShopifySyncTest extends TestCase
 
     private PDO $pdo;
     private string $scenarioFile = '';
+    /** @var list<string> Premium rows a test made, which the cron's own process commits. */
+    private array $premiumIds = [];
 
     protected function setUp(): void
     {
@@ -35,6 +37,10 @@ final class ShopifySyncTest extends TestCase
 
     protected function tearDown(): void
     {
+        foreach ($this->premiumIds as $subscriptionId) {
+            $this->pdo->prepare('DELETE FROM premium_subscription_keys WHERE subscription_id = ?')->execute([$subscriptionId]);
+            $this->pdo->prepare('DELETE FROM premium_subscriptions WHERE subscription_id = ?')->execute([$subscriptionId]);
+        }
         $this->clearShops();
         $this->pdo->exec("DELETE FROM cron_runs WHERE cron_name = 'shopify_sync'");
         if ($this->scenarioFile !== '') {
@@ -289,5 +295,42 @@ final class ShopifySyncTest extends TestCase
         $left = $this->pdo->prepare('SELECT code FROM shopify_pairing_codes WHERE shop_id = ? AND environment = ?');
         $left->execute([$shop['id'], $env]);
         $this->assertSame(['AB2346'], $left->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function testRechecksPlansNearTheCycleEnd(): void
+    {
+        $ending = $this->seedShop('ending');
+        $later = $this->seedShop('later');
+        $env = current_environment();
+        $setPlan = $this->pdo->prepare(
+            "UPDATE shopify_shops SET shop_gid = ?, plan_handle = 'premium', plan_checked_at = NOW(), plan_cycle_end_at = DATE_ADD(NOW(), INTERVAL ? MINUTE), subscription_id = ?
+             WHERE id = ? AND environment = ?"
+        );
+        foreach ([[$ending, 30], [$later, 3 * 24 * 60]] as [$shop, $minutes]) {
+            $subscriptionId = 'PREM-TEST-A6-' . strtoupper(bin2hex(random_bytes(4)));
+            $this->premiumIds[] = $subscriptionId;
+            $setPlan->execute(['gid://shopify/Shop/' . $shop['id'], $minutes, $subscriptionId, $shop['id'], $env]);
+            $this->pdo->prepare(
+                "INSERT INTO premium_subscriptions
+                 (subscription_id, billing_cycle, amount, currency, start_date, end_date, status, payment_method, auto_renew, plan_tier, shopify_shop_id, environment)
+                 VALUES (?, 'monthly', 11.00, 'USD', NOW(), DATE_ADD(NOW(), INTERVAL ? MINUTE), 'active', 'shopify', 1, 'premium', ?, ?)"
+            )->execute([$subscriptionId, $minutes, $shop['id'], $env]);
+        }
+
+        $run = $this->runCron([
+            $ending['domain'] => ['mode' => 'ok'],
+            $later['domain'] => ['mode' => 'ok'],
+            '_partner' => [],
+        ]);
+
+        $this->assertSame('ok', $run['status'], (string) $run['error_message']);
+        $this->assertSame(1, $run['metrics']['plans_rechecked'] ?? null);
+        $this->assertSame('free', $this->shopRow($ending['id'])['plan_handle']);
+        $this->assertSame('premium', $this->shopRow($later['id'])['plan_handle']);
+        $status = $this->pdo->prepare('SELECT status FROM premium_subscriptions WHERE shopify_shop_id = ? AND environment = ?');
+        $status->execute([$ending['id'], $env]);
+        $this->assertSame('expired', $status->fetchColumn());
+        $status->execute([$later['id'], $env]);
+        $this->assertSame('active', $status->fetchColumn());
     }
 }

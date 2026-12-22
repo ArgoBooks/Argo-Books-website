@@ -1,0 +1,280 @@
+<?php
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/http.php';
+require_once __DIR__ . '/shops.php';
+require_once __DIR__ . '/graphql.php';
+
+/** The Premium tier each paid plan handle unlocks. */
+const SHOPIFY_PLAN_TIERS = ['premium' => 'premium', 'premium-payroll' => 'premium_payroll'];
+/** The monthly price in US dollars of each tier, as Shopify bills it. */
+const SHOPIFY_PLAN_PRICES = ['premium' => '11.00', 'premium_payroll' => '22.00'];
+const SHOPIFY_PLAN_CACHE_SECONDS = 300;
+
+/**
+ * The shop's active subscription to this app as the Partner API reports it, or null when it has none.
+ *
+ * @throws ShopifyApiError when Shopify answers with errors
+ */
+function shopify_active_subscription(string $shopGid): ?array
+{
+    $appGid = shopify_config()['app_gid'];
+    if ($appGid === '') {
+        throw new RuntimeException('SHOPIFY_APP_GID must be set.');
+    }
+
+    $data = shopify_partner_graphql(
+        'query ($appId: ID!, $shopId: ID!) {
+            activeSubscription(appId: $appId, shopId: $shopId) {
+                trialEndsAt
+                cancelAtEndOfCycle
+                currentBillingCycle { startTime endTime }
+                items { handle }
+                pendingUpdate { items { handle } }
+            }
+        }',
+        ['appId' => $appGid, 'shopId' => $shopGid]
+    );
+
+    $subscription = $data['activeSubscription'] ?? null;
+    return is_array($subscription) ? $subscription : null;
+}
+
+/**
+ * The plan a subscription gives: its handle, the Premium tier it unlocks (null on free), when the paid time ends and whether it stops then.
+ *
+ * @return array{handle: string, tier: ?string, ends_at: ?string, trial_ends_at: ?string, cancel_at_end: bool}
+ */
+function shopify_plan_from_subscription(?array $subscription): array
+{
+    $handles = [];
+    foreach (is_array($subscription['items'] ?? null) ? $subscription['items'] : [] as $item) {
+        if (is_array($item) && is_string($item['handle'] ?? null)) {
+            $handles[] = $item['handle'];
+        }
+    }
+    $handle = in_array('premium-payroll', $handles, true) ? 'premium-payroll' : (in_array('premium', $handles, true) ? 'premium' : 'free');
+
+    if ($handle === 'free') {
+        return ['handle' => 'free', 'tier' => null, 'ends_at' => null, 'trial_ends_at' => null, 'cancel_at_end' => false];
+    }
+
+    $trialEndsAt = is_string($subscription['trialEndsAt'] ?? null) ? $subscription['trialEndsAt'] : null;
+    $cycleEnd = $subscription['currentBillingCycle']['endTime'] ?? null;
+
+    return [
+        'handle' => $handle,
+        'tier' => SHOPIFY_PLAN_TIERS[$handle],
+        'ends_at' => is_string($cycleEnd) ? $cycleEnd : $trialEndsAt,
+        'trial_ends_at' => $trialEndsAt,
+        'cancel_at_end' => ($subscription['cancelAtEndOfCycle'] ?? false) === true,
+    ];
+}
+
+/**
+ * A Shopify time as a Unix time, or null when it is missing or unreadable.
+ */
+function shopify_plan_timestamp(?string $iso): ?int
+{
+    if ($iso === null || $iso === '') {
+        return null;
+    }
+    try {
+        return (new DateTimeImmutable($iso))->getTimestamp();
+    } catch (Exception $e) {
+        error_log('shopify billing: unreadable time ' . $iso);
+        return null;
+    }
+}
+
+/**
+ * Mirror the shop's plan into its Premium row and key, creating them the first time the shop pays.
+ */
+function shopify_plan_apply(PDO $pdo, int $shopId, array $plan): void
+{
+    $env = current_environment();
+    $tier = $plan['tier'] ?? null;
+    if ($tier !== null && !isset(SHOPIFY_PLAN_PRICES[$tier])) {
+        throw new InvalidArgumentException('Unknown Premium tier ' . $tier);
+    }
+    // FROM_UNIXTIME gives the time on the database's own clock, which end_date is compared against.
+    $endsAt = shopify_plan_timestamp($plan['ends_at'] ?? null);
+    $trialEndsAt = shopify_plan_timestamp($plan['trial_ends_at'] ?? null);
+    $cancelAtEnd = !empty($plan['cancel_at_end']);
+
+    $ownTransaction = !$pdo->inTransaction();
+    if ($ownTransaction) {
+        $pdo->beginTransaction();
+    }
+    try {
+        // Locking the shop row makes two deliveries of the same webhook create one Premium row between them.
+        $lock = $pdo->prepare('SELECT id FROM shopify_shops WHERE id = ? AND environment = ? FOR UPDATE');
+        $lock->execute([$shopId, $env]);
+        if ($lock->fetchColumn() === false) {
+            throw new RuntimeException('Unknown Shopify shop ' . $shopId);
+        }
+
+        $stmt = $pdo->prepare('SELECT subscription_id FROM premium_subscriptions WHERE shopify_shop_id = ? AND environment = ? FOR UPDATE');
+        $stmt->execute([$shopId, $env]);
+        $subscriptionId = $stmt->fetchColumn();
+        $subscriptionId = $subscriptionId === false ? null : (string) $subscriptionId;
+
+        if ($tier !== null) {
+            if ($endsAt === null) {
+                error_log('shopify billing: paid plan for shop ' . $shopId . ' has no cycle or trial end, using a month');
+            }
+            $status = $cancelAtEnd ? 'cancelled' : 'active';
+            $autoRenew = $cancelAtEnd ? 0 : 1;
+
+            if ($subscriptionId === null) {
+                $subscriptionId = shopify_plan_create_premium($pdo, $shopId, $tier, $endsAt, $status, $autoRenew);
+            } else {
+                $pdo->prepare(
+                    'UPDATE premium_subscriptions
+                     SET plan_tier = ?, amount = ?, end_date = COALESCE(FROM_UNIXTIME(?), DATE_ADD(NOW(), INTERVAL 1 MONTH)), status = ?, auto_renew = ?
+                     WHERE subscription_id = ? AND environment = ?'
+                )->execute([$tier, SHOPIFY_PLAN_PRICES[$tier], $endsAt, $status, $autoRenew, $subscriptionId, $env]);
+            }
+        } elseif ($subscriptionId !== null) {
+            $pdo->prepare(
+                "UPDATE premium_subscriptions SET status = 'expired', auto_renew = 0, end_date = LEAST(end_date, NOW())
+                 WHERE subscription_id = ? AND environment = ?"
+            )->execute([$subscriptionId, $env]);
+        }
+
+        $pdo->prepare(
+            'UPDATE shopify_shops
+             SET plan_handle = ?, plan_cycle_end_at = FROM_UNIXTIME(?), trial_ends_at = FROM_UNIXTIME(?), cancel_at_cycle_end = ?, subscription_id = ?
+             WHERE id = ? AND environment = ?'
+        )->execute([(string) $plan['handle'], $tier === null ? null : $endsAt, $trialEndsAt, $cancelAtEnd ? 1 : 0, $subscriptionId, $shopId, $env]);
+
+        if ($ownTransaction) {
+            $pdo->commit();
+        }
+    } catch (Throwable $e) {
+        if ($ownTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+/**
+ * Create the shop's Premium row and its licence key, bound to the paired desktop when there is one; returns the subscription id, which is also the key.
+ */
+function shopify_plan_create_premium(PDO $pdo, int $shopId, string $tier, ?int $endsAt, string $status, int $autoRenew): string
+{
+    // license_functions.php starts a PHP session when it loads, so it is loaded only when a key is made.
+    require_once __DIR__ . '/../../license_functions.php';
+
+    $env = current_environment();
+    $key = generate_license_key('premium');
+
+    $pdo->prepare(
+        "INSERT INTO premium_subscriptions
+         (subscription_id, email, billing_cycle, amount, currency, start_date, end_date, status, payment_method, auto_renew, plan_tier, shopify_shop_id, environment)
+         VALUES (?, NULL, 'monthly', ?, 'USD', NOW(), COALESCE(FROM_UNIXTIME(?), DATE_ADD(NOW(), INTERVAL 1 MONTH)), ?, 'shopify', ?, ?, ?, ?)"
+    )->execute([$key, SHOPIFY_PLAN_PRICES[$tier], $endsAt, $status, $autoRenew, $tier, $shopId, $env]);
+
+    $connection = $pdo->prepare(
+        'SELECT device_id FROM shopify_connections WHERE shop_id = ? AND environment = ? AND ended_at IS NULL ORDER BY id DESC LIMIT 1'
+    );
+    $connection->execute([$shopId, $env]);
+    $deviceId = $connection->fetchColumn();
+
+    if ($deviceId === false) {
+        $pdo->prepare(
+            "INSERT INTO premium_subscription_keys (subscription_key, subscription_id, duration_months, notes, created_at)
+             VALUES (?, ?, 1, 'Shopify plan', NOW())"
+        )->execute([$key, $key]);
+    } else {
+        $pdo->prepare(
+            "INSERT INTO premium_subscription_keys (subscription_key, subscription_id, duration_months, notes, device_id, redeemed_at, created_at)
+             VALUES (?, ?, 1, 'Shopify plan', ?, NOW(), NOW())"
+        )->execute([$key, $key, (string) $deviceId]);
+    }
+
+    return $key;
+}
+
+/**
+ * Read the shop's plan from the Partner API now and apply it.
+ *
+ * @throws RuntimeException when the shop is unknown, has no gid yet, or the Partner API fails
+ */
+function shopify_plan_sync(PDO $pdo, int $shopId): array
+{
+    $shop = shopify_shop($pdo, $shopId);
+    if ($shop === null) {
+        throw new RuntimeException('Unknown Shopify shop ' . $shopId);
+    }
+    if ((string) $shop['shop_gid'] === '') {
+        throw new RuntimeException('Shopify shop ' . $shopId . ' has no shop gid yet');
+    }
+
+    $plan = shopify_plan_from_subscription(shopify_active_subscription((string) $shop['shop_gid']));
+    shopify_plan_apply($pdo, $shopId, $plan);
+    $pdo->prepare('UPDATE shopify_shops SET plan_checked_at = NOW() WHERE id = ? AND environment = ?')
+        ->execute([$shopId, current_environment()]);
+
+    return $plan;
+}
+
+/**
+ * The shop's plan, read again from the Partner API when forced or last read over five minutes ago; a failed read keeps the stored plan.
+ *
+ * @return array{handle: string, tier: ?string, ends_at: ?string, trial_ends_at: ?string, cancel_at_end: bool}
+ */
+function shopify_plan_refresh(PDO $pdo, int $shopId, bool $force = false): array
+{
+    $stmt = $pdo->prepare(
+        'SELECT shop_gid, plan_handle, cancel_at_cycle_end,
+                UNIX_TIMESTAMP(plan_cycle_end_at) AS cycle_end_ts, UNIX_TIMESTAMP(trial_ends_at) AS trial_end_ts,
+                COALESCE(plan_checked_at > DATE_SUB(NOW(), INTERVAL ' . SHOPIFY_PLAN_CACHE_SECONDS . ' SECOND), 0) AS plan_fresh
+         FROM shopify_shops WHERE id = ? AND environment = ?'
+    );
+    $stmt->execute([$shopId, current_environment()]);
+    $shop = $stmt->fetch();
+    if ($shop === false) {
+        return shopify_plan_from_subscription(null);
+    }
+
+    // A shop without a gid has not finished its first token exchange, so there is nothing to ask the Partner API about yet.
+    if ((!$force && (int) $shop['plan_fresh'] === 1) || (string) $shop['shop_gid'] === '') {
+        return shopify_plan_stored($shop);
+    }
+
+    try {
+        return shopify_plan_sync($pdo, $shopId);
+    } catch (Throwable $e) {
+        error_log('shopify billing: plan refresh for shop ' . $shopId . ' failed, keeping the stored plan: ' . $e->getMessage());
+        return shopify_plan_stored($shop);
+    }
+}
+
+/**
+ * The plan as last stored on the shop, in the shape shopify_plan_from_subscription() gives.
+ */
+function shopify_plan_stored(array $shop): array
+{
+    $iso = static fn ($ts): ?string => $ts === null ? null : gmdate('Y-m-d\TH:i:s\Z', (int) $ts);
+    $handle = (string) $shop['plan_handle'];
+    $tier = SHOPIFY_PLAN_TIERS[$handle] ?? null;
+
+    return [
+        'handle' => $tier === null ? 'free' : $handle,
+        'tier' => $tier,
+        'ends_at' => $tier === null ? null : ($iso($shop['cycle_end_ts']) ?? $iso($shop['trial_end_ts'])),
+        'trial_ends_at' => $tier === null ? null : $iso($shop['trial_end_ts']),
+        'cancel_at_end' => $tier !== null && (int) $shop['cancel_at_cycle_end'] === 1,
+    ];
+}
+
+/**
+ * The page in the Shopify admin where the merchant picks or changes the app's plan.
+ */
+function shopify_plans_url(array $shop): string
+{
+    $store = preg_replace('/\.myshopify\.com$/D', '', (string) $shop['shop_domain']);
+    return 'https://admin.shopify.com/store/' . rawurlencode((string) $store)
+        . '/charges/' . rawurlencode(shopify_config()['app_handle']) . '/pricing_plans';
+}

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/shops.php';
+require_once __DIR__ . '/billing.php';
 require_once __DIR__ . '/../../rate_limit_helper.php';
 
 // Shopify stamps nbf with the second it issues the token, so a server clock slightly behind Shopify's would otherwise refuse every fresh one.
@@ -146,5 +147,8 @@ function shopify_require_session(PDO $pdo): array
         shopify_session_reject(401, 'INVALID_SESSION');
     }
 
-    return ['shop' => shopify_shop_upsert($pdo, $claims['shop']), 'id_token' => $idToken];
+    $shop = shopify_shop_upsert($pdo, $claims['shop']);
+    shopify_plan_refresh($pdo, (int) $shop['id']);
+
+    return ['shop' => shopify_shop($pdo, (int) $shop['id']) ?? $shop, 'id_token' => $idToken];
 }

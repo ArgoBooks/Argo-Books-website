@@ -553,7 +553,7 @@ function validate_license($key, $device_id) {
 
         // Look up the linked subscription
         $stmt = $pdo->prepare("
-            SELECT subscription_id, status, end_date, auto_renew, environment, payment_method, " . premium_entitlement_columns() . "
+            SELECT subscription_id, status, end_date, auto_renew, environment, payment_method, plan_tier, " . premium_entitlement_columns() . "
             FROM premium_subscriptions
             WHERE subscription_id = ?
         ");
@@ -585,7 +585,8 @@ function validate_license($key, $device_id) {
         return [
             'success' => true,
             'status' => 'valid',
-            'message' => 'License is valid.'
+            'message' => 'License is valid.',
+            'plan' => $subscription['plan_tier']
         ];
 
     } catch (PDOException $e) {

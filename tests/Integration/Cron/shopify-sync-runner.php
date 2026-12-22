@@ -5,6 +5,7 @@
  * The first argument is a JSON file naming each store's behaviour: "ok" answers every query, "fail" answers
  * every GraphQL call with a server error, and "revoked" refuses its access token and the token refresh with 401.
  * An "ok" store may also give "bulk_status", the status its running backfill reports. A "_budget" key sets the run's time budget in seconds.
+ * A "_partner" key maps a shop gid to the subscription the Partner API reports for it; a gid it leaves out has none.
  *
  * Usage: php shopify-sync-runner.php <scenario.json>
  */
@@ -23,6 +24,9 @@ if (($_ENV['DB_NAME'] ?? '') !== 'argo_books_test') {
 foreach (shopify_test_server_env($root) as $key => $value) {
     $_ENV[$key] = $value;
 }
+$_ENV['SHOPIFY_PARTNER_ID'] = '123';
+$_ENV['SHOPIFY_PARTNER_TOKEN'] = 'prtapi_test';
+$_ENV['SHOPIFY_APP_GID'] = 'gid://shopify/App/42';
 
 $scenario = json_decode((string) file_get_contents((string) ($argv[1] ?? '')), true);
 if (!is_array($scenario)) {
@@ -33,15 +37,20 @@ $argv = [$argv[0]];
 if (isset($scenario['_budget'])) {
     define('SHOPIFY_SYNC_BUDGET_SECONDS', (int) $scenario['_budget']);
 }
-unset($scenario['_budget']);
+$partner = is_array($scenario['_partner'] ?? null) ? $scenario['_partner'] : [];
+unset($scenario['_budget'], $scenario['_partner']);
 
 require_once $root . '/shopify/lib/http.php';
 
 shopify_sleep_fake(static function (int $seconds): void {
 });
-shopify_http_fake(static function (string $method, string $url, array $headers, ?string $body) use ($scenario): array {
+shopify_http_fake(static function (string $method, string $url, array $headers, ?string $body) use ($scenario, $partner): array {
     $reply = static fn (int $status, array $json): array => ['status' => $status, 'headers' => [], 'body' => json_encode($json)];
     $domain = (string) parse_url($url, PHP_URL_HOST);
+    if ($domain === 'partners.shopify.com') {
+        $shopGid = (string) (json_decode((string) $body, true)['variables']['shopId'] ?? '');
+        return $reply(200, ['data' => ['activeSubscription' => $partner[$shopGid] ?? null]]);
+    }
     $shop = $scenario[$domain] ?? null;
     if (!is_array($shop)) {
         return $reply(404, ['errors' => 'Not a store in this scenario: ' . $domain]);

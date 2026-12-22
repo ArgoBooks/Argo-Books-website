@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Keeps each Shopify store's orders, backfill and payouts current, purges stores uninstalled over 30 days ago and tidies old ids and codes. */
+/** Keeps each Shopify store's orders, backfill, payouts and plan current, purges stores uninstalled over 30 days ago and tidies old ids and codes. */
 
 // Schedule: every 15 minutes.
 //   */15 * * * * /usr/bin/php /home/argorobots/public_html/cron/shopify_sync.php
@@ -16,6 +16,7 @@ require_once __DIR__ . '/../shopify/lib/orders.php';
 require_once __DIR__ . '/../shopify/lib/backfill.php';
 require_once __DIR__ . '/../shopify/lib/payouts.php';
 require_once __DIR__ . '/../shopify/lib/webhooks.php';
+require_once __DIR__ . '/../shopify/lib/billing.php';
 require_once __DIR__ . '/lib/run_tracker.php';
 
 const SHOPIFY_SYNC_DRAIN_ROUNDS = 10;
@@ -171,6 +172,32 @@ function shopify_sync_apply_revoked(PDO $pdo, array $revoked, bool $tokenRenewed
 }
 
 /**
+ * Read again the plan of each store whose billing cycle ends within the hour, so a renewal moves its Premium end date and a cancellation ends it.
+ */
+function shopify_sync_plans(PDO $pdo, float $deadline): void
+{
+    $stmt = $pdo->prepare(
+        'SELECT id FROM shopify_shops
+         WHERE environment = ? AND uninstalled_at IS NULL AND plan_cycle_end_at < DATE_ADD(NOW(), INTERVAL 1 HOUR)
+         ORDER BY plan_cycle_end_at, id'
+    );
+    $stmt->execute([current_environment()]);
+
+    foreach (array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)) as $shopId) {
+        if (microtime(true) >= $deadline) {
+            return;
+        }
+        try {
+            shopify_plan_sync($pdo, $shopId);
+            cron_metric_incr('plans_rechecked');
+        } catch (Throwable $e) {
+            error_log('shopify_sync: plan check for shop ' . $shopId . ' failed: ' . $e->getMessage());
+            cron_metric_incr('shop_errors');
+        }
+    }
+}
+
+/**
  * Delete every row of the stores uninstalled more than 30 days ago, for a store whose shop/redact never came.
  */
 function shopify_sync_purge(PDO $pdo): void
@@ -228,7 +255,7 @@ $runId = cron_run_start($pdo, 'shopify_sync');
 $deadline = microtime(true) + SHOPIFY_SYNC_BUDGET_SECONDS;
 
 try {
-    foreach (['shops_checked', 'orders_refreshed', 'backfills_finished', 'payouts_new', 'payouts_updated', 'shops_purged', 'shop_errors'] as $metric) {
+    foreach (['shops_checked', 'orders_refreshed', 'backfills_finished', 'payouts_new', 'payouts_updated', 'plans_rechecked', 'shops_purged', 'shop_errors'] as $metric) {
         cron_metric_set($metric, 0);
     }
 
@@ -271,6 +298,7 @@ try {
 
     $note = shopify_sync_apply_revoked($pdo, $revoked, $tokenRenewed, $failedShops);
 
+    shopify_sync_plans($pdo, $deadline);
     shopify_sync_purge($pdo);
     shopify_sync_tidy($pdo);
 
