@@ -60,7 +60,7 @@ include __DIR__ . '/../../docs-header.php';
             <p>The same applies after reinstalling Argo Books. Enter the key again and Premium returns.</p>
 
             <h2>Which plan your key unlocks</h2>
-            <p>A key unlocks the plan it was sold with: Premium, or Premium with payroll. A lifetime key includes Canadian payroll as well as Premium.</p>
+            <p>A key unlocks the plan it was sold with: Premium, or Premium with payroll. A lifetime key includes payroll for Canadian companies, as well as Premium.</p>
 
             <h2>How long your key lasts</h2>
             <p>What happens after you activate a key depends on where it came from.</p>
