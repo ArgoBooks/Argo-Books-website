@@ -68,6 +68,20 @@ A business that registered a few months ago has to start keeping books and has u
 - Write about what their site shows they do, the same as any outreach email. Do not say you found them in a registry or mention their registration: new businesses get a flood of mail that opens that way, most of it scams.
 - Give these emails the `experiment_key` `new-registrations`, so their clicks, installs and replies can be compared with the businesses you found by research. Judge the source after about fifty sent emails, and say plainly in a note which source did better.
 
+### People with an audience
+
+One business owner is one possible customer. Someone who writes or makes videos for small business owners can reach thousands of them, so about half of each day's emails go to these people.
+
+- Look for people whose readers or viewers run a small business or work for themselves: newsletter writers, bloggers, podcast hosts, YouTube creators, and the authors of roundups such as "best free accounting software" that do not list Argo Books.
+- Prefer one person with a modest following over a large publication. A big site's general inbox does not answer, and a person who runs their own newsletter does.
+- Read something they published in the last few months before writing, and make sure Argo Books fits their audience by `facts`. An audience that needs what "Choosing" below rules out is the wrong audience.
+- The address rule is the same: read it from their own site or contact page and give that page as `found_on`. YouTube hides a channel's email, so a creator with no site of their own is one you cannot write to.
+- Put the publication or channel in `business_name`, the person in `contact_name`, and `creator` or `publication` in `category`.
+- Write to them as one maker to another. Name the piece of theirs you read and say in a line why their audience came to mind. Say what Argo Books is in one sentence. Then make the offer: the affiliate programme, linked as `https://argorobots.com/affiliates`, and Premium access so they can try it before deciding. Take the programme's terms from `facts` and that page, and nothing else.
+- Ask for a reply, not for a review, a mention or a link. Evan answers every reply himself and sets up their access.
+- Do not ask a roundup's author to change their list. Say Argo Books might fit it and offer to send whatever they would need.
+- Give these emails the `experiment_key` `audience-outreach`. Their measure is replies, in `numbers`, and later installs through an affiliate's link. Clicks on your own link mean little here.
+
 ## Replies on Reddit and YouTube
 
 Everyone who has paid for Argo Books was looking for software when they found it. Cold emails and posts reach people who are not. On Reddit and in YouTube comments people ask, in their own words, which software to use or how to get out of a bookkeeping mess. Your job is to find those people and write Evan a reply he can post. He posts every one himself, so a reply always waits for him, whatever the approval switches say. Both platforms share one switch, `what_is_switched_on.reddit_replies`; YouTube also needs its key, shown in `what_is_switched_on.youtube_replies`.

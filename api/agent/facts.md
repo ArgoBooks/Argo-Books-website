@@ -164,6 +164,14 @@ When a line here and the live site disagree, do not use either. Say so in your s
 96. There is written documentation on the site. (Documentation pages.)
 97. There is a community forum for reporting problems, suggesting features and sharing tips. (Community page.)
 
+## The affiliate programme
+
+98. There is an affiliate programme, free to join. An affiliate earns a share of every payment a customer they referred makes in that customer's first 12 months. (Affiliates page.)
+99. Commission is paid by PayPal, and each affiliate has a dashboard showing what is pending, cleared and paid. (Affiliates page.)
+100. Evan gives Premium access to a writer or creator who wants to try Argo Books before telling their audience about it. (The owner's own outreach emails to creators.)
+
+The commission rate and the number of days a referral link lasts are set on the server and can change. Read them from `https://argorobots.com/affiliates` when you need them, and never quote them from memory.
+
 ## On the site, but do not repeat
 
 These appear on the site. They are either figures that should not be quoted as promises, or wording that is stronger than what is true. Leave them out.
