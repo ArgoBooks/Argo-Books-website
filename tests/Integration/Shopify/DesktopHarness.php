@@ -41,6 +41,7 @@ trait DesktopHarness
         $this->pdo->prepare(
             "UPDATE shopify_shops
              SET shop_name = 'Maple Goods', currency = 'CAD', iana_timezone = 'America/Toronto', indexed_from = '2026-01-01',
+                 scopes = 'read_orders,read_all_orders,read_shopify_payments_payouts,read_shopify_payments_accounts',
                  access_token_enc = ?, access_expires_at = DATE_ADD(NOW(), INTERVAL 30 MINUTE)
              WHERE id = ? AND environment = ?"
         )->execute([portal_encrypt('shpat_a7'), $this->shopId, current_environment()]);

@@ -2334,13 +2334,14 @@ CREATE TABLE IF NOT EXISTS shopify_orders (
     region VARCHAR(10) NULL,
     tax_charged TINYINT(1) NOT NULL DEFAULT 0,
     shopify_updated_at DATETIME NOT NULL COMMENT 'The order''s updatedAt, so an older copy never replaces a newer one.',
-    import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
+    import_status ENUM('pending','imported','unreadable') NOT NULL DEFAULT 'pending' COMMENT 'unreadable: Shopify returned nothing for the order when the desktop asked, until the next copy of the order from Shopify makes it pending again.',
     import_batch_id INT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_sso_shop_order (shop_id, order_gid),
     INDEX idx_sso_shop_processed (shop_id, processed_on),
-    INDEX idx_sso_shop_import (shop_id, import_status, processed_on)
+    INDEX idx_sso_shop_import (shop_id, import_status, processed_on),
+    INDEX idx_sso_shop_batch (shop_id, import_batch_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS shopify_order_taxes (
@@ -2370,7 +2371,8 @@ CREATE TABLE IF NOT EXISTS shopify_refunds (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_ssr_shop_refund (shop_id, refund_gid),
     INDEX idx_ssr_order (order_id),
-    INDEX idx_ssr_shop_import (shop_id, import_status)
+    INDEX idx_ssr_shop_import (shop_id, import_status),
+    INDEX idx_ssr_shop_batch (shop_id, import_batch_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS shopify_payouts (
@@ -2392,7 +2394,8 @@ CREATE TABLE IF NOT EXISTS shopify_payouts (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_ssp_shop_payout (shop_id, payout_gid),
     INDEX idx_ssp_shop_issued (shop_id, issued_on),
-    INDEX idx_ssp_shop_import (shop_id, import_status)
+    INDEX idx_ssp_shop_import (shop_id, import_status),
+    INDEX idx_ssp_shop_batch (shop_id, import_batch_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS shopify_import_batches (

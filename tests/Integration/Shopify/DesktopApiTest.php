@@ -18,6 +18,9 @@ final class DesktopApiTest extends TestCase
     /** @var list<list<string>> The ids each nodes query asked for. */
     private array $nodeQueries = [];
 
+    /** @var list<string> Orders the Shopify stand-in answers null for, as for an order it no longer lets the app read. */
+    private array $gone = [];
+
     /**
      * Index one counting order processed at $iso (UTC) for the Toronto shop and return its gid.
      */
@@ -100,7 +103,9 @@ final class DesktopApiTest extends TestCase
                 $stmt = $this->pdo->prepare('SELECT name, processed_at FROM shopify_orders WHERE shop_id = ? AND order_gid = ? AND environment = ?');
                 $stmt->execute([$this->shopId, $id, current_environment()]);
                 $row = $stmt->fetch();
-                $nodes[] = $row === false ? null : self::gqlOrder($id, $row['name'], str_replace(' ', 'T', $row['processed_at']) . 'Z');
+                $nodes[] = $row === false || in_array($id, $this->gone, true)
+                    ? null
+                    : self::gqlOrder($id, $row['name'], str_replace(' ', 'T', $row['processed_at']) . 'Z');
             }
             return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => ['nodes' => $nodes]])];
         });
@@ -512,5 +517,152 @@ final class DesktopApiTest extends TestCase
         $this->assertNull($order['customer_name']);
         $this->assertNull($order['country']);
         $this->assertNull($order['region']);
+    }
+
+    private static function daysAgo(float $days): string
+    {
+        return gmdate('Y-m-d\TH:i:s\Z', (int) (time() - $days * 86400));
+    }
+
+    public function testOlderThanSixtyDaysWaitsForReadAllOrders(): void
+    {
+        $this->setShop('import_from', gmdate('Y-m-d', time() - 120 * 86400));
+        $this->setShop('plan_handle', 'premium');
+        $this->setShop('scopes', 'read_orders,read_shopify_payments_payouts');
+        $old = $this->order(self::daysAgo(70));
+        $recent = $this->order(self::daysAgo(10));
+        $this->refund($old, 'gid://shopify/Refund/1', 65);
+
+        $this->assertSame(['orders' => 1, 'refunds' => 0, 'payouts' => 0, 'held_for_plan' => 0], shopify_pending_counts($this->pdo, $this->shop()));
+        $this->fakeShopify();
+        $page = shopify_pending_page($this->pdo, $this->shop(), '');
+        $this->assertSame([$recent], array_column($page['orders'], 'id'));
+        $this->assertSame([[$recent]], $this->nodeQueries);
+        $this->assertSame('pending', $this->importStatus('shopify_orders', 'order_gid', $old)['import_status']);
+
+        $this->setShop('scopes', 'read_orders,read_all_orders');
+        $this->assertSame(['orders' => 2, 'refunds' => 1, 'payouts' => 0, 'held_for_plan' => 0], shopify_pending_counts($this->pdo, $this->shop()));
+    }
+
+    public function testOrderShopifyWontReturnIsMarkedUnreadable(): void
+    {
+        $this->setShop('import_from', gmdate('Y-m-d', time() - 120 * 86400));
+        $this->setShop('scopes', 'read_orders');
+        $atTheEdge = $this->order(self::daysAgo(59.5));
+        $gone = $this->order(self::daysAgo(10));
+        $here = $this->order(self::daysAgo(5));
+        $this->gone = [$atTheEdge, $gone];
+        $this->fakeShopify();
+
+        $page = shopify_pending_page($this->pdo, $this->shop(), '');
+
+        $this->assertSame([$here], array_column($page['orders'], 'id'));
+        $this->assertSame('unreadable', $this->importStatus('shopify_orders', 'order_gid', $gone)['import_status']);
+        $this->assertSame('pending', $this->importStatus('shopify_orders', 'order_gid', $atTheEdge)['import_status'], 'an order at the 60-day edge may just have passed it');
+        $this->assertSame(2, shopify_pending_counts($this->pdo, $this->shop())['orders']);
+        $this->nodeQueries = [];
+        shopify_pending_page($this->pdo, $this->shop(), '');
+        $this->assertSame([[$atTheEdge, $here]], $this->nodeQueries, 'an unreadable order is not asked for again');
+
+        $copy = json_decode((string) file_get_contents(PROJECT_ROOT . '/tests/Fixtures/Shopify/order_ontario.json'), true);
+        $copy['id'] = $gone;
+        $copy['processedAt'] = self::daysAgo(10);
+        $copy['updatedAt'] = self::daysAgo(0);
+        shopify_order_store($this->pdo, $this->shopId, shopify_order_row($copy, 'America/Toronto', true));
+
+        $this->assertSame('pending', $this->importStatus('shopify_orders', 'order_gid', $gone)['import_status']);
+        $this->assertSame(3, shopify_pending_counts($this->pdo, $this->shop())['orders']);
+    }
+
+    public function testManyShippingLinesAreAllRead(): void
+    {
+        $this->setShop('import_from', '2026-12-01');
+        $gid = $this->order('2026-12-05T15:00:00Z');
+        $shippingLine = static fn (string $amount): array => [
+            'taxLines' => [['title' => 'GST', 'ratePercentage' => 5.0, 'priceSet' => ['shopMoney' => ['amount' => $amount]]]],
+        ];
+        $queries = [];
+        shopify_http_fake(function (string $method, string $url, array $headers, ?string $body) use ($gid, $shippingLine, &$queries): array {
+            $sent = json_decode((string) $body, true);
+            $queries[] = $sent;
+            if (str_contains((string) $sent['query'], 'nodes(ids:')) {
+                $order = self::gqlOrder($gid, '#1', '2026-12-05T15:00:00Z');
+                $order['totalTaxSet'] = ['shopMoney' => ['amount' => '1.55', 'currencyCode' => 'CAD']];
+                $order['shippingLines'] = [
+                    'pageInfo' => ['hasNextPage' => true, 'endCursor' => 's3'],
+                    'nodes' => [$shippingLine('0.05'), $shippingLine('0.05'), $shippingLine('0.05')],
+                ];
+                return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => ['nodes' => [$order]]])];
+            }
+            $this->assertStringContainsString('shippingLines(first: ', (string) $sent['query']);
+            $this->assertSame(['id' => $gid, 'after' => 's3'], $sent['variables']);
+            return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => ['order' => ['shippingLines' => [
+                'pageInfo' => ['hasNextPage' => false, 'endCursor' => 's5'], 'nodes' => [$shippingLine('0.05'), $shippingLine('0.05')],
+            ]]]])];
+        });
+
+        $order = shopify_pending_page($this->pdo, $this->shop(), '')['orders'][0];
+
+        $this->assertCount(5, $order['shipping_tax_lines']);
+        $this->assertCount(2, $queries);
+        $sum = array_sum(array_column($order['shipping_tax_lines'], 'amount'));
+        foreach ($order['lines'] as $line) {
+            $sum += array_sum(array_column($line['tax_lines'], 'amount'));
+        }
+        $this->assertSame($order['tax'], $sum);
+    }
+
+    public function testReleasedBatchKeyIs409(): void
+    {
+        $this->setShop('import_from', '2026-12-01');
+        $gid = $this->order('2026-12-05T15:00:00Z');
+        $pair = $this->pairInProcess();
+        $claim = ['order_ids' => [$gid], 'refund_ids' => [], 'payout_ids' => [], 'idempotency_key' => 'redo-key'];
+
+        $first = $this->desktop($pair['token'], 'POST', '/api/shopify/claim.php', $claim);
+        $this->assertSame(200, $first['status'], $first['body']);
+        $this->assertSame(200, $this->desktop($pair['token'], 'POST', '/api/shopify/release.php', ['batch_id' => $first['json']['batch_id']])['status']);
+
+        $again = $this->desktop($pair['token'], 'POST', '/api/shopify/claim.php', $claim);
+
+        $this->assertSame(409, $again['status'], $again['body']);
+        $this->assertSame('BATCH_RELEASED', $again['json']['errorCode']);
+        $this->assertSame('pending', $this->importStatus('shopify_orders', 'order_gid', $gid)['import_status']);
+        $fresh = $this->desktop($pair['token'], 'POST', '/api/shopify/claim.php', array_merge($claim, ['idempotency_key' => 'redo-key-2']));
+        $this->assertSame(200, $fresh['status'], $fresh['body']);
+        $this->assertSame('imported', $this->importStatus('shopify_orders', 'order_gid', $gid)['import_status']);
+    }
+
+    public function testCountsComeOnTheFirstPageOnly(): void
+    {
+        $this->setShop('import_from', '2026-12-01');
+        $pair = $this->pairInProcess();
+
+        $first = $this->desktop($pair['token'], 'GET', '/api/shopify/pending.php');
+        $later = $this->desktop($pair['token'], 'GET', '/api/shopify/pending.php?cursor=' . shopify_pending_cursor_encode('2026-12-05 15:00:00', 1));
+
+        $this->assertSame(200, $first['status'], $first['body']);
+        $this->assertSame(['orders' => 0, 'refunds' => 0, 'payouts' => 0, 'held_for_plan' => 0], $first['json']['counts']);
+        $this->assertSame(200, $later['status'], $later['body']);
+        $this->assertArrayHasKey('counts', $later['json']);
+        $this->assertNull($later['json']['counts']);
+    }
+
+    public function testSummaryTimeMustBeIso8601(): void
+    {
+        $pair = $this->pairInProcess();
+        $summary = ['generated_at' => 'now', 'currency' => 'CAD', 'registrations' => [], 'unregistered' => [], 'matched_payout_ids' => []];
+
+        $refused = $this->desktop($pair['token'], 'POST', '/api/shopify/summary.php', $summary);
+
+        $this->assertSame(400, $refused['status']);
+        $this->assertSame('INVALID_SUMMARY', $refused['json']['errorCode']);
+        foreach (['2026-12-21T10:00:00Z', '2026-12-21T10:00:00.1234567-05:00', '2026-12-21T10:00:00'] as $time) {
+            $summary['generated_at'] = $time;
+            $this->assertSame(200, $this->desktop($pair['token'], 'POST', '/api/shopify/summary.php', $summary)['status'], $time);
+        }
+        foreach (['2026-02-30T10:00:00Z', '2026-12-21 10:00:00', 'tomorrow', '2026-12-21T25:00:00Z'] as $time) {
+            $this->assertFalse(shopify_iso_datetime($time), $time);
+        }
     }
 }

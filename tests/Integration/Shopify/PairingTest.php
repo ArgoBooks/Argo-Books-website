@@ -213,4 +213,67 @@ final class PairingTest extends TestCase
         $this->assertSame(401, $response['status']);
         $this->assertSame('INVALID_CONNECTION', $response['json']['errorCode']);
     }
+
+    public function testSuccessfulClaimDoesNotCountTowardTheLimit(): void
+    {
+        for ($i = 1; $i <= 9; $i++) {
+            $this->assertSame(400, $this->claimCode('ZZZ' . sprintf('%03d', $i), 'a7-device-raw')['status'], "failure {$i}");
+        }
+        $this->assertSame(200, $this->claimCode(shopify_pairing_code_create($this->pdo, $this->shopId)['code'], 'a7-device-raw')['status']);
+        $this->assertSame(400, $this->claimCode('ZZZ010', 'a7-device-raw')['status'], 'the success left room for a tenth failure');
+
+        $this->assertSame(429, $this->claimCode('ZZZ011', 'a7-device-raw')['status']);
+    }
+
+    public function testReinstalledShopStillTellsOldConnectionItWasUninstalled(): void
+    {
+        $pair = $this->pairInProcess();
+        shopify_shop_uninstalled($this->pdo, $this->shopId);
+        shopify_shop_upsert($this->pdo, $this->domain);
+        $this->assertNull($this->shop()['uninstalled_at']);
+
+        $response = $this->desktop($pair['token'], 'GET', '/api/shopify/pending.php?count_only=1');
+
+        $this->assertSame(410, $response['status']);
+        $this->assertSame('SHOP_UNINSTALLED', $response['json']['errorCode']);
+        $again = $this->claimCode(shopify_pairing_code_create($this->pdo, $this->shopId)['code'], 'a7-device-raw');
+        $this->assertSame(200, $again['status'], $again['body']);
+    }
+
+    public function testPairingKeepsTheComputersStripeKey(): void
+    {
+        $tag = strtoupper(bin2hex(random_bytes(4)));
+        $stripeSubscription = 'PREM-TEST-STRIPE-' . $tag;
+        $stripeKey = 'PREM-TEST-SKEY-' . $tag;
+        $this->pdo->prepare(
+            "INSERT INTO premium_subscriptions (subscription_id, billing_cycle, amount, currency, start_date, end_date, status, payment_method, auto_renew, environment)
+             VALUES (?, 'yearly', 150.00, 'CAD', NOW(), DATE_ADD(NOW(), INTERVAL 1 YEAR), 'active', 'stripe', 1, ?)"
+        )->execute([$stripeSubscription, current_environment()]);
+        $this->pdo->prepare(
+            'INSERT INTO premium_subscription_keys (subscription_key, subscription_id, duration_months, device_id, redeemed_at, created_at)
+             VALUES (?, ?, 12, ?, DATE_SUB(NOW(), INTERVAL 30 DAY), NOW())'
+        )->execute([$stripeKey, $stripeSubscription, 'a7-stripe-computer']);
+        $keyRow = function () use ($stripeKey): array {
+            $stmt = $this->pdo->prepare('SELECT subscription_key, subscription_id, device_id, redeemed_at, disabled_at FROM premium_subscription_keys WHERE subscription_key = ?');
+            $stmt->execute([$stripeKey]);
+            return $stmt->fetch();
+        };
+
+        try {
+            $before = $keyRow();
+            $this->assertSame('valid', validate_license($stripeKey, 'a7-stripe-computer')['status']);
+            shopify_plan_apply($this->pdo, $this->shopId, self::paidPlan());
+
+            $response = $this->claimCode(shopify_pairing_code_create($this->pdo, $this->shopId)['code'], 'a7-stripe-computer');
+
+            $this->assertSame(200, $response['status'], $response['body']);
+            $this->assertNotSame($stripeKey, $response['json']['license_key']);
+            $this->assertSame($before, $keyRow());
+            $this->assertSame('valid', validate_license($stripeKey, 'a7-stripe-computer')['status']);
+            $this->assertSame('valid', validate_license((string) $response['json']['license_key'], 'a7-stripe-computer')['status']);
+        } finally {
+            $this->pdo->prepare('DELETE FROM premium_subscription_keys WHERE subscription_key = ?')->execute([$stripeKey]);
+            $this->pdo->prepare('DELETE FROM premium_subscriptions WHERE subscription_id = ?')->execute([$stripeSubscription]);
+        }
+    }
 }

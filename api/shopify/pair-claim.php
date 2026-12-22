@@ -10,9 +10,6 @@ header('Cache-Control: no-store');
 
 $pdo = shopify_desktop_pdo();
 $ip = get_client_ip();
-if (rate_limit_exceeded('shopify_pair_claim', $ip)) {
-    send_rate_limited_response('shopify_pair_claim');
-}
 
 // The key is bound to the raw device id, the value validate_license() compares.
 $deviceId = (string) ($_SERVER['HTTP_X_DEVICE_ID'] ?? '');
@@ -27,6 +24,10 @@ if ($companyUid === '' || strlen($companyUid) > 64) {
     send_error_response(400, 'Missing required field: company_uid', 'MISSING_FIELDS');
 }
 
+// Counted before the claim runs, so a burst of parallel guesses cannot all pass the check first.
+if (rate_limit_hit('shopify_pair_claim', $ip)) {
+    send_rate_limited_response('shopify_pair_claim');
+}
 $claim = shopify_pairing_claim($pdo, is_string($body['code'] ?? null) ? $body['code'] : '', [
     'owner_identity_hash' => $ownerIdentityHash,
     'company_uid' => $companyUid,
@@ -35,9 +36,9 @@ $claim = shopify_pairing_claim($pdo, is_string($body['code'] ?? null) ? $body['c
     'app_version' => is_string($body['app_version'] ?? null) ? $body['app_version'] : null,
 ]);
 if ($claim === null) {
-    rate_limit_record('shopify_pair_claim', $ip);
     send_error_response(400, "That code didn't work. Check it in Shopify or get a new one.", 'INVALID_CODE');
 }
+rate_limit_uncount('shopify_pair_claim', $ip);
 
 $shop = $claim['shop'];
 $plan = shopify_desktop_plan($shop);

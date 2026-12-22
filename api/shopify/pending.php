@@ -18,7 +18,9 @@ $plan = shopify_desktop_plan($shop);
 if ($plan['license_key'] !== null) {
     shopify_shop_key_bind($pdo, $shopId, (string) $connection['device_id']);
 }
-$counts = shopify_pending_counts($pdo, $shop);
+$cursor = is_string($_GET['cursor'] ?? null) ? $_GET['cursor'] : '';
+// Counts change only as pages are claimed, so a sync paging through reads them once, on its first page.
+$counts = $cursor === '' || !empty($_GET['count_only']) ? shopify_pending_counts($pdo, $shop) : null;
 
 if (!empty($_GET['count_only'])) {
     send_json_response(200, [
@@ -30,7 +32,6 @@ if (!empty($_GET['count_only'])) {
     ]);
 }
 
-$cursor = is_string($_GET['cursor'] ?? null) ? $_GET['cursor'] : '';
 try {
     shopify_pending_cursor_decode($cursor);
 } catch (InvalidArgumentException $e) {

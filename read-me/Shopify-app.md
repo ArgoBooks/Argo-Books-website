@@ -60,7 +60,7 @@ Set these in each server's `.env`: production values in the production file, dev
 | Name | Counts | Default | Override |
 |---|---|---|---|
 | `shopify_pair_claim` | Failed pairing claims per IP | 10 per 15 minutes | `RL_SHOPIFY_PAIR_CLAIM_MAX`, `RL_SHOPIFY_PAIR_CLAIM_WINDOW` |
-| `shopify_desktop` | Desktop calls per connection | 600 per hour | `RL_SHOPIFY_DESKTOP_MAX`, `RL_SHOPIFY_DESKTOP_WINDOW` |
+| `shopify_desktop` | Desktop calls per connection | 3,000 per hour | `RL_SHOPIFY_DESKTOP_MAX`, `RL_SHOPIFY_DESKTOP_WINDOW` |
 | `shopify_session` | Embedded page calls per IP | 600 per 15 minutes | `RL_SHOPIFY_SESSION_MAX`, `RL_SHOPIFY_SESSION_WINDOW` |
 
 ## Scopes and protected customer data
@@ -104,13 +104,13 @@ The paired desktop calls `api/shopify/`. Pairing sends `X-Device-Id`; every othe
 |---|---|
 | `POST pair-claim.php` | Claims a pairing code (`k7q-4px` works as well as `K7Q4PX`), ends the store's earlier connection and answers with the token, the store, the first import day, the plan and, on a paid plan, the store's Premium key, which it binds to this computer |
 | `GET pending.php?count_only=1` | Counts of what can be brought in, the plan, the key and the last import time |
-| `GET pending.php?cursor=&limit=50` | A page of orders, each read from Shopify at that moment, with their refunds; refunds of orders already in the books and payouts come on the first page |
+| `GET pending.php?cursor=&limit=50` | A page of orders, each read from Shopify at that moment, with their refunds; the counts, refunds of orders already in the books and payouts come on the first page only |
 | `POST claim.php` | Marks orders, refunds and payouts as in the books, as one batch; the same `idempotency_key` gives the same batch |
 | `POST release.php` | Puts a batch back to pending when the merchant undoes the import |
 | `POST summary.php` | Keeps the books summary the Overview shows and marks the payouts the books matched; at most 64 KB |
 | `POST disconnect.php` | Ends the connection |
 
-The free plan offers the first 50 counting orders of each month in the store's time zone; the rest wait until the store pays. Nothing is offered before the merchant's chosen start day, or before the start of the order index until they choose one.
+The free plan offers the first 50 counting orders of each month in the store's time zone; the rest wait until the store pays. Nothing is offered before the merchant's chosen start day, or before the start of the order index until they choose one. Until Shopify approves `read_all_orders`, orders older than 60 days are not offered, since Shopify does not return them. An order Shopify returns nothing for is marked `unreadable` and offered again once Shopify sends the order.
 
 | Code | Status | Means |
 |---|---|---|
@@ -120,6 +120,7 @@ The free plan offers the first 50 counting orders of each month in the store's t
 | `DISCONNECTED` | 409 | The connection was disconnected |
 | `SHOP_UNINSTALLED` | 410 | The store uninstalled the app |
 | `ALREADY_CLAIMED` | 409 | Something in the claim is already in the books; nothing was claimed |
+| `BATCH_RELEASED` | 409 | The claim repeats the key of a batch that was undone; claim again with a new key |
 | `PAYLOAD_TOO_LARGE` | 413 | The body is over the limit |
 | `RATE_LIMITED` | 429 | Too many failed pairing codes from one address, or too many calls on one connection |
 

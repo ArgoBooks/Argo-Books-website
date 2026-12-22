@@ -265,6 +265,8 @@ function shopify_order_store(PDO $pdo, int $shopId, array $row): void
     foreach ($columns as $column) {
         $updates[] = "{$column} = IF(shopify_updated_at > VALUES(shopify_updated_at), {$column}, VALUES({$column}))";
     }
+    // Any copy of the order from Shopify shows it can be read again, so the desktop is offered it once more.
+    $updates[] = "import_status = IF(import_status = 'unreadable', 'pending', import_status)";
     // MySQL applies the assignments in order, so the time is compared above before it changes here.
     $updates[] = 'shopify_updated_at = GREATEST(shopify_updated_at, VALUES(shopify_updated_at))';
     $insertColumns = array_merge(['environment', 'shop_id', 'order_gid'], $columns, ['shopify_updated_at']);

@@ -309,6 +309,23 @@ function rate_limit_clear(string $name, string $identifier, ?string $prefix = nu
 }
 
 /**
+ * Take back one attempt rate_limit_hit() counted that turned out not to count, keeping the bucket's others so a success does not reset a run of failures.
+ */
+function rate_limit_uncount(string $name, string $identifier, ?string $prefix = null): void
+{
+    $pdo = rate_limit_pdo();
+    if ($pdo === null) {
+        return;
+    }
+    try {
+        $pdo->prepare('UPDATE rate_limit_counters SET attempt_count = GREATEST(attempt_count - 1, 0) WHERE bucket_key = ?')
+            ->execute([rate_limit_bucket_key($identifier, $prefix ?? $name)]);
+    } catch (PDOException $e) {
+        error_log('rate_limit_helper: uncount failed for ' . $name . ': ' . $e->getMessage());
+    }
+}
+
+/**
  * How long the caller has to wait, in words, for a message like "try again in 15 minutes".
  * The window is the honest answer only for a caller who just filled the bucket, which is who
  * sees this: a bucket that filled earlier expires sooner.

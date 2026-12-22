@@ -24,6 +24,8 @@ try {
         ],
         is_string($body['idempotency_key'] ?? null) ? $body['idempotency_key'] : ''
     );
+} catch (ShopifyBatchReleased $e) {
+    send_error_response(409, 'That import was undone. Sync again to bring it back in.', 'BATCH_RELEASED');
 } catch (ShopifyAlreadyClaimed $e) {
     send_error_response(409, 'Some of these are already in your books. Sync again to see what is left.', 'ALREADY_CLAIMED');
 } catch (InvalidArgumentException $e) {

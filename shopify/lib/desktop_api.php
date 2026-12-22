@@ -12,6 +12,10 @@ const SHOPIFY_DETAIL_LINES = 5;
 const SHOPIFY_DETAIL_MORE_LINES = 50;
 const SHOPIFY_DETAIL_MAX_LINE_PAGES = 40;
 const SHOPIFY_DETAIL_SHIPPING_LINES = 3;
+// Without read_all_orders Shopify answers only for orders from the last 60 days.
+const SHOPIFY_RECENT_ORDER_DAYS = 60;
+// An order missing from Shopify's answer this close to the 60-day edge may just have passed it, so it is not marked unreadable.
+const SHOPIFY_RECENT_ORDER_MARGIN_DAYS = 59;
 const SHOPIFY_FREE_ORDERS_PER_MONTH = 50;
 const SHOPIFY_PENDING_PAGE_MAX = 50;
 const SHOPIFY_PENDING_EXTRA_MAX = 500;
@@ -28,6 +32,13 @@ const SHOPIFY_CLAIM_TABLES = [
  * Some of the objects in a claim are already in the merchant's books.
  */
 class ShopifyAlreadyClaimed extends RuntimeException
+{
+}
+
+/**
+ * A claim repeats the idempotency key of a batch the desktop has since released.
+ */
+class ShopifyBatchReleased extends RuntimeException
 {
 }
 
@@ -151,6 +162,18 @@ function shopify_desktop_month_cap(array $shop): int
 }
 
 /**
+ * The earliest processed_at, in UTC, of the orders Shopify lets the app read for this shop.
+ */
+function shopify_desktop_readable_since(array $shop, int $days = SHOPIFY_RECENT_ORDER_DAYS): string
+{
+    $scopes = array_map('trim', explode(',', (string) ($shop['scopes'] ?? '')));
+    if (in_array('read_all_orders', $scopes, true)) {
+        return '1000-01-01 00:00:00';
+    }
+    return gmdate('Y-m-d H:i:s', time() - $days * 86400);
+}
+
+/**
  * The shop's counting orders with their place in their shop-local month; binds shop id and environment.
  */
 function shopify_ranked_orders_sql(): string
@@ -175,13 +198,14 @@ function shopify_pending_counts(PDO $pdo, array $shop): array
     $shopId = (int) $shop['id'];
     $env = current_environment();
     $cap = shopify_desktop_month_cap($shop);
+    $readableSince = shopify_desktop_readable_since($shop);
 
     $stmt = $pdo->prepare(
         "SELECT COALESCE(SUM(month_rank <= ?), 0) AS offered, COALESCE(SUM(month_rank > ?), 0) AS held
          FROM " . shopify_ranked_orders_sql() . " o
-         WHERE import_status = 'pending' AND processed_on >= ?"
+         WHERE import_status = 'pending' AND processed_on >= ? AND processed_at >= ?"
     );
-    $stmt->execute([$cap, $cap, $shopId, $env, $from]);
+    $stmt->execute([$cap, $cap, $shopId, $env, $from, $readableSince]);
     $orders = $stmt->fetch();
 
     $stmt = $pdo->prepare(
@@ -190,9 +214,10 @@ function shopify_pending_counts(PDO $pdo, array $shop): array
          JOIN shopify_orders o ON o.id = r.order_id AND o.shop_id = r.shop_id AND o.environment = r.environment
          LEFT JOIN " . shopify_ranked_orders_sql() . " q ON q.id = r.order_id
          WHERE r.shop_id = ? AND r.environment = ? AND r.import_status = 'pending' AND r.tax IS NOT NULL
-           AND (o.import_status = 'imported' OR (q.import_status = 'pending' AND q.processed_on >= ? AND q.month_rank <= ?))"
+           AND (o.import_status = 'imported'
+                OR (q.import_status = 'pending' AND q.processed_on >= ? AND q.processed_at >= ? AND q.month_rank <= ?))"
     );
-    $stmt->execute([$shopId, $env, $shopId, $env, $from, $cap]);
+    $stmt->execute([$shopId, $env, $shopId, $env, $from, $readableSince, $cap]);
     $refunds = (int) $stmt->fetchColumn();
 
     $stmt = $pdo->prepare(
@@ -251,7 +276,7 @@ function shopify_pending_page(PDO $pdo, array $shop, string $cursor, int $limit 
     $shopId = (int) $shop['id'];
     $env = current_environment();
 
-    $params = [$shopId, $env, $from, shopify_desktop_month_cap($shop)];
+    $params = [$shopId, $env, $from, shopify_desktop_readable_since($shop), shopify_desktop_month_cap($shop)];
     $afterSql = '';
     if ($after !== null) {
         $afterSql = ' AND (processed_at > ? OR (processed_at = ? AND id > ?))';
@@ -259,7 +284,7 @@ function shopify_pending_page(PDO $pdo, array $shop, string $cursor, int $limit 
     }
     $stmt = $pdo->prepare(
         'SELECT id, order_gid, processed_at FROM ' . shopify_ranked_orders_sql() . " o
-         WHERE import_status = 'pending' AND processed_on >= ? AND month_rank <= ?" . $afterSql . '
+         WHERE import_status = 'pending' AND processed_on >= ? AND processed_at >= ? AND month_rank <= ?" . $afterSql . '
          ORDER BY processed_at, id LIMIT ' . ($limit + 1)
     );
     $stmt->execute($params);
@@ -269,17 +294,29 @@ function shopify_pending_page(PDO $pdo, array $shop, string $cursor, int $limit 
     $rows = array_slice($rows, 0, $limit);
     $last = $rows === [] ? null : $rows[count($rows) - 1];
 
-    $details = $rows === [] ? [] : shopify_desktop_order_details($pdo, $shop, array_column($rows, 'order_gid'));
+    $details = $rows === [] ? ['orders' => [], 'missing' => []] : shopify_desktop_order_details($pdo, $shop, array_column($rows, 'order_gid'));
+    $markSince = shopify_desktop_readable_since($shop, SHOPIFY_RECENT_ORDER_MARGIN_DAYS);
     $orders = [];
     $orderIds = [];
+    $unreadable = [];
     foreach ($rows as $row) {
-        $detail = $details[(string) $row['order_gid']] ?? null;
-        if ($detail === null) {
-            error_log('shopify desktop: no detail for ' . $row['order_gid'] . ' of shop ' . $shopId . ', left pending');
-            continue;
+        $gid = (string) $row['order_gid'];
+        $detail = $details['orders'][$gid] ?? null;
+        if ($detail !== null) {
+            $orders[] = $detail;
+            $orderIds[] = (int) $row['id'];
+        } elseif (in_array($gid, $details['missing'], true) && (string) $row['processed_at'] >= $markSince) {
+            $unreadable[] = (int) $row['id'];
+        } else {
+            error_log('shopify desktop: no detail for ' . $gid . ' of shop ' . $shopId . ', left pending');
         }
-        $orders[] = $detail;
-        $orderIds[] = (int) $row['id'];
+    }
+    if ($unreadable !== []) {
+        error_log('shopify desktop: Shopify returned nothing for ' . count($unreadable) . ' orders of shop ' . $shopId . ', marked unreadable');
+        $pdo->prepare(
+            "UPDATE shopify_orders SET import_status = 'unreadable'
+             WHERE shop_id = ? AND environment = ? AND import_status = 'pending' AND id IN (" . implode(', ', array_fill(0, count($unreadable), '?')) . ')'
+        )->execute(array_merge([$shopId, $env], $unreadable));
     }
 
     $refunds = [];
@@ -366,6 +403,14 @@ function shopify_desktop_line_fields(): string
 }
 
 /**
+ * The GraphQL selection for one shipping line of an order the desktop brings in.
+ */
+function shopify_desktop_shipping_fields(): string
+{
+    return 'taxLines { title ratePercentage priceSet { shopMoney { amount } } }';
+}
+
+/**
  * The GraphQL selection for an order the desktop brings in, with its first $lines line items.
  */
 function shopify_desktop_order_fields(int $lines): string
@@ -380,15 +425,15 @@ function shopify_desktop_order_fields(int $lines): string
         . ' shippingAddress { name countryCodeV2 provinceCode }'
         . ' billingAddress { name countryCodeV2 provinceCode }'
         . ' lineItems(first: ' . $lines . ') { pageInfo { hasNextPage endCursor } nodes { ' . shopify_desktop_line_fields() . ' } }'
-        . ' shippingLines(first: ' . SHOPIFY_DETAIL_SHIPPING_LINES . ') { pageInfo { hasNextPage } nodes { taxLines { title ratePercentage priceSet { shopMoney { amount } } } } }'
+        . ' shippingLines(first: ' . SHOPIFY_DETAIL_SHIPPING_LINES . ') { pageInfo { hasNextPage endCursor } nodes { ' . shopify_desktop_shipping_fields() . ' } }'
         . ' transactions { status fees { amount { amount currencyCode } taxAmount { amount currencyCode } } }';
 }
 
 /**
- * Each order's detail read from Shopify, SHOPIFY_DETAIL_CHUNK orders a query, keyed by gid; orders Shopify no longer has are left out.
+ * Each order's detail read from Shopify, SHOPIFY_DETAIL_CHUNK orders a query, keyed by gid, and the gids Shopify returned nothing for.
  *
  * @param list<string> $gids
- * @return array<string, array>
+ * @return array{orders: array<string, array>, missing: list<string>}
  */
 function shopify_desktop_order_details(PDO $pdo, array $shop, array $gids): array
 {
@@ -402,6 +447,7 @@ function shopify_desktop_order_details(PDO $pdo, array $shop, array $gids): arra
     $redacted = array_fill_keys($stmt->fetchAll(PDO::FETCH_COLUMN), true);
 
     $details = [];
+    $missing = [];
     foreach (array_chunk($gids, SHOPIFY_DETAIL_CHUNK) as $chunk) {
         $data = shopify_graphql(
             $pdo,
@@ -409,24 +455,31 @@ function shopify_desktop_order_details(PDO $pdo, array $shop, array $gids): arra
             'query ($ids: [ID!]!) { nodes(ids: $ids) { ... on Order { ' . shopify_desktop_order_fields(SHOPIFY_DETAIL_LINES) . ' } } }',
             ['ids' => $chunk]
         );
+        $returned = [];
         foreach (is_array($data['nodes'] ?? null) ? $data['nodes'] : [] as $node) {
             $gid = is_array($node) ? (string) ($node['id'] ?? '') : '';
             if (!in_array($gid, $chunk, true)) {
                 continue;
             }
-            $node = shopify_desktop_rest_of_lines($pdo, $shopId, $node);
+            $returned[] = $gid;
+            $node = shopify_desktop_read_rest($pdo, $shopId, $node, 'lineItems', shopify_desktop_line_fields());
+            $node = $node === null ? null : shopify_desktop_read_rest($pdo, $shopId, $node, 'shippingLines', shopify_desktop_shipping_fields());
             if ($node === null) {
-                error_log('shopify desktop: ' . $gid . ' has more line items than can be read, left pending');
+                error_log('shopify desktop: ' . $gid . ' has more lines than can be read, left pending');
                 continue;
-            }
-            if (!empty($node['shippingLines']['pageInfo']['hasNextPage'])) {
-                error_log('shopify desktop: ' . $gid . ' has more than ' . SHOPIFY_DETAIL_SHIPPING_LINES . ' shipping lines; the rest are not read');
             }
             try {
                 $order = shopify_desktop_order($node, $timezone);
             } catch (InvalidArgumentException $e) {
                 error_log('shopify desktop: cannot shape ' . $gid . ': ' . $e->getMessage());
                 continue;
+            }
+            $lineTax = 0;
+            foreach (array_merge(array_merge([], ...array_column($order['lines'], 'tax_lines')), $order['shipping_tax_lines']) as $taxLine) {
+                $lineTax += $taxLine['amount'];
+            }
+            if ($lineTax !== $order['tax']) {
+                error_log('shopify desktop: ' . $gid . ' has tax ' . $order['tax'] . ' but its tax lines add up to ' . $lineTax);
             }
             if (isset($redacted[$gid])) {
                 $order['customer_name'] = null;
@@ -435,27 +488,28 @@ function shopify_desktop_order_details(PDO $pdo, array $shop, array $gids): arra
             }
             $details[$gid] = $order;
         }
+        array_push($missing, ...array_values(array_diff($chunk, $returned)));
     }
-    return $details;
+    return ['orders' => $details, 'missing' => $missing];
 }
 
 /**
- * The order with every line item, reading from Shopify the lines past the first page; null when there are too many to read.
+ * The order with every node of its $field connection (lineItems or shippingLines), reading the pages past the first; null when there are too many to read.
  */
-function shopify_desktop_rest_of_lines(PDO $pdo, int $shopId, array $order): ?array
+function shopify_desktop_read_rest(PDO $pdo, int $shopId, array $order, string $field, string $nodeFields): ?array
 {
-    $pageInfo = $order['lineItems']['pageInfo'] ?? [];
+    $pageInfo = $order[$field]['pageInfo'] ?? [];
     for ($page = 0; !empty($pageInfo['hasNextPage']) && $page < SHOPIFY_DETAIL_MAX_LINE_PAGES; $page++) {
         $data = shopify_graphql(
             $pdo,
             $shopId,
-            'query ($id: ID!, $after: String) { order(id: $id) { lineItems(first: ' . SHOPIFY_DETAIL_MORE_LINES . ', after: $after) {'
-                . ' pageInfo { hasNextPage endCursor } nodes { ' . shopify_desktop_line_fields() . ' } } } }',
+            'query ($id: ID!, $after: String) { order(id: $id) { ' . $field . '(first: ' . SHOPIFY_DETAIL_MORE_LINES . ', after: $after) {'
+                . ' pageInfo { hasNextPage endCursor } nodes { ' . $nodeFields . ' } } } }',
             ['id' => (string) $order['id'], 'after' => (string) ($pageInfo['endCursor'] ?? '')]
         );
-        $more = $data['order']['lineItems'] ?? [];
-        foreach ($more['nodes'] ?? [] as $line) {
-            $order['lineItems']['nodes'][] = $line;
+        $more = $data['order'][$field] ?? [];
+        foreach ($more['nodes'] ?? [] as $node) {
+            $order[$field]['nodes'][] = $node;
         }
         $pageInfo = $more['pageInfo'] ?? [];
     }
@@ -463,7 +517,7 @@ function shopify_desktop_rest_of_lines(PDO $pdo, int $shopId, array $order): ?ar
 }
 
 /**
- * One order from Shopify in the shape the desktop imports, in minor units of the shop's currency, leaving out any fee in another currency.
+ * One order from Shopify in the shape the desktop imports, in minor units of the shop's currency; a fee in another currency is left out and sets fees_unknown.
  */
 function shopify_desktop_order(array $gqlOrder, string $timezone): array
 {
@@ -507,10 +561,12 @@ function shopify_desktop_order(array $gqlOrder, string $timezone): array
     }
 
     $fees = [];
+    $feesUnknown = false;
     foreach (shopify_order_successful_fees($gqlOrder) as $fee) {
         $feeCurrency = shopify_order_fee_currency($fee, $currency);
         if ($feeCurrency !== $currency) {
             error_log('shopify desktop: ' . ($gqlOrder['id'] ?? '?') . ' has a fee in ' . $feeCurrency . ', not the shop\'s ' . $currency . ', so it is left out');
+            $feesUnknown = true;
             continue;
         }
         $fees[] = [
@@ -544,6 +600,7 @@ function shopify_desktop_order(array $gqlOrder, string $timezone): array
         'lines' => $lines,
         'shipping_tax_lines' => $shippingTaxLines,
         'fees' => $fees,
+        'fees_unknown' => $feesUnknown,
     ];
 }
 
@@ -571,6 +628,7 @@ function shopify_desktop_atomically(PDO $pdo, callable $work): mixed
  *
  * @param array{order_ids?: list<string>, refund_ids?: list<string>, payout_ids?: list<string>} $ids the gids the desktop was given
  * @throws ShopifyAlreadyClaimed when any of them is already imported, in which case none is claimed
+ * @throws ShopifyBatchReleased when the key's batch has been released, since replaying it would claim nothing
  * @throws InvalidArgumentException for a bad key, an empty claim or an id the shop does not have
  */
 function shopify_claim(PDO $pdo, array $shop, array $connection, array $ids, string $idempotencyKey): string
@@ -609,11 +667,14 @@ function shopify_claim(PDO $pdo, array $shop, array $connection, array $ids, str
         $pdo->prepare('SELECT id FROM shopify_connections WHERE id = ? AND shop_id = ? AND environment = ? FOR UPDATE')
             ->execute([$connectionId, $shopId, $env]);
 
-        $stmt = $pdo->prepare('SELECT public_id FROM shopify_import_batches WHERE connection_id = ? AND idempotency_key = ? AND environment = ?');
+        $stmt = $pdo->prepare('SELECT public_id, status FROM shopify_import_batches WHERE connection_id = ? AND idempotency_key = ? AND environment = ?');
         $stmt->execute([$connectionId, $idempotencyKey, $env]);
-        $existing = $stmt->fetchColumn();
+        $existing = $stmt->fetch();
         if ($existing !== false) {
-            return (string) $existing;
+            if ($existing['status'] === 'reverted') {
+                throw new ShopifyBatchReleased('The batch for this idempotency key was released; claim again with a new key.');
+            }
+            return (string) $existing['public_id'];
         }
 
         $rowIds = [];
@@ -705,6 +766,17 @@ function shopify_last_import_at(PDO $pdo, int $connectionId): ?string
 }
 
 /**
+ * Whether a value is an ISO 8601 date and time such as 2026-12-21T10:00:00Z, with optional fractional seconds and offset.
+ */
+function shopify_iso_datetime(string $value): bool
+{
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(\.\d{1,7})?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/D', $value, $m) !== 1) {
+        return false;
+    }
+    return checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+}
+
+/**
  * The summary with only the fields the Overview reads, after checking each one.
  *
  * @throws InvalidArgumentException naming the first field that is wrong
@@ -722,7 +794,7 @@ function shopify_summary_clean(array $summary): array
     };
 
     $generatedAt = $summary['generated_at'] ?? null;
-    $require(is_string($generatedAt) && strlen($generatedAt) <= 40 && strtotime($generatedAt) !== false, 'generated_at');
+    $require(is_string($generatedAt) && shopify_iso_datetime($generatedAt), 'generated_at');
     $require($isCurrency($summary['currency'] ?? null), 'currency');
     $require($isList($summary['registrations'] ?? null, 100), 'registrations');
     $require($isList($summary['unregistered'] ?? null, 300), 'unregistered');

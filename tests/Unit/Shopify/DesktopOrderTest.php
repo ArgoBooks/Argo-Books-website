@@ -51,6 +51,7 @@ final class DesktopOrderTest extends TestCase
 
         $this->assertSame([['title' => 'GST', 'rate_percent' => 5.0, 'amount' => 50]], $order['shipping_tax_lines']);
         $this->assertSame([['amount' => 255, 'tax' => 13]], $order['fees']);
+        $this->assertFalse($order['fees_unknown']);
 
         $sum = 0;
         foreach ($order['lines'] as $line) {
@@ -83,6 +84,7 @@ final class DesktopOrderTest extends TestCase
         $shaped = shopify_desktop_order($order, 'America/Vancouver');
 
         $this->assertSame([['amount' => 255, 'tax' => 13]], $shaped['fees']);
+        $this->assertTrue($shaped['fees_unknown']);
     }
 
     public function testCustomerNameFallsBackToShippingAddress(): void

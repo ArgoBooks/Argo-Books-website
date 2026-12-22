@@ -154,7 +154,7 @@ function rate_limits(): array
 
         // Shopify app. Only failed pairing claims count, so guessing a 6-character code is what is slowed down.
         'shopify_pair_claim' => [_rl_env('RL_SHOPIFY_PAIR_CLAIM_MAX', 10), _rl_env('RL_SHOPIFY_PAIR_CLAIM_WINDOW', 900)],
-        'shopify_desktop' => [_rl_env('RL_SHOPIFY_DESKTOP_MAX', 600), _rl_env('RL_SHOPIFY_DESKTOP_WINDOW', 3600)],
+        'shopify_desktop' => [_rl_env('RL_SHOPIFY_DESKTOP_MAX', 3000), _rl_env('RL_SHOPIFY_DESKTOP_WINDOW', 3600)],
         'shopify_session' => [_rl_env('RL_SHOPIFY_SESSION_MAX', 600), _rl_env('RL_SHOPIFY_SESSION_WINDOW', 900)],
 
         // The free web receipt scanner. The per-visitor and site-wide daily caps stay in
