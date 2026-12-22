@@ -46,6 +46,9 @@ global $pdo;
 
 $runId = cron_run_start($pdo, 'payroll_rate_reminder');
 
+$summaries = [];
+$failed    = [];
+
 try {
 
 $month = (int) date('n');
@@ -69,9 +72,6 @@ $alreadySent = function (string $key, bool $countErrors = false) use ($pdo): boo
     $already->execute(['%' . $key . '%']);
     return (int) $already->fetchColumn() > 0;
 };
-
-$summaries = [];
-$failed    = [];
 
 $finish = function () use ($pdo, $runId, &$summaries, &$failed): void {
     if ($failed) {
