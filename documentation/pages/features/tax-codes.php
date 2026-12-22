@@ -30,7 +30,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Where your customer is:</strong> the country and province or state in the customer's address. A customer with no address is treated as being where you are.</li>
                 <li><strong>The product's tax type:</strong> set in <strong>Tax type</strong> on the product, such as Groceries, Books or Children's clothing. A product left on Standard takes the usual rate.</li>
                 <li><strong>Whether the customer is a business:</strong> a customer with a <strong>Tax number (VAT, GST or similar)</strong> counts as a business, which matters for services sold across borders.</li>
-                <li><strong>Where you are registered:</strong> a sale owed somewhere you hold a registration gets that place's code. A sale owed somewhere you are not registered gets <strong>No tax</strong>, and is listed under <strong>Sales owed to countries you aren't registered in</strong> on the Sales Tax page. See <a class="link" href="tax-registrations.php">Tax Registrations</a>.</li>
+                <li><strong>Where you are registered:</strong> a sale owed somewhere you hold a registration gets that place's code. A sale owed somewhere you are not registered gets the code your own country uses for it, such as a zero-rated export or your usual rate, and is listed under <strong>Sales owed to countries you aren't registered in</strong> on the Sales Tax page. See <a class="link" href="tax-registrations.php">Tax Registrations</a>.</li>
             </ul>
 
             <h3>On a purchase</h3>
