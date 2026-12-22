@@ -56,6 +56,52 @@ function generate_premium_subscription_key($email = null, $duration_months = 1, 
 }
 
 /**
+ * Mints a batch of unrestricted keys to hand to a reseller.
+ *
+ * No email is set on these, deliberately. The email column restricts who may redeem, and a
+ * reseller sells to people whose addresses we do not know yet. That is exactly what makes the
+ * capture prompt fire in the app at redemption.
+ *
+ * Inserted in one transaction so a failure part way through cannot leave half a batch that has
+ * already been counted and quoted to the reseller.
+ *
+ * @param string $label Batch label
+ * @param int $count How many keys
+ * @param int $duration_months 0 for a lifetime licence
+ * @param string $planTier Plan the keys redeem into; unknown values fall back to Premium
+ * @return int Number of keys created
+ */
+function generate_reseller_batch($label, $count, $duration_months, string $planTier = 'premium')
+{
+    global $pdo;
+
+    try {
+        $pdo->beginTransaction();
+
+        $stmt = $pdo->prepare("
+            INSERT INTO premium_subscription_keys
+                (subscription_key, email, duration_months, plan_tier, notes, batch_label)
+            VALUES (?, NULL, ?, ?, NULL, ?)
+        ");
+
+        $created = 0;
+        for ($i = 0; $i < $count; $i++) {
+            $stmt->execute([generate_license_key('premium'), $duration_months, premium_plan_tier($planTier), $label]);
+            $created++;
+        }
+
+        $pdo->commit();
+        return $created;
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log("Error generating reseller batch: " . $e->getMessage());
+        return 0;
+    }
+}
+
+/**
  * Validate a free/promo premium subscription key
  * @param string $key The premium subscription key to validate
  * @return array Response array with validation result

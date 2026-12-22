@@ -25,7 +25,7 @@ const SHOPIFY_PLAN_CARDS = [
         'points' => ['Unlimited orders', 'Sales tax returns by agency', 'Everything in Argo Books Premium'],
     ],
     'premium-payroll' => [
-        'name' => 'Premium + Payroll',
+        'name' => 'Premium with payroll',
         'usd' => 22,
         'cad' => 30,
         'points' => ['Everything in Premium', 'Payroll for Canada and the US', 'Pay stubs, remittances, year-end slips'],

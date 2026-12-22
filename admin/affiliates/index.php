@@ -66,7 +66,7 @@ function grant_affiliate_free_premium(array $affiliate, string $email): ?string
     if ($given->fetchColumn()) {
         return null;
     }
-    $key = generate_premium_subscription_key($email, $months, $note);
+    $key = generate_premium_subscription_key($email, $months, $note, 'premium_payroll');
     return $key === false ? null : $key;
 }
 

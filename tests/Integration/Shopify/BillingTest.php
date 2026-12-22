@@ -400,6 +400,17 @@ final class BillingTest extends DatabaseTestCase
         $this->assertSame('premium_payroll', $this->premiumRow()['plan_tier']);
     }
 
+    public function testPayrollPlanKeyCarriesItsTier(): void
+    {
+        shopify_plan_apply($this->pdo, $this->shopId, self::paid('premium-payroll'));
+        $plain = $this->premiumRow()['subscription_id'];
+        $this->assertSame('premium_payroll', $this->keyRows($plain)[0]['plan_tier']);
+
+        $this->pdo->prepare('DELETE FROM premium_subscriptions WHERE shopify_shop_id = ? AND environment = ?')->execute([$this->shopId, current_environment()]);
+        shopify_plan_apply($this->pdo, $this->shopId, self::paid('premium'));
+        $this->assertSame('premium', $this->keyRows($this->premiumRow()['subscription_id'])[0]['plan_tier']);
+    }
+
     public function testScheduledDowngradeToFreeStopsRenewal(): void
     {
         $this->pair();

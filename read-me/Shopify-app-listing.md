@@ -43,7 +43,7 @@ Shopify App Pricing. Prices are in US dollars, billed by Shopify on the store's 
 |---|---|---|---|
 | Free | `free` | US\$0 | Up to 50 orders a month, sales, refunds, fees and payouts, the Argo Books free plan |
 | Premium | `premium` | US\$11 a month | Unlimited orders, sales tax returns by agency, everything in Argo Books Premium |
-| Premium + Payroll | `premium-payroll` | US\$22 a month | Everything in Premium, payroll for Canada and the US |
+| Premium with payroll | `premium-payroll` | US\$22 a month | Everything in Premium, payroll for Canada and the US |
 
 ## Search terms (one idea each)
 
@@ -101,5 +101,5 @@ Capture the three embedded pages inside the Shopify admin with the browser frame
 3. To pair, download the Windows build: WINDOWS BUILD LINK (owner to fill in). Install and open it.
 4. In Shopify, open Connect from the Overview's setup card to get the code. In Argo Books, open Settings, then Integrations, then Shopify, enter the code and choose Connect.
 5. Back in Shopify, choose how far back to bring in orders and press Start syncing. In Argo Books choose Sync now, review the preview and press Import.
-6. To see a plan change, open Plan in the app menu and choose Premium. Shopify's own plan page opens; approve the 14-day trial and return to the app and open Plan, where the card is marked Current. Paired Argo Books unlocks Premium by itself, with no key to type.
+6. To see a plan change, open Plan in the app menu and choose Premium. Shopify's own plan page opens; approve the 14-day trial, then return to the app and open Plan, where the card is marked Current. Paired Argo Books unlocks Premium by itself, with no key to type.
 7. To switch back, choose Free on the same page. No reinstall or support request is needed.

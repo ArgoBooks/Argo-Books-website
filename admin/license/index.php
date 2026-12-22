@@ -164,6 +164,7 @@ function get_reseller_batches()
     try {
         $stmt = $pdo->query("
             SELECT k.batch_label,
+                   MIN(k.plan_tier) AS plan_tier,
                    MIN(k.created_at) AS created_at,
                    COUNT(*) AS total_keys,
                    SUM(CASE WHEN k.redeemed_at IS NOT NULL THEN 1 ELSE 0 END) AS redeemed,
@@ -225,51 +226,6 @@ function get_reseller_batch_keys($label)
     } catch (PDOException $e) {
         error_log("Error fetching batch keys: " . $e->getMessage());
         return [];
-    }
-}
-
-/**
- * Mints a batch of unrestricted keys to hand to a reseller.
- *
- * No email is set on these, deliberately. The email column restricts who may redeem, and a
- * reseller sells to people whose addresses we do not know yet. That is exactly what makes the
- * capture prompt fire in the app at redemption.
- *
- * Inserted in one transaction so a failure part way through cannot leave half a batch that has
- * already been counted and quoted to the reseller.
- *
- * @param string $label Batch label
- * @param int $count How many keys
- * @param int $duration_months 0 for a lifetime licence
- * @return int Number of keys created
- */
-function generate_reseller_batch($label, $count, $duration_months)
-{
-    global $pdo;
-
-    try {
-        $pdo->beginTransaction();
-
-        $stmt = $pdo->prepare("
-            INSERT INTO premium_subscription_keys
-                (subscription_key, email, duration_months, notes, batch_label)
-            VALUES (?, NULL, ?, NULL, ?)
-        ");
-
-        $created = 0;
-        for ($i = 0; $i < $count; $i++) {
-            $stmt->execute([generate_license_key('premium'), $duration_months, $label]);
-            $created++;
-        }
-
-        $pdo->commit();
-        return $created;
-    } catch (PDOException $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        error_log("Error generating reseller batch: " . $e->getMessage());
-        return 0;
     }
 }
 
@@ -402,7 +358,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($duration < 0) $duration = 0;
         if ($duration > 24 && $duration !== 0) $duration = 24;
 
-        $created = generate_reseller_batch($label, $count, $duration);
+        $created = generate_reseller_batch($label, $count, $duration, premium_plan_tier($_POST['plan_tier'] ?? null));
 
         $_SESSION['message'] = $created > 0
             ? "Generated $created key(s) for \"$label\". Download the CSV to send to the reseller."
@@ -529,7 +485,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($duration < 0) $duration = 1;
         if ($duration > 24 && $duration !== 0) $duration = 24;
 
-        $generated_sub_key = generate_premium_subscription_key($email, $duration, $notes);
+        $generated_sub_key = generate_premium_subscription_key($email, $duration, $notes, premium_plan_tier($_POST['plan_tier'] ?? null));
 
         if ($generated_sub_key) {
             $_SESSION['generated_sub_key'] = $generated_sub_key;
@@ -861,6 +817,7 @@ include __DIR__ . '/../admin_header.php';
                                     <th>User</th>
                                     <th>Email</th>
                                     <th>Plan</th>
+                                    <th>Billing</th>
                                     <th>Payment</th>
                                     <th>Status</th>
                                     <th>Start Date</th>
@@ -886,6 +843,7 @@ include __DIR__ . '/../admin_header.php';
                                             // Shows the latest completed payment, since s.amount can differ from it.
                                             $billedAmount = $sub['last_paid_amount'] ?? $sub['amount'];
                                         ?>
+                                        <td class="col-nowrap"><?php echo htmlspecialchars(premium_plan_name($sub['plan_tier'] ?? 'premium')); ?></td>
                                         <td><?php echo ucfirst($sub['billing_cycle']); ?> - $<?php echo number_format((float) $billedAmount, 2); ?></td>
                                         <td>
                                             <?php
@@ -977,6 +935,14 @@ include __DIR__ . '/../admin_header.php';
                         </select>
                     </div>
                     <div class="form-group">
+                        <label for="sub_plan_tier">Plan</label>
+                        <select id="sub_plan_tier" name="plan_tier">
+                            <?php foreach (PREMIUM_PLAN_TIERS as $planOption): ?>
+                                <option value="<?php echo $planOption; ?>"><?php echo htmlspecialchars(premium_plan_name($planOption)); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label for="notes">Notes (optional)</label>
                         <input type="text" id="notes" name="notes" placeholder="e.g., Giveaway winner">
                          <p style="position: absolute; margin: 5px 0 20px; color: var(--admin-text);">This will also appear in the recipient's email.</p>
@@ -1024,6 +990,7 @@ include __DIR__ . '/../admin_header.php';
                                         </div>
                                     </th>
                                     <th>Key</th>
+                                    <th>Plan</th>
                                     <th>Duration</th>
                                     <th>Email</th>
                                     <th>Status</th>
@@ -1047,6 +1014,7 @@ include __DIR__ . '/../admin_header.php';
                                             <?php echo htmlspecialchars($key['subscription_key']); ?>
                                             <button type="button" class="btn-copy" onclick="copyToClipboard('<?php echo htmlspecialchars($key['subscription_key'], ENT_QUOTES); ?>', this)" title="Copy key">Copy</button>
                                         </td>
+                                        <td class="col-nowrap"><?php echo htmlspecialchars(premium_plan_name($key['plan_tier'] ?? 'premium')); ?></td>
                                         <td class="col-nowrap"><?php echo $key['duration_months'] == 0 ? '<span style="color:#2563eb;font-weight:500;">Permanent</span>' : $key['duration_months'] . ' month' . ($key['duration_months'] > 1 ? 's' : ''); ?></td>
                                         <td><?php echo $key['email'] ? htmlspecialchars($key['email']) : '<span style="color:var(--admin-text);">Any user</span>'; ?></td>
                                         <td>
@@ -1140,6 +1108,14 @@ include __DIR__ . '/../admin_header.php';
                         </select>
                     </div>
                     <div class="form-group">
+                        <label for="batch_plan_tier">Plan</label>
+                        <select id="batch_plan_tier" name="plan_tier">
+                            <?php foreach (PREMIUM_PLAN_TIERS as $planOption): ?>
+                                <option value="<?php echo $planOption; ?>"><?php echo htmlspecialchars(premium_plan_name($planOption)); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <button type="submit" name="generate_batch" class="btn btn-premium" style="margin-top: 24px;">Generate Batch</button>
                     </div>
                 </div>
@@ -1155,6 +1131,7 @@ include __DIR__ . '/../admin_header.php';
                     <thead>
                         <tr>
                             <th>Batch</th>
+                            <th>Plan</th>
                             <th>Created</th>
                             <th>Keys</th>
                             <th>Redeemed</th>
@@ -1179,6 +1156,7 @@ include __DIR__ . '/../admin_header.php';
                             ?>
                             <tr>
                                 <td><strong><?php echo htmlspecialchars($b['batch_label']); ?></strong></td>
+                                <td class="col-nowrap"><?php echo htmlspecialchars(premium_plan_name($b['plan_tier'] ?? 'premium')); ?></td>
                                 <td><?php echo date('M j, Y', strtotime($b['created_at'])); ?></td>
                                 <td><?php echo $total; ?></td>
                                 <td><?php echo $redeemed; ?> <span style="color: var(--text-secondary);">(<?php echo $redeemPct; ?>%)</span></td>

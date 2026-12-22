@@ -219,14 +219,14 @@ function shopify_plan_create_premium(PDO $pdo, int $shopId, string $tier, ?int $
 
     if ($deviceId === false) {
         $pdo->prepare(
-            "INSERT INTO premium_subscription_keys (subscription_key, subscription_id, duration_months, notes, created_at)
-             VALUES (?, ?, 1, 'Shopify plan', NOW())"
-        )->execute([$key, $key]);
+            "INSERT INTO premium_subscription_keys (subscription_key, subscription_id, duration_months, plan_tier, notes, created_at)
+             VALUES (?, ?, 1, ?, 'Shopify plan', NOW())"
+        )->execute([$key, $key, $tier]);
     } else {
         $pdo->prepare(
-            "INSERT INTO premium_subscription_keys (subscription_key, subscription_id, duration_months, notes, device_id, redeemed_at, created_at)
-             VALUES (?, ?, 1, 'Shopify plan', ?, NOW(), NOW())"
-        )->execute([$key, $key, (string) $deviceId]);
+            "INSERT INTO premium_subscription_keys (subscription_key, subscription_id, duration_months, plan_tier, notes, device_id, redeemed_at, created_at)
+             VALUES (?, ?, 1, ?, 'Shopify plan', ?, NOW(), NOW())"
+        )->execute([$key, $key, $tier, (string) $deviceId]);
     }
 
     return $key;

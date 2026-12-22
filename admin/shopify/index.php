@@ -54,7 +54,7 @@ unset($_SESSION['shopify_admin_flash']);
 $stats = shopify_admin_stats($pdo, $range);
 $cappedShops = shopify_admin_capped_shops($pdo);
 $csrf = htmlspecialchars($_SESSION['csrf_token']);
-$planLabels = ['free' => 'Free', 'premium' => 'Premium', 'premium-payroll' => 'Premium + Payroll'];
+$planLabels = ['free' => 'Free', 'premium' => 'Premium', 'premium-payroll' => 'Premium with payroll'];
 
 include __DIR__ . '/../admin_header.php';
 ?>
