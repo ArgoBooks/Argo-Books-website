@@ -1382,7 +1382,7 @@ CREATE TABLE IF NOT EXISTS affiliates (
     source_code VARCHAR(100) NOT NULL UNIQUE COMMENT 'The referral_links.source_code this affiliate owns (e.g. aff-username)',
     status ENUM('pending', 'approved', 'rejected', 'suspended') NOT NULL DEFAULT 'pending',
     commission_rate DECIMAL(5,4) NOT NULL DEFAULT 0.5000 COMMENT '0.5000 = 50%. Per-affiliate so terms can be overridden later.',
-    commission_window_months INT NOT NULL DEFAULT 12 COMMENT 'Months from each subscription start_date during which payments earn commission',
+    commission_window_months INT NOT NULL DEFAULT 12 COMMENT 'Months from each subscription''s first payment during which payments earn commission',
     payout_method VARCHAR(20) NOT NULL DEFAULT 'paypal',
     payout_email VARCHAR(255) DEFAULT NULL COMMENT 'PayPal (or other) email for external payout',
     application_reason TEXT DEFAULT NULL COMMENT 'Why they want to join / audience info',
@@ -2170,7 +2170,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_creators (
     email VARCHAR(255) NOT NULL,
     channel_url VARCHAR(255) DEFAULT NULL,
     game VARCHAR(20) NOT NULL,
-    audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'A gaming channel, or a Roman history channel pitched the history in the game.',
+    audience ENUM('games','history','study','productivity','classroom') NOT NULL DEFAULT 'games' COMMENT 'Who the creator is, which picks the first email: a gaming or Roman history channel, a study streamer, a productivity writer or a classics teacher.',
     note TEXT DEFAULT NULL,
     status ENUM('new','drafted','sent','followed_up','replied','not_interested','bounced','unsubscribed') NOT NULL DEFAULT 'new',
     draft_subject VARCHAR(255) DEFAULT NULL,
@@ -2206,7 +2206,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
     handle VARCHAR(100) DEFAULT NULL,
     subscribers INT NOT NULL,
     game VARCHAR(20) NOT NULL,
-    audience ENUM('games','history') NOT NULL DEFAULT 'games' COMMENT 'Which kind of search found the channel: a gaming one or a Roman history one.',
+    audience ENUM('games','history','study','productivity','classroom') NOT NULL DEFAULT 'games' COMMENT 'Which kind of search found the channel: a gaming one, a Roman history one or a study stream.',
     video_id VARCHAR(20) NOT NULL,
     video_title VARCHAR(255) NOT NULL,
     video_published_at DATETIME DEFAULT NULL,
@@ -2220,6 +2220,24 @@ CREATE TABLE IF NOT EXISTS slowsunday_creator_candidates (
 -- For existing installs:
 -- ALTER TABLE slowsunday_creators ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' AFTER game;
 -- ALTER TABLE slowsunday_creator_candidates ADD COLUMN audience ENUM('games','history') NOT NULL DEFAULT 'games' AFTER game;
+-- ALTER TABLE slowsunday_creators MODIFY COLUMN audience ENUM('games','history','study','productivity','classroom') NOT NULL DEFAULT 'games' COMMENT 'Who the creator is, which picks the first email: a gaming or Roman history channel, a study streamer, a productivity writer or a classics teacher.';
+-- ALTER TABLE slowsunday_creator_candidates MODIFY COLUMN audience ENUM('games','history','study','productivity','classroom') NOT NULL DEFAULT 'games' COMMENT 'Which kind of search found the channel: a gaming one, a Roman history one or a study stream.';
+
+-- Codes a creator gives their viewers. Each is a free copy with no email, so only the code unlocks it, and the computers it unlocked are its slowsunday_unlocks rows.
+CREATE TABLE IF NOT EXISTS slowsunday_giveaway_codes (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    code CHAR(12) NOT NULL COMMENT 'The code in capitals without its dashes.',
+    game VARCHAR(20) NOT NULL,
+    creator_id INT NOT NULL COMMENT 'Kept when the creator is deleted, since their viewers may already hold the code.',
+    purchase_id BIGINT NOT NULL COMMENT 'The free copy in slowsunday_purchases that the code unlocks.',
+    max_installs SMALLINT UNSIGNED NOT NULL DEFAULT 3 COMMENT 'How many computers the code unlocks: 3 for a viewer giveaway, 30 for a classroom.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssgc_env_code (environment, code),
+    INDEX idx_ssgc_env_creator (environment, creator_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- For existing installs:
+-- ALTER TABLE slowsunday_giveaway_codes ADD COLUMN max_installs SMALLINT UNSIGNED NOT NULL DEFAULT 3 COMMENT 'How many computers the code unlocks: 3 for a viewer giveaway, 30 for a classroom.' AFTER purchase_id;
 
 -- People who asked to hear when a new game comes out, by double opt-in. Unsubscribing also adds the address to email_suppressions as slowsunday_news.
 CREATE TABLE IF NOT EXISTS slowsunday_subscribers (
@@ -2453,4 +2471,42 @@ CREATE TABLE IF NOT EXISTS shopify_books_summaries (
     summary JSON NOT NULL COMMENT 'The latest books summary the paired desktop sent.',
     received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (shop_id, environment)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_itch_keys (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    download_key VARCHAR(128) NOT NULL COMMENT 'An itch.io download key, from a bundle or a purchase there, that has unlocked a game once.',
+    game VARCHAR(20) NOT NULL,
+    email VARCHAR(255) NOT NULL COMMENT 'Lowercased. The free copy in slowsunday_purchases is on this email.',
+    redeemed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssik_env_key (environment, download_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- AppSumo lifetime deals. Each AppSumo license unlocks one Argo Books Premium key; the webhook keeps it in step.
+CREATE TABLE IF NOT EXISTS appsumo_licenses (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    license_key VARCHAR(64) NOT NULL UNIQUE COMMENT 'AppSumo license UUID',
+    subscription_key VARCHAR(50) DEFAULT NULL UNIQUE COMMENT 'Premium key in premium_subscription_keys that this license unlocks. Moves to the new license on an upgrade or downgrade',
+    tier TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'AppSumo tier, which sets the monthly scan and import limit (appsumo/appsumo_limits.php)',
+    partner_plan_name VARCHAR(200) DEFAULT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'inactive' COMMENT 'inactive, active or deactivated, as AppSumo reports it',
+    replaced_by VARCHAR(64) DEFAULT NULL COMMENT 'License that took over the Premium key on an upgrade or downgrade',
+    is_test TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Created by an AppSumo test webhook',
+    last_event VARCHAR(20) DEFAULT NULL,
+    last_event_created_at BIGINT DEFAULT NULL COMMENT 'created_at in ms of the last applied event; older events are skipped',
+    last_event_rank TINYINT DEFAULT NULL COMMENT 'Orders events created in the same ms: purchase 0, activate/upgrade/downgrade/migrate 1, deactivate 2',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS appsumo_license_events (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    license_key VARCHAR(64) NOT NULL,
+    event VARCHAR(20) NOT NULL,
+    event_created_at BIGINT NOT NULL COMMENT 'created_at in ms, the same on every retry',
+    payload JSON NOT NULL,
+    received_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_appsumo_event (license_key, event, event_created_at),
+    INDEX idx_appsumo_event_license (license_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

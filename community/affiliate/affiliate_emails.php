@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/../../email_sender.php';
+require_once __DIR__ . '/affiliate_functions.php';
 
 if (!function_exists('send_affiliate_application_received_email')) {
     /** Confirmation that an application was received and is under review. */
@@ -62,9 +63,23 @@ HTML;
 }
 
 if (!function_exists('send_affiliate_approved_email')) {
-    /** Approval email containing the affiliate's live referral link + dashboard. */
-    function send_affiliate_approved_email(string $to_email, string $username, string $referral_url, string $dashboard_url): bool
+    /** Approval email containing the affiliate's live referral link + dashboard, at the rate and window stored on their row, plus their free Premium key when one was made. */
+    function send_affiliate_approved_email(string $to_email, string $username, string $referral_url, string $dashboard_url, float $rate, int $window_months, ?string $premium_key = null, int $premium_months = 0): bool
     {
+        $premiumHtml = '';
+        if ($premium_key !== null && $premium_key !== '') {
+            $key = htmlspecialchars($premium_key, ENT_QUOTES, 'UTF-8');
+            $length = htmlspecialchars(affiliate_months_label($premium_months), ENT_QUOTES, 'UTF-8');
+            $premiumHtml = <<<HTML
+            <h2>Your free Premium</h2>
+            <p>As an affiliate you get {$length} of Argo Books Premium free, so you can use every feature yourself and with the people you refer. Here's your key:</p>
+            <div class="license-key">{$key}</div>
+            <p>To activate it, open Argo Books, click the blue upgrade button at the top right, and enter the key.</p>
+HTML;
+        }
+
+        $pct = affiliate_percent_label($rate);
+        $window = affiliate_months_label($window_months);
         $name = htmlspecialchars($username, ENT_QUOTES, 'UTF-8');
         $link = htmlspecialchars($referral_url, ENT_QUOTES, 'UTF-8');
         $dash = htmlspecialchars($dashboard_url, ENT_QUOTES, 'UTF-8');
@@ -73,10 +88,11 @@ if (!function_exists('send_affiliate_approved_email')) {
             <p>Hi {$name},</p>
             <p>Your application is approved. Here's your unique referral link, share it anywhere you like:</p>
             <p style="font-size:16px;"><strong><a href="{$link}">{$link}</a></strong></p>
-            <p>You earn <strong>50% of every payment</strong> from customers you refer, for the first 12 months of their subscription. Track your clicks, signups, and commission any time from your dashboard:</p>
+            <p>You earn <strong>{$pct}% of every payment</strong> from customers you refer, for the first {$window} of their subscription. Track your clicks, signups, and commission any time from your dashboard:</p>
             <div class="button-container">
                 <a href="{$dash}" class="button">Open my affiliate dashboard</a>
             </div>
+            {$premiumHtml}
             <p>Happy promoting,<br>The Argo Books team</p>
 HTML;
 

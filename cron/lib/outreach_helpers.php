@@ -11,6 +11,8 @@
 if (defined('OUTREACH_HELPERS_LOADED')) return;
 define('OUTREACH_HELPERS_LOADED', true);
 
+require_once __DIR__ . '/../../community/affiliate/affiliate_functions.php';
+
 // ─── Category Pain Points ───
 
 /**
@@ -1416,6 +1418,9 @@ function generate_draft_for_lead($pdo, $lead)
     // ─── Creator/affiliate outreach: fixed template, no AI ───
     // A template with the creator's name is honest and predictable, where a drafted one invents specifics about their channel.
     if ($isCreator) {
+        $affiliateTerms = affiliate_percent_label(affiliate_commission_rate()) . '% recurring commission on the first ' . affiliate_months_label(affiliate_commission_months());
+        $trialDays = affiliate_customer_trial_days();
+        $customerOffer = $trialDays > 0 ? ' People who subscribe through your link get ' . affiliate_customer_offer_label($trialDays) . '.' : '';
         $creatorName = outreach_display_name($lead['contact_name'] ?? '')
             ?: outreach_display_name($lead['business_name'] ?? '');
         $greeting = $creatorName !== '' ? "Hi {$creatorName}," : 'Hi there,';
@@ -1424,7 +1429,7 @@ function generate_draft_for_lead($pdo, $lead)
         $body =
             $greeting . "\n\n"
             . "I'm Evan, the developer of Argo Books, a free, simple bookkeeping and accounting app for small businesses. It runs on Windows, macOS, and Linux, and is easy to use.\n\n"
-            . "I think your audience would be a good fit, so I'd like to invite you to join our affiliate program. You'd earn 50% recurring commission on the first 12 months of Premium for anyone who upgrades through your referral link. It's free to join, with a real-time dashboard and PayPal payouts: https://argorobots.com/affiliates\n\n"
+            . "I think your audience would be a good fit, so I'd like to invite you to join our affiliate program. You'd earn {$affiliateTerms} of Premium for anyone who upgrades through your referral link.{$customerOffer} It's free to join, with a real-time dashboard and PayPal payouts: https://argorobots.com/affiliates\n\n"
             . "I can give you Premium access to Argo Books so you can try it yourself and see whether it's a fit for your audience.\n\n"
             . "If you're interested, just reply and I'll send over the details.\n\n"
             // No unsubscribe line here by request, and the send-time fallback is skipped for creator leads so it cannot re-append one, which departs from CASL deliberately.
@@ -1449,6 +1454,7 @@ function generate_draft_for_lead($pdo, $lead)
     // ─── Editorial (roundup) outreach: fixed template, no AI ───
     // Same reason as creators: these need no variation, and a drafted one invents article specifics.
     if ($isEditorial) {
+        $affiliateTerms = affiliate_percent_label(affiliate_commission_rate()) . '% recurring on a referral\'s first ' . affiliate_months_label(affiliate_commission_months());
         $authorName = outreach_display_name($lead['contact_name'] ?? '');
         $greeting = $authorName !== '' ? "Hi {$authorName}," : 'Hi there,';
         $articleUrl = trim((string) ($lead['website'] ?? ''));
@@ -1461,7 +1467,7 @@ function generate_draft_for_lead($pdo, $lead)
             $greeting . "\n\n"
             . $articleRef . " and thought Argo Books might be worth adding.\n\n"
             . "I'm Evan, the developer. Argo Books is a free, simple bookkeeping and invoicing app for small businesses, no accounting knowledge needed. It is a desktop app for Windows, macOS, and Linux, so unlike the cloud tools that usually fill these lists, the data stays on the user's own computer. It has a genuinely free tier with no user cap.\n\n"
-            . "Happy to send whatever would help, a short blurb in your format, screenshots, or a feature list, and I'd gladly add a link to your article from our site. If your roundup uses affiliate links, we also have an affiliate program, 50% recurring on a referral's first 12 months: https://argorobots.com/affiliates\n\n"
+            . "Happy to send whatever would help, a short blurb in your format, screenshots, or a feature list, and I'd gladly add a link to your article from our site. If your roundup uses affiliate links, we also have an affiliate program, {$affiliateTerms}: https://argorobots.com/affiliates\n\n"
             . "You can see it here: https://argorobots.com/\n\n"
             . "If you think it's a fit, just reply and I'll send what you need.\n\n"
             . "Thanks,\nEvan\nArgo Books\n\n"

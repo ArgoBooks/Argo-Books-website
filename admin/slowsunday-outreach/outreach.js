@@ -45,7 +45,7 @@
         else window.location.reload();
     }
 
-    // A button that sends an email turns into an inline question with Yes and Cancel, so nothing goes out on one click.
+    // A button that sends an email or deletes a creator turns into an inline question with Yes and Cancel, so neither happens on one click.
     function askFirst(button, onYes) {
         var holder = el('span', 'sso-ask');
         var yes = el('button', 'btn sso-btn sso-btn-danger sso-small', 'Yes');
@@ -77,21 +77,24 @@
     }
 
     function setPanel(id, open) {
-        var row = document.getElementById('panel-' + id);
-        var button = document.querySelector('[data-open="' + id + '"]');
-        if (!row || !button) {
+        var panelRow = document.getElementById('panel-' + id);
+        var row = document.querySelector('.sso-row[data-id="' + id + '"]');
+        if (!panelRow || !row) {
             openPanels.delete(id);
             return;
         }
-        row.hidden = !open;
-        button.textContent = open ? 'Close' : 'Open';
-        button.setAttribute('aria-expanded', open ? 'true' : 'false');
+        panelRow.hidden = !open;
+        row.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (open) {
             openPanels.add(id);
-            loadLog(row.querySelector('.sso-panel'));
+            loadLog(panelRow.querySelector('.sso-panel'));
         } else {
             openPanels.delete(id);
         }
+    }
+
+    function toggleRow(row) {
+        setPanel(row.dataset.id, row.getAttribute('aria-expanded') !== 'true');
     }
 
     // Panels that were open before the lists were redrawn open again, showing the creator's new state.
@@ -99,38 +102,64 @@
         Array.from(openPanels).forEach(function (id) { setPanel(id, true); });
     });
 
+    function followUp(panel) {
+        return call('follow_up', {
+            id: panel.dataset.creator,
+            subject: panel.querySelector('.sso-fu-subject').value,
+            body: panel.querySelector('.sso-fu-body').value,
+        });
+    }
+
     function panelAction(panel, button) {
         var id = panel.dataset.creator;
         var what = button.dataset.do;
-        var isFollowup = what === 'draft_followup' || what === 'save_followup' || what === 'send_followup';
-        var fields = isFollowup
-            ? { subject: panel.querySelector('.sso-fsubject'), body: panel.querySelector('.sso-fbody') }
-            : { subject: panel.querySelector('.sso-subject'), body: panel.querySelector('.sso-body') };
+        var fields = { subject: panel.querySelector('.sso-subject'), body: panel.querySelector('.sso-body') };
         var done = function () { button.disabled = false; };
         button.disabled = true;
 
-        if (what === 'draft' || what === 'draft_followup') {
-            call(what, { id: id }).then(function (r) {
+        if (what === 'draft') {
+            call('draft', { id: id }).then(function (r) {
                 if (r.success) {
                     fields.subject.value = r.subject;
                     fields.body.value = r.body;
                 }
                 notify(r);
             }).then(done);
-        } else if (what === 'save' || what === 'save_followup') {
-            call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value, followup: isFollowup }).then(notify).then(done);
-        } else if (what === 'send' || what === 'send_followup') {
+        } else if (what === 'save') {
+            call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value }).then(notify).then(done);
+        } else if (what === 'send') {
             // The edited text is saved first so the email that goes out is exactly what is on screen.
-            call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value, followup: isFollowup }).then(function (saved) {
-                return saved.success ? call(what, { id: id }) : saved;
+            call('save_draft', { id: id, subject: fields.subject.value, body: fields.body.value }).then(function (saved) {
+                return saved.success ? call('send', { id: id }) : saved;
             }).then(function (r) {
                 notify(r);
                 if (r.success) refresh();
             }).then(done);
-        } else if (what === 'giveaway') {
-            call('giveaway', { id: id, emails: panel.querySelector('.sso-winners').value }).then(function (r) {
+        } else if (what === 'follow_up') {
+            followUp(panel).then(function (r) {
                 notify(r);
                 if (r.success) refresh();
+            }).then(done);
+        } else if (what === 'delete') {
+            call('delete', { id: id }).then(function (r) {
+                notify(r);
+                if (r.success) {
+                    openPanels.delete(id);
+                    refresh();
+                }
+            }).then(done);
+        } else if (what === 'codes') {
+            call('make_codes', { id: id }).then(function (r) {
+                notify(r);
+                if (r.success) refresh();
+            }).then(done);
+        } else if (what === 'copy') {
+            var codes = Array.from(panel.querySelectorAll('.sso-code')).map(function (code) { return code.textContent; });
+            var copied = navigator.clipboard ? navigator.clipboard.writeText(codes.join('\n')) : Promise.reject(new Error('no clipboard'));
+            copied.then(function () {
+                notify({ success: true, message: 'Copied ' + codes.length + (codes.length === 1 ? ' code.' : ' codes.') });
+            }, function () {
+                notify({ success: false, message: 'The codes could not be copied. Select them and copy them by hand.' });
             }).then(done);
         } else {
             call('set_status', { id: id, status: what }).then(function (r) {
@@ -140,9 +169,55 @@
         }
     }
 
+    // Cold emails that leave in a quick burst look like spam to mail providers, so Send all waits this long between them.
+    var SEND_GAP_MS = 15000;
+
+    function wait(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
+
+    // Draft all and Send all go through the creators one at a time with the same calls as each creator's own buttons, so every check still applies.
+    function bulk(button) {
+        var following = button.dataset.bulk === 'follow_up';
+        var sending = button.dataset.bulk === 'send' || following;
+        var rows = following ? Array.from(document.querySelectorAll('#creators-sent .sso-row[data-due="1"]')) : Array.from(document.querySelectorAll('#creators-new .sso-row')).filter(function (row) {
+            return sending ? row.dataset.status === 'drafted' && row.dataset.drafted === '1' : row.dataset.status === 'new' || row.dataset.status === 'drafted';
+        });
+        // Send all stops at what is left of today's limit; the server refuses any send past it as well.
+        if (sending && !following) rows = rows.slice(0, parseInt(button.dataset.limit, 10) || 0);
+        var stopped = false;
+        var bulkButtons = Array.from(document.querySelectorAll('[data-bulk]'));
+        var failed = [];
+        var doneCount = 0;
+        busy(bulkButtons, true);
+        rows.reduce(function (chain, row, i) {
+            return chain.then(function () {
+                return sending && i > 0 && !stopped ? wait(SEND_GAP_MS) : null;
+            }).then(function () {
+                if (stopped) return null;
+                clearTimeout(noticeTimer);
+                notice.textContent = (sending ? 'Sending ' + (i + 1) + ' of ' + rows.length + '... Keep this page open.' : 'Drafting ' + (i + 1) + ' of ' + rows.length + '...');
+                notice.classList.remove('sso-bad');
+                notice.hidden = false;
+                var request = following ? followUp(document.querySelector('#panel-' + row.dataset.id + ' .sso-panel')) : call(sending ? 'send' : 'draft', { id: row.dataset.id });
+                return request.then(function (r) {
+                    if (r.success) doneCount++;
+                    else if (r.error === 'daily_limit') stopped = true;
+                    if (!r.success) failed.push(row.querySelector('.sso-name strong').textContent + ': ' + (r.message || 'failed'));
+                });
+            });
+        }, Promise.resolve()).then(function () {
+            var message = (sending ? 'Sent ' : 'Drafted ') + doneCount + ' of ' + rows.length + '.';
+            if (failed.length) message += ' Not done: ' + failed.join('; ');
+            notify({ success: failed.length === 0, message: message });
+            busy(bulkButtons, false);
+            refresh();
+        });
+    }
+
     function find(button) {
         button.disabled = true;
-        call('find', { game: button.dataset.game }).then(function (r) {
+        call('find', { game: button.dataset.game, audience: button.dataset.find }).then(function (r) {
             notify(r);
             if (r.success) refresh();
             button.disabled = false;
@@ -161,21 +236,35 @@
         });
     }
 
-    // One listener serves every button, including the ones in lists that are redrawn after each change.
+    // One listener serves every row and button, including the ones in lists that are redrawn after each change.
     document.addEventListener('click', function (e) {
+        var row = e.target.closest('.sso-row');
+        // Controls in the row keep their own click, and dragging across the row to copy its text does not toggle it.
+        if (row && !e.target.closest('a, button, input, select, textarea, label') && String(window.getSelection()) === '') {
+            toggleRow(row);
+            return;
+        }
+
         var button = e.target.closest('button');
         if (!button || button.disabled) return;
 
-        if (button.dataset.open) {
-            setPanel(button.dataset.open, button.getAttribute('aria-expanded') !== 'true');
-        } else if (button.dataset.do) {
+        if (button.dataset.do) {
             var panel = button.closest('.sso-panel');
             if (button.dataset.ask) askFirst(button, function () { panelAction(panel, button); });
             else panelAction(panel, button);
+        } else if (button.dataset.bulk) {
+            askFirst(button, function () { bulk(button); });
         } else if (button.dataset.cand) {
             candidateAction(button.closest('[data-candidate]'), button);
-        } else if (button.id === 'findButton') {
+        } else if (button.dataset.find) {
             find(button);
+        }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('sso-row')) {
+            e.preventDefault();
+            toggleRow(e.target);
         }
     });
 
@@ -195,7 +284,7 @@
     document.getElementById('addForm').addEventListener('submit', function (e) {
         e.preventDefault();
         var f = e.target;
-        submitForm(f, 'add', { name: f.name.value, email: f.email.value, channel_url: f.channel_url.value, game: f.game.value, note: f.note.value });
+        submitForm(f, 'add', { name: f.name.value, email: f.email.value, channel_url: f.channel_url.value, game: f.game.value, audience: f.audience.value, note: f.note.value });
     });
 
     document.getElementById('importForm').addEventListener('submit', function (e) {

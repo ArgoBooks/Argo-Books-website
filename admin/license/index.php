@@ -147,26 +147,6 @@ function get_subscription_key_status(array $key)
     return $end !== false && $end <= time() ? 'expired' : 'redeemed';
 }
 
-function generate_premium_subscription_key($email = null, $duration_months = 1, $notes = '')
-{
-    global $pdo;
-
-    // Reuse the shared license key generator with 'premium' type prefix
-    $key = generate_license_key('premium');
-
-    try {
-        $stmt = $pdo->prepare("
-            INSERT INTO premium_subscription_keys (subscription_key, email, duration_months, notes)
-            VALUES (?, ?, ?, ?)
-        ");
-        $stmt->execute([$key, $email ?: null, $duration_months, $notes ?: null]);
-        return $key;
-    } catch (PDOException $e) {
-        error_log("Error generating Premium subscription key: " . $e->getMessage());
-        return false;
-    }
-}
-
 /**
  * One row per reseller batch, with the numbers that decide whether a deal worked.
  *

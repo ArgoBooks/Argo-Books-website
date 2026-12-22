@@ -244,5 +244,6 @@ HTML,
     'cheapest-accounting-software-for-self-employed',
     'best-quickbooks-alternatives',
     'how-much-does-accounting-software-cost',
+    'bookkeeping-for-cleaning-companies',
   ],
 ];

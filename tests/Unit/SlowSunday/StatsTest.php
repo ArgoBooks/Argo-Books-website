@@ -121,6 +121,15 @@ final class StatsTest extends StoreTestCase
         $this->assertSame(0, $this->countRows('SELECT COUNT(*) FROM slowsunday_downloads WHERE visitor = ?', [$stranger]));
     }
 
+    public function test_a_download_from_an_itch_page_counts_without_a_page_view(): void
+    {
+        $player = str_repeat('f', 64);
+        slowsunday_record_download($this->pdo, 'legionus', 'windows', $player, 'https://slow-sunday-games.itch.io/legionus-maximus', 'computer');
+
+        $row = $this->pdo->query("SELECT game, source, device, country FROM slowsunday_downloads WHERE visitor = '$player'")->fetch();
+        $this->assertSame(['legionus', 'itch', 'computer', null], array_values($row));
+    }
+
     public function test_a_copy_counts_as_one_player_and_its_last_start_moves(): void
     {
         $hash = hash('sha256', $this->install());

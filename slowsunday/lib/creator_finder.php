@@ -25,6 +25,9 @@ const SLOWSUNDAY_FINDER_HISTORY_QUERIES = [
     'legionus' => ['Roman legion history', 'Roman army'],
 ];
 
+// Farmus and Fishus keep playing in a strip at the bottom of the screen, so streamers who keep their screen on camera for hours are asked too.
+const SLOWSUNDAY_FINDER_STUDY_QUERIES = ['study with me', 'work with me live', 'study with me lofi', 'pomodoro study with me'];
+
 /** @return array{0:int, 1:string} */
 function slowsunday_finder_http(string $url): array
 {
@@ -191,16 +194,20 @@ function slowsunday_finder_clear(PDO $pdo, string $game, callable $http, int $no
 }
 
 /**
- * Searches YouTube for channels that fit the game and stores the new ones.
+ * Searches YouTube for channels that fit the game and stores the new ones: gaming and history channels, or study streamers when $audience is study.
  *
  * @param (callable(string):array{0:int,1:string})|null $http
  * @return array{ok:true, found:int, skipped:int, cleared:int}|array{ok:false, error:string}
  */
-function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null, ?int $now = null): array
+function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null, ?int $now = null, string $audience = 'games'): array
 {
     $queries = SLOWSUNDAY_FINDER_QUERIES[$game] ?? null;
     if ($queries === null || slowsunday_game($game) === null) {
         return ['ok' => false, 'error' => 'unknown_game'];
+    }
+    $study = $audience === 'study';
+    if ($study && !in_array($game, SLOWSUNDAY_CREATOR_AUDIENCES['study']['games'], true)) {
+        return ['ok' => false, 'error' => 'game_not_for_audience'];
     }
     if ((string) ($_ENV['YOUTUBE_API_KEY'] ?? '') === '') {
         return ['ok' => false, 'error' => 'no_key'];
@@ -218,7 +225,7 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
 
     // The first (most relevant) video found for each channel is the one shown, and the search that found it says what kind of channel it is.
     $videos = [];
-    $searches = array_merge(
+    $searches = $study ? array_map(fn (string $q) => [$q, 'study'], SLOWSUNDAY_FINDER_STUDY_QUERIES) : array_merge(
         array_map(fn (string $q) => [$q, 'games'], $queries),
         array_map(fn (string $q) => [$q, 'history'], SLOWSUNDAY_FINDER_HISTORY_QUERIES[$game] ?? [])
     );

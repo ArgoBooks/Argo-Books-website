@@ -3,6 +3,7 @@ require_once __DIR__ . '/../admin_session.php';
 require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../community/affiliate/affiliate_functions.php';
 require_once __DIR__ . '/../../community/affiliate/affiliate_emails.php';
+require_once __DIR__ . '/../../license_functions.php';
 
 // Admin auth guard (mirrors every other admin page).
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
@@ -47,6 +48,28 @@ function ensure_affiliate_referral_link(string $source_code, string $username): 
     ]);
 }
 
+/**
+ * Create the affiliate's free Premium key and return it, or null when free
+ * Premium is turned off, the key could not be made, or this affiliate already
+ * got one (the note on the key is how a repeat approval is recognised).
+ */
+function grant_affiliate_free_premium(array $affiliate, string $email): ?string
+{
+    global $pdo;
+    $months = affiliate_free_premium_months();
+    if ($months <= 0) {
+        return null;
+    }
+    $note = 'Free Premium for affiliate #' . (int) $affiliate['id'];
+    $given = $pdo->prepare('SELECT 1 FROM premium_subscription_keys WHERE notes = ? LIMIT 1');
+    $given->execute([$note]);
+    if ($given->fetchColumn()) {
+        return null;
+    }
+    $key = generate_premium_subscription_key($email, $months, $note);
+    return $key === false ? null : $key;
+}
+
 /** Map an affiliate status to the shared admin badge modifier class. */
 function affiliate_status_badge_class(string $status): string
 {
@@ -85,9 +108,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $u->execute([$affiliate['user_id']]);
             if ($cu = $u->fetch()) {
                 $dash = 'https://argorobots.com/community/affiliate/';
-                send_affiliate_approved_email($cu['email'], $cu['username'], affiliate_referral_url($affiliate['source_code']), $dash);
+                $premium_key = grant_affiliate_free_premium($affiliate, $cu['email']);
+                send_affiliate_approved_email($cu['email'], $cu['username'], affiliate_referral_url($affiliate['source_code']), $dash, (float) $affiliate['commission_rate'], (int) $affiliate['commission_window_months'], $premium_key, affiliate_free_premium_months());
             }
-            $_SESSION['success_message'] = 'Affiliate approved and link activated.';
+            $_SESSION['success_message'] = 'Affiliate approved and link activated.'
+                . (!empty($premium_key) ? ' Free Premium key ' . $premium_key . ' sent with the approval email.' : '');
         } elseif ($action === 'reject' && $affiliate['status'] === 'pending') {
             $notes = trim($_POST['review_notes'] ?? '');
             $pdo->prepare("UPDATE affiliates SET status = 'rejected', reviewed_at = NOW(), reviewed_by = ?, review_notes = ? WHERE id = ?")
@@ -238,7 +263,7 @@ include __DIR__ . '/../admin_header.php';
         <div class="stat-card"><h3>Clicks</h3><div class="value"><?php echo number_format($stats['clicks']); ?></div></div>
         <div class="stat-card"><h3>Signups</h3><div class="value"><?php echo number_format($stats['signups']); ?></div></div>
         <div class="stat-card"><h3>Paying customers</h3><div class="value"><?php echo number_format($stats['paying']); ?></div></div>
-        <div class="stat-card"><h3>Commission earned</h3><div class="value money-positive">$<?php echo number_format($money['earned'], 2); ?></div><div class="subtext">CAD, 50% / 12 mo</div></div>
+        <div class="stat-card"><h3>Commission earned</h3><div class="value money-positive">$<?php echo number_format($money['earned'], 2); ?></div><div class="subtext">CAD, <?php echo affiliate_percent_label(affiliate_commission_rate()); ?>% / <?php echo affiliate_commission_months(); ?> mo for new affiliates</div></div>
         <div class="stat-card"><h3>Pending</h3><div class="value">$<?php echo number_format($money['pending'], 2); ?></div><div class="subtext">in the <?php echo (int) affiliate_hold_days(); ?>-day hold</div></div>
         <div class="stat-card"><h3>Paid out</h3><div class="value">$<?php echo number_format($money['paid'], 2); ?></div></div>
         <div class="stat-card"><h3>Owed now</h3><div class="value money-owed">$<?php echo number_format($money['owed'], 2); ?></div><div class="subtext">cleared &amp; unpaid</div></div>

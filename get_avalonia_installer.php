@@ -8,12 +8,13 @@
  *     Argo Books Installer V.{version}.exe        (Windows, up to the bridge release)
  *     ArgoBooks-{version}-osx-arm64.zip           (macOS, Apple Silicon)
  *     ArgoBooks-{version}-osx-x64.zip             (macOS, Intel)
+ *     ArgoBooks-{version}-osx-arm64.dmg and -osx-x64.dmg, offered before the zips
  *     ArgoBooks-{version}-linux-x64.AppImage      (Linux)
  *
  * URL examples:
  *   /download/avalonia/win           -> latest Windows installer
- *   /download/avalonia/mac-arm64     -> latest macOS zip, Apple Silicon
- *   /download/avalonia/mac-intel     -> latest macOS zip, Intel
+ *   /download/avalonia/mac-arm64     -> latest macOS download, Apple Silicon
+ *   /download/avalonia/mac-intel     -> latest macOS download, Intel
  *   /download/avalonia/mac           -> alias for mac-arm64, see below
  *   /download/avalonia/linux         -> latest Linux AppImage
  *   /download/avalonia/2.1.0/win     -> specific version Windows installer
@@ -27,10 +28,11 @@ require_once __DIR__ . '/resources/includes/release-files.php';
 // {version} is replaced at runtime
 $platformPatterns = [
     'win'       => ['ArgoBooks-{version}-win-Setup.exe', 'Argo Books Installer V.{version}.exe'],
-    'mac-arm64' => 'ArgoBooks-{version}-osx-arm64.zip',
-    'mac-intel' => 'ArgoBooks-{version}-osx-x64.zip',
+    // The disk image when the release has one, and the zip for releases from before disk images.
+    'mac-arm64' => ['ArgoBooks-{version}-osx-arm64.dmg', 'ArgoBooks-{version}-osx-arm64.zip'],
+    'mac-intel' => ['ArgoBooks-{version}-osx-x64.dmg', 'ArgoBooks-{version}-osx-x64.zip'],
     // Kept because it is the slug that has been public since before there were two macOS builds.
-    'mac'       => 'ArgoBooks-{version}-osx-arm64.zip',
+    'mac'       => ['ArgoBooks-{version}-osx-arm64.dmg', 'ArgoBooks-{version}-osx-arm64.zip'],
     'linux'     => 'ArgoBooks-{version}-linux-x64.AppImage',
 ];
 
@@ -38,6 +40,7 @@ $platformPatterns = [
 $mimeTypes = [
     'exe'      => 'application/octet-stream',
     'zip'      => 'application/zip',
+    'dmg'      => 'application/x-apple-diskimage',
     'AppImage' => 'application/octet-stream',
 ];
 

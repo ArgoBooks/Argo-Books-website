@@ -7,6 +7,7 @@ require_once __DIR__ . '/license_functions.php';
 require_once __DIR__ . '/config/pricing.php';
 require_once __DIR__ . '/email_sender.php';
 require_once __DIR__ . '/track_referral_event.php';
+require_once __DIR__ . '/community/affiliate/affiliate_functions.php';
 
 const PREMIUM_STRIPE_PRODUCT_ID = 'argo_books_premium';
 const PREMIUM_STRIPE_TAX_CODE = 'txcd_10103001';
@@ -184,6 +185,25 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
     ]);
 }
 
+/** Free days for a first-time subscriber who arrived through an approved affiliate's link; 0 for everyone else, including the affiliate themselves. */
+function premium_affiliate_trial_days(PDO $pdo, int $userId, string $sourceCode): int
+{
+    $days = affiliate_customer_trial_days();
+    if ($days <= 0 || $sourceCode === '') {
+        return 0;
+    }
+    $stmt = $pdo->prepare("SELECT user_id FROM affiliates WHERE source_code = ? AND status = 'approved' AND environment = ? LIMIT 1");
+    $stmt->execute([$sourceCode, current_environment()]);
+    $affiliateUserId = $stmt->fetchColumn();
+    if ($affiliateUserId === false || (int) $affiliateUserId === $userId) {
+        return 0;
+    }
+    // The free month is for new customers, so anyone who has had Premium before pays from the start.
+    $stmt = $pdo->prepare('SELECT 1 FROM premium_subscriptions WHERE user_id = ? AND environment = ? LIMIT 1');
+    $stmt->execute([$userId, current_environment()]);
+    return $stmt->fetchColumn() ? 0 : $days;
+}
+
 /** Start a Stripe checkout for a logged-in user and return the address of Stripe's page; $attribution carries what only the buyer's browser knows (visitor_id, source_code, ip). */
 function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cycle, array $attribution): string
 {
@@ -210,6 +230,11 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
         'success_url' => site_url('pricing/premium/thank-you/') . '?session_id={CHECKOUT_SESSION_ID}',
         'cancel_url' => site_url('pricing/'),
     ];
+
+    $trialDays = premium_affiliate_trial_days($pdo, $userId, (string) ($attribution['source_code'] ?? ''));
+    if ($trialDays > 0) {
+        $params['subscription_data']['trial_period_days'] = $trialDays;
+    }
 
     $stmt = $pdo->prepare("
         SELECT stripe_customer_id FROM premium_subscriptions
@@ -372,9 +397,12 @@ function premium_after_signup(PDO $pdo, array $row, array $meta, float $paidAmou
         track_referral_event('premium_signup', $common + [
             'event_data' => ['amount' => (float) $row['amount'], 'currency' => $currency, 'billing_cycle' => $row['billing_cycle']],
         ]);
-        track_referral_event('premium_paid', $common + [
-            'event_data' => ['amount' => $paidAmount, 'currency' => $currency, 'payment_type' => 'initial', 'payment_method' => 'stripe'],
-        ]);
+        // A free trial starts with nothing paid, so its first payment is tracked when the trial ends.
+        if ($paidAmount > 0) {
+            track_referral_event('premium_paid', $common + [
+                'event_data' => ['amount' => $paidAmount, 'currency' => $currency, 'payment_type' => 'initial', 'payment_method' => 'stripe'],
+            ]);
+        }
         if ($visitorId !== null) {
             backfill_visitor_events($visitorId, $licenseKey, $userId);
         }
@@ -428,6 +456,14 @@ function premium_record_invoice_paid(PDO $pdo, array $invoice): void
     $amount = ((int) ($invoice['total_excluding_tax'] ?? 0)) / 100;
     $currency = strtoupper((string) ($invoice['currency'] ?? 'cad'));
     $paymentType = ($invoice['billing_reason'] ?? '') === 'subscription_update' ? 'cycle_change' : 'renewal';
+    // The first charge after a free trial is the customer's first payment, which the funnel and affiliate counts look for as 'initial'.
+    if ($paymentType === 'renewal' && $amount > 0) {
+        $paidBefore = $pdo->prepare('SELECT 1 FROM premium_subscription_payments WHERE subscription_id = ? AND environment = ? AND amount > 0 LIMIT 1');
+        $paidBefore->execute([$row['subscription_id'], current_environment()]);
+        if (!$paidBefore->fetchColumn()) {
+            $paymentType = 'initial';
+        }
+    }
     $periodEnd = premium_invoice_period_end($invoice);
 
     $pdo->beginTransaction();

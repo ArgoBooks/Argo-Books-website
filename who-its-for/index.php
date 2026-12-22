@@ -4,6 +4,7 @@ require_once __DIR__ . '/../resources/icons.php';
 require_once __DIR__ . '/../track_referral.php';
 require_once __DIR__ . '/../statistics.php';
 require_once __DIR__ . '/../partials/fonts.php';
+require_once __DIR__ . '/../community/affiliate/affiliate_functions.php';
 
 if (PHP_SAPI !== 'cli') {
     track_page_view('who_its_for_hub');
@@ -184,6 +185,20 @@ $niches = [
                     <span class="niche-card-link">Learn more <?= svg_icon('arrow-right', 16) ?></span>
                 </a>
                 <?php endforeach; ?>
+            </div>
+        </div>
+    </section>
+
+    <section class="honest-take-alt">
+        <div class="container">
+            <div class="section-header animate-on-scroll">
+                <span class="section-label">For accountants and bookkeepers</span>
+                <h2>Recommend it to clients who keep their own books</h2>
+                <p class="section-desc">Your clients hand you clean books at year end: the statements, every transaction and the receipts in one go. You earn <?= (int) round(affiliate_commission_rate() * 100) ?>% of what they pay for Premium in their first <?= (int) affiliate_commission_months() ?> months<?= affiliate_customer_trial_days() > 0 ? ', and they get their first month free' : '' ?>.</p>
+                <a href="../affiliates/accountants/" class="btn-cta btn-cta-primary honest-take-cta">
+                    <span>See the program for accountants</span>
+                    <?= svg_icon('arrow-right', 18) ?>
+                </a>
             </div>
         </div>
     </section>

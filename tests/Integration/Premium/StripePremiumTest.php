@@ -22,6 +22,8 @@ final class StripePremiumTest extends IntegrationTestCase
     private array $invoicePayments = [];
     private int $userId;
     private string $email;
+    private ?int $affiliateUserId = null;
+    private ?string $savedTrialDays = null;
 
     protected function setUp(): void
     {
@@ -66,6 +68,15 @@ final class StripePremiumTest extends IntegrationTestCase
             }
         }
         $this->pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$this->userId]);
+        if ($this->affiliateUserId !== null) {
+            $this->pdo->prepare('DELETE FROM affiliates WHERE user_id = ?')->execute([$this->affiliateUserId]);
+            $this->pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$this->affiliateUserId]);
+        }
+        if ($this->savedTrialDays === null) {
+            unset($_ENV['AFFILIATE_CUSTOMER_TRIAL_DAYS']);
+        } else {
+            $_ENV['AFFILIATE_CUSTOMER_TRIAL_DAYS'] = $this->savedTrialDays;
+        }
         parent::tearDown();
     }
 
@@ -155,6 +166,74 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertSame('203.0.113.5', $params['subscription_data']['metadata']['buyer_ip']);
         $this->assertArrayNotHasKey('source_code', $params['metadata']);
         $this->assertStringContainsString('session_id={CHECKOUT_SESSION_ID}', $params['success_url']);
+    }
+
+    /** An approved affiliate in this environment whose link the tests check out through; returns its source code. */
+    private function approvedAffiliate(): string
+    {
+        $suffix = bin2hex(random_bytes(4));
+        $this->pdo->prepare(
+            "INSERT INTO community_users (username, email, password_hash, role, email_verified, created_at)
+             VALUES (?, ?, 'fake_hash', 'user', 1, NOW())"
+        )->execute(["affiliate_test_{$suffix}", "affiliate_{$suffix}@example.test"]);
+        $this->affiliateUserId = (int) $this->pdo->lastInsertId();
+        $code = "aff-test-{$suffix}";
+        $this->pdo->prepare("INSERT INTO affiliates (user_id, source_code, status, environment) VALUES (?, ?, 'approved', ?)")
+            ->execute([$this->affiliateUserId, $code, current_environment()]);
+        return $code;
+    }
+
+    private function checkoutParams(): array
+    {
+        $calls = array_values(array_filter($this->stripeCalls, fn($call) => $call[0] === 'checkout.create'));
+        return end($calls)[1];
+    }
+
+    public function test_a_new_customer_from_an_approved_affiliate_gets_the_free_trial(): void
+    {
+        $this->savedTrialDays = $_ENV['AFFILIATE_CUSTOMER_TRIAL_DAYS'] ?? null;
+        $_ENV['AFFILIATE_CUSTOMER_TRIAL_DAYS'] = '30';
+        $code = $this->approvedAffiliate();
+
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['source_code' => $code]);
+        $this->assertSame(30, $this->checkoutParams()['subscription_data']['trial_period_days']);
+
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['source_code' => 'some-ad-campaign']);
+        $this->assertArrayNotHasKey('trial_period_days', $this->checkoutParams()['subscription_data']);
+
+        premium_start_checkout($this->pdo, $this->affiliateUserId, 'self@example.test', 'monthly', ['source_code' => $code]);
+        $this->assertArrayNotHasKey('trial_period_days', $this->checkoutParams()['subscription_data']);
+
+        $this->buy('sub_had_premium');
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['source_code' => $code]);
+        $this->assertArrayNotHasKey('trial_period_days', $this->checkoutParams()['subscription_data']);
+    }
+
+    public function test_a_trial_records_no_payment_and_its_first_charge_counts_as_the_first_payment(): void
+    {
+        $this->stripeSubscriptions['sub_trial'] = $this->stripeSubscription('sub_trial', extra: [
+            'status' => 'trialing',
+            'latest_invoice' => ['id' => 'in_trial_start', 'total_excluding_tax' => 0, 'currency' => 'cad'],
+        ]);
+        $row = premium_fulfil_checkout($this->pdo, ['payment_status' => 'no_payment_required'] + $this->checkoutSession('sub_trial'));
+        $this->assertNotNull($row);
+        $this->assertSame([], $this->payments($row['subscription_id']));
+        $this->assertTrue($this->entitled($row['subscription_id']));
+
+        premium_record_invoice_paid($this->pdo, [
+            'id' => 'in_after_trial',
+            'livemode' => false,
+            'billing_reason' => 'subscription_cycle',
+            'total_excluding_tax' => 1500,
+            'currency' => 'cad',
+            'parent' => ['subscription_details' => ['subscription' => 'sub_trial']],
+            'lines' => ['data' => [['period' => ['end' => strtotime('+2 months')]]]],
+        ]);
+
+        $payments = $this->payments($row['subscription_id']);
+        $this->assertCount(1, $payments);
+        $this->assertSame('initial', $payments[0]['payment_type']);
+        $this->assertSame('15.00', $payments[0]['amount']);
     }
 
     public function test_a_returning_customer_checks_out_as_the_same_stripe_customer(): void

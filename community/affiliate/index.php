@@ -60,8 +60,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Reserve the source_code now; the referral_links row is created on approval so the link stays dead until then.
                 $source_code = $desired_tail !== '' ? 'aff-' . $desired_tail : generate_affiliate_source_code($user['username']);
                 try {
-                    $stmt = $pdo->prepare('INSERT INTO affiliates (user_id, source_code, status, payout_method, payout_email, application_reason, promo_url, environment) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-                    $stmt->execute([$user_id, $source_code, 'pending', 'paypal', $payout_email, $reason, $promo_url, $env]);
+                    $stmt = $pdo->prepare('INSERT INTO affiliates (user_id, source_code, status, payout_method, payout_email, application_reason, promo_url, commission_rate, commission_window_months, environment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                    $stmt->execute([$user_id, $source_code, 'pending', 'paypal', $payout_email, $reason, $promo_url, affiliate_commission_rate(), affiliate_commission_months(), $env]);
                     send_affiliate_application_received_email($user['email'], $user['username']);
                     // Let the admin know there's an application to review.
                     send_affiliate_admin_notification_email($user['username'], $user['email'], $promo_url, $reason);
@@ -78,6 +78,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $status = $affiliate['status'] ?? 'none';
+
+// An affiliate's own row holds the terms they joined on; anyone not yet in sees the current program terms.
+$terms_pct = affiliate_percent_label($affiliate ? (float) $affiliate['commission_rate'] : affiliate_commission_rate());
+$terms_months = affiliate_months_label($affiliate ? (int) $affiliate['commission_window_months'] : affiliate_commission_months());
+$trial_days = affiliate_customer_trial_days();
+$customer_offer_sentence = $trial_days > 0 ? ' Customers you send get ' . affiliate_customer_offer_label($trial_days) . '.' : '';
 
 // Compute dashboard figures only when approved.
 if ($status === 'approved') {
@@ -118,7 +124,7 @@ if ($status === 'approved') {
         <?php
         // State-aware hero copy (same centered dark hero as the community page).
         $hero = [
-            'none'      => ['Become an Argo Books affiliate', 'Earn 50% commission for every customer you refer, for their first 12 months.'],
+            'none'      => ['Become an Argo Books affiliate', 'Earn ' . $terms_pct . '% commission for every customer you refer, for their first ' . $terms_months . '.' . $customer_offer_sentence],
             'approved'  => ['Your affiliate dashboard', 'Your referral link, clicks, signups, and commission.'],
             'pending'   => ['Application under review', 'Your application has been received.'],
             'rejected'  => ['Affiliate application', 'An update on your application.'],
@@ -140,7 +146,7 @@ if ($status === 'approved') {
                 <!-- ================= APPLY ================= -->
                 <section class="aff-card">
                     <h2 class="aff-card-title">Apply to join</h2>
-                    <p class="aff-card-note">You'll earn 50% of every payment your referrals make, for the first 12 months of each subscription. We review every application by hand, usually within a day or two, and your unique link appears right here once you're in.</p>
+                    <p class="aff-card-note">You'll earn <?php echo $terms_pct; ?>% of every payment your referrals make, for the first <?php echo $terms_months; ?> of each subscription.<?php echo htmlspecialchars($customer_offer_sentence); ?> We review every application by hand, usually within a day or two, and your unique link appears right here once you're in.</p>
 
                     <form method="POST">
                         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
@@ -191,6 +197,10 @@ if ($status === 'approved') {
                     </div>
                 </div>
 
+                <?php if ($trial_days > 0): ?>
+                <p class="aff-fineprint">Customers you send get <?php echo affiliate_customer_offer_label($trial_days); ?> when they subscribe to Premium, so mention it when you share your link. Your commission starts with their first payment.</p>
+                <?php endif; ?>
+
                 <div class="aff-stats">
                     <div class="aff-stat">
                         <div class="aff-stat-num"><?php echo number_format($stats['clicks']); ?></div>
@@ -226,7 +236,7 @@ if ($status === 'approved') {
                     </div>
                 </div>
 
-                <p class="aff-fineprint">You've earned <strong>$<?php echo number_format($money['earned'], 2); ?></strong> in total. Figures are in CAD: 50% of the subscription price, before sales tax, for the first 12 months of each referred subscription. New commission is held for <?php echo (int) $hold_days; ?> days (the refund window) before it can be paid, and commission on a payment that's later refunded is not paid. Payouts are sent by PayPal to <strong><?php echo htmlspecialchars($affiliate['payout_email'] ?: $user['email']); ?></strong>. If your PayPal account receives money in a different currency or country, PayPal's currency-conversion and cross-border fees apply and are taken out of the amount you receive, they are not covered by Argo Books. Receiving in CAD avoids these fees. See the <a href="../../legal/affiliate-terms.php" target="_blank" rel="noopener" class="link">Affiliate Program Terms</a>. Questions? <a href="../../contact-us/" class="link">Contact us</a>.</p>
+                <p class="aff-fineprint">You've earned <strong>$<?php echo number_format($money['earned'], 2); ?></strong> in total. Figures are in CAD: <?php echo $terms_pct; ?>% of the subscription price, before sales tax, for the first <?php echo $terms_months; ?> of each referred subscription. New commission is held for <?php echo (int) $hold_days; ?> days (the refund window) before it can be paid, and commission on a payment that's later refunded is not paid. Payouts are sent by PayPal to <strong><?php echo htmlspecialchars($affiliate['payout_email'] ?: $user['email']); ?></strong>. If your PayPal account receives money in a different currency or country, PayPal's currency-conversion and cross-border fees apply and are taken out of the amount you receive, they are not covered by Argo Books. Receiving in CAD avoids these fees. See the <a href="../../legal/affiliate-terms.php" target="_blank" rel="noopener" class="link">Affiliate Program Terms</a>. Questions? <a href="../../contact-us/" class="link">Contact us</a>.</p>
 
             <?php else: // pending / rejected / suspended ?>
                 <section class="aff-card aff-status">

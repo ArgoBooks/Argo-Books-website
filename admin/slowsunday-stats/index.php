@@ -3,6 +3,8 @@ require_once __DIR__ . '/../admin_session.php';
 require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../slowsunday/lib/games.php';
 require_once __DIR__ . '/../../slowsunday/lib/stats.php';
+require_once __DIR__ . '/../../slowsunday/lib/mail.php';
+require_once __DIR__ . '/../../slowsunday/lib/free_weekend.php';
 require_once __DIR__ . '/../../country_names.php';
 
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
@@ -93,8 +95,11 @@ $env = current_environment();
 $tableMissing = false;
 $games = [];
 foreach (SLOWSUNDAY_STATS_GAMES as $id => $g) {
-    $games[$id] = $g + ['visitors' => 0, 'downloads' => 0, 'new' => 0, 'played' => 0, 'checkouts' => 0, 'sales' => 0, 'gifts' => 0, 'refunds' => 0, 'revenue' => []];
+    $games[$id] = $g + ['visitors' => 0, 'downloads' => 0, 'new' => 0, 'played' => 0, 'checkouts' => 0, 'sales' => 0, 'gifts' => 0, 'bundled' => 0, 'weekend' => 0, 'refunds' => 0, 'revenue' => []];
 }
+$bundleId = SLOWSUNDAY_BUNDLE['id'];
+$games[$bundleId] = ['name' => SLOWSUNDAY_BUNDLE['name'], 'page' => null] + $games['farmus'];
+$bundleNote = slowsunday_bundle_note();
 $visitors = $views = $downloads = $newPlayers = $played = $checkouts = $sales = $refunds = 0;
 $revenue = [];
 $sources = $devices = $countries = $systems = $pages = [];
@@ -149,14 +154,26 @@ try {
     }
 
     // A refunded sale still counts as a sale in its period, and its money leaves the revenue.
-    $saleRows = ss_rows($pdo, "SELECT game, currency, COUNT(*) AS n, SUM(IF(status = 'paid', amount_minor, 0)) AS kept FROM slowsunday_purchases WHERE environment = ? AND kind = 'sale' AND created_at >= ? GROUP BY game, currency", $p);
+    $saleRows = ss_rows($pdo, "SELECT game, currency, COUNT(*) AS n, SUM(IF(status = 'paid', amount_minor, 0)) AS kept FROM slowsunday_purchases WHERE environment = ? AND kind = 'sale' AND created_at >= ? AND NOT (note <=> ?) GROUP BY game, currency", [...$p, $bundleNote]);
+    // A bundle is stored as one purchase of each of its games, so it is counted once by its Checkout Session and its money stays with it.
+    $bundleRows = ss_rows($pdo, "SELECT ? AS game, currency, COUNT(DISTINCT session_id) AS n, SUM(IF(status = 'paid', amount_minor, 0)) AS kept FROM slowsunday_purchases WHERE environment = ? AND kind = 'sale' AND created_at >= ? AND note = ? GROUP BY currency", [$bundleId, ...$p, $bundleNote]);
+    foreach (ss_rows($pdo, "SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND kind = 'sale' AND created_at >= ? AND note = ? GROUP BY game", [...$p, $bundleNote]) as $r) {
+        if (isset($games[$r['game']])) {
+            $games[$r['game']]['bundled'] = (int) $r['n'];
+        }
+    }
+    foreach (ss_rows($pdo, "SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND kind = 'free' AND created_at >= ? AND note = ? GROUP BY game", [...$p, slowsunday_free_weekend_note()]) as $r) {
+        if (isset($games[$r['game']])) {
+            $games[$r['game']]['weekend'] = (int) $r['n'];
+        }
+    }
     $petRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, currency, COUNT(*) AS n, SUM(IF(refunded_at IS NULL, amount_cents, 0)) AS kept FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND paid_at >= ? GROUP BY currency", $p);
     // A gift is one sale however many pets it gives, as a pack is, and the pets made from it carry no payment of their own.
     $giftRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, currency, COUNT(*) AS n, SUM(IF(refunded_at IS NULL, amount_cents, 0)) AS kept FROM pixeltwin_gifts WHERE environment = ? AND status = 'paid' AND paid_at >= ? GROUP BY currency", $p);
     foreach ($giftRows as $r) {
         $games['pixeltwin']['gifts'] += (int) $r['n'];
     }
-    foreach (array_merge($saleRows, $petRows, $giftRows) as $r) {
+    foreach (array_merge($saleRows, $bundleRows, $petRows, $giftRows) as $r) {
         $currency = strtoupper((string) $r['currency']);
         $sales += (int) $r['n'];
         $revenue[$currency] = ($revenue[$currency] ?? 0) + (int) $r['kept'];
@@ -165,13 +182,14 @@ try {
             $games[$r['game']]['revenue'][$currency] = ($games[$r['game']]['revenue'][$currency] ?? 0) + (int) $r['kept'];
         }
     }
-    $refundRows = ss_rows($pdo, "SELECT game, COUNT(*) AS n FROM slowsunday_purchases WHERE environment = ? AND kind = 'sale' AND refunded_at >= ? GROUP BY game", $p);
+    $refundRows = ss_rows($pdo, "SELECT IF(note <=> ?, ?, game) AS g, COUNT(DISTINCT IF(note <=> ?, session_id, id)) AS n FROM slowsunday_purchases WHERE environment = ? AND kind = 'sale' AND refunded_at >= ? GROUP BY g", [$bundleNote, $bundleId, $bundleNote, ...$p]);
     $petRefundRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, COUNT(*) AS n FROM pixeltwin_orders WHERE environment = ? AND stripe_session_id IS NOT NULL AND refunded_at >= ?", $p);
     $giftRefundRows = ss_rows($pdo, "SELECT 'pixeltwin' AS game, COUNT(*) AS n FROM pixeltwin_gifts WHERE environment = ? AND refunded_at >= ?", $p);
     foreach (array_merge($refundRows, $petRefundRows, $giftRefundRows) as $r) {
         $refunds += (int) $r['n'];
-        if (isset($games[$r['game']])) {
-            $games[$r['game']]['refunds'] += (int) $r['n'];
+        $game = $r['g'] ?? $r['game'];
+        if (isset($games[$game])) {
+            $games[$game]['refunds'] += (int) $r['n'];
         }
     }
 
@@ -223,6 +241,7 @@ if (isset($_GET['download'])) {
             'Downloads count each visitor once per game.',
             'A player is a copy from this site that has started at least once. Played counts the copies that ran in the period.',
             'A refunded sale still counts as a sale in its period, and its money is left out of the revenue.',
+            'A bundle counts as one sale in its own row, with all of its money. bundled_copies counts the copies of each game it gave.',
         ],
         'totals' => [
             'visitors' => $visitors, 'page_views' => $views, 'downloads' => $downloads, 'new_players' => $newPlayers, 'played' => $played,
@@ -230,7 +249,7 @@ if (isset($_GET['download'])) {
         ],
         'games' => array_values(array_map(fn ($g) => [
             'game' => $g['name'], 'page_visitors' => $g['visitors'], 'downloads' => $g['downloads'], 'new_players' => $g['new'], 'played' => $g['played'],
-            'checkouts' => $g['checkouts'], 'sales' => $g['sales'], 'gifts' => $g['gifts'], 'refunds' => $g['refunds'], 'revenue' => ss_money($g['revenue']),
+            'checkouts' => $g['checkouts'], 'sales' => $g['sales'], 'gifts' => $g['gifts'], 'bundled_copies' => $g['bundled'], 'free_weekend_claims' => $g['weekend'], 'refunds' => $g['refunds'], 'revenue' => ss_money($g['revenue']),
         ], $games)),
         'sources' => $list($sources, 'source', fn ($k) => $k === '' ? 'direct' : $k),
         'devices' => $list($devices, 'device', fn ($k) => $deviceNames[$k] ?? $k),
@@ -291,14 +310,14 @@ include __DIR__ . '/../admin_header.php';
         <div class="subtext"><?= number_format($played) ?> played in this period</div>
     </div>
     <div class="stat-card">
-        <h3>Checkouts</h3>
-        <div class="value"><?= number_format($checkouts) ?></div>
-        <div class="subtext">opened in the games</div>
-    </div>
-    <div class="stat-card">
         <h3>Sales</h3>
         <div class="value"><?= number_format($sales) ?></div>
-        <div class="subtext"><?= htmlspecialchars(ss_money($revenue)) ?><?= $refunds ? ', ' . number_format($refunds) . ' refunded' : '' ?></div>
+        <div class="subtext"><?= $refunds ? number_format($refunds) . ' refunded' : 'none refunded' ?></div>
+    </div>
+    <div class="stat-card">
+        <h3>Revenue</h3>
+        <div class="value"><?= htmlspecialchars(ss_money($revenue)) ?></div>
+        <div class="subtext">after refunds</div>
     </div>
 </div>
 
@@ -329,7 +348,7 @@ include __DIR__ . '/../admin_header.php';
                     <th>Played</th>
                     <th>Checkouts</th>
                     <th>Sales</th>
-                    <th title="Sales divided by new players">Buy rate</th>
+                    <th title="Sales, bundles included, divided by new players">Buy rate</th>
                     <th>Refunds</th>
                     <th>Revenue</th>
                 </tr>
@@ -337,16 +356,21 @@ include __DIR__ . '/../admin_header.php';
             <tbody>
             <?php foreach ($games as $id => $g): ?>
                 <?php $free = $id === 'pixeltwin'; ?>
+                <?php $bundle = $id === $bundleId; ?>
                 <tr>
-                    <td><?= htmlspecialchars($g['name']) ?><?= $free ? ' <span class="ss-note">photo pets</span>' : '' ?></td>
+                    <td><?= htmlspecialchars($g['name']) ?><?= $free ? ' <span class="ss-note">photo pets</span>' : '' ?><?= $g['weekend'] > 0 ? ' <span class="ss-note">' . number_format($g['weekend']) . ' free weekend ' . ($g['weekend'] === 1 ? 'claim' : 'claims') . '</span>' : '' ?></td>
+                    <?php if ($bundle): ?>
+                    <td>–</td><td>–</td><td>–</td><td>–</td><td>–</td>
+                    <?php else: ?>
                     <td><?= number_format($g['visitors']) ?></td>
                     <td><?= number_format($g['downloads']) ?></td>
                     <td><?= ss_rate($g['downloads'], $g['visitors']) ?></td>
                     <td><?= number_format($g['new']) ?></td>
                     <td><?= number_format($g['played']) ?></td>
+                    <?php endif; ?>
                     <td><?= $free ? '–' : number_format($g['checkouts']) ?></td>
-                    <td><?= number_format($g['sales']) ?><?= $g['gifts'] > 0 ? ' <span class="ss-note">' . number_format($g['gifts']) . ' ' . ($g['gifts'] === 1 ? 'gift' : 'gifts') . '</span>' : '' ?></td>
-                    <td><?= $free ? '–' : ss_rate($g['sales'], $g['new']) ?></td>
+                    <td><?= number_format($g['sales']) ?><?= $g['gifts'] > 0 ? ' <span class="ss-note">' . number_format($g['gifts']) . ' ' . ($g['gifts'] === 1 ? 'gift' : 'gifts') . '</span>' : '' ?><?= $g['bundled'] > 0 ? ' <span class="ss-note">+' . number_format($g['bundled']) . ' in bundles</span>' : '' ?></td>
+                    <td><?= $free || $bundle ? '–' : ss_rate($g['sales'] + $g['bundled'], $g['new']) ?></td>
                     <td><?= number_format($g['refunds']) ?></td>
                     <td><?= htmlspecialchars(ss_money($g['revenue'])) ?></td>
                 </tr>

@@ -164,13 +164,14 @@ When a line here and the live site disagree, do not use either. Say so in your s
 96. There is written documentation on the site. (Documentation pages.)
 97. There is a community forum for reporting problems, suggesting features and sharing tips. (Community page.)
 
-## The affiliate programme
+## The affiliate program
 
-98. There is an affiliate programme, free to join. An affiliate earns a share of every payment a customer they referred makes in that customer's first 12 months. (Affiliates page.)
-99. Commission is paid by PayPal, and each affiliate has a dashboard showing what is pending, cleared and paid. (Affiliates page.)
-100. Evan gives Premium access to a writer or creator who wants to try Argo Books before telling their audience about it. (The owner's own outreach emails to creators.)
-
-The commission rate and the number of days a referral link lasts are set on the server and can change. Read them from `https://argorobots.com/affiliates` when you need them, and never quote them from memory.
+98. There is an affiliate program: people who refer customers earn a share of what those customers pay for Premium. Its commission rate, how many months it runs, what referred customers get, and the free Premium affiliates get are on `https://argorobots.com/affiliates/`. Read them from that page every time; they are not given here because they are set on the server and change. (Affiliates page.)
+99. There is a page for bookkeepers, accountants and tax preparers at `https://argorobots.com/affiliates/accountants/`. (Accountants page.)
+100. Joining is free, applications are reviewed by hand, and commission is paid by PayPal in Canadian dollars after a hold that covers the refund window. (Affiliates page.)
+101. The year can be sent to an accountant as one zip file or by email: the Income Statement, Balance Sheet, Cash Flow Statement, General Ledger and Tax Summary as PDFs, every revenue, expense, invoice and payment in one spreadsheet, and the receipt files. The accountant does not need Argo Books to open any of it. (Send to Accountant documentation.)
+102. There is no shared or online access to a client's books. The company file stays on the client's computer, and the accountant works from what the client sends. (Accountants page, Send to Accountant documentation.)
+103. Evan gives Premium access to a writer or creator who wants to try Argo Books before telling their audience about it. (The owner's own outreach emails to creators.)
 
 ## On the site, but do not repeat
 
@@ -195,3 +196,4 @@ These appear on the site. They are either figures that should not be quoted as p
 - That it is in the Mac App Store or on Flathub. Of the app stores, it is in the Microsoft Store only.
 - Anything about a named competitor in your own words. The site has comparison pages under `/compare/`. Link to the page and let it speak; do not restate its figures.
 - Anything about what is coming next. Only what has shipped.
+- An affiliate commission rate, period or customer offer that you did not read from the live affiliates page in the same run, or any promise of what an affiliate will earn.

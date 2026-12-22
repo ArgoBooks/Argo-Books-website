@@ -53,8 +53,9 @@ function getSystemRequirements()
 $avaloniaPatterns = [
     // Setup.exe since the move to Velopack, and the Advanced Installer installer up to the bridge release.
     'windows'     => ['ArgoBooks-{version}-win-Setup.exe', 'Argo Books Installer V.{version}.exe'],
-    'macos-arm64' => 'ArgoBooks-{version}-osx-arm64.zip',
-    'macos-x64'   => 'ArgoBooks-{version}-osx-x64.zip',
+    // The disk image when the release has one, and the zip for releases from before disk images.
+    'macos-arm64' => ['ArgoBooks-{version}-osx-arm64.dmg', 'ArgoBooks-{version}-osx-arm64.zip'],
+    'macos-x64'   => ['ArgoBooks-{version}-osx-x64.dmg', 'ArgoBooks-{version}-osx-x64.zip'],
     'linux'       => 'ArgoBooks-{version}-linux-x64.AppImage',
 ];
 

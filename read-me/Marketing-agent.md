@@ -13,7 +13,7 @@ The agent holds one secret token and nothing else. Every credential and every li
 - **Make tracked referral links**, with codes starting `ag-`, pointing only at argorobots.com. They are listed under their own category, Marketing agent, on the admin Referral Links page.
 - **Research** through Gemini with Google Search, or with its own web search.
 - **Propose posts** for Bluesky and LinkedIn.
-- **Propose outreach emails** to businesses it found, and write the follow-ups for those businesses. About half go to people with an audience of small business owners, such as newsletter writers, bloggers and video creators, inviting them to the affiliate programme. These sit in the Email channel with its other leads, not under Creator Partners or Editorial Partners.
+- **Propose outreach emails** to businesses it found, and write the follow-ups for those businesses. Its main outreach job is recruiting affiliates: bookkeepers, accountants and tax preparers (sent to `/affiliates/accountants/`), and small business creators, bloggers, coaches and newsletters (sent to `/affiliates/`). It reads the commission terms and the customer offer from the live affiliates page in each run rather than from its files, so changing them in `.env` is enough. These leads carry a category starting `affiliate:`.
 - **Draft replies on Reddit and YouTube** for you to post. See "Replies on Reddit and YouTube" below.
 - **Keep a journal and notes**, which are its memory between runs.
 

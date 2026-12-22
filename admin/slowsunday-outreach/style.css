@@ -24,6 +24,7 @@
 .sso-card textarea, .sso-panel textarea { font-family: inherit; }
 
 .sso-hint, .sso-sub { color: var(--gray-500); font-size: 13px; margin: 2px 0 8px; }
+[data-theme="dark"] .sso-hint, [data-theme="dark"] .sso-sub { color: var(--admin-text); }
 .sso-head .sso-sub { margin: 0; }
 .sso-sr { position: absolute; left: -9999px; }
 
@@ -59,16 +60,31 @@
 .sso-table { width: 100%; border-collapse: collapse; }
 .sso-table th, .sso-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--gray-border); vertical-align: top; }
 .sso-empty { text-align: center; color: var(--gray-500); }
+.sso-row { cursor: pointer; }
+.sso-row:focus-visible { outline: 2px solid var(--blue-600); outline-offset: -2px; }
+.sso-table .sso-name { position: relative; padding-left: 30px; }
+.sso-caret { position: absolute; left: 12px; top: 10px; color: var(--admin-text); transition: transform 0.15s; }
+.sso-row[aria-expanded="true"] .sso-caret { transform: rotate(90deg); }
 .sso-panel-row[hidden] { display: none; }
+.sso-delete { margin-top: 24px; }
 .sso-panel { padding: 8px 4px; max-width: 760px; }
 .sso-panel h3 { margin: 16px 0 8px; font-size: 15px; }
+
+.sso-codes { list-style: none; margin: 0 0 4px; padding: 0; }
+.sso-codes li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 6px 0; border-bottom: 1px solid var(--gray-border); }
+[data-theme="dark"] .sso-codes li { border-color: var(--gray-700); }
+.sso-codes .sso-hint { margin: 0; }
+.sso-code { font-family: var(--font-mono); font-size: 15px; font-weight: 600; letter-spacing: 0.04em; color: var(--admin-text); }
 
 .sso-log { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .sso-log li { padding: 4px 0; border-bottom: 1px solid var(--gray-border); }
 
-.sso-history { margin-left: 6px; padding: 2px 6px; font-size: 11px; background-color: var(--purple-100); color: var(--purple-700); }
-[data-theme="dark"] .sso-history { background-color: var(--purple-alpha-20); color: var(--purple-300); }
+.sso-audience { margin-left: 6px; padding: 2px 6px; font-size: 11px; background-color: var(--purple-100); color: var(--purple-700); }
+[data-theme="dark"] .sso-audience { background-color: var(--purple-alpha-20); color: var(--purple-300); }
 
 .sso-cand-actions { white-space: nowrap; }
 .sso-cand-actions .sso-btn { margin-right: 6px; }
 .sso-table .sso-cand-email { width: 100%; min-width: 180px; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--gray-input-border); border-radius: 4px; font: inherit; font-size: 14px; }
+.sso-bulk { margin: 0 0 12px; }
+.sso-today { font-weight: 600; margin-right: 8px; }
+.sso-today-full { color: var(--red); }
