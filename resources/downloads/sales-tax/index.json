@@ -50,7 +50,7 @@
     {
       "code": "AT",
       "name": "Austria",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -130,7 +130,7 @@
     {
       "code": "CA",
       "name": "Canada",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-04-01T00:00:00",
       "parts": [
@@ -147,6 +147,7 @@
       ],
       "partlyClaimable": [
         "GST 5% \u002B PST 7%",
+        "GST 5% \u002B PST 7% (BC software and telecom)",
         "GST 5% \u002B PST 6%",
         "GST 5% \u002B RST 7%",
         "PST 7% (BC)",
@@ -290,7 +291,7 @@
     {
       "code": "CZ",
       "name": "Czechia",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-01-01T00:00:00",
       "parts": [
@@ -315,7 +316,7 @@
     {
       "code": "DE",
       "name": "Germany",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -401,7 +402,7 @@
     {
       "code": "ES",
       "name": "Spain",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-01-01T00:00:00",
       "parts": [
@@ -457,7 +458,7 @@
     {
       "code": "EU",
       "name": "European Union",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [],
@@ -472,7 +473,7 @@
     {
       "code": "FI",
       "name": "Finland",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -497,7 +498,7 @@
     {
       "code": "FR",
       "name": "France",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-01-01T00:00:00",
       "parts": [
@@ -540,15 +541,14 @@
       "pricesIncludeTax": true,
       "frequencies": [
         "Monthly",
-        "Quarterly",
-        "Yearly"
+        "Quarterly"
       ],
       "oss": true
     },
     {
       "code": "GB",
       "name": "United Kingdom",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-04-01T00:00:00",
       "parts": [
@@ -579,7 +579,7 @@
     {
       "code": "GH",
       "name": "Ghana",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-22T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -593,9 +593,7 @@
         "VAT and levies 20% (entertainment, not claimable)",
         "VAT and levies 20% (vehicles, not claimable)"
       ],
-      "schemes": [
-        "VAT Flat Rate Scheme (abolished 2026-01-01)"
-      ],
+      "schemes": [],
       "reverseCharge": false,
       "cashBasis": false,
       "pricesIncludeTax": true,
@@ -607,7 +605,7 @@
     {
       "code": "GR",
       "name": "Greece",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -634,7 +632,7 @@
     {
       "code": "HR",
       "name": "Croatia",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-03-31T00:00:00",
       "parts": [
@@ -665,7 +663,7 @@
     {
       "code": "HU",
       "name": "Hungary",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -698,7 +696,7 @@
     {
       "code": "IE",
       "name": "Ireland",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -729,7 +727,7 @@
     {
       "code": "IL",
       "name": "Israel",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -830,7 +828,7 @@
     {
       "code": "IT",
       "name": "Italy",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -992,7 +990,7 @@
     {
       "code": "LT",
       "name": "Lithuania",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1020,7 +1018,7 @@
     {
       "code": "LU",
       "name": "Luxembourg",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1048,7 +1046,7 @@
     {
       "code": "LV",
       "name": "Latvia",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-06-30T00:00:00",
       "parts": [
@@ -1078,7 +1076,7 @@
     {
       "code": "MT",
       "name": "Malta",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1107,7 +1105,7 @@
     {
       "code": "MX",
       "name": "Mexico",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-01-01T00:00:00",
       "parts": [
@@ -1165,7 +1163,7 @@
     {
       "code": "NG",
       "name": "Nigeria",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1212,7 +1210,7 @@
     {
       "code": "NO",
       "name": "Norway",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1332,7 +1330,7 @@
     {
       "code": "PL",
       "name": "Poland",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1384,7 +1382,7 @@
     {
       "code": "PT",
       "name": "Portugal",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-01-01T00:00:00",
       "parts": [
@@ -1421,7 +1419,7 @@
     {
       "code": "RO",
       "name": "Romania",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1533,7 +1531,7 @@
     {
       "code": "SI",
       "name": "Slovenia",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1562,7 +1560,7 @@
     {
       "code": "SK",
       "name": "Slovakia",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1591,7 +1589,7 @@
     {
       "code": "TH",
       "name": "Thailand",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-09-01T00:00:00",
       "parts": [
@@ -1707,7 +1705,7 @@
     {
       "code": "US",
       "name": "United States",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-06-01T00:00:00",
       "parts": [
@@ -1715,6 +1713,7 @@
         "Alabama state sales tax on food 2%",
         "Arkansas state sales tax 6.5%",
         "Arkansas state sales tax on food 0%",
+        "Arizona transaction privilege tax 5.6%",
         "California state sales tax 7.25%",
         "Colorado state sales tax 2.9%",
         "Connecticut sales tax 6.35%",
@@ -1763,7 +1762,7 @@
         "Alabama groceries 2%",
         "Arkansas 6.5%",
         "Arkansas groceries 0%",
-        "Arizona 0%",
+        "Arizona 5.6%",
         "California 7.25%",
         "Colorado 2.9%",
         "Connecticut 6.35%",
@@ -1824,7 +1823,7 @@
     {
       "code": "VN",
       "name": "Vietnam",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-01-01T00:00:00",
       "parts": [
