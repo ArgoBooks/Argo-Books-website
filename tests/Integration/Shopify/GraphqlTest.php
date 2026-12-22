@@ -81,6 +81,23 @@ final class GraphqlTest extends DatabaseTestCase
         $this->assertSame(2, $calls);
     }
 
+    public function testUnauthorizedKeepsTokenStoredSince(): void
+    {
+        $sent = [];
+        shopify_http_fake(function (string $method, string $url, array $headers) use (&$sent): array {
+            $sent[] = array_values(array_filter($headers, fn ($h) => str_starts_with($h, 'X-Shopify-Access-Token:')))[0];
+            if (count($sent) === 1) {
+                $this->pdo->prepare('UPDATE shopify_shops SET access_token_enc = ? WHERE id = ? AND environment = ?')
+                    ->execute([portal_encrypt('shpat_newer'), $this->shopId, current_environment()]);
+                return ['status' => 401, 'headers' => [], 'body' => json_encode(['errors' => '[API] Invalid API key or access token'])];
+            }
+            return self::reply(['data' => ['shop' => ['name' => 'Maple Goods']]]);
+        });
+
+        $this->assertSame(['shop' => ['name' => 'Maple Goods']], shopify_graphql($this->pdo, $this->shopId, '{ shop { name } }'));
+        $this->assertSame(['X-Shopify-Access-Token: shpat_live', 'X-Shopify-Access-Token: shpat_newer'], $sent);
+    }
+
     public function testErrorsThrowApiError(): void
     {
         $errors = [['message' => "Field 'nope' doesn't exist on type 'Shop'", 'extensions' => ['code' => 'undefinedField']]];

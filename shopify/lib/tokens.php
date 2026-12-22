@@ -24,6 +24,7 @@ function shopify_token_state(PDO $pdo, int $shopId): ?array
  * An access token for the shop's Admin API, exchanged or refreshed when the stored one is about to expire.
  *
  * @throws ShopifyReauthNeeded when there is neither a session token nor a live refresh token
+ * @throws ShopifyTokenUnavailable when another request holds the token lock too long, or a refresh is asked for inside a transaction
  */
 function shopify_access_token(PDO $pdo, int $shopId, ?string $idToken = null): string
 {
@@ -39,13 +40,16 @@ function shopify_access_token(PDO $pdo, int $shopId, ?string $idToken = null): s
     $lock = $pdo->prepare('SELECT GET_LOCK(?, 10)');
     $lock->execute([$lockName]);
     if ((int) $lock->fetchColumn() !== 1) {
-        throw new RuntimeException('Timed out waiting for the Shopify token lock for shop ' . $shopId);
+        throw new ShopifyTokenUnavailable('Timed out waiting for the Shopify token lock for shop ' . $shopId);
     }
 
     $exchanged = false;
     try {
         // Another request may have renewed the token while this one waited for the lock.
         $state = shopify_token_state($pdo, $shopId);
+        if ($state === null) {
+            throw new ShopifyReauthNeeded('Unknown Shopify shop ' . $shopId);
+        }
         if ((int) $state['access_fresh'] === 1) {
             return portal_decrypt($state['access_token_enc']);
         }
@@ -60,6 +64,11 @@ function shopify_access_token(PDO $pdo, int $shopId, ?string $idToken = null): s
             ]);
             $exchanged = true;
         } elseif ((int) $state['refresh_live'] === 1) {
+            // Shopify retires a refresh token once used, and the lock frees before an open transaction commits, so a second request would refresh with the retired one.
+            if ($pdo->inTransaction()) {
+                error_log('shopify_access_token: refresh refused inside a transaction for shop ' . $shopId);
+                throw new ShopifyTokenUnavailable('Refreshing a Shopify token inside a database transaction for shop ' . $shopId);
+            }
             try {
                 $pair = shopify_token_request($state['shop_domain'], [
                     'grant_type' => 'refresh_token',
@@ -68,8 +77,9 @@ function shopify_access_token(PDO $pdo, int $shopId, ?string $idToken = null): s
             } catch (ShopifyReauthNeeded $e) {
                 // A refused refresh token never works again, so later calls skip straight to asking for a session.
                 $pdo->prepare(
-                    'UPDATE shopify_shops SET refresh_token_enc = NULL, refresh_expires_at = NULL WHERE id = ? AND environment = ?'
-                )->execute([$shopId, current_environment()]);
+                    'UPDATE shopify_shops SET refresh_token_enc = NULL, refresh_expires_at = NULL
+                     WHERE id = ? AND environment = ? AND refresh_token_enc = ?'
+                )->execute([$shopId, current_environment(), $state['refresh_token_enc']]);
                 throw $e;
             }
         } else {
@@ -105,17 +115,23 @@ function shopify_token_request(string $shopDomain, array $grant): array
         'POST',
         'https://' . $shopDomain . '/admin/oauth/access_token',
         ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json'],
-        http_build_query($form, '', '&', PHP_QUERY_RFC3986)
+        http_build_query($form, '', '&', PHP_QUERY_RFC3986),
+        // Finishes inside the 10 seconds other requests wait for the token lock.
+        8
     );
 
     $json = json_decode($response['body'], true);
+    $reason = is_array($json) ? array_filter(
+        ['error' => $json['error'] ?? null, 'error_description' => $json['error_description'] ?? null],
+        'is_string'
+    ) : [];
     // Shopify answers 400 or 401 when the session token or refresh token is no longer accepted.
     if ($response['status'] === 400 || $response['status'] === 401) {
-        error_log('shopify_token_request: ' . $grant['grant_type'] . ' refused for ' . $shopDomain . ': ' . substr($response['body'], 0, 300));
+        error_log('shopify_token_request: ' . $grant['grant_type'] . ' refused for ' . $shopDomain . ': ' . json_encode($reason));
         throw new ShopifyReauthNeeded('Shopify refused the ' . $grant['grant_type'] . ' grant for ' . $shopDomain);
     }
     if ($response['status'] !== 200 || !is_array($json) || !is_string($json['access_token'] ?? null) || $json['access_token'] === '') {
-        throw new ShopifyApiError('Shopify token request failed with HTTP ' . $response['status'] . ' for ' . $shopDomain, is_array($json) ? $json : []);
+        throw new ShopifyApiError('Shopify token request failed with HTTP ' . $response['status'] . ' for ' . $shopDomain, $reason === [] ? [] : [$reason]);
     }
 
     return [
@@ -153,13 +169,20 @@ function shopify_store_tokens(PDO $pdo, int $shopId, array $pair): void
 }
 
 /**
- * Forget the stored access token so the next call exchanges or refreshes it.
+ * Forget the access token Shopify refused, unless another request has stored a newer one since.
  */
-function shopify_clear_access_token(PDO $pdo, int $shopId): void
+function shopify_clear_access_token(PDO $pdo, int $shopId, string $refusedToken): void
 {
+    $stmt = $pdo->prepare('SELECT access_token_enc FROM shopify_shops WHERE id = ? AND environment = ?');
+    $stmt->execute([$shopId, current_environment()]);
+    $stored = $stmt->fetchColumn();
+    if (!is_string($stored) || !hash_equals(portal_decrypt($stored), $refusedToken)) {
+        return;
+    }
     $pdo->prepare(
-        'UPDATE shopify_shops SET access_token_enc = NULL, access_expires_at = NULL WHERE id = ? AND environment = ?'
-    )->execute([$shopId, current_environment()]);
+        'UPDATE shopify_shops SET access_token_enc = NULL, access_expires_at = NULL
+         WHERE id = ? AND environment = ? AND access_token_enc = ?'
+    )->execute([$shopId, current_environment(), $stored]);
 }
 
 /**

@@ -36,7 +36,7 @@ function shopify_graphql(PDO $pdo, int $shopId, string $query, array $variables 
             if ($retriedUnauthorized) {
                 throw new ShopifyReauthNeeded('Shopify refused the access token for shop ' . $shopId);
             }
-            shopify_clear_access_token($pdo, $shopId);
+            shopify_clear_access_token($pdo, $shopId, $token);
             $retriedUnauthorized = true;
             continue;
         }

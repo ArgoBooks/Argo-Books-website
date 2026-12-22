@@ -3,6 +3,9 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/shops.php';
 require_once __DIR__ . '/../../rate_limit_helper.php';
 
+// Shopify stamps nbf with the second it issues the token, so a server clock slightly behind Shopify's would otherwise refuse every fresh one.
+const SHOPIFY_SESSION_LEEWAY = 10;
+
 /**
  * Decode one JWT segment, accepting only unpadded base64url.
  */
@@ -57,10 +60,10 @@ function shopify_verify_session_token(string $jwt, string $secret, string $clien
     if (($claims['aud'] ?? null) !== $clientId) {
         return null;
     }
-    if (!is_int($claims['exp'] ?? null) || $claims['exp'] <= $now) {
+    if (!is_int($claims['exp'] ?? null) || $claims['exp'] <= $now - SHOPIFY_SESSION_LEEWAY) {
         return null;
     }
-    if (!is_int($claims['nbf'] ?? null) || $claims['nbf'] > $now) {
+    if (!is_int($claims['nbf'] ?? null) || $claims['nbf'] > $now + SHOPIFY_SESSION_LEEWAY) {
         return null;
     }
 

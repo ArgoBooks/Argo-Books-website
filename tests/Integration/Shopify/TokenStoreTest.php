@@ -5,6 +5,7 @@ namespace Tests\Integration\Shopify;
 
 use PHPUnit\Framework\AssertionFailedError;
 use ShopifyReauthNeeded;
+use ShopifyTokenUnavailable;
 use Tests\Helpers\DatabaseTestCase;
 
 require_once PROJECT_ROOT . '/shopify/lib/tokens.php';
@@ -15,6 +16,7 @@ final class TokenStoreTest extends DatabaseTestCase
 
     private array $savedEnv = [];
     private int $shopId;
+    private bool $committedShop = false;
 
     protected function setUp(): void
     {
@@ -30,6 +32,10 @@ final class TokenStoreTest extends DatabaseTestCase
     protected function tearDown(): void
     {
         shopify_http_fake(null);
+        if ($this->committedShop) {
+            $this->pdo->prepare('DELETE FROM shopify_shops WHERE id = ? AND environment = ?')
+                ->execute([$this->shopId, current_environment()]);
+        }
         foreach ($this->savedEnv as $key => $value) {
             if ($value === null) {
                 unset($_ENV[$key]);
@@ -38,6 +44,16 @@ final class TokenStoreTest extends DatabaseTestCase
             }
         }
         parent::tearDown();
+    }
+
+    /**
+     * Refreshes only run outside a transaction, so these tests seed a committed shop and delete it in tearDown.
+     */
+    private function leaveTransaction(): void
+    {
+        $this->pdo->rollBack();
+        $this->shopId = (int) shopify_shop_upsert($this->pdo, 'maple.myshopify.com')['id'];
+        $this->committedShop = true;
     }
 
     private function setTokens(?string $access, ?int $accessSeconds, ?string $refresh, ?int $refreshSeconds): void
@@ -138,6 +154,7 @@ final class TokenStoreTest extends DatabaseTestCase
 
     public function testExpiredTokenRefreshesWithoutSession(): void
     {
+        $this->leaveTransaction();
         $this->setTokens('shpat_old', -60, 'shprt_old', 86400);
         shopify_http_fake(function (string $method, string $url, array $headers, ?string $body): array {
             $this->assertSame(self::TOKEN_URL, $url);
@@ -158,6 +175,48 @@ final class TokenStoreTest extends DatabaseTestCase
         $this->assertSame('shpat_refreshed', portal_decrypt($row['access_token_enc']));
         $this->assertSame('shprt_refreshed', portal_decrypt($row['refresh_token_enc']));
         $this->assertEqualsWithDelta(3600, (int) $row['access_left'], 2);
+    }
+
+    public function testRefreshInsideTransactionIsRefused(): void
+    {
+        $this->setTokens('shpat_old', -60, 'shprt_old', 86400);
+        shopify_http_fake(self::noCalls());
+
+        $this->expectException(ShopifyTokenUnavailable::class);
+        shopify_access_token($this->pdo, $this->shopId);
+    }
+
+    public function testRefusedRefreshTokenIsCleared(): void
+    {
+        $this->leaveTransaction();
+        $this->setTokens('shpat_old', -60, 'shprt_old', 86400);
+        shopify_http_fake(fn (): array => ['status' => 400, 'headers' => [], 'body' => json_encode(['error' => 'invalid_grant'])]);
+
+        try {
+            shopify_access_token($this->pdo, $this->shopId);
+            $this->fail('Expected ShopifyReauthNeeded');
+        } catch (ShopifyReauthNeeded) {
+        }
+
+        $this->assertNull($this->storedRow()['refresh_token_enc']);
+    }
+
+    public function testRefusedRefreshKeepsNewerToken(): void
+    {
+        $this->leaveTransaction();
+        $this->setTokens('shpat_old', -60, 'shprt_old', 86400);
+        shopify_http_fake(function (): array {
+            $this->setTokens('shpat_other', 3600, 'shprt_other', 86400);
+            return ['status' => 400, 'headers' => [], 'body' => json_encode(['error' => 'invalid_grant'])];
+        });
+
+        try {
+            shopify_access_token($this->pdo, $this->shopId);
+            $this->fail('Expected ShopifyReauthNeeded');
+        } catch (ShopifyReauthNeeded) {
+        }
+
+        $this->assertSame('shprt_other', portal_decrypt($this->storedRow()['refresh_token_enc']));
     }
 
     public function testNoRefreshTokenAndNoSessionThrowsReauth(): void

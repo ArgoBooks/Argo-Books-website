@@ -23,6 +23,13 @@ class ShopifyApiError extends RuntimeException
 }
 
 /**
+ * A token could not be renewed right now; the call can be tried again later.
+ */
+class ShopifyTokenUnavailable extends RuntimeException
+{
+}
+
+/**
  * Install (or with null remove) a stand-in for every call to Shopify, so tests never touch the network.
  */
 function shopify_http_fake(?callable $fn): void
@@ -36,7 +43,7 @@ function shopify_http_fake(?callable $fn): void
  * @param list<string> $headers Lines such as "Content-Type: application/json".
  * @return array{status: int, headers: array<string, string>, body: string} Status 0 when the request could not be made; header names are lower case.
  */
-function shopify_http(string $method, string $url, array $headers, ?string $body): array
+function shopify_http(string $method, string $url, array $headers, ?string $body, int $timeout = 60): array
 {
     $fake = $GLOBALS['shopify_http_fake'] ?? null;
     if ($fake !== null) {
@@ -48,8 +55,8 @@ function shopify_http(string $method, string $url, array $headers, ?string $body
     curl_setopt_array($ch, [
         CURLOPT_CUSTOMREQUEST => $method,
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 60,
-        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_CONNECTTIMEOUT => min(10, $timeout),
         CURLOPT_USERAGENT => 'ArgoBooks-Shopify/1.0',
         CURLOPT_HTTPHEADER => $headers,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,

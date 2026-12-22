@@ -64,12 +64,18 @@ final class SessionTokenTest extends TestCase
 
     public function testExpired(): void
     {
-        $this->assertNull(self::verify(self::token(self::claims(['exp' => self::NOW]))));
+        $this->assertNull(self::verify(self::token(self::claims(['exp' => self::NOW - 10]))));
     }
 
     public function testNotYetValid(): void
     {
-        $this->assertNull(self::verify(self::token(self::claims(['nbf' => self::NOW + 1]))));
+        $this->assertNull(self::verify(self::token(self::claims(['nbf' => self::NOW + 11]))));
+    }
+
+    public function testSmallClockSkewIsAccepted(): void
+    {
+        $this->assertNotNull(self::verify(self::token(self::claims(['nbf' => self::NOW + 5]))));
+        $this->assertNotNull(self::verify(self::token(self::claims(['exp' => self::NOW - 5]))));
     }
 
     public function testIssuerMustBeDestPlusAdmin(): void
