@@ -200,10 +200,22 @@
         return h('s-page', { heading: heading }, h('s-section', {}, stack('inline', [h('s-spinner', { accessibilityLabel: 'Loading' }), subdued('Loading…')])));
     }
 
+    const SHOPIFY_BUSY = 'Shopify didn\'t answer just now. Try again in a moment.';
+
+    function errorMessage(error, fallback) {
+        if (error && error.status === 503) {
+            return SHOPIFY_BUSY;
+        }
+        return (error && error.data && error.data.message) || fallback;
+    }
+
     function failure(heading, error, retry) {
-        const message = error && error.status === 429
-            ? 'Too many requests at once. Wait a moment and try again.'
-            : 'This page did not load. Check your connection and try again.';
+        let message = 'This page did not load. Check your connection and try again.';
+        if (error && error.status === 429) {
+            message = 'Too many requests at once. Wait a moment and try again.';
+        } else if (error && error.status === 503) {
+            message = SHOPIFY_BUSY;
+        }
         return h('s-page', { heading: heading }, h('s-banner', { tone: 'critical', heading: 'Something went wrong' }, [
             paragraph(message),
             h('s-button', { slot: 'secondary-actions', on: { click: retry } }, 'Try again')
@@ -257,6 +269,8 @@
     }
 
     function setupCard() {
+        const problem = text('', { tone: 'critical' });
+        problem.hidden = true;
         return h('s-section', { heading: 'Connect Argo Books on your computer' }, stack('block', [
             paragraph('Bring every order, refund, fee and payout into your books, with sales tax split by agency. Your numbers below work either way.'),
             stack('inline', [
@@ -273,14 +287,16 @@
                                 if (section) {
                                     section.remove();
                                 }
-                            }).catch(function () {
+                            }).catch(function (error) {
                                 button.removeAttribute('loading');
-                                shopify.toast.show('Could not hide this. Try again.', { isError: true });
+                                problem.replaceChildren(errorMessage(error, 'Could not hide this. Try again.'));
+                                problem.hidden = false;
                             });
                         }
                     }
                 }, 'Dismiss')
-            ], { gap: 'small' })
+            ], { gap: 'small' }),
+            problem
         ]));
     }
 
@@ -339,7 +355,7 @@
     function drawOverview(data) {
         const session = state.session;
         const currency = data.currency;
-        const canOpen = desktopCanOpen();
+        const canOpen = Boolean(data.connection) && desktopCanOpen();
 
         let connection;
         if (data.connection) {
@@ -379,7 +395,7 @@
     }
 
     function renderConnect() {
-        ++state.render;
+        const ticket = ++state.render;
         const session = state.session || {};
         const codeText = h('span', { className: 'pairing-code' }, '\u2026');
         const status = subdued('Getting a code\u2026');
@@ -407,11 +423,18 @@
         function poll(expiresAt) {
             stopPolling();
             state.pollTimer = setInterval(function () {
+                if (state.page !== 'connect' || ticket !== state.render) {
+                    stopPolling();
+                    return;
+                }
                 if (Date.now() >= expiresAt) {
                     expired();
                     return;
                 }
                 api('GET', 'pairing.php').then(function (result) {
+                    if (ticket !== state.render) {
+                        return;
+                    }
                     if (result.paired) {
                         connected(result.company_label);
                     } else if (result.code_expired) {
@@ -426,6 +449,10 @@
         function getCode() {
             newCode.setAttribute('loading', '');
             api('POST', 'pairing.php').then(function (result) {
+                // A code that arrives after the merchant has left this page must not start polling behind another page.
+                if (state.page !== 'connect' || ticket !== state.render) {
+                    return;
+                }
                 newCode.removeAttribute('loading');
                 newCode.setAttribute('hidden', '');
                 codeText.hidden = false;
@@ -433,11 +460,11 @@
                 status.removeAttribute('tone');
                 status.replaceChildren('Waiting for Argo Books\u2026 the code works for 15 minutes.');
                 poll(new Date(result.expires_at).getTime());
-            }).catch(function () {
+            }).catch(function (error) {
                 newCode.removeAttribute('loading');
                 newCode.removeAttribute('hidden');
                 status.setAttribute('tone', 'critical');
-                status.replaceChildren('A code could not be made. Try again.');
+                status.replaceChildren(errorMessage(error, 'A code could not be made. Try again.'));
             });
         }
 
@@ -480,12 +507,14 @@
                     dateField.removeAttribute('error');
                     select.removeAttribute('error');
                     start.setAttribute('loading', '');
-                    api('POST', 'import.php', { from: from }).then(function () {
-                        shopify.toast.show('Orders from ' + longDay(from) + ' on will come into Argo Books');
+                    api('POST', 'import.php', { from: from }).then(function (answer) {
+                        shopify.toast.show(answer.backfill === 'waiting'
+                            ? 'Saved. Older orders start once the current read finishes.'
+                            : 'Orders from ' + longDay(readableStart(from, session)) + ' on will come into Argo Books');
                         go('overview');
                     }).catch(function (error) {
                         start.removeAttribute('loading');
-                        const message = (error.data && error.data.message) || 'Could not save the date. Try again.';
+                        const message = errorMessage(error, 'Could not save the date. Try again.');
                         if (select.value !== 'custom') {
                             select.setAttribute('error', message);
                         } else {
@@ -497,9 +526,7 @@
         }, 'Start syncing');
 
         const steps = [
-            session.reads_all_orders === false ? h('s-banner', { tone: 'info' }, paragraph(
-                'For now Shopify lets Argo Books read your last 60 days of orders. Older orders come in once Shopify approves access to your full order history.'
-            )) : null,
+            session.reads_all_orders === false && session.readable_from ? h('s-banner', { tone: 'info' }, paragraph(fullHistoryNote(session.readable_from))) : null,
             step(1, 'Get Argo Books', [
                 paragraph('Free for Windows and Mac. Already have it? Skip to step 2.'),
                 stack('inline', [
@@ -530,6 +557,15 @@
         }
     }
 
+    function fullHistoryNote(readableFrom) {
+        return 'For now Shopify lets Argo Books read your orders from ' + longDay(readableFrom) + ' on. Older ones come in automatically once Shopify approves access to your full order history.';
+    }
+
+    // Without full order history the read starts no earlier than the first day Shopify lets the app see.
+    function readableStart(from, facts) {
+        return !facts.reads_all_orders && facts.readable_from && facts.readable_from > from ? facts.readable_from : from;
+    }
+
     function step(number, heading, body) {
         return h('s-section', { heading: number + '. ' + heading }, stack('block', body, { gap: 'small' }));
     }
@@ -539,10 +575,10 @@
     function drawPlan(data) {
         const current = data.current;
         let status = null;
-        if (current.handle !== 'free' && current.cancel_at_end && current.ends_at) {
-            status = h('s-banner', { tone: 'info' }, paragraph(current.name + ' ends on ' + longDay(current.ends_at.slice(0, 10)) + '.'));
-        } else if (current.handle !== 'free' && current.trial_ends_at && new Date(current.trial_ends_at).getTime() > Date.now()) {
-            status = h('s-banner', { tone: 'info' }, paragraph('Your free trial ends on ' + longDay(current.trial_ends_at.slice(0, 10)) + '.'));
+        if (current.handle !== 'free' && current.cancel_at_end && current.ends_on) {
+            status = h('s-banner', { tone: 'info' }, paragraph(current.name + ' ends on ' + longDay(current.ends_on) + '.'));
+        } else if (current.handle !== 'free' && current.in_trial && current.trial_ends_on) {
+            status = h('s-banner', { tone: 'info' }, paragraph('Your free trial ends on ' + longDay(current.trial_ends_on) + '.'));
         }
 
         const cards = data.plans.map(function (plan) {
@@ -589,6 +625,8 @@
     function drawSettings(data) {
         let connection;
         if (data.paired) {
+            const problem = text('', { tone: 'critical' });
+            problem.hidden = true;
             const confirm = stack('block', [
                 paragraph('Disconnect this store from Argo Books? New orders stop coming in until you connect again. Orders already in your books stay there.'),
                 stack('inline', [
@@ -604,15 +642,17 @@
                                     state.session.company_label = null;
                                     shopify.toast.show('Disconnected from Argo Books');
                                     render();
-                                }).catch(function () {
+                                }).catch(function (error) {
                                     button.removeAttribute('loading');
-                                    confirm.appendChild(text('Could not disconnect. Try again.', { tone: 'critical' }));
+                                    problem.replaceChildren(errorMessage(error, 'Could not disconnect. Try again.'));
+                                    problem.hidden = false;
                                 });
                             }
                         }
                     }, 'Disconnect'),
-                    h('s-button', { variant: 'tertiary', on: { click: function () { confirm.setAttribute('hidden', ''); disconnect.removeAttribute('hidden'); } } }, 'Cancel')
-                ], { gap: 'small' })
+                    h('s-button', { variant: 'tertiary', on: { click: function () { confirm.setAttribute('hidden', ''); problem.hidden = true; disconnect.removeAttribute('hidden'); } } }, 'Cancel')
+                ], { gap: 'small' }),
+                problem
             ], { gap: 'small', hidden: true });
             const disconnect = h('s-button', {
                 tone: 'critical',
@@ -647,12 +687,17 @@
                     add.setAttribute('loading', '');
                     api('POST', 'import.php', { from: field.value }).then(function (answer) {
                         add.removeAttribute('loading');
-                        result.replaceChildren(answer.backfill === 'covered'
-                            ? 'Orders from ' + longDay(answer.import_from) + ' on are ready for Argo Books.'
-                            : 'Reading orders from ' + longDay(answer.import_from) + ' on. They appear in Argo Books once Shopify sends them, usually within a few minutes.');
+                        const from = longDay(readableStart(answer.import_from, data));
+                        if (answer.backfill === 'waiting') {
+                            result.replaceChildren('Saved. Older orders start once the current read finishes.');
+                        } else if (answer.backfill === 'covered') {
+                            result.replaceChildren('Orders from ' + from + ' on are ready for Argo Books.');
+                        } else {
+                            result.replaceChildren('Reading orders from ' + from + ' on. They appear in Argo Books once Shopify sends them, usually within a few minutes.');
+                        }
                     }).catch(function (error) {
                         add.removeAttribute('loading');
-                        field.setAttribute('error', (error.data && error.data.message) || 'Could not save the date. Try again.');
+                        field.setAttribute('error', errorMessage(error, 'Could not save the date. Try again.'));
                     });
                 }
             }
@@ -664,7 +709,7 @@
                 h('s-section', { heading: 'Argo Books on your computer' }, connection),
                 h('s-section', { heading: 'Add older orders' }, stack('block', [
                     paragraph(reach ? 'Orders from ' + longDay(reach) + ' on are ready for Argo Books. Choose an earlier date to add older ones.' : 'Choose the first day you want in your books.'),
-                    data.reads_all_orders ? null : subdued('For now Shopify lets Argo Books read your last 60 days of orders. Older orders come in once Shopify approves access to your full order history.'),
+                    data.reads_all_orders || !data.readable_from ? null : subdued(fullHistoryNote(data.readable_from)),
                     stack('inline', [field, add], { alignItems: 'end' }),
                     result
                 ], { gap: 'small' })),

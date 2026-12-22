@@ -164,7 +164,10 @@ function shopify_webhook_after_response(PDO $pdo, string $topic, string $shopDom
 
     if ($topic === 'bulk_operations/finish') {
         try {
-            shopify_backfill_finish($pdo, $shopId);
+            // An earlier start date chosen while this backfill ran is read as soon as it is done.
+            if (shopify_backfill_finish($pdo, $shopId) === 'done') {
+                shopify_backfill_catch_up($pdo, shopify_shop($pdo, $shopId) ?? $shop, new DateTimeImmutable('now'));
+            }
         } catch (Throwable $e) {
             error_log('shopify webhook: backfill finish for ' . $shopDomain . ' failed: ' . $e->getMessage());
         }

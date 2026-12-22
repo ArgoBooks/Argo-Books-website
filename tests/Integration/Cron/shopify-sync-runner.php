@@ -81,6 +81,9 @@ shopify_http_fake(static function (string $method, string $url, array $headers, 
     if (str_contains($query, 'bulkOperation(id:')) {
         return $reply(200, ['data' => ['bulkOperation' => ['id' => 'gid://shopify/BulkOperation/1', 'status' => $shop['bulk_status'] ?? 'RUNNING', 'errorCode' => 'INTERNAL_SERVER_ERROR', 'objectCount' => '0', 'url' => null]]]);
     }
+    if (str_contains($query, 'bulkOperationRunQuery')) {
+        return $reply(200, ['data' => ['bulkOperationRunQuery' => ['bulkOperation' => ['id' => 'gid://shopify/BulkOperation/2', 'status' => 'CREATED'], 'userErrors' => []]]]);
+    }
     if (str_contains($query, 'order(id:')) {
         return $reply(200, ['data' => ['order' => null]]);
     }

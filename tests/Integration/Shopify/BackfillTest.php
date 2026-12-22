@@ -43,7 +43,8 @@ final class BackfillTest extends DatabaseTestCase
         $this->shopId = (int) shopify_shop_upsert($this->pdo, $this->domain)['id'];
         $this->pdo->prepare(
             "UPDATE shopify_shops
-             SET access_token_enc = ?, access_expires_at = DATE_ADD(NOW(), INTERVAL 30 MINUTE), iana_timezone = 'America/Toronto', currency = 'CAD'
+             SET access_token_enc = ?, access_expires_at = DATE_ADD(NOW(), INTERVAL 30 MINUTE), iana_timezone = 'America/Toronto', currency = 'CAD',
+                 scopes = 'read_orders,read_all_orders'
              WHERE id = ? AND environment = ?"
         )->execute([portal_encrypt('shpat_live'), $this->shopId, current_environment()]);
     }

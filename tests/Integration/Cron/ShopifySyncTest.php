@@ -177,6 +177,26 @@ final class ShopifySyncTest extends TestCase
         $this->assertSame('failed', $this->shopRow($failed['id'])['bulk_status']);
     }
 
+    public function testFinishedBackfillStartsTheWaitingEarlierOne(): void
+    {
+        $shop = $this->seedShop('earlier');
+        $this->pdo->prepare(
+            "UPDATE shopify_shops SET bulk_operation_id = 'gid://shopify/BulkOperation/1', bulk_status = 'running', bulk_from = '2026-01-01',
+                    bulk_started_at = NOW(), import_from = '2025-06-01', scopes = 'read_orders,read_all_orders'
+             WHERE id = ? AND environment = ?"
+        )->execute([$shop['id'], current_environment()]);
+
+        $run = $this->runCron([$shop['domain'] => ['mode' => 'ok', 'bulk_status' => 'COMPLETED']]);
+
+        $this->assertSame('ok', $run['status'], (string) $run['error_message']);
+        $this->assertSame(1, $run['metrics']['backfills_finished'] ?? null);
+        $this->assertSame(1, $run['metrics']['backfills_started'] ?? null);
+        $row = $this->shopRow($shop['id']);
+        $this->assertSame('2026-01-01', $row['indexed_from']);
+        $this->assertSame('running', $row['bulk_status']);
+        $this->assertSame('2025-06-01', $row['bulk_from']);
+    }
+
     public function testPurgesShopUninstalledOver30Days(): void
     {
         $gone = $this->seedShop('gone');

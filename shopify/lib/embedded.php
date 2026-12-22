@@ -90,42 +90,52 @@ function shopify_embedded_body(): array
 }
 
 /**
- * Run an endpoint's work and answer with its result, turning a lost Shopify token into the REAUTH answer app.js retries.
+ * The status, body and extra headers for an endpoint's work: its result, REAUTH for a lost Shopify token, or TRY_AGAIN when Shopify fails.
+ *
+ * @return array{status: int, body: array, headers: list<string>}
  */
-function shopify_embedded_answer(callable $work): never
+function shopify_embedded_result(callable $work): array
 {
     try {
-        $result = $work();
+        return ['status' => 200, 'body' => $work(), 'headers' => []];
     } catch (ShopifyReauthNeeded $e) {
         error_log('shopify embedded: ' . $e->getMessage());
         // App Bridge fetches a fresh session token and repeats the request when it sees this header.
-        header('X-Shopify-Retry-Invalid-Session-Request: 1');
-        shopify_embedded_json(['error' => 'REAUTH'], 401);
-    } catch (ShopifyTokenUnavailable $e) {
+        return ['status' => 401, 'body' => ['error' => 'REAUTH'], 'headers' => ['X-Shopify-Retry-Invalid-Session-Request: 1']];
+    } catch (ShopifyTokenUnavailable | ShopifyApiError $e) {
         error_log('shopify embedded: ' . $e->getMessage());
-        shopify_embedded_json(['error' => 'TRY_AGAIN'], 503);
+        return ['status' => 503, 'body' => ['error' => 'TRY_AGAIN'], 'headers' => []];
     }
-    shopify_embedded_json($result);
 }
 
 /**
- * Today in the shop's time zone.
+ * Run an endpoint's work and answer with shopify_embedded_result().
  */
-function shopify_shop_today(array $shop, DateTimeImmutable $now): DateTimeImmutable
+function shopify_embedded_answer(callable $work): never
 {
-    return $now->setTimezone(shopify_overview_timezone($shop))->setTime(0, 0);
+    $answer = shopify_embedded_result($work);
+    foreach ($answer['headers'] as $header) {
+        header($header);
+    }
+    shopify_embedded_json($answer['body'], $answer['status']);
 }
 
 /**
- * Whether Shopify lets the app read the shop's whole order history, rather than the last 60 days.
+ * Run one Shopify step of opening the app, logging a failure so the pages, which need no Shopify call, still open; a lost token still asks for a new session.
  */
-function shopify_reads_all_orders(array $shop): bool
+function shopify_session_step(string $name, int $shopId, callable $work): void
 {
-    return in_array('read_all_orders', array_map('trim', explode(',', (string) ($shop['scopes'] ?? ''))), true);
+    try {
+        $work();
+    } catch (ShopifyReauthNeeded $e) {
+        throw $e;
+    } catch (Throwable $e) {
+        error_log('shopify session: ' . $name . ' for shop ' . $shopId . ' failed: ' . $e->getMessage());
+    }
 }
 
 /**
- * Open the app for a shop: get its token, fill in what Shopify has not told us yet, start the first reads, and describe the shop.
+ * Open the app for a shop: get its token, fill in what Shopify has not told us yet, start the reads still owed, and describe the shop.
  *
  * @param array{shop: array, id_token: string, created?: bool} $session from shopify_require_session()
  */
@@ -135,19 +145,19 @@ function shopify_session_open(PDO $pdo, array $session, DateTimeImmutable $now):
     $created = !empty($session['created']);
 
     // The first token exchange also reads the shop's name, currency and time zone, which everything below uses.
-    shopify_access_token($pdo, $shopId, $session['id_token']);
+    shopify_session_step('token', $shopId, static fn () => shopify_access_token($pdo, $shopId, $session['id_token']));
     $shop = shopify_shop($pdo, $shopId);
-    if ((string) ($shop['shop_gid'] ?? '') === '') {
-        shopify_read_shop_facts($pdo, $shopId);
+    if ((string) ($shop['shop_gid'] ?? '') === '' && $shop['access_token_enc'] !== null) {
+        shopify_session_step('shop facts', $shopId, static fn () => shopify_read_shop_facts($pdo, $shopId));
     }
-    shopify_plan_refresh($pdo, $shopId);
+    shopify_session_step('plan', $shopId, static fn () => shopify_plan_refresh($pdo, $shopId));
     $shop = shopify_shop($pdo, $shopId);
 
-    $firstRead = $created || ($shop['bulk_status'] === null && $shop['indexed_from'] === null);
-    if ($firstRead) {
-        shopify_session_first_reads($pdo, $shop, $now);
+    if ($created) {
+        shopify_session_step('first backfill', $shopId, static fn () => shopify_backfill_start($pdo, $shopId, shopify_shop_today($shop, $now)->format('Y-01-01')));
+        shopify_session_step('first payouts', $shopId, static fn () => shopify_payouts_refresh($pdo, $shopId, microtime(true) + SHOPIFY_SESSION_PAYOUT_SECONDS));
     } else {
-        shopify_backfill_catch_up($pdo, $shop, $now);
+        shopify_session_step('backfill catch-up', $shopId, static fn () => shopify_backfill_catch_up($pdo, $shop, $now));
     }
 
     $shop = shopify_shop($pdo, $shopId);
@@ -167,80 +177,11 @@ function shopify_session_open(PDO $pdo, array $session, DateTimeImmutable $now):
         // Only the visit that installed the app opens on Connect, so later visits by an unpaired store go straight to their numbers.
         'needs_connect' => $created && $connection === null && (int) $shop['setup_dismissed'] === 0,
         'reads_all_orders' => shopify_reads_all_orders($shop),
+        'readable_from' => shopify_readable_from($shop, $now),
         'today' => $today->format('Y-m-d'),
         'year_start' => $today->format('Y-01-01'),
         'zero_decimal' => PROVIDER_ZERO_DECIMAL_CURRENCIES,
     ];
-}
-
-/**
- * Start the order backfill and the first payout read for a shop opening the app for the first time; a failure is left to the next visit or the cron.
- */
-function shopify_session_first_reads(PDO $pdo, array $shop, DateTimeImmutable $now): void
-{
-    $shopId = (int) $shop['id'];
-    $from = shopify_shop_today($shop, $now)->format('Y-01-01');
-    if (is_string($shop['import_from'] ?? null) && $shop['import_from'] < $from) {
-        $from = $shop['import_from'];
-    }
-
-    try {
-        shopify_backfill_start($pdo, $shopId, $from);
-    } catch (Throwable $e) {
-        error_log('shopify session: backfill for shop ' . $shopId . ' did not start: ' . $e->getMessage());
-    }
-
-    try {
-        shopify_payouts_refresh($pdo, $shopId, microtime(true) + SHOPIFY_SESSION_PAYOUT_SECONDS);
-    } catch (Throwable $e) {
-        error_log('shopify session: payouts for shop ' . $shopId . ' not read: ' . $e->getMessage());
-    }
-}
-
-/**
- * The first day the index covers or will once the running backfill finishes, or null when neither is known.
- */
-function shopify_index_reaches(array $shop): ?string
-{
-    $dates = [];
-    if (is_string($shop['indexed_from'] ?? null)) {
-        $dates[] = $shop['indexed_from'];
-    }
-    if (($shop['bulk_status'] ?? null) === 'running' && is_string($shop['bulk_from'] ?? null)) {
-        $dates[] = $shop['bulk_from'];
-    }
-    return $dates === [] ? null : min($dates);
-}
-
-/**
- * Start a backfill when the merchant's start date is earlier than the index reaches; returns started, running, covered, or waiting while a later backfill runs.
- */
-function shopify_backfill_catch_up(PDO $pdo, array $shop, DateTimeImmutable $now): string
-{
-    $importFrom = is_string($shop['import_from'] ?? null) ? $shop['import_from'] : null;
-    $reaches = shopify_index_reaches($shop);
-    $running = ($shop['bulk_status'] ?? null) === 'running';
-
-    if ($importFrom === null || ($reaches !== null && $importFrom >= $reaches)) {
-        return $running ? 'running' : 'covered';
-    }
-    if ($running) {
-        return 'waiting';
-    }
-
-    // Until the first backfill finishes, the index has nothing, so the new one also covers the default start of the year.
-    $from = $importFrom;
-    if ($shop['indexed_from'] === null) {
-        $from = min($from, shopify_shop_today($shop, $now)->format('Y-01-01'));
-    }
-    try {
-        shopify_backfill_start($pdo, (int) $shop['id'], $from);
-    } catch (Throwable $e) {
-        error_log('shopify session: backfill from ' . $from . ' for shop ' . $shop['id'] . ' did not start: ' . $e->getMessage());
-        return 'waiting';
-    }
-    $after = shopify_shop($pdo, (int) $shop['id']);
-    return ($after['bulk_status'] ?? null) === 'running' && ($after['bulk_from'] ?? null) === $from ? 'started' : 'waiting';
 }
 
 /**
@@ -284,6 +225,7 @@ function shopify_embedded_settings(PDO $pdo, array $shop, DateTimeImmutable $now
         'indexed_from' => $shop['indexed_from'] ?? null,
         'backfill_running' => ($shop['bulk_status'] ?? null) === 'running',
         'reads_all_orders' => shopify_reads_all_orders($shop),
+        'readable_from' => shopify_readable_from($shop, $now),
         'today' => shopify_shop_today($shop, $now)->format('Y-m-d'),
     ];
 }
@@ -308,11 +250,14 @@ function shopify_embedded_settings_action(PDO $pdo, array $shop, string $action)
 }
 
 /**
- * The Plan page: the current plan, read again when over five minutes old, the three plans in the shop's currency, and Shopify's own plan page.
+ * The Plan page: the current plan with its dates as days in the shop's zone, the three plans in the shop's currency, and Shopify's own plan page.
  */
-function shopify_embedded_plan(PDO $pdo, array $shop): array
+function shopify_embedded_plan(PDO $pdo, array $shop, ?DateTimeImmutable $now = null): array
 {
+    $now ??= new DateTimeImmutable('now');
     $plan = shopify_plan_refresh($pdo, (int) $shop['id']);
+    $zone = shopify_shop_zone($shop);
+    $day = static fn (?string $iso): ?string => $iso === null ? null : (new DateTimeImmutable($iso))->setTimezone($zone)->format('Y-m-d');
     // Shopify charges in US dollars; a Canadian store sees the Canadian price with the US amount beside it.
     $cad = strtoupper((string) ($shop['currency'] ?? '')) === 'CAD';
 
@@ -332,8 +277,9 @@ function shopify_embedded_plan(PDO $pdo, array $shop): array
         'current' => [
             'handle' => $plan['handle'],
             'name' => SHOPIFY_PLAN_CARDS[$plan['handle']]['name'] ?? 'Free',
-            'ends_at' => $plan['ends_at'],
-            'trial_ends_at' => $plan['trial_ends_at'],
+            'ends_on' => $day($plan['ends_at']),
+            'trial_ends_on' => $day($plan['trial_ends_at']),
+            'in_trial' => $plan['trial_ends_at'] !== null && new DateTimeImmutable($plan['trial_ends_at']) > $now,
             'cancel_at_end' => $plan['cancel_at_end'],
         ],
         'plans' => $plans,

@@ -89,14 +89,14 @@ final class OverviewTest extends DatabaseTestCase
         )->execute([current_environment(), $this->shopId, 'gid://shopify/Refund/' . bin2hex(random_bytes(4)), $orderId, $createdOn, $amount, $tax]);
     }
 
-    private function payout(string $status, string $issuedOn, int $net, int $orders = 3, bool $matched = false): void
+    private function payout(string $status, string $issuedOn, int $net, int $orders = 3, bool $matched = false, string $currency = 'CAD'): void
     {
         $this->pdo->prepare(
             "INSERT INTO shopify_payouts (environment, shop_id, payout_gid, issued_at, issued_on, status, net, currency, order_count, matched_in_books)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'CAD', ?, ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )->execute([
             current_environment(), $this->shopId, 'gid://shopify/ShopifyPaymentsPayout/' . bin2hex(random_bytes(4)),
-            $issuedOn . ' 12:00:00', $issuedOn, $status, $net, $orders, $matched ? 1 : 0,
+            $issuedOn . ' 12:00:00', $issuedOn, $status, $net, $currency, $orders, $matched ? 1 : 0,
         ]);
     }
 
@@ -162,6 +162,48 @@ final class OverviewTest extends DatabaseTestCase
 
         $this->assertSame(1, $overview['paid_out']['not_in_bank']);
         $this->assertSame(0, $overview['paid_out']['amount']);
+    }
+
+    public function testPayoutInAnotherCurrencyIsLeftOffTheCard(): void
+    {
+        $this->payout('scheduled', '2026-12-19', 5000, 2, false, 'USD');
+        $this->payout('scheduled', '2026-12-18', 7000);
+
+        $overview = $this->overview();
+
+        $this->assertSame(['amount' => 7000, 'not_in_bank' => 1], $overview['paid_out']);
+        $this->assertSame(['USD', 'CAD'], array_column($overview['payouts'], 'currency'), 'the list still shows it in its own currency');
+    }
+
+    public function testEmptyBooksSummaryKeepsShopifyTax(): void
+    {
+        $this->tax($this->order(12430, ['tax' => 1430]), 'HST', 13.0, 1430);
+        $this->summary([
+            'generated_at' => '2026-12-21T10:00:00Z',
+            'currency' => 'CAD',
+            'registrations' => [],
+            'unregistered' => [],
+            'matched_payout_ids' => [],
+        ]);
+
+        $tax = $this->overview()['tax'];
+
+        $this->assertSame('shopify', $tax['source']);
+        $this->assertSame(['HST 13%'], array_column($tax['rows'], 'name'));
+    }
+
+    public function testTimeZoneAliasIsUsed(): void
+    {
+        $this->pdo->prepare("UPDATE shopify_shops SET iana_timezone = 'Europe/Kiev' WHERE id = ? AND environment = ?")
+            ->execute([$this->shopId, current_environment()]);
+        $this->order(1000, ['processed_on' => '2026-12-01']);
+
+        // 22:30 UTC on 30 November is already 1 December in Kyiv.
+        $overview = $this->overview(new DateTimeImmutable('2026-11-30T22:30:00Z'));
+
+        $this->assertSame('December', $overview['month_label']);
+        $this->assertSame(1, $overview['sales']['orders']);
+        $this->assertSame('Europe/Kiev', shopify_shop_timezone($this->pdo, $this->shopId));
     }
 
     public function testMatchedPayoutLabel(): void

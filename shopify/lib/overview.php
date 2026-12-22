@@ -32,15 +32,6 @@ const SHOPIFY_REGION_NAMES = [
 ];
 
 /**
- * The shop's time zone, or UTC while Shopify has not told us one yet, so the Overview never has to call Shopify.
- */
-function shopify_overview_timezone(array $shop): DateTimeZone
-{
-    $timezone = (string) ($shop['iana_timezone'] ?? '');
-    return new DateTimeZone(in_array($timezone, DateTimeZone::listIdentifiers(), true) ? $timezone : 'UTC');
-}
-
-/**
  * The shop's currency, falling back to its orders' currency and then to US dollars.
  */
 function shopify_overview_currency(PDO $pdo, array $shop): string
@@ -124,7 +115,7 @@ function shopify_overview(PDO $pdo, array $shop, DateTimeImmutable $now, string 
 {
     $shopId = (int) $shop['id'];
     $env = current_environment();
-    $local = $now->setTimezone(shopify_overview_timezone($shop));
+    $local = $now->setTimezone(shopify_shop_zone($shop));
     $monthStart = $local->format('Y-m-01');
     $monthEnd = $local->format('Y-m-t');
     $currency = shopify_overview_currency($pdo, $shop);
@@ -150,10 +141,11 @@ function shopify_overview(PDO $pdo, array $shop, DateTimeImmutable $now, string 
 
     $stmt = $pdo->prepare(
         "SELECT COALESCE(SUM(CASE WHEN issued_on BETWEEN ? AND ? AND currency = ? THEN net ELSE 0 END), 0) AS amount,
-                COALESCE(SUM(status = 'scheduled'), 0) AS not_in_bank
+                COALESCE(SUM(status = 'scheduled' AND currency = ?), 0) AS not_in_bank
          FROM shopify_payouts WHERE shop_id = ? AND environment = ? AND status IN ('scheduled', 'paid')"
     );
-    $stmt->execute([$monthStart, $monthEnd, $currency, $shopId, $env]);
+    // A payout in another currency cannot be added to the card, so it is left off both its figures and shows only in Recent payouts.
+    $stmt->execute([$monthStart, $monthEnd, $currency, $currency, $shopId, $env]);
     $paidOut = $stmt->fetch();
 
     $connection = shopify_live_connection($pdo, $shopId);
@@ -167,7 +159,8 @@ function shopify_overview(PDO $pdo, array $shop, DateTimeImmutable $now, string 
         'fees' => (int) $sales['fees'],
         'fees_unknown' => (int) $sales['fees_unknown'],
         'paid_out' => ['amount' => (int) $paidOut['amount'], 'not_in_bank' => (int) $paidOut['not_in_bank']],
-        'tax' => $summary === null
+        // A summary without registrations has no return to show, so the tax Shopify charged stays on the card.
+        'tax' => $summary === null || empty($summary['registrations'])
             ? shopify_overview_shopify_tax($pdo, $shopId, $monthStart, $monthEnd, $currency)
             : shopify_overview_books_tax($summary),
         'unregistered' => shopify_unregistered_estimate($pdo, $shop, (int) $local->format('Y'), $rulesFolder),

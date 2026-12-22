@@ -7,6 +7,10 @@ require_once __DIR__ . '/webhooks.php';
 const SHOPIFY_BACKFILL_MAX_FAILURES = 5;
 // Shopify's result link lasts a week, so a backfill still failing near then is given up.
 const SHOPIFY_BACKFILL_MAX_AGE_DAYS = 6;
+// Without read_all_orders Shopify returns the last 60 days; the first whole day a read can be sure of is 59 days back.
+const SHOPIFY_READABLE_INDEX_DAYS = 59;
+// A backfill that failed is started again only after this long, so a store Shopify keeps refusing is not asked every 15 minutes.
+const SHOPIFY_BACKFILL_RETRY_HOURS = 6;
 
 /**
  * Ask Shopify to read every order processed on or after $fromDate (YYYY-MM-DD) in one bulk operation; nothing happens while one runs.
@@ -96,10 +100,13 @@ function shopify_backfill_finish(PDO $pdo, int $shopId): string
             }
         }
 
+        // Without read_all_orders the read reached back only 60 days from its start, so the index starts no earlier than that.
+        $reached = "IF(FIND_IN_SET('read_all_orders', REPLACE(COALESCE(scopes, ''), ' ', '')) > 0, bulk_from,
+                       GREATEST(bulk_from, DATE_SUB(DATE(COALESCE(bulk_started_at, NOW())), INTERVAL " . SHOPIFY_READABLE_INDEX_DAYS . ' DAY)))';
         $pdo->prepare(
             "UPDATE shopify_shops
              SET bulk_status = 'done', payouts_checked_at = NULL,
-                 indexed_from = CASE WHEN bulk_from IS NULL THEN indexed_from WHEN indexed_from IS NULL THEN bulk_from ELSE LEAST(indexed_from, bulk_from) END
+                 indexed_from = CASE WHEN bulk_from IS NULL THEN indexed_from WHEN indexed_from IS NULL THEN {$reached} ELSE LEAST(indexed_from, {$reached}) END
              WHERE id = ? AND environment = ? AND bulk_operation_id = ? AND bulk_status = 'running'"
         )->execute([$shopId, current_environment(), $operationId]);
         return 'done';
@@ -194,6 +201,80 @@ function shopify_backfill_ingest(PDO $pdo, int $shopId, string $jsonlPath): int
     }
 
     return $stored;
+}
+
+/**
+ * The first day the index covers, or will once the running backfill finishes, or null when neither is known.
+ */
+function shopify_index_reaches(array $shop): ?string
+{
+    $dates = [];
+    if (is_string($shop['indexed_from'] ?? null)) {
+        $dates[] = $shop['indexed_from'];
+    }
+    if (($shop['bulk_status'] ?? null) === 'running' && is_string($shop['bulk_from'] ?? null)) {
+        $dates[] = $shop['bulk_from'];
+    }
+    return $dates === [] ? null : min($dates);
+}
+
+/**
+ * The first whole day Shopify lets the app read without read_all_orders, 59 days back, or null when the shop has that scope.
+ */
+function shopify_readable_from(array $shop, DateTimeImmutable $now): ?string
+{
+    if (shopify_reads_all_orders($shop)) {
+        return null;
+    }
+    return shopify_shop_today($shop, $now)->modify('-' . SHOPIFY_READABLE_INDEX_DAYS . ' days')->format('Y-m-d');
+}
+
+/**
+ * The first day the index should cover: the earlier of 1 January and the merchant's start date, within what Shopify lets the app read.
+ */
+function shopify_backfill_target(array $shop, DateTimeImmutable $now): string
+{
+    $target = shopify_shop_today($shop, $now)->format('Y-01-01');
+    if (is_string($shop['import_from'] ?? null) && $shop['import_from'] < $target) {
+        $target = $shop['import_from'];
+    }
+    $readable = shopify_readable_from($shop, $now);
+    return $readable !== null && $readable > $target ? $readable : $target;
+}
+
+/**
+ * Start a backfill when the index does not reach back to its target; returns started, running, covered, or waiting while another backfill runs or a failed one rests.
+ */
+function shopify_backfill_catch_up(PDO $pdo, array $shop, DateTimeImmutable $now): string
+{
+    $target = shopify_backfill_target($shop, $now);
+    $reaches = shopify_index_reaches($shop);
+    $running = ($shop['bulk_status'] ?? null) === 'running';
+
+    if ($reaches !== null && $target >= $reaches) {
+        return $running ? 'running' : 'covered';
+    }
+    if ($running) {
+        return 'waiting';
+    }
+    if (($shop['bulk_status'] ?? null) === 'failed') {
+        $stmt = $pdo->prepare('SELECT bulk_started_at > DATE_SUB(NOW(), INTERVAL ' . SHOPIFY_BACKFILL_RETRY_HOURS . ' HOUR) FROM shopify_shops WHERE id = ? AND environment = ?');
+        $stmt->execute([(int) $shop['id'], current_environment()]);
+        if ((int) $stmt->fetchColumn() === 1) {
+            return 'waiting';
+        }
+    }
+
+    try {
+        shopify_backfill_start($pdo, (int) $shop['id'], $target);
+    } catch (ShopifyReauthNeeded $e) {
+        throw $e;
+    } catch (Throwable $e) {
+        error_log('shopify backfill: catching up from ' . $target . ' for shop ' . $shop['id'] . ' did not start: ' . $e->getMessage());
+        return 'waiting';
+    }
+    $after = shopify_shop($pdo, (int) $shop['id']);
+    return ($after['bulk_status'] ?? null) === 'running' && ($after['bulk_from'] ?? null) === $target ? 'started' : 'waiting';
 }
 
 function shopify_backfill_set_status(PDO $pdo, int $shopId, string $operationId, string $status): void

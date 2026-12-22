@@ -50,3 +50,44 @@ function shopify_shop_upsert(PDO $pdo, string $domain, ?bool &$created = null): 
 
     return shopify_shop_by_domain($pdo, $domain);
 }
+
+/**
+ * Whether PHP knows a time zone name, including older names such as Europe/Kiev that Shopify can still report.
+ */
+function shopify_valid_timezone(string $timezone): bool
+{
+    if (trim($timezone) === '') {
+        return false;
+    }
+    try {
+        new DateTimeZone($timezone);
+        return true;
+    } catch (Exception $e) {
+        return false;
+    }
+}
+
+/**
+ * The shop's time zone, or UTC while Shopify has not told us one, so pages that need no Shopify call never make one.
+ */
+function shopify_shop_zone(array $shop): DateTimeZone
+{
+    $timezone = (string) ($shop['iana_timezone'] ?? '');
+    return new DateTimeZone(shopify_valid_timezone($timezone) ? $timezone : 'UTC');
+}
+
+/**
+ * Today in the shop's time zone, at midnight.
+ */
+function shopify_shop_today(array $shop, DateTimeImmutable $now): DateTimeImmutable
+{
+    return $now->setTimezone(shopify_shop_zone($shop))->setTime(0, 0);
+}
+
+/**
+ * Whether Shopify lets the app read the shop's whole order history, rather than the last 60 days.
+ */
+function shopify_reads_all_orders(array $shop): bool
+{
+    return in_array('read_all_orders', array_map('trim', explode(',', (string) ($shop['scopes'] ?? ''))), true);
+}

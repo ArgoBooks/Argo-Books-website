@@ -272,6 +272,7 @@ $cronConfig = [
             'backfills_finished'    => 'Backfills finished',
             'backfills_failed'      => 'Backfills failed',
             'backfill_retries'      => 'Backfill retries',
+            'backfills_started'     => 'Backfills started',
             'payouts_new'           => 'New payouts',
             'payouts_updated'       => 'Payouts updated',
             'plans_rechecked'       => 'Plans rechecked',

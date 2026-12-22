@@ -70,6 +70,14 @@ function shopify_sync_shop(PDO $pdo, int $shopId, float $deadline): string
             }
         });
 
+        // Starts the backfill an earlier start date, newly approved full order history or a failed first read still owes.
+        $step('backfill catch-up', static function () use ($pdo, $shopId): void {
+            $shop = shopify_shop($pdo, $shopId);
+            if ($shop !== null && shopify_backfill_catch_up($pdo, $shop, new DateTimeImmutable('now')) === 'started') {
+                cron_metric_incr('backfills_started');
+            }
+        });
+
         $step('payouts', static function () use ($pdo, $shopId, $deadline, &$deferred): void {
             $stmt = $pdo->prepare(
                 'SELECT payouts_checked_at IS NULL OR payouts_checked_at < DATE_SUB(NOW(), INTERVAL ' . SHOPIFY_SYNC_PAYOUT_MINUTES . ' MINUTE) AS due, NOW() AS now
@@ -256,7 +264,7 @@ $runId = cron_run_start($pdo, 'shopify_sync');
 $deadline = microtime(true) + SHOPIFY_SYNC_BUDGET_SECONDS;
 
 try {
-    foreach (['shops_checked', 'orders_refreshed', 'backfills_finished', 'payouts_new', 'payouts_updated', 'plans_rechecked', 'plans_deferred', 'shops_purged', 'shop_errors'] as $metric) {
+    foreach (['shops_checked', 'orders_refreshed', 'backfills_finished', 'backfills_started', 'payouts_new', 'payouts_updated', 'plans_rechecked', 'plans_deferred', 'shops_purged', 'shop_errors'] as $metric) {
         cron_metric_set($metric, 0);
     }
 

@@ -336,12 +336,12 @@ function shopify_shop_timezone(PDO $pdo, int $shopId): string
     $timezone = (string) ($shop['iana_timezone'] ?? '');
     if ($timezone === '') {
         $timezone = (string) (shopify_graphql($pdo, $shopId, '{ shop { ianaTimezone } }')['shop']['ianaTimezone'] ?? '');
-        if (in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
+        if (shopify_valid_timezone($timezone)) {
             $pdo->prepare('UPDATE shopify_shops SET iana_timezone = ? WHERE id = ? AND environment = ?')
                 ->execute([$timezone, $shopId, current_environment()]);
         }
     }
-    if (!in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
+    if (!shopify_valid_timezone($timezone)) {
         throw new RuntimeException('Shopify shop ' . $shopId . ' has no usable time zone: ' . $timezone);
     }
     return $timezone;

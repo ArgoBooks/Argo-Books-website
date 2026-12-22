@@ -8,6 +8,7 @@ use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 
 require_once PROJECT_ROOT . '/shopify/lib/embedded.php';
+require_once PROJECT_ROOT . '/shopify/lib/webhooks.php';
 require_once PROJECT_ROOT . '/tests/Integration/Shopify/shopify-test-env.php';
 
 /**
@@ -326,7 +327,7 @@ final class EmbeddedApiTest extends TestCase
 
         $this->assertSame('premium', $current['handle']);
         $this->assertTrue($current['cancel_at_end']);
-        $this->assertNotNull($current['ends_at']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', (string) $current['ends_on']);
     }
 
     public function testDisconnectEndsConnection(): void
@@ -355,6 +356,183 @@ final class EmbeddedApiTest extends TestCase
         $this->assertSame(200, $response['status'], $response['body']);
         $this->assertSame(1, (int) $this->shop()['setup_dismissed']);
         $this->assertSame(400, $this->embedded('POST', '/shopify/api/settings.php', ['action' => 'explode'])['status']);
+    }
+
+    public function testSessionCarriesOnWhenShopifyIsDown(): void
+    {
+        $this->setShop('access_token_enc', null);
+        $this->setShop('access_expires_at', null);
+        shopify_http_fake(static function (string $method, string $url): array {
+            return ['status' => 503, 'headers' => [], 'body' => 'Service Unavailable'];
+        });
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $this->sessionToken();
+
+        $opened = shopify_session_open($this->pdo, shopify_require_session($this->pdo), new DateTimeImmutable('now'));
+
+        $this->assertSame(['name' => 'Maple Goods', 'currency' => 'CAD'], $opened['shop']);
+        $this->assertFalse($opened['paired']);
+    }
+
+    public function testReauthAnswers401WithTheRetryHeader(): void
+    {
+        $answer = shopify_embedded_result(static function (): array {
+            throw new \ShopifyReauthNeeded('No session token or live refresh token');
+        });
+
+        $this->assertSame(401, $answer['status']);
+        $this->assertSame(['error' => 'REAUTH'], $answer['body']);
+        $this->assertContains('X-Shopify-Retry-Invalid-Session-Request: 1', $answer['headers']);
+    }
+
+    public function testShopifyFailureAnswers503(): void
+    {
+        $answer = shopify_embedded_result(static function (): array {
+            throw new \ShopifyApiError('Shopify GraphQL request failed with HTTP 502');
+        });
+
+        $this->assertSame(503, $answer['status']);
+        $this->assertSame(['error' => 'TRY_AGAIN'], $answer['body']);
+        $this->assertSame(['status' => 200, 'body' => ['ok' => true], 'headers' => []], shopify_embedded_result(static fn (): array => ['ok' => true]));
+    }
+
+    public function testFailedFirstBackfillStartsAgain(): void
+    {
+        $bulkQueries = [];
+        shopify_http_fake(function (string $method, string $url, array $headers, ?string $body) use (&$bulkQueries): array {
+            if (str_starts_with($url, 'https://partners.shopify.com/')) {
+                return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => ['activeSubscription' => null]])];
+            }
+            $sent = json_decode((string) $body, true);
+            if (str_contains((string) $sent['query'], 'bulkOperationRunQuery')) {
+                $bulkQueries[] = (string) $sent['variables']['query'];
+                return self::graphql(['bulkOperationRunQuery' => ['bulkOperation' => ['id' => 'gid://shopify/BulkOperation/11', 'status' => 'CREATED'], 'userErrors' => []]]);
+            }
+            return self::graphql(['shop' => ['id' => 'gid://shopify/Shop/910', 'name' => 'Maple Goods', 'currencyCode' => 'CAD',
+                'ianaTimezone' => 'America/Toronto', 'billingAddress' => ['countryCodeV2' => 'CA']]]);
+        });
+        $this->setShop('indexed_from', null);
+        $this->setShop('bulk_status', 'failed');
+        $this->pdo->prepare('UPDATE shopify_shops SET bulk_started_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE id = ? AND environment = ?')
+            ->execute([$this->shopId, current_environment()]);
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $this->sessionToken();
+        $now = new DateTimeImmutable('now');
+
+        shopify_session_open($this->pdo, shopify_require_session($this->pdo), $now);
+        $this->assertSame([], $bulkQueries, 'a backfill that failed within the last hours is not hammered');
+
+        $this->pdo->prepare('UPDATE shopify_shops SET bulk_started_at = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE id = ? AND environment = ?')
+            ->execute([$this->shopId, current_environment()]);
+        shopify_session_open($this->pdo, shopify_require_session($this->pdo), $now);
+
+        $this->assertCount(1, $bulkQueries);
+        $this->assertStringContainsString('processed_at:>=' . $now->setTimezone(new \DateTimeZone('America/Toronto'))->format('Y-01-01'), $bulkQueries[0]);
+        $this->assertSame('running', $this->shop()['bulk_status']);
+    }
+
+    public function testFinishWebhookStartsTheWaitingEarlierBackfill(): void
+    {
+        $bulkQueries = [];
+        shopify_http_fake(function (string $method, string $url, array $headers, ?string $body) use (&$bulkQueries): array {
+            $sent = json_decode((string) $body, true);
+            if (str_contains((string) $sent['query'], 'bulkOperationRunQuery')) {
+                $bulkQueries[] = (string) $sent['variables']['query'];
+                return self::graphql(['bulkOperationRunQuery' => ['bulkOperation' => ['id' => 'gid://shopify/BulkOperation/12', 'status' => 'CREATED'], 'userErrors' => []]]);
+            }
+            $this->assertStringContainsString('bulkOperation(id:', (string) $sent['query']);
+            return self::graphql(['bulkOperation' => ['id' => 'gid://shopify/BulkOperation/7', 'status' => 'COMPLETED', 'errorCode' => null, 'objectCount' => '0', 'url' => null]]);
+        });
+        $this->setShop('indexed_from', null);
+        $this->setShop('bulk_operation_id', 'gid://shopify/BulkOperation/7');
+        $this->setShop('bulk_status', 'running');
+        $this->setShop('bulk_from', '2026-01-01');
+        $this->setShop('bulk_started_at', gmdate('Y-m-d H:i:s'));
+        $this->assertSame('waiting', shopify_import_from_set($this->pdo, $this->shop(), '2025-06-01', new DateTimeImmutable('2026-12-21T15:00:00Z'))['backfill']);
+
+        shopify_webhook_after_response($this->pdo, 'bulk_operations/finish', $this->domain);
+
+        $this->assertCount(1, $bulkQueries);
+        $this->assertStringContainsString('processed_at:>=2025-06-01', $bulkQueries[0]);
+        $this->assertSame('2026-01-01', $this->shop()['indexed_from']);
+        $this->assertSame('2025-06-01', $this->shop()['bulk_from']);
+    }
+
+    public function testBackfillWithoutFullHistoryRecordsWhatShopifyCouldRead(): void
+    {
+        shopify_http_fake(static fn (): array => self::graphql(['bulkOperation' => [
+            'id' => 'gid://shopify/BulkOperation/7', 'status' => 'COMPLETED', 'errorCode' => null, 'objectCount' => '0', 'url' => null,
+        ]]));
+        $this->setShop('scopes', 'read_orders,read_shopify_payments_payouts,read_shopify_payments_accounts');
+        $this->setShop('indexed_from', null);
+        $this->setShop('bulk_operation_id', 'gid://shopify/BulkOperation/7');
+        $this->setShop('bulk_status', 'running');
+        $this->setShop('bulk_from', '2026-01-01');
+        $this->pdo->prepare('UPDATE shopify_shops SET bulk_started_at = NOW() WHERE id = ? AND environment = ?')
+            ->execute([$this->shopId, current_environment()]);
+
+        $this->assertSame('done', shopify_backfill_finish($this->pdo, $this->shopId));
+
+        $floor = (string) $this->pdo->query('SELECT DATE_SUB(CURDATE(), INTERVAL ' . SHOPIFY_READABLE_INDEX_DAYS . ' DAY)')->fetchColumn();
+        $this->assertSame(max('2026-01-01', $floor), $this->shop()['indexed_from']);
+    }
+
+    public function testApprovedFullHistoryIsReadBackToTheStartOfTheYear(): void
+    {
+        $floor = (string) $this->pdo->query('SELECT DATE_SUB(CURDATE(), INTERVAL ' . SHOPIFY_READABLE_INDEX_DAYS . ' DAY)')->fetchColumn();
+        $this->setShop('scopes', 'read_orders,read_shopify_payments_payouts,read_shopify_payments_accounts');
+        $this->setShop('indexed_from', $floor);
+        $this->setShop('bulk_status', 'done');
+        $this->setShop('shop_gid', 'gid://shopify/Shop/911');
+        $this->setShop('access_token_enc', null);
+        $this->setShop('access_expires_at', null);
+        $scope = 'read_orders,read_shopify_payments_payouts,read_shopify_payments_accounts';
+        $bulkQueries = [];
+        shopify_http_fake(function (string $method, string $url, array $headers, ?string $body) use (&$bulkQueries, &$scope): array {
+            if (str_ends_with($url, '/admin/oauth/access_token')) {
+                return ['status' => 200, 'headers' => [], 'body' => json_encode([
+                    'access_token' => 'shpat_a8b', 'expires_in' => 3600, 'refresh_token' => 'shprt_a8b', 'refresh_token_expires_in' => 7776000, 'scope' => $scope,
+                ])];
+            }
+            if (str_starts_with($url, 'https://partners.shopify.com/')) {
+                return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => ['activeSubscription' => null]])];
+            }
+            $sent = json_decode((string) $body, true);
+            if (str_contains((string) $sent['query'], 'bulkOperationRunQuery')) {
+                $bulkQueries[] = (string) $sent['variables']['query'];
+                return self::graphql(['bulkOperationRunQuery' => ['bulkOperation' => ['id' => 'gid://shopify/BulkOperation/13', 'status' => 'CREATED'], 'userErrors' => []]]);
+            }
+            return self::graphql(['shop' => ['id' => 'gid://shopify/Shop/911', 'name' => 'Maple Goods', 'currencyCode' => 'CAD',
+                'ianaTimezone' => 'America/Toronto', 'billingAddress' => ['countryCodeV2' => 'CA']]]);
+        });
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $this->sessionToken();
+        $now = new DateTimeImmutable('now');
+
+        $before = shopify_session_open($this->pdo, shopify_require_session($this->pdo), $now);
+        $this->assertSame([], $bulkQueries, 'the 60 days Shopify allows are already read');
+        $this->assertFalse($before['reads_all_orders']);
+        $this->assertSame($floor, shopify_embedded_settings($this->pdo, $this->shop(), $now)['indexed_from']);
+
+        // Shopify approves full order history; the next token carries the scope.
+        $scope .= ',read_all_orders';
+        $this->setShop('access_token_enc', null);
+        $this->setShop('access_expires_at', null);
+        $after = shopify_session_open($this->pdo, shopify_require_session($this->pdo), $now);
+
+        $this->assertTrue($after['reads_all_orders']);
+        $this->assertCount(1, $bulkQueries);
+        $this->assertStringContainsString('processed_at:>=' . $now->setTimezone(new \DateTimeZone('America/Toronto'))->format('Y-01-01'), $bulkQueries[0]);
+    }
+
+    public function testPlanDatesAreDaysInTheShopsZone(): void
+    {
+        $plan = self::paidPlan();
+        $plan['ends_at'] = '2027-01-05T03:00:00Z';
+        $plan['cancel_at_end'] = true;
+        shopify_plan_apply($this->pdo, $this->shopId, $plan);
+
+        $current = shopify_embedded_plan($this->pdo, $this->shop())['current'];
+
+        $this->assertSame('2027-01-04', $current['ends_on'], '03:00 UTC on 5 January is still 4 January in Toronto');
+        $this->assertFalse($current['in_trial']);
     }
 
     public function testIndexSendsShopCsp(): void
