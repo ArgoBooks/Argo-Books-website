@@ -65,7 +65,7 @@ Set these in each server's `.env`: production values in the production file, dev
 
 ## Scopes and protected customer data
 
-Scopes: `read_orders`, `read_all_orders` and `read_shopify_payments_payouts`. Until Shopify approves `read_all_orders`, order reads reach back 60 days.
+Scopes: `read_orders`, `read_all_orders`, `read_shopify_payments_payouts` and `read_shopify_payments_accounts`. Until Shopify approves `read_all_orders`, order reads reach back 60 days. Payouts are read through the store's Shopify Payments account, which needs `read_shopify_payments_accounts`; its payouts and their balance transactions need `read_shopify_payments_payouts`. Neither needs Shopify's approval.
 
 Protected customer data is requested at Level 2 for two fields only:
 
@@ -98,10 +98,10 @@ On `app/uninstalled` the tokens are deleted, the desktop connection ends and the
 
 ## The cron
 
-`cron/shopify_sync.php` runs every 15 minutes on each host. It reads new payouts, reads again the orders the webhooks queued, checks a store's plan once its billing cycle ends, finishes a bulk read whose webhook did not arrive, and deletes webhook ids older than 7 days and pairing codes expired over a day. It reports on the admin crons page. The crontab line:
+`cron/shopify_sync.php` runs every 15 minutes on each host. It reads new payouts, reads again the orders the webhooks queued, checks a store's plan once its billing cycle ends, finishes a bulk read whose webhook did not arrive, deletes the data of stores uninstalled over 30 days ago in case `shop/redact` never came, and deletes webhook ids older than 7 days and pairing codes expired over a day. A store whose token Shopify refuses with 401 is treated as uninstalled. It reports on the admin crons page. The crontab line, with the dev site's own folder in place of `public_html` for the dev host (read-me/Cron-jobs.md):
 
 ```
-*/15 * * * * /usr/local/bin/php /home/{account}/public_html/cron/shopify_sync.php
+*/15 * * * * /usr/bin/php /home/argorobots/public_html/cron/shopify_sync.php
 ```
 
 ## Testing

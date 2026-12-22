@@ -9,6 +9,13 @@ class ShopifyReauthNeeded extends RuntimeException
 }
 
 /**
+ * Shopify refused the shop's token with 401, as it does for every token once the merchant uninstalls the app.
+ */
+class ShopifyTokenRevoked extends ShopifyReauthNeeded
+{
+}
+
+/**
  * Shopify answered a call with errors; $errors holds them as Shopify sent them.
  */
 class ShopifyApiError extends RuntimeException

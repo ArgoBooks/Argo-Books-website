@@ -262,6 +262,27 @@ $cronConfig = [
         ],
         'expected_interval_hours' => 1,
     ],
+    'shopify_sync' => [
+        'label'     => 'Shopify sync',
+        'frequency' => 'every 15 minutes',
+        'description' => "Keeps each Shopify store's data current. It reads again the orders the webhooks queued, finishes a past-order backfill whose webhook did not arrive, reads new and changed Shopify Payments payouts, deletes the data of stores uninstalled over 30 days ago, and deletes old webhook ids and expired pairing codes. 'Store errors' counts stores the run could not finish; one failing store never stops the others, and the run is an error only when every store failed. 'Stores to reopen' counts stores whose tokens are gone until the merchant opens the app again. 'Found uninstalled' counts stores Shopify refused a token for, which are treated as uninstalled.",
+        'metrics'   => [
+            'shops_checked'         => 'Stores checked',
+            'orders_refreshed'      => 'Orders refreshed',
+            'backfills_finished'    => 'Backfills finished',
+            'backfills_failed'      => 'Backfills failed',
+            'backfill_retries'      => 'Backfill retries',
+            'payouts_new'           => 'New payouts',
+            'payouts_updated'       => 'Payouts updated',
+            'shops_purged'          => 'Stores purged',
+            'shops_uninstalled'     => 'Found uninstalled',
+            'shops_need_reopen'     => 'Stores to reopen',
+            'webhook_ids_deleted'   => 'Webhook ids deleted',
+            'pairing_codes_deleted' => 'Pairing codes deleted',
+            'shop_errors'           => 'Store errors',
+        ],
+        'expected_interval_hours' => 1,
+    ],
 ];
 
 // ─── Aggregate runs in the time range ───────────────────────────────────────

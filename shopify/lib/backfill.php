@@ -98,7 +98,7 @@ function shopify_backfill_finish(PDO $pdo, int $shopId): string
 
         $pdo->prepare(
             "UPDATE shopify_shops
-             SET bulk_status = 'done',
+             SET bulk_status = 'done', payouts_checked_at = NULL,
                  indexed_from = CASE WHEN bulk_from IS NULL THEN indexed_from WHEN indexed_from IS NULL THEN bulk_from ELSE LEAST(indexed_from, bulk_from) END
              WHERE id = ? AND environment = ? AND bulk_operation_id = ? AND bulk_status = 'running'"
         )->execute([$shopId, current_environment(), $operationId]);

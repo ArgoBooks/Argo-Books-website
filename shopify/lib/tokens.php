@@ -128,7 +128,12 @@ function shopify_token_request(string $shopDomain, array $grant): array
     // Shopify answers 400 or 401 when the session token or refresh token is no longer accepted.
     if ($response['status'] === 400 || $response['status'] === 401) {
         error_log('shopify_token_request: ' . $grant['grant_type'] . ' refused for ' . $shopDomain . ': ' . json_encode($reason));
-        throw new ShopifyReauthNeeded('Shopify refused the ' . $grant['grant_type'] . ' grant for ' . $shopDomain);
+        $message = 'Shopify refused the ' . $grant['grant_type'] . ' grant for ' . $shopDomain;
+        // invalid_client means this server's own client id or secret is wrong, which says nothing about the shop.
+        if ($response['status'] === 401 && ($reason['error'] ?? '') !== 'invalid_client') {
+            throw new ShopifyTokenRevoked($message, 401);
+        }
+        throw new ShopifyReauthNeeded($message, $response['status']);
     }
     if ($response['status'] !== 200 || !is_array($json) || !is_string($json['access_token'] ?? null) || $json['access_token'] === '') {
         throw new ShopifyApiError('Shopify token request failed with HTTP ' . $response['status'] . ' for ' . $shopDomain, $reason === [] ? [] : [$reason]);

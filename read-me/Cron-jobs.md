@@ -654,3 +654,46 @@ Sends **once per window**: it checks `cron_runs` for a successful send naming th
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
 
 Full instructions are in `docs/MileageRateUpdates.md` in the desktop repository.
+
+---
+
+## 21. Shopify Sync
+
+**Script:** `cron/shopify_sync.php`
+**Frequency:** every 15 minutes, on each host
+
+```
+*/15 * * * * /usr/bin/php /home/argorobots/public_html/cron/shopify_sync.php
+```
+
+The dev site needs its own line with its own folder, the dev subdomain's document root as cPanel > Domains shows it, in place of `public_html`:
+
+```
+*/15 * * * * /usr/bin/php /home/argorobots/{dev folder}/cron/shopify_sync.php
+```
+
+### What It Does
+
+Keeps the Shopify app's data current for each store in this environment that has the app installed (read-me/Shopify-app.md):
+
+1. Reads again, from Shopify, the orders the webhooks queued, so the order index matches Shopify.
+2. Finishes a past-order backfill whose `bulk_operations/finish` webhook did not arrive.
+3. Reads the store's Shopify Payments deposits into `shopify_payouts` when they were last read over 14 minutes ago. A store never read before, or whose backfill has finished since, is read back to the first day of its order index; otherwise the last 60 days, and back to any payout still scheduled. A store without Shopify Payments is skipped.
+4. Deletes every row of a store uninstalled more than 30 days ago, in case Shopify's `shop/redact` never came.
+5. Deletes webhook ids older than 7 days and pairing codes that expired over a day ago.
+
+### Behaviour Worth Knowing
+
+One store failing is logged and counted under "Store errors" and never stops the others. The run is an error only when every store failed or the run itself failed.
+
+Shopify refuses every token of a store that uninstalled the app. When a token refresh is refused that way, the store is treated as uninstalled, as `app/uninstalled` would have done, so its data is still deleted 30 days later if that webhook was lost. A store whose tokens are simply gone is counted under "Stores to reopen" and waits for the merchant to open the app again.
+
+Overlap protection: an exclusive lock on `cron/logs/shopify_sync.lock`. A run that cannot take it is recorded in `cron_runs` as skipped.
+
+### Metrics
+
+`shop_errors` should stay at zero. `backfills_failed` counts backfills given up, and `backfill_retries` result files that could not be read this time. `shops_uninstalled` counts stores found uninstalled through a refused token; a steady number there means `app/uninstalled` webhooks are not arriving.
+
+### Logs
+
+No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.

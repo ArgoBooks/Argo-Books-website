@@ -1,0 +1,231 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Integration\Cron;
+
+use PDO;
+use PHPUnit\Framework\TestCase;
+
+require_once PROJECT_ROOT . '/shopify/lib/shops.php';
+
+/**
+ * The 15-minute Shopify cron, run as its own process against the test database with Shopify replaced by the runner's stand-in.
+ */
+final class ShopifySyncTest extends TestCase
+{
+    private const SHOP_TABLES = [
+        'shopify_order_taxes', 'shopify_refunds', 'shopify_orders', 'shopify_payouts', 'shopify_import_batches',
+        'shopify_pairing_codes', 'shopify_connections', 'shopify_refresh_queue', 'shopify_books_summaries', 'shopify_redacted_orders',
+    ];
+
+    private PDO $pdo;
+    private string $scenarioFile = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->pdo = $GLOBALS['pdo'];
+        if (!is_dir(PROJECT_ROOT . '/cron/logs')) {
+            mkdir(PROJECT_ROOT . '/cron/logs', 0755, true);
+        }
+        // The cron reads every store in the environment, so the test database starts with none.
+        $this->clearShops();
+        $this->pdo->exec("DELETE FROM cron_runs WHERE cron_name = 'shopify_sync'");
+    }
+
+    protected function tearDown(): void
+    {
+        $this->clearShops();
+        $this->pdo->exec("DELETE FROM cron_runs WHERE cron_name = 'shopify_sync'");
+        if ($this->scenarioFile !== '') {
+            @unlink($this->scenarioFile);
+        }
+        parent::tearDown();
+    }
+
+    private function clearShops(): void
+    {
+        $env = current_environment();
+        foreach (self::SHOP_TABLES as $table) {
+            $this->pdo->prepare("DELETE FROM {$table} WHERE environment = ?")->execute([$env]);
+        }
+        $this->pdo->prepare('DELETE FROM shopify_webhook_seen WHERE environment = ?')->execute([$env]);
+        $this->pdo->prepare('DELETE FROM shopify_shops WHERE environment = ?')->execute([$env]);
+    }
+
+    private function seedShop(string $name, bool $freshToken = true): array
+    {
+        $domain = 'a5-sync-' . $name . '-' . bin2hex(random_bytes(3)) . '.myshopify.com';
+        $shopId = (int) shopify_shop_upsert($this->pdo, $domain)['id'];
+        $this->pdo->prepare(
+            "UPDATE shopify_shops
+             SET access_token_enc = ?, access_expires_at = DATE_ADD(NOW(), INTERVAL ? MINUTE),
+                 refresh_token_enc = ?, refresh_expires_at = DATE_ADD(NOW(), INTERVAL 60 DAY),
+                 iana_timezone = 'America/Toronto', currency = 'CAD'
+             WHERE id = ? AND environment = ?"
+        )->execute([portal_encrypt('shpat_live'), $freshToken ? 30 : -5, portal_encrypt('shprt_live'), $shopId, current_environment()]);
+        return ['id' => $shopId, 'domain' => $domain];
+    }
+
+    private function runCron(array $scenario): array
+    {
+        $this->scenarioFile = (string) tempnam(sys_get_temp_dir(), 'shopify-sync-');
+        file_put_contents($this->scenarioFile, json_encode($scenario));
+
+        $process = proc_open(
+            [PHP_BINARY, __DIR__ . '/shopify-sync-runner.php', $this->scenarioFile],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            PROJECT_ROOT
+        );
+        $output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exit = proc_close($process);
+
+        $runs = $this->pdo->query("SELECT status, metrics, error_message FROM cron_runs WHERE cron_name = 'shopify_sync' ORDER BY id")->fetchAll();
+        $this->assertSame(0, $exit, "the cron exited $exit: $output");
+        $this->assertSame('', trim($output), 'the cron wrote output');
+        $this->assertCount(1, $runs, 'one run is recorded');
+        $runs[0]['metrics'] = json_decode((string) $runs[0]['metrics'], true) ?? [];
+        return $runs[0];
+    }
+
+    private function payout(int $id): array
+    {
+        return [
+            'id' => 'gid://shopify/ShopifyPaymentsPayout/' . $id,
+            'legacyResourceId' => (string) $id,
+            'issuedAt' => gmdate('Y-m-d\TH:i:s\Z', time() - 86400),
+            'status' => 'PAID',
+            'net' => ['amount' => '100.00', 'currencyCode' => 'CAD'],
+            'transactionType' => 'DEPOSIT',
+        ];
+    }
+
+    private function shopRow(int $shopId): array|false
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM shopify_shops WHERE id = ? AND environment = ?');
+        $stmt->execute([$shopId, current_environment()]);
+        return $stmt->fetch();
+    }
+
+    public function testRunRecordsMetrics(): void
+    {
+        $maple = $this->seedShop('maple');
+        $birch = $this->seedShop('birch');
+        $this->pdo->prepare(
+            'INSERT INTO shopify_refresh_queue (environment, shop_id, gid, queued_at) VALUES (?, ?, ?, NOW())'
+        )->execute([current_environment(), $maple['id'], 'gid://shopify/Order/9001']);
+
+        $run = $this->runCron([
+            $maple['domain'] => ['mode' => 'ok', 'payouts' => [$this->payout(77001)]],
+            $birch['domain'] => ['mode' => 'ok', 'payouts' => []],
+        ]);
+
+        $this->assertSame('ok', $run['status'], (string) $run['error_message']);
+        $this->assertSame(2, $run['metrics']['shops_checked'] ?? null);
+        $this->assertSame(1, $run['metrics']['orders_refreshed'] ?? null);
+        $this->assertSame(1, $run['metrics']['payouts_new'] ?? null);
+        $this->assertSame(0, $run['metrics']['shop_errors'] ?? null);
+        $this->assertNotNull($this->shopRow($birch['id'])['payouts_checked_at']);
+    }
+
+    public function testOneShopFailingDoesNotStopTheOther(): void
+    {
+        $failing = $this->seedShop('failing');
+        $working = $this->seedShop('working');
+
+        $run = $this->runCron([
+            $failing['domain'] => ['mode' => 'fail'],
+            $working['domain'] => ['mode' => 'ok', 'payouts' => [$this->payout(77002)]],
+        ]);
+
+        $this->assertSame('ok', $run['status']);
+        $this->assertSame(1, $run['metrics']['shop_errors'] ?? null);
+        $this->assertSame(1, $run['metrics']['payouts_new'] ?? null);
+        $this->assertNull($this->shopRow($failing['id'])['payouts_checked_at']);
+    }
+
+    public function testEveryShopFailingIsAnError(): void
+    {
+        $failing = $this->seedShop('failing');
+
+        $run = $this->runCron([$failing['domain'] => ['mode' => 'fail']]);
+
+        $this->assertSame('error', $run['status']);
+        $this->assertSame(1, $run['metrics']['shop_errors'] ?? null);
+    }
+
+    public function testBackfillOutcomesAreCounted(): void
+    {
+        $failed = $this->seedShop('failed');
+        $this->pdo->prepare(
+            "UPDATE shopify_shops SET bulk_operation_id = 'gid://shopify/BulkOperation/1', bulk_status = 'running', bulk_from = '2025-01-01', bulk_started_at = NOW()
+             WHERE id = ? AND environment = ?"
+        )->execute([$failed['id'], current_environment()]);
+
+        $run = $this->runCron([$failed['domain'] => ['mode' => 'ok', 'bulk_status' => 'FAILED']]);
+
+        $this->assertSame(1, $run['metrics']['backfills_failed'] ?? null);
+        $this->assertSame('failed', $this->shopRow($failed['id'])['bulk_status']);
+    }
+
+    public function testPurgesShopUninstalledOver30Days(): void
+    {
+        $gone = $this->seedShop('gone');
+        $recent = $this->seedShop('recent');
+        $this->pdo->prepare('UPDATE shopify_shops SET uninstalled_at = DATE_SUB(NOW(), INTERVAL 31 DAY) WHERE id = ? AND environment = ?')
+            ->execute([$gone['id'], current_environment()]);
+        $this->pdo->prepare('UPDATE shopify_shops SET uninstalled_at = DATE_SUB(NOW(), INTERVAL 3 DAY) WHERE id = ? AND environment = ?')
+            ->execute([$recent['id'], current_environment()]);
+        $this->pdo->prepare(
+            "INSERT INTO shopify_payouts (environment, shop_id, payout_gid, status, currency) VALUES (?, ?, 'gid://shopify/ShopifyPaymentsPayout/1', 'paid', 'CAD')"
+        )->execute([current_environment(), $gone['id']]);
+
+        $run = $this->runCron([]);
+
+        $this->assertSame('ok', $run['status']);
+        $this->assertSame(1, $run['metrics']['shops_purged'] ?? null);
+        $this->assertSame(0, $run['metrics']['shops_checked'] ?? null);
+        $this->assertFalse($this->shopRow($gone['id']));
+        $this->assertNotFalse($this->shopRow($recent['id']));
+        $payouts = $this->pdo->prepare('SELECT COUNT(*) FROM shopify_payouts WHERE shop_id = ? AND environment = ?');
+        $payouts->execute([$gone['id'], current_environment()]);
+        $this->assertSame(0, (int) $payouts->fetchColumn());
+    }
+
+    public function testRevokedTokenMarksTheShopUninstalled(): void
+    {
+        $revoked = $this->seedShop('revoked', false);
+
+        $run = $this->runCron([$revoked['domain'] => ['mode' => 'revoked']]);
+
+        $this->assertSame('ok', $run['status']);
+        $this->assertSame(1, $run['metrics']['shops_uninstalled'] ?? null);
+        $this->assertSame(0, $run['metrics']['shop_errors'] ?? null);
+        $shop = $this->shopRow($revoked['id']);
+        $this->assertNotNull($shop['uninstalled_at']);
+        $this->assertNull($shop['refresh_token_enc']);
+    }
+
+    public function testDeletesOldWebhookIdsAndExpiredPairingCodes(): void
+    {
+        $shop = $this->seedShop('tidy');
+        $env = current_environment();
+        $seen = $this->pdo->prepare('INSERT INTO shopify_webhook_seen (webhook_id, environment, topic, shop_domain, received_at) VALUES (?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL ? DAY))');
+        $seen->execute(['a5-old-' . bin2hex(random_bytes(4)), $env, 'orders/create', $shop['domain'], 8]);
+        $seen->execute(['a5-new-' . bin2hex(random_bytes(4)), $env, 'orders/create', $shop['domain'], 6]);
+        $code = $this->pdo->prepare('INSERT INTO shopify_pairing_codes (environment, shop_id, code, expires_at) VALUES (?, ?, ?, DATE_SUB(NOW(), INTERVAL ? HOUR))');
+        $code->execute([$env, $shop['id'], 'AB2345', 25]);
+        $code->execute([$env, $shop['id'], 'AB2346', 2]);
+
+        $run = $this->runCron([$shop['domain'] => ['mode' => 'ok']]);
+
+        $this->assertSame(1, $run['metrics']['webhook_ids_deleted'] ?? null);
+        $this->assertSame(1, $run['metrics']['pairing_codes_deleted'] ?? null);
+        $left = $this->pdo->prepare('SELECT code FROM shopify_pairing_codes WHERE shop_id = ? AND environment = ?');
+        $left->execute([$shop['id'], $env]);
+        $this->assertSame(['AB2346'], $left->fetchAll(PDO::FETCH_COLUMN));
+    }
+}
