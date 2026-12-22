@@ -186,6 +186,7 @@ jobs:
                     --exclude ^api/invoice/config\.php$ \
                     --exclude ^api/invoice/logs/$ \
                     --exclude ^slowsundaygames/$ \
+                    --exclude ^shopify-app/$ \
                     --exclude \.md$ \
                     --include ^api/agent/[^/]*\.md$ \
                     ./ ${REMOTE_DIR}; \
@@ -201,7 +202,7 @@ jobs:
           # Function to check if a file should be excluded
           is_excluded() {
             case "$1" in
-              .git/*|.github/*|.gitignore|README.md|CLAUDE.md|read-me/*|composer.json|composer.lock|mysql_schema.sql|phpunit.xml|tests/*|.ftp-deploy-sync-state.json) return 0 ;;
+              .git/*|.github/*|.gitignore|README.md|CLAUDE.md|read-me/*|composer.json|composer.lock|mysql_schema.sql|phpunit.xml|tests/*|shopify-app/*|.ftp-deploy-sync-state.json) return 0 ;;
               api/agent/*.md) return 1 ;;
               *.md) return 0 ;;
               *) return 1 ;;
