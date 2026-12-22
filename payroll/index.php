@@ -24,8 +24,16 @@ if (PHP_SAPI !== 'cli') {
 $pricing      = get_pricing_config();
 $argo_monthly = (int) $pricing['premium_monthly_price'];
 $argo_yearly  = (int) $pricing['premium_yearly_price'];
+$argo_payroll_monthly = (int) $pricing['premium_payroll_monthly_price'];
+$argo_payroll_yearly  = (int) $pricing['premium_payroll_yearly_price'];
 
 $providers = get_payroll_competitors();
+
+// Wagepoint's one-run-a-month tier undercuts the flat price for the smallest teams, and the note under the table says up to what size.
+$lite_cheaper_to = 0;
+while (($lite_cost = payroll_monthly_cost('wagepoint', 'solo', $lite_cheaper_to + 1)) !== null && $lite_cost < $argo_payroll_monthly) {
+    $lite_cheaper_to++;
+}
 
 // The headcount on first paint, chosen because the per-employee fee has clearly overtaken the base fee at that size.
 $default_headcount = 5;
@@ -73,7 +81,7 @@ usort($rows, fn($a, $b) => $a['cost'] <=> $b['cost']);
 // Handed to the calculator script so the arithmetic in the browser and the
 // arithmetic in PHP read the same figures.
 $calc_data = [
-    'argo'      => $argo_monthly,
+    'argo'      => $argo_payroll_monthly,
     'providers' => array_map(fn($r) => [
         'name'  => $r['name'],
         'plan'  => $r['label'],
@@ -85,17 +93,17 @@ $calc_data = [
 
 $page_url = 'https://argorobots.com/payroll/';
 $title    = 'Canadian Payroll Software, Flat Rate | T4s and CPP/EI | Argo Books';
-$meta_description = 'Canadian payroll without the per-employee bill. CPP, EI and income tax from the CRA\'s own tables, every province plus Quebec, pay stubs, and T4 slips with the XML the CRA accepts. $' . $argo_monthly . ' CAD a month, however many people you pay.';
+$meta_description = 'Canadian payroll without the per-employee bill. CPP, EI and income tax from the CRA\'s own tables, every province plus Quebec, pay stubs, and T4 slips with the XML the CRA accepts. Premium with payroll is $' . $argo_payroll_monthly . ' CAD a month, however many people you pay.';
 
 // Purchase questions only: /features/payroll/ covers how it works and emits its own FAQPage, and duplicate markup hurts.
 $faqs = [
     [
         'q' => 'What does it cost if I have ten employees?',
-        'a' => 'The same as if you have one. Payroll is part of Argo Books Premium at $' . $argo_monthly . ' CAD a month, or $' . $argo_yearly . ' a year, with no per-employee fee and no per-pay-run fee. Every other Canadian payroll provider charges a base fee plus a few dollars per person, by the month or, for Payworks, on every pay run, which is why the gap in the comparison above widens with every person you hire.',
+        'a' => 'The same as if you have one. Payroll is part of Argo Books Premium with payroll at $' . $argo_payroll_monthly . ' CAD a month, or $' . $argo_payroll_yearly . ' a year, with no per-employee fee and no per-pay-run fee. Every other Canadian payroll provider charges a base fee plus a few dollars per person, by the month or, for Payworks, on every pay run, which is why the gap in the comparison above widens with every person you hire.',
     ],
     [
         'q' => 'Do I need a separate accounting subscription as well?',
-        'a' => 'No, and this is where the comparison above understates the difference. Payroll providers do payroll, so you are also paying for whatever keeps your books, and QuickBooks Payroll specifically is an add-on that requires a QuickBooks Online subscription underneath it. Argo Books Premium is one charge covering the payroll, the ledger, invoicing, expenses, receipt scanning and reports. The free tier covers everything except payroll, so you can set the company up before paying anything.',
+        'a' => 'No, and this is where the comparison above understates the difference. Payroll providers do payroll, so you are also paying for whatever keeps your books, and QuickBooks Payroll specifically is an add-on that requires a QuickBooks Online subscription underneath it. Argo Books Premium with payroll is one charge covering the payroll, the ledger, invoicing, expenses, receipt scanning and reports. The free tier covers everything except payroll, so you can set the company up before paying anything.',
     ],
     [
         'q' => 'What does Argo Books not do that a payroll service does?',
@@ -115,7 +123,7 @@ $faqs = [
     ],
     [
         'q' => 'Is there a genuinely free Canadian payroll option?',
-        'a' => 'Not one worth putting your filings through. Keeping current with two CRA rate editions a year, Quebec\'s separate system, and a T4 specification that changes inside the year is continuous work, and software nobody funds to do that is the software that is quietly wrong in February. Argo Books charges $' . $argo_monthly . ' a month for payroll because that maintenance has to be paid for. The free tier covers the rest of the app indefinitely.',
+        'a' => 'Not one worth putting your filings through. Keeping current with two CRA rate editions a year, Quebec\'s separate system, and a T4 specification that changes inside the year is continuous work, and software nobody funds to do that is the software that is quietly wrong in February. Argo Books charges $' . $argo_payroll_monthly . ' a month for Premium with payroll because that maintenance has to be paid for. The free tier covers the rest of the app indefinitely.',
     ],
 ];
 ?>
@@ -190,7 +198,7 @@ $faqs = [
                         Quebec included. Pay stubs on payday, T4s in January, and the XML file the CRA accepts.
                     </p>
                     <p class="pr-price-line">
-                        <strong>$<?= $argo_monthly ?> CAD a month.</strong> Two employees or twenty.
+                        <strong>$<?= $argo_payroll_monthly ?> CAD a month.</strong> Two employees or twenty.
                     </p>
                     <div class="hero-ctas">
                         <a href="../downloads/?source=payroll" class="btn-cta btn-cta-primary">
@@ -198,7 +206,7 @@ $faqs = [
                         </a>
                         <a href="#cost" class="btn-cta btn-cta-outline"><span>What you pay now</span></a>
                     </div>
-                    <p class="pr-hero-note">Set the company up and add your people on the free plan. Payroll needs Premium.</p>
+                    <p class="pr-hero-note">Set the company up and add your people on the free plan. Payroll needs Premium with payroll.</p>
                 </div>
 
                 <!-- Real markup rather than a screenshot: the numbers are the argument. -->
@@ -269,11 +277,11 @@ $faqs = [
                         <tbody>
                             <tr class="pr-calc-argo" data-argo>
                                 <th scope="row">
-                                    Argo Books <span class="pr-plan">Premium</span>
+                                    Argo Books <span class="pr-plan">Premium with payroll</span>
                                 </th>
-                                <td>$<?= $argo_monthly ?> flat, unlimited employees</td>
-                                <td class="pr-num" data-cell="monthly">$<?= $argo_monthly ?></td>
-                                <td class="pr-num" data-cell="yearly">$<?= number_format($argo_monthly * 12) ?></td>
+                                <td>$<?= $argo_payroll_monthly ?> flat, unlimited employees</td>
+                                <td class="pr-num" data-cell="monthly">$<?= $argo_payroll_monthly ?></td>
+                                <td class="pr-num" data-cell="yearly">$<?= number_format($argo_payroll_monthly * 12) ?></td>
                             </tr>
 <?php foreach ($rows as $r): ?>
                             <tr data-provider="<?= htmlspecialchars($r['name']) ?>">
@@ -299,7 +307,7 @@ $faqs = [
 
                     <p class="pr-calc-saving" data-saving>
                         At <span data-saving-count><?= $default_headcount ?></span> <span data-saving-noun><?= $default_headcount === 1 ? 'person' : 'people' ?></span>, the cheapest of those costs
-                        <strong data-saving-amount>$<?= number_format(($rows[0]['cost'] - $argo_monthly) * 12) ?></strong>
+                        <strong data-saving-amount>$<?= number_format(($rows[0]['cost'] - $argo_payroll_monthly) * 12) ?></strong>
                         more a year than Argo Books.
                     </p>
 
@@ -307,7 +315,11 @@ $faqs = [
                         Provider prices are published small-business rates for payroll only, taken at each vendor's
                         cheapest plan that allows unlimited pay runs, because Argo Books does not cap them either.
                         Wagepoint and QuickBooks both sell a tier around $20 cheaper that is limited to one pay run a
-                        month, which is worth having if you pay monthly. QuickBooks Payroll also sits on top of a
+                        month, which is worth having if you pay monthly.
+<?php if ($lite_cheaper_to > 0): ?>
+                        For <?= $lite_cheaper_to === 1 ? 'one person' : 'up to ' . $lite_cheaper_to . ' people' ?> paid once a month, Wagepoint's capped tier costs less than Argo Books.
+<?php endif; ?>
+                        QuickBooks Payroll also sits on top of a
                         QuickBooks Online subscription, so its real cost is higher than the figure shown. Payworks
                         charges for every pay run rather than by the month, so its figure is for paying every two
                         weeks: paying weekly doubles it. Check the current rate with any vendor before you switch.
@@ -503,7 +515,7 @@ $faqs = [
                         </a>
                         <a href="../pricing/" class="btn-cta btn-cta-ghost"><span>See pricing</span></a>
                     </div>
-                    <p class="pr-cta-note">Free plan for the rest of Argo Books. Payroll is on Premium at $<?= $argo_monthly ?> CAD a month, or $<?= $argo_yearly ?> a year.</p>
+                    <p class="pr-cta-note">Free plan for the rest of Argo Books. Payroll is on Premium with payroll at $<?= $argo_payroll_monthly ?> CAD a month, or $<?= $argo_payroll_yearly ?> a year.</p>
                 </div>
             </div>
         </section>

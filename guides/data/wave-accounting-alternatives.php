@@ -55,7 +55,7 @@ HTML,
 <h3>The best free alternatives to Wave</h3>
 <p>If free is the reason you chose Wave, three tools in the table stay free. Zoho Books is the closest match: a full cloud tool with a free plan, as long as your revenue stays under $50K a year. GnuCash is free for good, runs on your own computer and expects you to know double-entry bookkeeping. Argo Books is also free to start, runs on your own computer and is built for owners who aren't bookkeepers, with {argo_free_invoice_limit} invoices and {argo_free_receipt_scan_limit} receipt scans a month on the free plan. None of the three gives you live bank feeds for free, and in Canada neither does Wave: its free Starter plan has had no bank connections since the Canadian plans changed in 2024.</p>
 <h3>Wave alternatives in Canada</h3>
-<p>Every tool in the table is sold in Canada, and the prices above are the Canadian ones. Where they differ most for a Canadian business is payroll. Argo Books is made in Canada and includes Canadian payroll (CPP, EI and T4s) in Premium. With the others, payroll is a paid add-on, a separate service, or not offered at all. Our <a href="/payroll/">payroll page</a> compares the Canadian payroll services by headcount.</p>
+<p>Every tool in the table is sold in Canada, and the prices above are the Canadian ones. Where they differ most for a Canadian business is payroll. Argo Books is made in Canada and includes Canadian payroll (CPP, EI and T4s) in Premium with payroll. With the others, payroll is a paid add-on, a separate service, or not offered at all. Our <a href="/payroll/">payroll page</a> compares the Canadian payroll services by headcount.</p>
 HTML,
     ],
 
@@ -176,7 +176,7 @@ HTML,
     ],
     [
       'q' => 'How is Argo Books different from Wave?',
-      'a' => 'The biggest difference is where your data lives. Argo Books is a desktop app for Windows, macOS, and Linux that works offline and keeps your books on your own machine, while Wave runs only in the cloud. Argo also builds in inventory and cost of goods sold, which Wave is thin on, so it suits people selling physical products. Argo is free to start and its Premium is {argo_premium_monthly} dollars a month or 150 a year in Canadian dollars. The honest limits: Argo imports your data from CSV, spreadsheet, or a bank statement rather than using a live bank feed, its only live integration is Stripe, its payroll covers Canada and the US only, and it does not file your taxes. If you need marketplace syncing or payroll outside Canada and the US, it is not the right pick.',
+      'a' => 'The biggest difference is where your data lives. Argo Books is a desktop app for Windows, macOS, and Linux that works offline and keeps your books on your own machine, while Wave runs only in the cloud. Argo also builds in inventory and cost of goods sold, which Wave is thin on, so it suits people selling physical products. Argo is free to start and its Premium is {argo_premium_monthly} dollars a month or {argo_premium_yearly} a year in Canadian dollars. The honest limits: Argo imports your data from CSV, spreadsheet, or a bank statement rather than using a live bank feed, its only live integration is Stripe, its payroll covers Canada and the US only, and it does not file your taxes. If you need marketplace syncing or payroll outside Canada and the US, it is not the right pick.',
     ],
     [
       'q' => 'Should I switch from Wave at all?',

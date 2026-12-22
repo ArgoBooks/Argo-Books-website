@@ -11,7 +11,7 @@ When a line here and the live site disagree, do not use either. Say so in your s
 1. Argo Books is accounting and bookkeeping software for small businesses. (Home page title.)
 2. It is a desktop app, not a cloud service. (Feature pages: "a desktop application, not a cloud service".)
 3. It is made for people with no accounting training. There are no debits and credits to learn. (Expense and revenue page.)
-4. It is free to download and use, with a paid plan called Premium for those who need more. (Pricing page.)
+4. It is free to download and use, with two paid plans: Premium, and Premium with payroll, which is everything in Premium plus payroll. (Pricing page.)
 
 ## Who makes it
 
@@ -44,12 +44,12 @@ When a line here and the live site disagree, do not use either. Say so in your s
 
 23. Unlimited invoices. (`config/plans.json`.)
 24. Higher monthly limits for receipt scans, spreadsheet imports and bank statement imports. The limits are in `plans_and_prices`. (`config/plans.json`.)
-25. Payroll for Canada and the US. (`config/plans.json`.)
+25. Payroll for Canada and the US is not on Premium. It is on Premium with payroll, which includes everything in Premium. (`config/plans.json`.)
 26. Revenue forecasting. (`config/plans.json`.)
 27. Signing in with Windows Hello, Touch ID, or the Linux login. (Pricing page.)
 28. The API. (`config/plans.json`.)
 29. Priority support. (`config/plans.json`.)
-30. It is billed monthly or yearly, in Canadian dollars, plus any sales tax that applies. Payment is by card through Stripe. The prices are in `plans_and_prices`. (Pricing page, Terms of Service.)
+30. It is billed monthly or yearly, in Canadian dollars, plus any sales tax that applies. Payment is by card through Stripe. The prices are in `plans_and_prices`: `premium_monthly_price` and `premium_yearly_price` for Premium, and `premium_payroll_monthly_price` and `premium_payroll_yearly_price` for Premium with payroll. (Pricing page, Terms of Service.)
 31. It can be cancelled at any time from the customer's account, and stays active until the end of the period already paid for. (Pricing page.)
 
 ## Your data
@@ -128,7 +128,7 @@ When a line here and the live site disagree, do not use either. Say so in your s
 77. Each projection comes with a confidence range. (Forecasting page.)
 78. It detects seasonal patterns and allows for them. (Forecasting page.)
 
-### Payroll, on Premium, Canada and the US
+### Payroll, on Premium with payroll, Canada and the US
 
 79. In Canada, it works out CPP, EI and income tax for every province and territory. In the US, it works out federal income tax, Social Security, Medicare, and state and local taxes for all 50 states and DC. (Payroll page.)
 80. Quebec is handled through its own system: QPP, QPIP and Quebec income tax. (Payroll page.)
@@ -137,7 +137,7 @@ When a line here and the live site disagree, do not use either. Say so in your s
 83. In Canada, it produces pay stubs, T4 slips and the T4 summary, the file the CRA accepts, an RL-1 worksheet for Quebec, and the Record of Employment file for ROE Web. In the US, it produces pay stubs, W-2s, the file the SSA accepts, and worksheets for Form 941, Form 940 and state returns. (Payroll page.)
 84. The company's country decides which payroll it runs: a Canadian company runs Canadian payroll and a US company runs US payroll. One company file cannot pay staff in the other country. (Payroll page, payroll docs.)
 85. It does not file anything or send money to the CRA, the IRS or a state. It prepares the figures and the files, and the user uploads them and pays. (Payroll page.)
-86. Premium is one price, not a charge per employee or per pay run. (Payroll page.)
+86. Premium with payroll is one price, not a charge per employee or per pay run. (Payroll page.)
 
 ### Connecting other things
 

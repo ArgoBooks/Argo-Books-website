@@ -119,7 +119,8 @@
             <h2>Argo Books Premium Subscription</h2>
             <p>Argo Books Premium is an optional subscription that raises the monthly usage limits of the free version,
                 including invoicing, receipt scanning, and spreadsheet and bank statement imports, and unlocks
-                additional features such as revenue forecasting, biometric sign-in, and priority support. The current
+                additional features such as revenue forecasting, biometric sign-in, and priority support. Argo Books
+                Premium with payroll is a second subscription plan that includes everything in Premium and adds payroll. The current
                 limits and full feature list for each plan are published on our <a href="../pricing/">pricing page</a>.
                 By subscribing, you agree to the following:</p>
             <ul>
@@ -127,7 +128,7 @@
                     require_once __DIR__ . '/../config/pricing.php';
                     $pricing = get_pricing_config();
                 ?>
-                <li><strong>Billing</strong>: Subscriptions are billed monthly ($<?php echo number_format($pricing['premium_monthly_price'], 0); ?> CAD) or yearly ($<?php echo number_format($pricing['premium_yearly_price'], 0); ?> CAD), plus any sales tax that applies where you live.</li>
+                <li><strong>Billing</strong>: Subscriptions are billed monthly or yearly, plus any sales tax that applies where you live. Premium is $<?php echo number_format($pricing['premium_monthly_price'], 0); ?> CAD a month or $<?php echo number_format($pricing['premium_yearly_price'], 0); ?> CAD a year. Premium with payroll is $<?php echo number_format($pricing['premium_payroll_monthly_price'], 0); ?> CAD a month or $<?php echo number_format($pricing['premium_payroll_yearly_price'], 0); ?> CAD a year.</li>
                 <li><strong>Auto-Renewal</strong>: Subscriptions automatically renew unless cancelled before the billing date.</li>
                 <li><strong>Cancellation</strong>: You may cancel at any time from the Manage Billing page in your account. Access continues until the end of your billing period.</li>
                 <li><strong>Plan Changes</strong>: You may switch between monthly and yearly billing from the Manage Billing page. The switch takes effect right away: the unused value of your current billing period is credited toward the new plan, any difference is charged immediately, and the new billing period begins on the day you switch.</li>

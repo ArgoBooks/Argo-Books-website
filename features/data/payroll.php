@@ -9,8 +9,6 @@ if (!defined('ARGO_TEMPLATE_RENDER')) {
     exit;
 }
 
-$argo_yearly = (int) get_pricing_config()['premium_yearly_price'];
-
 return [
     'breadcrumb' => 'Payroll',
     'title' => 'Payroll for Canadian and US Businesses | Argo Books',
@@ -18,13 +16,13 @@ return [
     'meta_keywords' => 'Canadian payroll software, small business payroll Canada, CPP EI calculator, T4 software, payroll deductions Canada, RL-1 Quebec payroll, record of employment, US payroll software, small business payroll USA, W-2 software, state payroll tax, Form 941 worksheet, desktop payroll software, T4 XML filing',
     'og_title' => 'Payroll for Canadian and US Businesses | Argo Books',
     'og_description' => 'Pay your staff without a separate payroll service. CPP, EI and income tax in Canada, or federal, state and local taxes in the US, pay stubs, and T4s or W-2s at year end.',
-    'offer_price' => $argo_monthly,
-    'offer_description' => 'Payroll is included with Premium at $' . $argo_monthly . '/month. Free plan available for the rest of Argo Books.',
+    'offer_price' => $argo_payroll_monthly,
+    'offer_description' => 'Payroll is on Premium with payroll at $' . $argo_payroll_monthly . '/month. Free plan available for the rest of Argo Books.',
     'feature_list' => 'Canadian payroll deductions, US federal, state and local payroll taxes, Pay stubs, T4 slips and XML, RL-1 worksheet for Quebec, Record of Employment XML for ROE Web, W-2s and the SSA file, Form 941, 940 and state return worksheets',
 
     'h1' => 'Pay your staff,<br>without a payroll service.',
     'hero_sub' => 'Argo Books works out CPP, EI and income tax from the CRA\'s own tables, or federal, state and local taxes for US staff, prints the pay stubs, posts the wages to your books, and has your T4s or W-2s ready in January.',
-    'hero_facts' => 'Payroll for Canada and the US, on Premium at $' . $argo_monthly . ' CAD a month. Every figure is worked out on your own computer.',
+    'hero_facts' => 'Payroll for Canada and the US, on Premium with payroll at $' . $argo_payroll_monthly . ' CAD a month. Every figure is worked out on your own computer.',
     'demo' => 'payroll',
 
     'steps_h2' => 'Three steps, every payday',
@@ -58,7 +56,7 @@ return [
 
     // Points at /payroll/ rather than /pricing/, because that page has the calculator for a per- employee bill against a flat one.
     'midcta_h2' => 'Payroll without the per-employee bill',
-    'midcta_p' => 'Included with Premium at $' . $argo_monthly . ' a month, however many people you pay. See what you are paying per head today.',
+    'midcta_p' => 'On Premium with payroll at $' . $argo_payroll_monthly . ' a month, however many people you pay. See what you are paying per head today.',
     'midcta_href' => '../../payroll/',
     'midcta_label' => 'Compare the cost',
 
@@ -131,7 +129,7 @@ return [
     ],
     [
         'q' => 'Is payroll included in the Free plan?',
-        'a' => "No, payroll is a Premium feature. Premium is \${$argo_monthly} CAD a month, or \${$argo_yearly} a year, and includes everything else Premium covers rather than being priced per employee or per pay run. Most payroll services charge a monthly base fee plus a few dollars per person on top, so the comparison is worth doing with your own headcount.",
+        'a' => "No, payroll is on Premium with payroll. It is \${$argo_payroll_monthly} CAD a month, or \${$argo_payroll_yearly} a year, with everything in Premium included, and it is not priced per employee or per pay run. Most payroll services charge a monthly base fee plus a few dollars per person on top, so the comparison is worth doing with your own headcount.",
     ],
     [
         'q' => 'Where do the tax figures come from?',
@@ -156,5 +154,5 @@ return [
     ],
 
     'outro_h2' => 'Run your next payday in Argo Books',
-    'outro_p' => 'Download it free, add your people, and see the deductions before you pay for anything. Payroll is included with Premium at $' . $argo_monthly . ' CAD a month.',
+    'outro_p' => 'Download it free, add your people, and see the deductions before you pay for anything. Payroll is on Premium with payroll at $' . $argo_payroll_monthly . ' CAD a month.',
 ];

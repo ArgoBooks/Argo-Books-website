@@ -102,12 +102,12 @@ return [
     'key_cards' => [
         ['icon' => 'credit-card', 'h3' => 'Getting paid', 'p' => 'ZipBooks takes card payments through Square or PayPal on every plan, and Stripe on paid plans. Argo Books connects to your own Stripe or Square account on the free plan.'],
         ['icon' => 'bank', 'h3' => 'Bank transactions', 'p' => 'ZipBooks pulls transactions daily from most US and Canadian banks. Argo Books has no live bank feed: you import statement files instead, ' . $argo_bank_imports . ' a month on the free plan.'],
-        ['icon' => 'users', 'h3' => 'Payroll', 'p' => 'ZipBooks connects to Gusto, a separate payroll service for US businesses that pays staff by direct deposit and files the payroll taxes for you, so a Canadian employer needs a different provider. Argo Books Premium has payroll built in for Canada and the US, with T4s and Quebec or W-2s and state and local taxes, and you file and pay the taxes yourself.'],
+        ['icon' => 'users', 'h3' => 'Payroll', 'p' => 'ZipBooks connects to Gusto, a separate payroll service for US businesses that pays staff by direct deposit and files the payroll taxes for you, so a Canadian employer needs a different provider. Argo Books has payroll built in for Canada and the US on Premium with payroll, with T4s and Quebec or W-2s and state and local taxes, and you file and pay the taxes yourself.'],
     ],
 
     'honest' => [
         'ZipBooks is a simple, friendly bookkeeping app with a genuinely useful free plan: unlimited invoices and a live bank connection cost nothing, which few free plans offer. If you want your books in a browser and your bank transactions to arrive on their own, that is a real reason to stay.',
-        'If you would rather keep your books on your own computer, scan receipts with AI, track stock, or run payroll for Canada or the US in the same app, Argo Books covers those at a lower premium price, and works offline so you are never locked out of your own data.',
+        'If you would rather keep your books on your own computer, scan receipts with AI, track stock, or run payroll for Canada or the US in the same app, Argo Books covers those, with Premium at $' . $argo_monthly . ' a month, less than ZipBooks Smarter, and payroll on Premium with payroll at $' . $argo_payroll_monthly . '. It works offline, so you are never locked out of your own data.',
     ],
 
 
@@ -138,7 +138,7 @@ return [
                             </ul>
                             <p>Argo Books Premium is <strong>$' . $argo_monthly . ' CAD a month</strong>, and its free plan includes AI receipt scanning and inventory.</p>'],
         ['q_html' => 'Does ZipBooks work in Canada?', 'a_html' => '<p>Yes. ZipBooks says it supports Canadian businesses, connects to most Canadian banks, and lets you set Canadian dollars as your default currency. Some of its features are built around US bookkeeping, such as 1099 tracking, and its payroll connection, Gusto, is designed for US businesses.</p>
-                            <p>Argo Books is built in Saskatchewan, prices in CAD, and includes Canadian payroll on Premium.</p>'],
+                            <p>Argo Books is built in Saskatchewan, prices in CAD, and includes Canadian payroll on Premium with payroll.</p>'],
         ['q_html' => 'Is Argo Books really free?', 'a_html' => '<p>Yes. Argo Books has a free tier you can use forever, with no credit card, no trial period, and no strings attached. The Free plan includes all core features, ' . (int) $pricing['free_invoice_monthly_limit'] . ' invoices per month, and AI receipt scanning.</p>
                             <p>ZipBooks also has a free tier with unlimited invoices and one bank connection, but no AI receipt scanning, no inventory management, and no offline access.</p>'],
         ['q_html' => 'Does Argo Books work offline?', 'a_html' => '<p>Yes. Argo Books is a desktop application that runs natively on your computer, so it works even without an internet connection. Your data is stored locally with AES-256 encryption, giving you full control and privacy.</p>

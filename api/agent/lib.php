@@ -531,6 +531,8 @@ function agent_live_plans(): array
         'currency' => $pricing['currency'],
         'premium_monthly_price' => $pricing['premium_monthly_price'],
         'premium_yearly_price' => $pricing['premium_yearly_price'],
+        'premium_payroll_monthly_price' => $pricing['premium_payroll_monthly_price'],
+        'premium_payroll_yearly_price' => $pricing['premium_payroll_yearly_price'],
         'plans' => get_plan_features(),
     ];
 }

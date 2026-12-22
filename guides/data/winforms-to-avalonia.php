@@ -628,7 +628,7 @@ HTML,
     ],
     [
       'q' => 'Is Argo Books free?',
-      'a' => 'Argo Books is free to download and use. No credit card, no trial period. The Free plan covers the core bookkeeping, with {argo_free_invoice_limit} invoices, {argo_free_receipt_scan_limit} AI receipt scans and {argo_ai_import_limit} spreadsheet imports a month. Premium is ${argo_premium_monthly} a month and lifts those limits, then adds payroll for Canada and the US, revenue forecasting and biometric sign-in. Your data stays on your computer either way.',
+      'a' => 'Argo Books is free to download and use. No credit card, no trial period. The Free plan covers the core bookkeeping, with {argo_free_invoice_limit} invoices, {argo_free_receipt_scan_limit} AI receipt scans and {argo_ai_import_limit} spreadsheet imports a month. Premium is ${argo_premium_monthly} a month and lifts those limits, then adds revenue forecasting and biometric sign-in. Premium with payroll, at ${argo_premium_payroll_monthly} a month, adds payroll for Canada and the US. Your data stays on your computer either way.',
     ],
   ],
 

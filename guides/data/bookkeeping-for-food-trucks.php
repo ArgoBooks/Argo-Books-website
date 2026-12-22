@@ -105,7 +105,7 @@ HTML,
 <li><strong>Pay traceably and keep records.</strong> Pay by transfer or through proper payroll rather than untracked cash where you can, and keep a record of every payment. Cash wages with no paperwork are both a lost deduction and a problem if anyone asks.</li>
 <li><strong>Collect details up front.</strong> Whether it's payroll details for an employee or a contractor's business name and tax number, get them before the first payday, not chased down later.</li>
 </ul>
-<p>Argo Books, for the record, includes payroll for staff in Canada and the US on its Premium plan. A truck with employees anywhere else will run payroll through a separate payroll service or an accountant and bring the totals into the books, which is a normal setup and worth knowing up front when you're choosing tools.</p>
+<p>Argo Books, for the record, includes payroll for staff in Canada and the US on its Premium with payroll plan. A truck with employees anywhere else will run payroll through a separate payroll service or an accountant and bring the totals into the books, which is a normal setup and worth knowing up front when you're choosing tools.</p>
 HTML,
     ],
 
@@ -143,7 +143,7 @@ HTML,
     ],
     [
       'q' => 'Does Argo Books handle payroll for my staff?',
-      'a' => 'For a truck in Canada or the US, yes. Payroll is part of the Premium plan and covers CPP, EI and income tax with T4 slips at year end in Canada, or federal, state and local taxes with W-2s at year end in the US, with pay stubs for your staff either way. Payroll follows the country your business is in, though, so staff paid in any other country go through a dedicated payroll service or an accountant, and the wage totals come into the books as a cost. That is a normal and common setup. If built-in payroll for your own region is a must-have, factor that into your choice of accounting tool. Either way, get the employee-versus-contractor classification right first, since that is set by your local rules and getting it wrong can be expensive.',
+      'a' => 'For a truck in Canada or the US, yes. Payroll is part of the Premium with payroll plan and covers CPP, EI and income tax with T4 slips at year end in Canada, or federal, state and local taxes with W-2s at year end in the US, with pay stubs for your staff either way. Payroll follows the country your business is in, though, so staff paid in any other country go through a dedicated payroll service or an accountant, and the wage totals come into the books as a cost. That is a normal and common setup. If built-in payroll for your own region is a must-have, factor that into your choice of accounting tool. Either way, get the employee-versus-contractor classification right first, since that is set by your local rules and getting it wrong can be expensive.',
     ],
     [
       'q' => 'Do I need accounting software, or is a spreadsheet enough?',

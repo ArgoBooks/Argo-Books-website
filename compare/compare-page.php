@@ -23,8 +23,8 @@
 //
 // A data file returns one array. Every key below is required except
 // 'extra_styles', 'key_icon_size', 'honest_comment', 'honest_icon',
-// 'honest_icon_size', 'honest_h3', 'honest_cta' and 'honest_alt', which are
-// per-page overrides; copy an existing file in compare/data/ to start a new one.
+// 'honest_icon_size', 'honest_h3', 'honest_cta', 'honest_alt' and
+// 'table_argo_label', which are per-page overrides; copy an existing file in compare/data/ to start a new one.
 // Each page also needs compare/mockups/{slug}.php for its price chart, and a
 // compare/{slug}/index.php stub.
 
@@ -55,6 +55,8 @@ if (!is_file($data_file)) {
 $plans        = get_plan_features();
 $pricing      = get_pricing_config();
 $argo_monthly = (int) $pricing['premium_monthly_price'];
+$argo_payroll_monthly = (int) $pricing['premium_payroll_monthly_price'];
+$argo_payroll_yearly  = (int) $pricing['premium_payroll_yearly_price'];
 
 /** @var array $d */
 $d = require $data_file;
@@ -221,7 +223,7 @@ foreach ($d['related'] as $related_slug) {
                         <tr>
                             <th class="feature-col">Feature</th>
                             <th class="brand-col">Argo Free<span class="th-sub">$0 forever</span></th>
-                            <th class="brand-col">Argo Books Premium<span class="th-sub"><?= $d['table_argo_sub'] ?></span></th>
+                            <th class="brand-col"><?= $d['table_argo_label'] ?? 'Argo Books Premium' ?><span class="th-sub"><?= $d['table_argo_sub'] ?></span></th>
                             <th class="brand-col"><?= $competitor ?><span class="th-sub"><?= $d['table_competitor_sub'] ?></span></th>
                         </tr>
                     </thead>
