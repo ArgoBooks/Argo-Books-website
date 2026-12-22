@@ -15,21 +15,21 @@ Paste each field as written. The number in brackets is the character count (PHP 
 
 ## Introduction (100 max)
 
-Every Shopify order, fee, payout and tax you collect, in real books on your own computer.
+Your Shopify orders, fees, payouts and tax, in real books on your own computer.
 
-Count: 89 of 100.
+Count: 79 of 100.
 
 ## Details (500 max)
 
-See this month's sales, fees, payouts and tax inside Shopify. Connect the app to Argo Books on your Windows or Mac computer and every order, refund and payout comes into your books, with tax split by agency and a return ready to file. Your books stay on your own computer. The free plan covers your first 50 orders a month.
+See this month's sales, fees, payouts and tax inside Shopify. Connect the app to Argo Books on your Windows or Mac computer and the orders, refunds and payouts you sync come into your books, with tax split by agency and a return ready to file. Your books stay on your own computer. Sales tax filing covers the countries Argo Books has checked. Payroll covers Canada and the US.
 
-Count: 323 of 500.
+Count: 377 of 500.
 
 ## Features (80 max each)
 
 | # | Feature | Count |
 |---|---|---|
-| 1 | Orders, refunds and fees go into your books with tax split by agency | 68 |
+| 1 | Orders, refunds and fees go into your books automatically | 57 |
 | 2 | Sales tax by agency, with a return ready to file | 48 |
 | 3 | Each Shopify payout becomes one deposit that matches your bank | 62 |
 | 4 | This month's sales, fees, payouts and tax shown inside Shopify | 62 |
@@ -55,7 +55,9 @@ Shopify App Pricing. Prices are in US dollars, billed by Shopify on the store's 
 
 ## Geographic note
 
-Sales tax filing covers the countries Argo Books has checked, and payroll covers Canada and the US. Put this under the listing's supported regions note, or at the end of Details if there is room (Details is at 323 of 500, so there is room for one more sentence of up to 170 characters).
+Sales tax filing covers the countries Argo Books has checked. Payroll covers Canada and the US.
+
+Count: 95. Already included at the end of Details; paste it into the listing's regions note as well if the form has one.
 
 ## URLs
 
@@ -63,16 +65,18 @@ Sales tax filing covers the countries Argo Books has checked, and payroll covers
 |---|---|
 | Privacy policy | https://argorobots.com/legal/privacy.php |
 | Support | https://argorobots.com/contact-us/ |
-| FAQ | https://argorobots.com/documentation/ (the documentation home; there is no separate FAQ page) |
-| Shopify guide (documentation) | https://argorobots.com/documentation/pages/integrations/shopify-integration.php (added with the user guide; do not submit until it exists) |
+| FAQ | https://argorobots.com/documentation/ |
+| Shopify guide (documentation) | https://argorobots.com/documentation/pages/integrations/shopify-integration.php |
+
+Notes: there is no separate FAQ page, so the FAQ URL is the documentation home. The Shopify guide page is added with the user guide; do not submit until it exists.
 
 ## Screenshots (1600 x 900, desktop, real UI, no browser frame, no prices)
 
-Capture the three embedded pages inside the Shopify admin with the browser frame cropped out. Capture 5 and 6 from the Argo Books desktop app. Do not capture the Plan page, because it shows prices.
+Capture the three embedded pages inside the Shopify admin with the browser frame cropped out. Capture 2, 5 and 6 from the Argo Books desktop app. Do not capture the Plan page, because it shows prices.
 
 | # | Shows | Alt text | Set up before capturing |
 |---|---|---|---|
-| 1 | Overview with all cards | The Argo Books Overview inside Shopify, showing this month's sales, refunds, fees, payouts and sales tax collected. | Dev store paired and synced, with test orders in at least two provinces, one refund and one payout, so every card has numbers. Dismiss nothing. |
+| 1 | Overview with all cards | The Argo Books Overview inside Shopify, showing this month's sales, refunds, fees, payouts and sales tax collected. | Dev store paired and synced, with test orders in at least two provinces, one refund and one payout, so every card has numbers. Leave the setup card as it appears, but pair first so it is hidden. |
 | 2 | Sales tax card from the books with the registration warning | The Sales tax page in Argo Books listing what is owed to each tax agency, with a warning that a registration is missing. | In Argo Books, open Sales tax for the synced store. Leave one agency (for example a US state) without a registration number so the warning shows. |
 | 3 | Connect page with a live code | The Connect page in Shopify showing a pairing code to type into Argo Books. | Use a store that has not paired. Open Connect so a fresh code shows with "Waiting for Argo Books". Capture within 15 minutes of the code appearing. |
 | 4 | Settings | The Settings page of the Argo Books app inside Shopify. | Open Settings on the paired store. Scroll to the top so the whole page shows. |
@@ -88,7 +92,7 @@ Capture the three embedded pages inside the Shopify admin with the browser frame
 4. Pairing in Argo Books: Settings, Integrations, Shopify, type the code, watch Connected. Caption: "Your store is now paired."
 5. Preview and Import: Sync now, show the preview, press Import. Caption: "Check what is coming in, then import."
 6. Sales Tax page: show tax by agency and the return. Caption: "Tax split by agency, with a return ready to file."
-7. Choosing a plan: open Plan, choose a paid plan on Shopify's plan page. Caption: "Change plans any time in Shopify."
+7. Choosing a plan: open Plan, click a paid plan and approve the trial. Keep prices out of frame by cropping to the click and the approval button, or cut to a caption card. Caption: "Change plans any time in Shopify."
 
 ## Reviewer test instructions
 
@@ -97,5 +101,5 @@ Capture the three embedded pages inside the Shopify admin with the browser frame
 3. To pair, download the Windows build: WINDOWS BUILD LINK (owner to fill in). Install and open it.
 4. In Shopify, open Connect from the Overview's setup card to get the code. In Argo Books, open Settings, then Integrations, then Shopify, enter the code and choose Connect.
 5. Back in Shopify, choose how far back to bring in orders and press Start syncing. In Argo Books choose Sync now, review the preview and press Import.
-6. To see a plan change, open Plan in the app menu and choose Premium. Shopify's own plan page opens; approve the 14-day trial and return to the Overview, where the plan shows. Paired Argo Books unlocks Premium by itself, with no key to type.
+6. To see a plan change, open Plan in the app menu and choose Premium. Shopify's own plan page opens; approve the 14-day trial and return to the app and open Plan, where the card is marked Current. Paired Argo Books unlocks Premium by itself, with no key to type.
 7. To switch back, choose Free on the same page. No reinstall or support request is needed.
