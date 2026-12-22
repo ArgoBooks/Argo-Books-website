@@ -20,6 +20,9 @@ declare(strict_types=1);
  * From the 10th of every month it also reads the US edition in force, and emails once that
  * month while it still holds carried-forward states or local files or anything else incomplete.
  *
+ * Also from the 10th of every month it checks resources/downloads/sales-tax/ and emails once that
+ * month when a country's rules file is missing or unreadable, or its review date is near or past.
+ *
  * Always sent. There is no preference to disable it: the whole point is that it arrives in a
  * month when payroll is not on anyone's mind.
  *
@@ -37,6 +40,7 @@ require_once __DIR__ . '/../db_connect.php';
 require_once __DIR__ . '/../email_sender.php';
 require_once __DIR__ . '/lib/run_tracker.php';
 require_once __DIR__ . '/lib/payroll_us_check.php';
+require_once __DIR__ . '/lib/sales_tax_rules_check.php';
 
 global $pdo;
 
@@ -140,6 +144,70 @@ if ($day >= 10 && $liveProblems) {
         } else {
             error_log('payroll_rate_reminder: failed to send monthly reminder for US edition ' . $live);
             $failed[] = 'Could not send monthly reminder for US ' . $live;
+        }
+    }
+}
+
+// Sales tax rules: checked every month because each country carries its own review date.
+$stToday  = new DateTimeImmutable('today');
+$stStatus = sales_tax_rules_status(__DIR__ . '/../resources/downloads/sales-tax', $stToday);
+
+cron_metric_set('st_files', $stStatus['files']);
+cron_metric_set('st_review_due', count($stStatus['reviewDue']));
+cron_metric_set('st_missing', count($stStatus['missing']) + count($stStatus['unreadable']));
+
+$stCodes = array_unique(array_merge(
+    $stStatus['missing'],
+    $stStatus['unreadable'],
+    array_column($stStatus['reviewDue'], 'code')
+));
+
+if ($day >= 10 && $stCodes) {
+    // This wording IS the dedupe key: "Sent sales tax reminder for <YYYY-MM>" allows one email a month.
+    $stKey = 'sales tax reminder for ' . date('Y-m');
+
+    if ($alreadySent('Sent ' . $stKey)) {
+        cron_metric_set('st_already_sent', 1);
+    } else {
+        $stItems = '';
+        foreach ($stStatus['reviewDue'] as $due) {
+            $stItems .= '<li><strong>' . htmlspecialchars($due['code']) . '</strong> ' . htmlspecialchars($due['name'])
+                      . ': review by ' . htmlspecialchars($due['reviewBy']) . '</li>';
+        }
+        foreach ($stStatus['missing'] as $code) {
+            $stItems .= '<li><strong>' . htmlspecialchars($code) . '</strong>: ' . htmlspecialchars($code) . '.json.gz is not on the server</li>';
+        }
+        foreach ($stStatus['unreadable'] as $code) {
+            $stItems .= '<li><strong>' . htmlspecialchars($code) . '</strong>: ' . htmlspecialchars($code) . '.json.gz will not open</li>';
+        }
+
+        $stBody = '
+        <p>These countries\' sales tax rules need attention.</p>
+        <ul>' . $stItems . '</ul>
+
+        <p>Rough steps:</p>
+        <ol>
+            <li>Update the sources and <code>rules.json</code> per <code>docs/SalesTaxRuleUpdates.md</code>
+                in the desktop repository.</li>
+            <li>Raise <code>revision</code>, or installs that already hold the file never fetch the correction.</li>
+            <li>Run <code>dotnet run --project tools/ArgoBooks.SalesTaxRules -- build {CC} --website C:\laragon\www\argo-books-website\resources\downloads\sales-tax</code>.</li>
+            <li>Upload <code>{CC}.json.gz</code> and <code>index.json</code> to
+                <code>resources/downloads/sales-tax/</code> on this server.</li>
+            <li>Commit the embedded copy in the desktop repository.</li>
+        </ol>
+
+        <p>This email stops once every file is on the server and no review date is within 30 days.</p>
+    ';
+
+        $stSubject = 'Check the sales tax rules for ' . count($stCodes) . ' ' . (count($stCodes) === 1 ? 'country' : 'countries');
+        $stSent = send_styled_email($to, $stSubject, $stBody, 'orange');
+        cron_metric_set('st_email_sent', $stSent ? 1 : 0);
+
+        if ($stSent) {
+            $summaries[] = 'Sent ' . $stKey;
+        } else {
+            error_log('payroll_rate_reminder: failed to send sales tax reminder for ' . date('Y-m'));
+            $failed[] = 'Could not send sales tax reminder for ' . date('Y-m');
         }
     }
 }

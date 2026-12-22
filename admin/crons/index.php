@@ -76,7 +76,7 @@ $cronConfig = [
     'payroll_rate_reminder' => [
         'label'     => 'Payroll Rate Reminder',
         'frequency' => 'daily',
-        'description' => 'Chases the twice yearly CRA and US rate updates, with a separate email for each country. Emails on the 10th to 20th of December and June to start the work, and again in the last three days before the changeover if a file still is not up. The Canadian email goes quiet as soon as the edition appears in resources/downloads/payroll/. The US email goes quiet once resources/downloads/payroll/us/ holds the edition for the right year with all 50 states and DC and no state or local file carried forward, so the three day warning arriving means the upload has not happened or is incomplete. From the 10th of every month it also reads the US edition in force and emails once that month while it still carries states or local files forward. Missing a changeover stops payroll: the app refuses to calculate a pay run when it has no table for that pay date, rather than falling back to the previous edition, so nothing wrong is produced, but nobody can run payroll until the new file ships.',
+        'description' => 'Chases the twice yearly CRA and US rate updates, with a separate email for each country. Emails on the 10th to 20th of December and June to start the work, and again in the last three days before the changeover if a file still is not up. The Canadian email goes quiet as soon as the edition appears in resources/downloads/payroll/. The US email goes quiet once resources/downloads/payroll/us/ holds the edition for the right year with all 50 states and DC and no state or local file carried forward, so the three day warning arriving means the upload has not happened or is incomplete. From the 10th of every month it also reads the US edition in force and emails once that month while it still carries states or local files forward. Missing a changeover stops payroll: the app refuses to calculate a pay run when it has no table for that pay date, rather than falling back to the previous edition, so nothing wrong is produced, but nobody can run payroll until the new file ships. From the 10th of every month it also checks resources/downloads/sales-tax/ and emails once that month when a country\'s rules file is missing or unreadable, or its review date is past or within 30 days.',
         'metrics'   => [
             'in_window'    => 'Ran inside a reminder window',
             'file_present' => 'Edition already uploaded, nothing to chase',
@@ -90,6 +90,11 @@ $cronConfig = [
             'us_local_carried'  => 'US local files carried forward in the edition in force',
             'us_live_email_sent'   => 'Monthly US reminder emails sent',
             'us_live_already_sent' => 'Monthly US skipped, already sent this month',
+            'st_files'        => 'Sales tax rules files on the server',
+            'st_review_due'   => 'Sales tax countries due for review',
+            'st_missing'      => 'Sales tax files missing or unreadable',
+            'st_email_sent'   => 'Monthly sales tax reminder emails sent',
+            'st_already_sent' => 'Sales tax skipped, already sent this month',
         ],
     ],
     'cca_rate_reminder' => [
