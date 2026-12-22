@@ -451,6 +451,13 @@ $isDocsLanding = true;
                     <h3>Stripe Integration</h3>
                     <p>Import your Stripe revenue, fees, tax, and customers</p>
                 </a>
+                <a href="pages/integrations/shopify-integration.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('shopping-bag', 20) ?>
+                    </div>
+                    <h3>Shopify Integration</h3>
+                    <p>Bring your Shopify orders, refunds, fees, and payouts into your books</p>
+                </a>
             </div>
         </section>
 

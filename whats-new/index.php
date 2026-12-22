@@ -108,6 +108,7 @@ $pricing = get_pricing_config();
                                 <li><strong>US year-end and quarterly forms:</strong> At year end, print your employees' W-2s and create the file for the Social Security Administration. Worksheets for Form 941, Form 940 and your state returns are ready each quarter and year, with the form's line numbers, so you can copy the figures straight across.</li>
                                 <li><strong>Deductions before tax and paid sick leave:</strong> Take 401(k), SIMPLE IRA, HSA and Section 125 health insurance from your US employees' pay before tax, and track their paid sick leave, with the hours available on every pay stub.</li>
                                 <li><strong>Start payroll partway through the year:</strong> Enter what each employee was already paid this year, and Argo Books counts it toward the yearly limits and your T4s or W-2s. This works for both Canadian and US payroll.</li>
+                                <li><strong>Bring your Shopify store into your books:</strong> Install Argo Books from the Shopify App Store and connect it with a short code. Your orders, refunds, Shopify fees and payouts come into your books after you review them, with the sales tax on each order split by agency, and payouts match your bank deposits on their own. Inside Shopify, you see this month's sales, sales tax and payouts at a glance. A paid plan in Shopify also unlocks Premium in Argo Books, with no key to type.</li>
                             </ul>
                         </div>
                     </div>

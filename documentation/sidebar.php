@@ -68,7 +68,8 @@ $sidebarSections = [
     'Integrations' => [
         'folder' => 'pages/integrations',
         'pages' => [
-            'stripe-integration' => ['title' => 'Stripe Integration']
+            'stripe-integration' => ['title' => 'Stripe Integration'],
+            'shopify-integration' => ['title' => 'Shopify Integration']
         ]
     ],
     'Developer API' => [

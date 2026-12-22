@@ -35,9 +35,9 @@ include __DIR__ . '/../../docs-header.php';
                     <span class="nav-label">Previous</span>
                     <span class="nav-title">&larr; Version History</span>
                 </a>
-                <a href="../api/overview.php" class="nav-button next">
+                <a href="shopify-integration.php" class="nav-button next">
                     <span class="nav-label">Next</span>
-                    <span class="nav-title">API Overview &rarr;</span>
+                    <span class="nav-title">Shopify Integration &rarr;</span>
                 </a>
             </div>
         </div>

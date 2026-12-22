@@ -332,6 +332,56 @@
             <p>Our use of information received from Google APIs adheres to the <a class="link" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
             <p>The first time you use the Google Sheets export feature, you will be prompted to sign in to your Google account and grant permission to the application. You can revoke this access at any time through your <a class="link" href="https://myaccount.google.com/permissions" target="_blank">Google Account permissions page</a>.</p>
           
+            <h2>Shopify App</h2>
+            <p>When a store installs the Argo Books app from the Shopify App Store, the app reads that store's
+                data with the access the store owner approves. It only reads: it cannot change the store or
+                move money.</p>
+
+            <h3>What the App Reads</h3>
+            <ul>
+                <li>Orders, with their products, prices, discounts, shipping and tax.</li>
+                <li>Refunds.</li>
+                <li>Transactions, with their Shopify Payments fees.</li>
+                <li>Payouts to the store's bank account.</li>
+                <li>The customer's name and address on each order. Customers' email addresses and phone
+                    numbers are not requested.</li>
+            </ul>
+
+            <h3>What We Keep</h3>
+            <p>Our server keeps what the app needs to show the store's numbers inside Shopify and to know what
+                has already been brought into Argo Books:</p>
+            <ul>
+                <li>Each order's totals: subtotal, discounts, shipping, tax, refunds and fees.</li>
+                <li>Each order's tax lines, by name and rate.</li>
+                <li>The country and province or state each order was sent to, used to work out where its
+                    tax is owed.</li>
+                <li>Each refund's amount and tax, and each payout's amount, date and status.</li>
+                <li>The store's name, Shopify address, country, currency, time zone and plan, and its
+                    Shopify access keys, which are encrypted.</li>
+                <li>The name of the Argo Books company the store is connected to, an identifier for that
+                    computer, and the summary of sales tax and matched payouts that Argo Books sends so the
+                    app can show it.</li>
+            </ul>
+            <p>Customer names and addresses are not stored by our website. When Argo Books on the store
+                owner's computer asks for new orders, they are read from Shopify at that moment and passed
+                straight through to that computer. There, Argo Books records the customer's name on the sale
+                and the country and province or state its tax is owed to.</p>
+
+            <h3>How Long We Keep It</h3>
+            <p>We keep this data while the app is installed. When the store uninstalls the app, Shopify asks
+                us 48 hours later to delete the store's data, and we delete it then. If that request does not
+                arrive, we delete the data 30 days after the uninstall. When a store's customer asks Shopify
+                to delete their data, we clear the country and province or state of that customer's
+                orders. A record that a paid plan existed stays in our billing records, without an email
+                address or a link to the store.</p>
+
+            <h3>Asking for Deletion</h3>
+            <p>Uninstalling the app from the store's Shopify admin deletes the store's data as described
+                above. To ask for it to be deleted sooner, or to ask what we hold, email
+                <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a> with the
+                store's Shopify address. Records already brought into Argo Books stay in the company file on
+                the store owner's computer, which we cannot reach.</p>
+
             <h2>Who Else Handles Your Data</h2>
             <p>We use the services below to run Argo Books. Each one receives only what it needs for the job
                 named beside it, and none of them receives your company file.</p>
@@ -342,6 +392,8 @@
                     subscription afterwards.</li>
                 <li><strong>Stripe and Square</strong>: invoice payments your own customers make through the
                     payment portal.</li>
+                <li><strong>Shopify</strong>: billing for the Shopify app's paid plans, and the store data
+                    described under "Shopify App".</li>
                 <li><strong>Resend</strong>: sending email, such as invoices, account notices and license keys.</li>
                 <li><strong>Cloudflare</strong>: checking that form and scanner submissions come from a person.</li>
                 <li><strong>Open Exchange Rates</strong>: currency rates, requested without sending anything
@@ -385,7 +437,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: December 18, 2026</p>
+            <p class="last-updated">Last updated: December 22, 2026</p>
         </div>
     </div>
 
