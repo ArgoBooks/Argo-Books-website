@@ -530,6 +530,28 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
         const gapMin = Number(start.dataset.gapMin);
         const gapMax = Number(start.dataset.gapMax);
         let stopping = false;
+        let running = false;
+
+        // A reload would end the sending, so while it runs every other decision on the page goes out in the background.
+        document.querySelectorAll('form.agent-card').forEach(function (form) {
+            form.addEventListener('submit', async function (e) {
+                if (!running) return;
+                e.preventDefault();
+                const data = new FormData(form, e.submitter);
+                data.set('ajax', '1');
+                form.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+                try {
+                    const response = await fetch('index.php', { method: 'POST', body: data, credentials: 'same-origin' });
+                    markDone(form, await response.json());
+                } catch (err) {
+                    markDone(form, { ok: false, message: 'The site did not answer. Reload the page once the sending finishes to see where it got to.' });
+                }
+            });
+        });
+
+        window.addEventListener('beforeunload', function (e) {
+            if (running) e.preventDefault();
+        });
 
         function tally(counts) {
             const parts = [counts.sent + ' sent'];
@@ -569,6 +591,7 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
             const cards = Array.from(document.querySelectorAll('form[data-email-card]'));
             if (!cards.length || !confirm('Send all ' + cards.length + ' emails?')) return;
             stopping = false;
+            running = true;
             start.disabled = true;
             stop.style.display = '';
             stop.disabled = false;
@@ -577,6 +600,7 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
 
             for (let i = 0; i < cards.length; i++) {
                 if (stopping) { ending = 'Stopped: '; break; }
+                if (!cards[i].hasAttribute('data-email-card')) continue;
                 status.textContent = 'Sending ' + (i + 1) + ' of ' + cards.length + '...';
                 const data = new FormData(cards[i]);
                 data.set('decision', 'approve');
@@ -600,6 +624,7 @@ $rows = fn (?string $text, int $least = 6) => max($least, min(28, substr_count(w
                 }
             }
 
+            running = false;
             status.textContent = ending + tally(counts) + ' Reload the page to clear the list.';
             stop.style.display = 'none';
             const left = document.querySelectorAll('form[data-email-card]').length;
