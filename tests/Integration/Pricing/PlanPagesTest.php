@@ -22,9 +22,10 @@ final class PlanPagesTest extends TestCase
         self::stopApiServer();
     }
 
-    private function page(string $path): string
+    private function page(string $path, ?int $userId = null): string
     {
-        $html = @file_get_contents(self::$baseUrl . $path);
+        $context = stream_context_create(['http' => ['header' => $userId === null ? '' : "X-Harness-User-Id: $userId\r\n"]]);
+        $html = @file_get_contents(self::$baseUrl . $path, false, $context);
         $this->assertIsString($html, "could not load $path");
         return $html;
     }
@@ -60,6 +61,44 @@ final class PlanPagesTest extends TestCase
     public function test_home_page_shows_three_plans(): void
     {
         $this->assertThreePlans($this->page('/'));
+    }
+
+    public function test_pricing_payroll_section_names_its_plan(): void
+    {
+        $html = $this->page('/pricing/');
+        $this->assertStringContainsString('What the paid plans add', $html);
+        $this->assertStringNotContainsString('What Premium adds', $html);
+        preg_match('#<div class="feature-detail-text">((?:(?!</div>).)*?Run payroll in the same app as your books.*?)</div>#s', $html, $match);
+        $this->assertStringContainsString('Included in Premium with payroll', $match[1] ?? '');
+    }
+
+    public function test_canadian_payroll_holder_is_offered_us_payroll(): void
+    {
+        $pdo = $GLOBALS['pdo'];
+        $tag = bin2hex(random_bytes(4));
+        $pdo->prepare("INSERT INTO community_users (username, email, password_hash, email_verified) VALUES (?, ?, 'x', 1)")
+            ->execute(["a4ca$tag", "a4ca$tag@example.test"]);
+        $userId = (int) $pdo->lastInsertId();
+        $pdo->prepare(
+            "INSERT INTO premium_subscriptions
+             (subscription_id, user_id, email, billing_cycle, amount, currency, start_date, end_date, status, payment_method,
+              stripe_customer_id, stripe_subscription_id, auto_renew, plan_tier, environment, created_at)
+             VALUES (?, ?, ?, 'monthly', 15.00, 'CAD', NOW(), DATE_ADD(NOW(), INTERVAL 1 MONTH), 'active', 'stripe',
+              'cus_a4', 'sub_a4', 1, 'premium_payroll_ca', ?, NOW())"
+        )->execute(["PREM-TEST-A4-$tag", $userId, "a4ca$tag@example.test", current_environment()]);
+
+        try {
+            $html = $this->page('/community/users/subscription.php', $userId);
+        } finally {
+            $pdo->prepare('DELETE FROM premium_subscriptions WHERE subscription_id = ?')->execute(["PREM-TEST-A4-$tag"]);
+            $pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$userId]);
+        }
+
+        $this->assertStringContainsString('Premium with Canadian payroll', $html);
+        $this->assertStringContainsString('>Add US payroll</button>', $html);
+        $this->assertStringContainsString('Add US payroll for CA$15 more a month.', $html);
+        $this->assertStringContainsString('Canadian payroll: pay runs, remittances, T4s and ROEs', $html);
+        $this->assertStringNotContainsString('W-2', $html);
     }
 
     public function test_pricing_faq_explains_both_plans(): void

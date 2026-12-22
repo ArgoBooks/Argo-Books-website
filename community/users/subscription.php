@@ -51,9 +51,13 @@ $hasBillingPage = $premium_subscription
 $canAddPayroll = $premium_subscription && premium_can_add_payroll($premium_subscription);
 $planTier = premium_plan_tier($premium_subscription['plan_tier'] ?? null);
 $planFeatures = get_plan_features()['premium']['features'];
-if ($planTier !== 'premium') {
+if ($planTier === 'premium_payroll') {
     $planFeatures = array_merge($planFeatures, get_plan_features()['premium_payroll']['features']);
+} elseif ($planTier === 'premium_payroll_ca') {
+    $planFeatures[] = ['label' => 'Canadian payroll: pay runs, remittances, T4s and ROEs'];
 }
+// A Canadian payroll holder already runs payroll, so what the switch adds for them is the US.
+$addPayrollLabel = $planTier === 'premium_payroll_ca' ? 'Add US payroll' : 'Add payroll';
 $isYearly = ($premium_subscription['billing_cycle'] ?? '') === 'yearly';
 $payrollCycle = $isYearly ? 'yearly' : 'monthly';
 $payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - premium_plan_price('premium', $payrollCycle);
@@ -186,13 +190,13 @@ $payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - prem
                                 <form method="post" action="billing-portal.php">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
                                     <input type="hidden" name="switch" value="premium_payroll">
-                                    <button type="submit" class="btn btn-outline-premium">Add payroll</button>
+                                    <button type="submit" class="btn btn-outline-premium"><?= $addPayrollLabel ?></button>
                                 </form>
                             <?php endif; ?>
                         </div>
                         <p class="billing-hint">Update your card, switch plans or between monthly and yearly, download invoices or cancel.</p>
                         <?php if ($canAddPayroll): ?>
-                            <p class="billing-hint">Add payroll for CA$<?= number_format($payrollDifference, 0) ?> more a <?= $isYearly ? 'year' : 'month' ?>. You pay the difference for the rest of this period today.</p>
+                            <p class="billing-hint"><?= $addPayrollLabel ?> for CA$<?= number_format($payrollDifference, 0) ?> more a <?= $isYearly ? 'year' : 'month' ?>. You pay the difference for the rest of this period today.</p>
                         <?php endif; ?>
                     <?php endif; ?>
                 </div>

@@ -260,8 +260,8 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
     <section class="premium-intro">
         <div class="container">
             <div class="premium-intro-inner animate-on-scroll">
-                <h2>What Premium adds</h2>
-                <p>Receipt scanning and unlimited invoicing with online payments, plus payroll for Canada and the US with Premium with payroll, each explained below.</p>
+                <h2>What the paid plans add</h2>
+                <p>Premium adds more receipt scanning and unlimited invoicing with online payments. Premium with payroll adds payroll for Canada and the US on top of everything in Premium.</p>
             </div>
         </div>
     </section>
@@ -274,6 +274,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
         <div class="container">
             <div class="feature-detail animate-on-scroll">
                 <div class="feature-detail-text">
+                    <span class="section-label">Included in Premium with payroll</span>
                     <h2>Run payroll in the same app as your books</h2>
                     <p>In Canada, Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. In the US, it works out federal, state and local taxes for every state. Pay salaried and hourly staff on any schedule, then print pay stubs and get your year-end forms ready to file.</p>
                     <ul class="feature-checklist">

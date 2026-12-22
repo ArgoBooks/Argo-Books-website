@@ -1,8 +1,5 @@
 <?php
-/**
- * Router for the throwaway PHP server the pricing page tests run against: the home page and /pricing/.
- * Like sample-router.php it loads .env.testing first, so the pages' page-view tracking writes to the test database.
- */
+// Router for the pricing page tests' throwaway server; it loads .env.testing first so the pages only ever touch the test database.
 declare(strict_types=1);
 
 $root = (string) realpath(dirname(__DIR__, 3));
@@ -19,6 +16,7 @@ if (($_ENV['DB_NAME'] ?? '') !== 'argo_books_test') {
 $pages = [
     '/' => '/index.php',
     '/pricing/' => '/pricing/index.php',
+    '/community/users/subscription.php' => '/community/users/subscription.php',
 ];
 $uri = (string) parse_url((string) $_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
@@ -26,6 +24,16 @@ if (!isset($pages[$uri])) {
     http_response_code(404);
     echo 'not part of the pricing harness: ' . $uri;
     return true;
+}
+
+// The subscription page needs a signed-in user, so a test names one and the page resumes this session.
+if (isset($_SERVER['HTTP_X_HARNESS_USER_ID'])) {
+    require_once $root . '/db_connect.php';
+    session_start();
+    $_SESSION['user_id'] = (int) $_SERVER['HTTP_X_HARNESS_USER_ID'];
+    community_session_bind_password($pdo, $_SESSION['user_id'], $_SESSION);
+    $_COOKIE[session_name()] = session_id();
+    session_write_close();
 }
 
 $script = (string) realpath($root . $pages[$uri]);
