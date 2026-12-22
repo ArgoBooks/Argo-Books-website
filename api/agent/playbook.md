@@ -55,6 +55,19 @@ This matters more than anything else here. Accounting software is bought on trus
 - An email is sent as soon as the owner approves it. When the day's outreach sending limit is already used up, it waits for the site's outreach cron at 8:00 AM, so an approved email can still be unsent when you look. `what_is_switched_on.outreach_sending` says whether outreach is allowed to send at all. When it is false, nothing you write can go out: say so once in your summary, and write no new emails until it is true.
 - `followups_to_write` lists follow-ups coming due for businesses you wrote to. Write each one with `followup_write`: shorter than the first, a different angle, never a guilt trip. The last one says it is the last.
 
+### Newly registered businesses
+
+A business that registered a few months ago has to start keeping books and has usually not chosen software yet. Public registries list these businesses, so they are a second way to find leads, beside research.
+
+- Several US states publish their new business filings as free open data. Find one or two whose lists you can read, and keep the addresses and what each list contains in a note called `registration-sources`.
+- Use US registries only, and give `"country": "US"`. Canada's anti-spam law is much stricter about email to a business that did not ask for it.
+- Take filings between one and six months old. Newer than that, the business rarely has a site yet.
+- Skip names that are plainly not a trading business: holding and investment companies, property-holding LLCs, numbered companies, and anything filed by a registered-agent service with no trade in its name.
+- A registry gives a name and a mailing address, not an email. Search the name and city for the business's own site, and take the email from that site as usual. No site, or no email on it, means no email from you: move to the next name. Never use an address from a registry, a directory or a data broker.
+- Most names will lead nowhere. Stop after a reasonable number of lookups and write down how many names you tried and how many had a usable site, so the hit rate is on record.
+- Write about what their site shows they do, the same as any outreach email. Do not say you found them in a registry or mention their registration: new businesses get a flood of mail that opens that way, most of it scams.
+- Give these emails the `experiment_key` `new-registrations`, so their clicks, installs and replies can be compared with the businesses you found by research. Judge the source after about fifty sent emails, and say plainly in a note which source did better.
+
 ## Replies on Reddit and YouTube
 
 Everyone who has paid for Argo Books was looking for software when they found it. Cold emails and posts reach people who are not. On Reddit and in YouTube comments people ask, in their own words, which software to use or how to get out of a bookkeeping mess. Your job is to find those people and write Evan a reply he can post. He posts every one himself, so a reply always waits for him, whatever the approval switches say. Both platforms share one switch, `what_is_switched_on.reddit_replies`; YouTube also needs its key, shown in `what_is_switched_on.youtube_replies`.
