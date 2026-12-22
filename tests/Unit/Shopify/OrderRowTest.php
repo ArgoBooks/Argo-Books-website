@@ -126,6 +126,20 @@ final class OrderRowTest extends TestCase
         $this->assertSame(650, shopify_order_row($order, 'America/Toronto', false)['refunds'][0]['tax']);
     }
 
+    public function testSingleRefundEstimateOutsideTheRefundIsUnknown(): void
+    {
+        $order = self::fixture('order_ontario.json');
+        $order['refunds'] = [['id' => 'gid://shopify/Refund/9005', 'processedAt' => '2026-12-11T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '5']]]];
+
+        // An edit that added a taxed item leaves more tax on the order than it started with.
+        $order['currentTotalTaxSet'] = ['shopMoney' => ['amount' => '16.9', 'currencyCode' => 'CAD']];
+        $this->assertNull(shopify_order_row($order, 'America/Toronto', false)['refunds'][0]['tax']);
+
+        // An edit that removed a taxed item leaves a fall in tax larger than the 5.00 refunded.
+        $order['currentTotalTaxSet'] = ['shopMoney' => ['amount' => '1.3', 'currencyCode' => 'CAD']];
+        $this->assertNull(shopify_order_row($order, 'America/Toronto', false)['refunds'][0]['tax']);
+    }
+
     public function testSeveralRefundsWithoutTaxDetailHaveUnknownTax(): void
     {
         $order = self::fixture('order_ontario.json');

@@ -147,8 +147,11 @@ function shopify_order_row(array $order, string $timezone, bool $sandbox): array
                 $refundTax += $money($adjustment['taxAmountSet'] ?? null);
             }
         } elseif (count($orderRefunds) === 1 && isset($order['currentTotalTaxSet'])) {
-            // With one refund, every unit of tax the order no longer holds went back through that refund.
+            // A provisional figure until the order is read on its own, since an order edit also moves the current tax.
             $refundTax = $tax - $money($order['currentTotalTaxSet']);
+            if ($refundTax < 0 || $refundTax > $money($refund['totalRefundedSet'] ?? null)) {
+                $refundTax = null;
+            }
         }
         $refunds[] = [
             'refund_gid' => (string) ($refund['id'] ?? ''),
@@ -239,7 +242,8 @@ function shopify_order_store(PDO $pdo, int $shopId, array $row): void
     $insertColumns = array_merge(['environment', 'shop_id', 'order_gid'], $columns, ['shopify_updated_at']);
 
     shopify_webhook_atomically($pdo, static function () use ($pdo, $shopId, $env, $order, $row, $columns, $insertColumns, $updates): void {
-        $redacted = $pdo->prepare('SELECT 1 FROM shopify_redacted_orders WHERE shop_id = ? AND order_gid = ? AND environment = ?');
+        // The shared lock waits for a redaction still being written, so its order is never stored with a place.
+        $redacted = $pdo->prepare('SELECT 1 FROM shopify_redacted_orders WHERE shop_id = ? AND order_gid = ? AND environment = ? FOR SHARE');
         $redacted->execute([$shopId, $order['order_gid'], $env]);
         if ($redacted->fetchColumn() !== false) {
             $order['country'] = null;

@@ -184,8 +184,8 @@ function shopify_backfill_ingest(PDO $pdo, int $shopId, string $jsonlPath): int
 
             shopify_order_store($pdo, $shopId, $row);
             $stored++;
-            // The bulk read cannot split tax across several refunds, so such an order is read again on its own.
-            if (in_array(null, array_column($row['refunds'], 'tax'), true)) {
+            // The bulk read has no tax detail per refund, so an order with refunds is read again on its own, behind webhook changes.
+            if ($row['refunds'] !== []) {
                 shopify_queue_order($pdo, $shopId, $row['order']['order_gid'], true);
             }
         }

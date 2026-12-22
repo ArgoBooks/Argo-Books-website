@@ -111,13 +111,33 @@ final class BackfillTest extends DatabaseTestCase
 
         $this->assertSame(3, $stored);
         $this->assertSame([3, 2], $this->orderCounts());
-        // The one refund's tax is what the order's tax fell by, so nothing needs reading again.
+        // The one refund's tax is what the order's tax fell by, kept until the order is read on its own.
         $refund = $this->pdo->prepare('SELECT tax FROM shopify_refunds WHERE shop_id = ? AND environment = ?');
         $refund->execute([$this->shopId, 'production']);
         $this->assertSame([650], array_map('intval', $refund->fetchAll(\PDO::FETCH_COLUMN)));
-        $queue = $this->pdo->prepare('SELECT COUNT(*) FROM shopify_refresh_queue WHERE shop_id = ? AND environment = ?');
+        $queue = $this->pdo->prepare('SELECT gid, from_backfill FROM shopify_refresh_queue WHERE shop_id = ? AND environment = ?');
         $queue->execute([$this->shopId, 'production']);
-        $this->assertSame(0, (int) $queue->fetchColumn());
+        $this->assertSame([['gid' => 'gid://shopify/Order/6003', 'from_backfill' => 1]], array_map(
+            fn (array $r): array => ['gid' => $r['gid'], 'from_backfill' => (int) $r['from_backfill']],
+            $queue->fetchAll()
+        ));
+    }
+
+    public function testRefreshReplacesTheProvisionalRefundTax(): void
+    {
+        shopify_backfill_ingest($this->pdo, $this->shopId, PROJECT_ROOT . '/tests/Fixtures/Shopify/backfill.jsonl');
+        $lines = file(PROJECT_ROOT . '/tests/Fixtures/Shopify/backfill.jsonl', FILE_IGNORE_NEW_LINES);
+        $order = json_decode($lines[2], true);
+        $order['refunds'][0]['refundLineItems'] = ['nodes' => [['totalTaxSet' => ['shopMoney' => ['amount' => '5.2']]]]];
+        $order['refunds'][0]['refundShippingLines'] = ['nodes' => [['taxAmountSet' => ['shopMoney' => ['amount' => '1.3']]]]];
+        $order['refunds'][0]['orderAdjustments'] = ['nodes' => [['taxAmountSet' => ['shopMoney' => ['amount' => '-0.5']]]]];
+        shopify_http_fake(fn (): array => self::reply(['data' => ['order' => $order]]));
+
+        $this->assertSame(1, shopify_queue_drain($this->pdo, $this->shopId));
+
+        $refund = $this->pdo->prepare('SELECT tax FROM shopify_refunds WHERE shop_id = ? AND environment = ?');
+        $refund->execute([$this->shopId, current_environment()]);
+        $this->assertSame([600], array_map('intval', $refund->fetchAll(\PDO::FETCH_COLUMN)));
     }
 
     public function testIngestQueuesAnOrderWithSeveralRefunds(): void
