@@ -5,6 +5,8 @@ require_once __DIR__ . '/orders.php';
 require_once __DIR__ . '/backfill.php';
 
 const SHOPIFY_ORDER_GID_PREFIX = 'gid://shopify/Order/';
+// Shopify sends shop/redact 48 hours after an uninstall; the extra hour allows for its delivery time.
+const SHOPIFY_REDACT_UNINSTALL_GAP_SECONDS = 49 * 3600;
 
 /**
  * Whether the X-Shopify-Hmac-Sha256 header is the base64 HMAC-SHA256 of the raw body under the app's secret.
@@ -200,7 +202,7 @@ function shopify_shop_uninstalled(PDO $pdo, int $shopId): void
 /**
  * Delete every row the app holds for a shop, keeping its Premium row without the email or the link to the shop.
  *
- * $requestedAt is when Shopify created the request; a shop installed since then is a newer install and is kept, as is any installed shop when the time is unknown.
+ * $requestedAt is when Shopify created the request; a shop installed since then, or marked installed and possibly live, is kept.
  */
 function shopify_shop_redact(PDO $pdo, string $shopDomain, ?int $requestedAt = null): void
 {
@@ -208,7 +210,7 @@ function shopify_shop_redact(PDO $pdo, string $shopDomain, ?int $requestedAt = n
 
     shopify_webhook_atomically($pdo, static function () use ($pdo, $shopDomain, $requestedAt, $env): void {
         $stmt = $pdo->prepare(
-            'SELECT id, uninstalled_at IS NULL AS installed, UNIX_TIMESTAMP(installed_at) AS installed_ts
+            'SELECT id, uninstalled_at IS NULL AS installed, UNIX_TIMESTAMP(installed_at) AS installed_ts, refresh_token_enc IS NULL AS tokenless
              FROM shopify_shops WHERE shop_domain = ? AND environment = ? FOR UPDATE'
         );
         $stmt->execute([$shopDomain, $env]);
@@ -223,8 +225,14 @@ function shopify_shop_redact(PDO $pdo, string $shopDomain, ?int $requestedAt = n
                 return;
             }
             if ((int) $shop['installed'] === 1) {
-                // Shopify sends shop/redact only 48 hours after an uninstall, so a shop still marked installed lost its app/uninstalled webhook.
-                error_log('shopify webhook: shop/redact for ' . $shopDomain . ' found the shop still marked installed, ending it first');
+                // An uninstall loses its tokens within the hour and comes 48 hours before shop/redact, so anything else may be a live reinstall.
+                $lostUninstall = (int) $shop['tokenless'] === 1 && $shop['installed_ts'] !== null
+                    && (int) $shop['installed_ts'] < $requestedAt - SHOPIFY_REDACT_UNINSTALL_GAP_SECONDS;
+                if (!$lostUninstall) {
+                    error_log('shopify webhook: shop/redact for ' . $shopDomain . ' skipped, the shop is marked installed and may be live');
+                    return;
+                }
+                error_log('shopify webhook: shop/redact for ' . $shopDomain . ' found the shop still marked installed with no tokens, ending it first');
                 shopify_shop_uninstalled($pdo, (int) $shop['id']);
             }
         }

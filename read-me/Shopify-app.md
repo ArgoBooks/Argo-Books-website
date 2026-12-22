@@ -94,7 +94,7 @@ Every table has an `environment` column, and every query filters on `current_env
 
 `premium_subscriptions` gains `plan_tier` (`premium` or `premium_payroll`) and `shopify_shop_id`, the store whose plan bills the row.
 
-On `app/uninstalled` the tokens are deleted, the desktop connection ends and the store's Premium row expires. Shopify sends `shop/redact` 48 hours after the uninstall, and every row for the store is deleted then; the Premium row stays with its email cleared and its store link removed. Merchants are told the data is gone within 30 days of uninstalling. A store still marked installed when `shop/redact` arrives lost its `app/uninstalled` webhook, so it is ended then and deleted; only a store installed after Shopify made the request is kept. `customers/redact` clears the destination country and region of the listed orders.
+On `app/uninstalled` the tokens are deleted, the desktop connection ends and the store's Premium row expires. Shopify sends `shop/redact` 48 hours after the uninstall, and every row for the store is deleted then; the Premium row stays with its email cleared and its store link removed. Merchants are told the data is gone within 30 days of uninstalling. A store still marked installed when `shop/redact` arrives is ended and deleted only when it was installed more than 49 hours before the request and holds no tokens, the signs of a lost `app/uninstalled` webhook. Any other store marked installed may be a live reinstall and is kept. `customers/redact` clears the destination country and region of the listed orders.
 
 ## The cron
 

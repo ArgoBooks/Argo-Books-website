@@ -162,6 +162,37 @@ final class ComplianceTest extends DatabaseTestCase
         $this->assertSame($before, $this->rowsFor($shopId, $domain));
     }
 
+    public function testShopRedactKeepsAShopReinstalledWithin48HoursOfTheUninstall(): void
+    {
+        $domain = self::domain('a3-quick-reinstall');
+        $shopId = $this->seedShop($domain);
+        // Uninstalled two days before the request and reinstalled a day later, with the app/uninstalled webhook lost.
+        $this->pdo->prepare('UPDATE shopify_shops SET installed_at = NOW() - INTERVAL 1 DAY WHERE id = ? AND environment = ?')
+            ->execute([$shopId, current_environment()]);
+        $before = $this->rowsFor($shopId, $domain);
+
+        shopify_webhook_dispatch($this->pdo, 'shop/redact', $domain, ['shop_domain' => $domain], time() - 3600);
+
+        $this->assertSame($before, $this->rowsFor($shopId, $domain));
+        $this->assertNull(shopify_shop_by_domain($this->pdo, $domain)['uninstalled_at']);
+    }
+
+    public function testShopRedactKeepsAShopMarkedInstalledThatStillHoldsTokens(): void
+    {
+        $domain = self::domain('a3-live-tokens');
+        $shopId = $this->seedShop($domain);
+        $this->pdo->prepare(
+            'UPDATE shopify_shops SET installed_at = NOW() - INTERVAL 10 DAY, refresh_token_enc = ?, refresh_expires_at = NOW() + INTERVAL 60 DAY
+             WHERE id = ? AND environment = ?'
+        )->execute([portal_encrypt('shprt_live'), $shopId, current_environment()]);
+        $before = $this->rowsFor($shopId, $domain);
+
+        shopify_webhook_dispatch($this->pdo, 'shop/redact', $domain, ['shop_domain' => $domain], time() - 86400);
+
+        $this->assertSame($before, $this->rowsFor($shopId, $domain));
+        $this->assertNull(shopify_shop_by_domain($this->pdo, $domain)['uninstalled_at']);
+    }
+
     public function testShopRedactUninstallsAndPurgesAShopThatLooksInstalledButWasInstalledBeforeTheRequest(): void
     {
         $domain = self::domain('a3-lost-uninstall');
