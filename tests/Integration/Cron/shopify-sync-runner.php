@@ -3,8 +3,8 @@
  * Runs cron/shopify_sync.php for ShopifySyncTest, against the test database and with Shopify replaced by a stand-in.
  *
  * The first argument is a JSON file naming each store's behaviour: "ok" answers every query, "fail" answers
- * every GraphQL call with a server error, and "revoked" refuses the token refresh with 401. An "ok" store
- * may also give "bulk_status", the status its running backfill reports.
+ * every GraphQL call with a server error, and "revoked" refuses its access token and the token refresh with 401.
+ * An "ok" store may also give "bulk_status", the status its running backfill reports. A "_budget" key sets the run's time budget in seconds.
  *
  * Usage: php shopify-sync-runner.php <scenario.json>
  */
@@ -30,6 +30,10 @@ if (!is_array($scenario)) {
     exit(2);
 }
 $argv = [$argv[0]];
+if (isset($scenario['_budget'])) {
+    define('SHOPIFY_SYNC_BUDGET_SECONDS', (int) $scenario['_budget']);
+}
+unset($scenario['_budget']);
 
 require_once $root . '/shopify/lib/http.php';
 
@@ -49,6 +53,9 @@ shopify_http_fake(static function (string $method, string $url, array $headers, 
             return $reply(401, ['error' => 'invalid_grant', 'error_description' => 'This request requires an active refresh_token']);
         }
         return $reply(200, ['access_token' => 'shpat_new', 'expires_in' => 3600, 'refresh_token' => 'shprt_new', 'refresh_token_expires_in' => 7776000]);
+    }
+    if ($mode === 'revoked') {
+        return $reply(401, ['errors' => '[API] Invalid API key or access token (unrecognized login or wrong password)']);
     }
     if ($mode === 'fail') {
         return $reply(500, ['errors' => 'Internal error']);

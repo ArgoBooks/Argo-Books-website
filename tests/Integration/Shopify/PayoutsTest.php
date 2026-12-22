@@ -239,13 +239,25 @@ final class PayoutsTest extends DatabaseTestCase
 
     public function testOldScheduledPayoutIsReadAgain(): void
     {
-        $issuedOn = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify('-90 days')->format('Y-m-d');
-        $this->storePayout(88005, 'scheduled', 5000, $issuedOn);
+        $issued = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify('-90 days');
+        $this->storePayout(88005, 'scheduled', 5000, $issued->format('Y-m-d'));
         $this->fake([[]]);
 
         shopify_payouts_refresh($this->pdo, $this->shopId);
 
-        $this->assertSame(['issued_at:>=' . $issuedOn], $this->payoutQueries());
+        // A day earlier, since the stored day is the shop's and Shopify filters on the UTC day.
+        $this->assertSame(['issued_at:>=' . $issued->modify('-1 day')->format('Y-m-d')], $this->payoutQueries());
+    }
+
+    public function testPastTheDeadlineNothingIsReadAndTheShopStaysDue(): void
+    {
+        $before = $this->shopValue('payouts_checked_at');
+        $this->fake([[self::payout(88006, 'PAID', '10.00')]], ['CHARGE']);
+
+        $this->assertSame(['new' => 0, 'updated' => 0], shopify_payouts_refresh($this->pdo, $this->shopId, microtime(true) - 1));
+
+        $this->assertSame([], $this->calls);
+        $this->assertSame($before, $this->shopValue('payouts_checked_at'));
     }
 
     public function testFinishedBackfillPagesBackAgain(): void

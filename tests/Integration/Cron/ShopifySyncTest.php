@@ -209,6 +209,67 @@ final class ShopifySyncTest extends TestCase
         $this->assertNull($shop['refresh_token_enc']);
     }
 
+    public function testEveryStoreRefusingItsTokenUninstallsNone(): void
+    {
+        $first = $this->seedShop('first', false);
+        $second = $this->seedShop('second', false);
+
+        $run = $this->runCron([$first['domain'] => ['mode' => 'revoked'], $second['domain'] => ['mode' => 'revoked']]);
+
+        $this->assertSame('error', $run['status']);
+        $this->assertArrayNotHasKey('shops_uninstalled', $run['metrics']);
+        $this->assertSame(2, $run['metrics']['shops_need_reopen'] ?? null);
+        $this->assertNull($this->shopRow($first['id'])['uninstalled_at']);
+        $this->assertNull($this->shopRow($second['id'])['uninstalled_at']);
+    }
+
+    public function testOneOfSeveralRefusingItsTokenIsUninstalled(): void
+    {
+        $revoked = $this->seedShop('revoked', false);
+        $maple = $this->seedShop('maple');
+        $birch = $this->seedShop('birch');
+
+        $run = $this->runCron([
+            $revoked['domain'] => ['mode' => 'revoked'],
+            $maple['domain'] => ['mode' => 'ok'],
+            $birch['domain'] => ['mode' => 'ok'],
+        ]);
+
+        $this->assertSame('ok', $run['status'], (string) $run['error_message']);
+        $this->assertSame(1, $run['metrics']['shops_uninstalled'] ?? null);
+        $this->assertNotNull($this->shopRow($revoked['id'])['uninstalled_at']);
+        $this->assertNull($this->shopRow($maple['id'])['uninstalled_at']);
+        $this->assertNull($this->shopRow($birch['id'])['uninstalled_at']);
+    }
+
+    public function testRecentTokensRefusedAreNotTreatedAsUninstalled(): void
+    {
+        $recent = $this->seedShop('recent');
+
+        $run = $this->runCron([$recent['domain'] => ['mode' => 'revoked']]);
+
+        $this->assertArrayNotHasKey('shops_uninstalled', $run['metrics']);
+        $this->assertSame(1, $run['metrics']['shops_need_reopen'] ?? null);
+        $this->assertNull($this->shopRow($recent['id'])['uninstalled_at']);
+    }
+
+    public function testTimeBudgetDefersStoresToTheNextRun(): void
+    {
+        $maple = $this->seedShop('maple');
+        $birch = $this->seedShop('birch');
+
+        $run = $this->runCron([
+            '_budget' => 0,
+            $maple['domain'] => ['mode' => 'ok', 'payouts' => [$this->payout(77003)]],
+            $birch['domain'] => ['mode' => 'ok'],
+        ]);
+
+        $this->assertSame('ok', $run['status']);
+        $this->assertSame(2, $run['metrics']['shops_deferred'] ?? null);
+        $this->assertSame(0, $run['metrics']['shops_checked'] ?? null);
+        $this->assertNull($this->shopRow($maple['id'])['payouts_checked_at']);
+    }
+
     public function testDeletesOldWebhookIdsAndExpiredPairingCodes(): void
     {
         $shop = $this->seedShop('tidy');

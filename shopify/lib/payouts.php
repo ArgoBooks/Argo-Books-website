@@ -6,6 +6,8 @@ require_once __DIR__ . '/orders.php';
 const SHOPIFY_PAYOUT_WINDOW_DAYS = 60;
 // 2,000 payouts, over five years of daily ones, so one store cannot hold the cron for minutes.
 const SHOPIFY_PAYOUT_MAX_PAGES = 40;
+// 5,000 transactions, far more than one day's payout carries.
+const SHOPIFY_PAYOUT_MAX_BALANCE_PAGES = 20;
 
 /**
  * One payout from Shopify as a shopify_payouts row, with the net in minor units and the day it was issued in the shop's time zone.
@@ -34,13 +36,11 @@ function shopify_payout_row(array $payout, string $timezone): array
 }
 
 /**
- * Read the shop's Shopify Payments deposits into shopify_payouts and return how many were new and how many changed.
- *
- * A shop never checked, or whose backfill has finished since, is read back to the start of its order index; otherwise the last 60 days.
+ * Read the shop's Shopify Payments deposits into shopify_payouts; past $deadline (a microtime) no further read starts and the shop stays due.
  *
  * @return array{new: int, updated: int}
  */
-function shopify_payouts_refresh(PDO $pdo, int $shopId): array
+function shopify_payouts_refresh(PDO $pdo, int $shopId, ?float $deadline = null): array
 {
     $shop = shopify_shop($pdo, $shopId);
     if ($shop === null) {
@@ -62,9 +62,13 @@ function shopify_payouts_refresh(PDO $pdo, int $shopId): array
     );
 
     $counts = ['new' => 0, 'updated' => 0];
+    $pastDeadline = static fn (): bool => $deadline !== null && microtime(true) >= $deadline;
     $after = null;
     $pages = 0;
     do {
+        if ($pastDeadline()) {
+            return $counts;
+        }
         $data = shopify_graphql(
             $pdo,
             $shopId,
@@ -101,6 +105,9 @@ function shopify_payouts_refresh(PDO $pdo, int $shopId): array
                 continue;
             }
 
+            if ($pastDeadline()) {
+                return $counts;
+            }
             $orderCount = $row['legacy_id'] === null ? 0 : shopify_payout_charge_count($pdo, $shopId, $row['legacy_id']);
             $upsert->execute([
                 $env, $shopId, $row['payout_gid'], $row['legacy_id'], $row['issued_at'], $row['issued_on'],
@@ -127,10 +134,7 @@ function shopify_payouts_refresh(PDO $pdo, int $shopId): array
 }
 
 /**
- * The first day (YYYY-MM-DD, UTC) to read payouts from.
- *
- * A deep read reaches back to the earliest of the order index's start and a requested backfill's start; every read also reaches any payout
- * still scheduled, so one Shopify has since paid is not left scheduled.
+ * The first UTC day to read payouts from, reaching back to any payout still scheduled so one Shopify has since paid is not left scheduled.
  */
 function shopify_payouts_since(PDO $pdo, array $shop, bool $deep): string
 {
@@ -143,7 +147,11 @@ function shopify_payouts_since(PDO $pdo, array $shop, bool $deep): string
 
     $stmt = $pdo->prepare("SELECT MIN(issued_on) FROM shopify_payouts WHERE shop_id = ? AND environment = ? AND status = 'scheduled'");
     $stmt->execute([(int) $shop['id'], current_environment()]);
-    $candidates[] = $stmt->fetchColumn();
+    $scheduled = $stmt->fetchColumn();
+    if (is_string($scheduled)) {
+        // issued_on is the shop's own day, which can be a day ahead of the UTC day Shopify filters on.
+        $candidates[] = (new DateTimeImmutable($scheduled, new DateTimeZone('UTC')))->modify('-1 day')->format('Y-m-d');
+    }
 
     $dates = array_filter($candidates, static fn (mixed $d): bool => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $d) === 1);
     return min($dates);
@@ -156,6 +164,7 @@ function shopify_payout_charge_count(PDO $pdo, int $shopId, int $legacyId): int
 {
     $charges = 0;
     $after = null;
+    $pages = 0;
     do {
         $data = shopify_graphql(
             $pdo,
@@ -170,8 +179,13 @@ function shopify_payout_charge_count(PDO $pdo, int $shopId, int $legacyId): int
                 $charges++;
             }
         }
+        $pages++;
         $after = !empty($connection['pageInfo']['hasNextPage']) ? ($connection['pageInfo']['endCursor'] ?? null) : null;
-    } while ($after !== null);
+    } while ($after !== null && $pages < SHOPIFY_PAYOUT_MAX_BALANCE_PAGES);
+
+    if ($after !== null) {
+        error_log('shopify_payout_charge_count: payout ' . $legacyId . ' for shop ' . $shopId . ' has more than ' . SHOPIFY_PAYOUT_MAX_BALANCE_PAGES . ' pages of transactions');
+    }
 
     return $charges;
 }
