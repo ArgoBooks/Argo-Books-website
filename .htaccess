@@ -71,6 +71,9 @@ Deny from all
     # pages (via the filesystem), never served as static files. The endpoints
     # write here over the filesystem too, so blocking web access is safe.
     RewriteRule ^admin/data-logs/ - [F,L]
+    # The Shopify app's library runs only when an endpoint includes it, and its Shopify CLI config is for deploys, not visitors.
+    RewriteRule ^shopify/lib/ - [F,L]
+    RewriteRule ^shopify-app/ - [F,L]
 </IfModule>
 
 # Prevent directory listing
@@ -93,8 +96,8 @@ AddDefaultCharset UTF-8
         Header always set X-Robots-Tag "noindex, nofollow" env=ARGO_STAGING_HOST
     </IfModule>
 
-    # Content Security Policy
-    Header set Content-Security-Policy "default-src 'self'; \
+    # Content Security Policy, unless the page sends its own, as the Shopify app's pages do to be framed by the Shopify admin.
+    Header setifempty Content-Security-Policy "default-src 'self'; \
         script-src 'self' 'unsafe-inline' 'unsafe-eval' \
             https://challenges.cloudflare.com \
             https://openfpcdn.io \

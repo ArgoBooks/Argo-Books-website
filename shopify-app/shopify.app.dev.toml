@@ -1,0 +1,40 @@
+# Shopify CLI config for the "Argo Books (dev)" app; deploy it with `shopify app deploy --config dev` from this folder (read-me/Shopify-app.md).
+
+client_id = "REPLACE_WITH_CLIENT_ID"
+name = "Argo Books (dev)"
+handle = "argo-books-dev"
+application_url = "https://dev.argorobots.com/shopify/"
+embedded = true
+
+[build]
+include_config_on_deploy = true
+
+[access_scopes]
+scopes = "read_orders,read_all_orders,read_shopify_payments_payouts"
+
+[auth]
+redirect_urls = [ "https://dev.argorobots.com/shopify/" ]
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  topics = [
+    "orders/create",
+    "orders/updated",
+    "orders/paid",
+    "orders/cancelled",
+    "refunds/create",
+    "order_transactions/create",
+    "app/uninstalled",
+    "app_subscriptions/update",
+    "bulk_operations/finish"
+  ]
+  uri = "https://dev.argorobots.com/webhooks/shopify.php"
+
+  [[webhooks.subscriptions]]
+  compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
+  uri = "https://dev.argorobots.com/webhooks/shopify.php"
+
+[pos]
+embedded = false

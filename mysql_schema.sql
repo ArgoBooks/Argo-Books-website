@@ -333,6 +333,8 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
     stripe_subscription_id VARCHAR(255) DEFAULT NULL COMMENT 'Stripe subscription that bills this row; Stripe runs renewals, plan changes and cancellations',
     auto_renew TINYINT(1) DEFAULT 1 COMMENT 'Whether to auto-renew the subscription',
     cancelled_at DATETIME DEFAULT NULL,
+    plan_tier ENUM('premium','premium_payroll') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll; set by the Shopify app''s plans.',
+    shopify_shop_id INT NULL COMMENT 'The shopify_shops.id whose Shopify plan bills this row.',
     environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'Which environment created this row (APP_ENV at insert time). Admin dashboards filter by current env so dev test data does not pollute prod stats.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -342,8 +344,11 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
     INDEX idx_status (status),
     INDEX idx_end_date (end_date),
     INDEX idx_renewal (status, end_date, auto_renew),
-    UNIQUE KEY uq_stripe_subscription_id (stripe_subscription_id)
+    UNIQUE KEY uq_stripe_subscription_id (stripe_subscription_id),
+    UNIQUE KEY uq_shopify_shop (shopify_shop_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- For existing installs:
+-- ALTER TABLE premium_subscriptions ADD plan_tier ENUM('premium','premium_payroll') NOT NULL DEFAULT 'premium', ADD shopify_shop_id INT NULL, ADD UNIQUE KEY uq_shopify_shop (shopify_shop_id);
 
 -- Premium Subscription Payments table
 CREATE TABLE IF NOT EXISTS premium_subscription_payments (
@@ -2232,4 +2237,201 @@ CREATE TABLE IF NOT EXISTS slowsunday_subscribers (
     UNIQUE KEY uniq_sss_confirm (confirm_token),
     UNIQUE KEY uniq_sss_unsubscribe (unsubscribe_token),
     INDEX idx_sss_env_status (environment, status, confirmed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Shopify app (read-me/Shopify-app.md). The server keeps order totals, tax lines and the destination region, never customer names or addresses.
+CREATE TABLE IF NOT EXISTS shopify_shops (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_domain VARCHAR(255) NOT NULL COMMENT 'The store''s myshopify.com address, such as maple.myshopify.com.',
+    shop_gid VARCHAR(64) DEFAULT NULL,
+    shop_name VARCHAR(255) DEFAULT NULL,
+    currency CHAR(3) DEFAULT NULL COMMENT 'The shop''s own currency; every amount for the shop is in it.',
+    iana_timezone VARCHAR(64) DEFAULT NULL COMMENT 'Shop.ianaTimezone, which decides the day and month an order belongs to.',
+    country CHAR(2) DEFAULT NULL,
+    access_token_enc TEXT NULL COMMENT 'portal_encrypt() of the expiring offline access token.',
+    access_expires_at DATETIME NULL,
+    refresh_token_enc TEXT NULL COMMENT 'portal_encrypt() of the refresh token.',
+    refresh_expires_at DATETIME NULL,
+    scopes VARCHAR(255) DEFAULT NULL,
+    plan_handle VARCHAR(40) NOT NULL DEFAULT 'free' COMMENT 'free, premium or premium-payroll, as the Partner API last reported it.',
+    plan_checked_at DATETIME DEFAULT NULL,
+    plan_cycle_end_at DATETIME DEFAULT NULL,
+    trial_ends_at DATETIME DEFAULT NULL,
+    cancel_at_cycle_end TINYINT(1) NOT NULL DEFAULT 0,
+    subscription_id VARCHAR(50) NULL COMMENT 'The premium_subscriptions.subscription_id this shop''s paid plan owns.',
+    import_from DATE NULL COMMENT 'The first day the merchant chose to bring into the books.',
+    indexed_from DATE NULL COMMENT 'The first day the order index covers.',
+    bulk_operation_id VARCHAR(100) NULL,
+    bulk_status VARCHAR(20) NULL,
+    payouts_checked_at DATETIME NULL,
+    setup_dismissed TINYINT(1) NOT NULL DEFAULT 0,
+    installed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    uninstalled_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssh_domain_env (shop_domain, environment),
+    INDEX idx_ssh_env_uninstalled (environment, uninstalled_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_connections (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the connection token the desktop holds.',
+    owner_identity_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the desktop''s raw X-Device-Id, as authenticate_device_request() returns it.',
+    company_uid VARCHAR(64) NOT NULL,
+    company_label VARCHAR(255) NOT NULL DEFAULT '',
+    device_id VARCHAR(255) NOT NULL COMMENT 'The desktop''s raw X-Device-Id, the value premium_subscription_keys.device_id holds.',
+    app_version VARCHAR(20) DEFAULT NULL,
+    last_seen_at DATETIME DEFAULT NULL,
+    ended_at DATETIME NULL,
+    ended_reason ENUM('replaced','disconnected','uninstalled') NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssc_token (token_hash),
+    INDEX idx_ssc_shop_ended (shop_id, ended_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_pairing_codes (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    code CHAR(6) NOT NULL COMMENT 'Without its dash, from 23456789ABCDEFGHJKMNPQRSTVWXYZ.',
+    expires_at DATETIME NOT NULL,
+    claimed_at DATETIME NULL,
+    connection_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_sspc_code_env (code, environment),
+    INDEX idx_sspc_shop (shop_id),
+    INDEX idx_sspc_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_orders (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    order_gid VARCHAR(64) NOT NULL,
+    name VARCHAR(40) NOT NULL DEFAULT '' COMMENT 'The order name, such as #1001.',
+    processed_at DATETIME NOT NULL COMMENT 'UTC.',
+    processed_on DATE NOT NULL COMMENT 'The day in the shop''s time zone.',
+    financial_status VARCHAR(30) NOT NULL DEFAULT '' COMMENT 'Shopify''s displayFinancialStatus.',
+    counts TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 when the order counts toward totals and is offered to the desktop.',
+    test TINYINT(1) NOT NULL DEFAULT 0,
+    cancelled_at DATETIME NULL,
+    currency CHAR(3) NOT NULL,
+    subtotal BIGINT NOT NULL DEFAULT 0 COMMENT 'Every amount is in minor units of the shop''s currency.',
+    discounts BIGINT NOT NULL DEFAULT 0,
+    shipping BIGINT NOT NULL DEFAULT 0,
+    tax BIGINT NOT NULL DEFAULT 0,
+    total BIGINT NOT NULL DEFAULT 0,
+    refunded BIGINT NOT NULL DEFAULT 0,
+    fees BIGINT NOT NULL DEFAULT 0 COMMENT 'Shopify Payments fees on the order''s transactions.',
+    fee_tax BIGINT NOT NULL DEFAULT 0,
+    country CHAR(2) NULL COMMENT 'Where the sale was supplied; cleared by customers/redact.',
+    region VARCHAR(10) NULL,
+    tax_charged TINYINT(1) NOT NULL DEFAULT 0,
+    shopify_updated_at DATETIME NOT NULL COMMENT 'The order''s updatedAt, so an older copy never replaces a newer one.',
+    import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
+    import_batch_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_sso_shop_order (shop_id, order_gid),
+    INDEX idx_sso_shop_processed (shop_id, processed_on),
+    INDEX idx_sso_shop_import (shop_id, import_status, processed_on)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_order_taxes (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    order_id BIGINT NOT NULL COMMENT 'shopify_orders.id.',
+    title VARCHAR(100) NOT NULL COMMENT 'Shopify''s tax name, such as HST.',
+    rate_percent DECIMAL(7,4) NOT NULL DEFAULT 0,
+    amount BIGINT NOT NULL DEFAULT 0,
+    INDEX idx_ssot_order (order_id),
+    INDEX idx_ssot_shop (shop_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_refunds (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    refund_gid VARCHAR(64) NOT NULL,
+    order_id BIGINT NOT NULL COMMENT 'shopify_orders.id.',
+    created_on DATE NOT NULL COMMENT 'The day in the shop''s time zone.',
+    amount BIGINT NOT NULL DEFAULT 0,
+    tax BIGINT NOT NULL DEFAULT 0,
+    currency CHAR(3) NOT NULL,
+    import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
+    import_batch_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssr_shop_refund (shop_id, refund_gid),
+    INDEX idx_ssr_order (order_id),
+    INDEX idx_ssr_shop_import (shop_id, import_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_payouts (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    payout_gid VARCHAR(64) NOT NULL,
+    legacy_id BIGINT NULL,
+    issued_at DATETIME NULL COMMENT 'UTC.',
+    issued_on DATE NULL COMMENT 'The day in the shop''s time zone.',
+    status VARCHAR(20) NOT NULL COMMENT 'scheduled, paid, failed or canceled.',
+    net BIGINT NOT NULL DEFAULT 0,
+    currency CHAR(3) NOT NULL,
+    order_count INT NOT NULL DEFAULT 0,
+    matched_in_books TINYINT(1) NOT NULL DEFAULT 0,
+    import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
+    import_batch_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssp_shop_payout (shop_id, payout_gid),
+    INDEX idx_ssp_shop_issued (shop_id, issued_on),
+    INDEX idx_ssp_shop_import (shop_id, import_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_import_batches (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    connection_id INT NOT NULL,
+    public_id VARCHAR(40) NOT NULL COMMENT 'sib_ and 24 hex characters, the id the desktop sees.',
+    idempotency_key VARCHAR(64) NOT NULL,
+    status ENUM('completed','reverted') NOT NULL DEFAULT 'completed',
+    object_counts JSON NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssib_public (public_id),
+    UNIQUE KEY uq_ssib_idempotency (connection_id, idempotency_key),
+    INDEX idx_ssib_shop (shop_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_refresh_queue (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    gid VARCHAR(100) NOT NULL COMMENT 'The order to read again from Shopify.',
+    queued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    attempts INT NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_ssrq_shop_gid (shop_id, gid),
+    INDEX idx_ssrq_env_queued (environment, queued_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_webhook_seen (
+    webhook_id VARCHAR(100) NOT NULL COMMENT 'X-Shopify-Webhook-Id, which Shopify keeps on every retry.',
+    environment ENUM('production','sandbox') NOT NULL,
+    topic VARCHAR(60) NOT NULL,
+    shop_domain VARCHAR(255) NOT NULL,
+    received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (webhook_id, environment),
+    INDEX idx_ssws_received (received_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_books_summaries (
+    shop_id INT NOT NULL,
+    environment ENUM('production','sandbox') NOT NULL,
+    summary JSON NOT NULL COMMENT 'The latest books summary the paired desktop sent.',
+    received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (shop_id, environment)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

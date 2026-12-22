@@ -152,6 +152,11 @@ function rate_limits(): array
         'sync_pair' => [_rl_env('RL_SYNC_PAIR_MAX', 30), _rl_env('RL_SYNC_PAIR_WINDOW', 900)],
         'sync_claim' => [_rl_env('RL_SYNC_CLAIM_MAX', 10), _rl_env('RL_SYNC_CLAIM_WINDOW', 900)],
 
+        // Shopify app. Only failed pairing claims count, so guessing a 6-character code is what is slowed down.
+        'shopify_pair_claim' => [_rl_env('RL_SHOPIFY_PAIR_CLAIM_MAX', 10), _rl_env('RL_SHOPIFY_PAIR_CLAIM_WINDOW', 900)],
+        'shopify_desktop' => [_rl_env('RL_SHOPIFY_DESKTOP_MAX', 600), _rl_env('RL_SHOPIFY_DESKTOP_WINDOW', 3600)],
+        'shopify_session' => [_rl_env('RL_SHOPIFY_SESSION_MAX', 600), _rl_env('RL_SHOPIFY_SESSION_WINDOW', 900)],
+
         // The free web receipt scanner. The per-visitor and site-wide daily caps stay in
         // config/pricing.php, since they are what the marketing pages quote.
         'web_receipt_ip' => [_rl_env('RL_WEB_RECEIPT_IP_MAX', 200), _rl_env('RL_WEB_RECEIPT_IP_WINDOW', 86400)],
