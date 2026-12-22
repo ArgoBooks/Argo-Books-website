@@ -132,7 +132,7 @@
                 <li><strong>Auto-Renewal</strong>: Subscriptions automatically renew unless cancelled before the billing date.</li>
                 <li><strong>Cancellation</strong>: You may cancel at any time from the Manage Billing page in your account. Access continues until the end of your billing period.</li>
                 <li><strong>Plan Changes</strong>: You may switch between monthly and yearly billing from the Manage Billing page. The switch takes effect right away: the unused value of your current billing period is credited toward the new plan, any difference is charged immediately, and the new billing period begins on the day you switch.</li>
-                <li><strong>Switching Plans</strong>: You may also switch between Premium and Premium with payroll from the Manage Billing page. The switch takes effect right away, and the unused value of your current plan is credited toward the new one in the same way.</li>
+                <li><strong>Switching Plans</strong>: You may also switch between Premium and Premium with payroll from the Manage Billing page. The switch takes effect right away: the unused value of your current plan is credited toward the new one, and any amount owed is charged right away. If you keep the same monthly or yearly billing, your billing date stays the same.</li>
                 <li><strong>Payments</strong>: Premium payments are processed by Stripe, which acts as the merchant of record for your purchase, collects any sales tax that applies, and sends your receipts and invoices.</li>
             </ul>
             <p>We reserve the right to modify subscription pricing with 30 days notice to existing subscribers.</p>

@@ -425,17 +425,7 @@ function payroll_monthly_cost($competitor, $plan, $employees) {
     return (float) ($p['monthly'] ?? 0) + ((float) ($p['per_employee'] ?? 0) * max(0, (int) $employees));
 }
 
-/**
- * The largest headcount at which a base-plus-per-employee price still costs less than a flat price.
- *
- * Pages quote it to say up to what team size a capped payroll tier undercuts Premium with payroll.
- *
- * @param float $base         Monthly base fee
- * @param float $perEmployee  Monthly fee per employee
- * @param float $flatPrice    The flat monthly price to compare against
- * @param int   $maxEmployees Highest headcount checked
- * @return int|null 0 when it never costs less, or null when it still costs less at $maxEmployees
- */
+/** The largest headcount a base-plus-per-employee price undercuts a flat price at; null when it still does at $maxEmployees. */
 function payroll_cheaper_up_to(float $base, float $perEmployee, float $flatPrice, int $maxEmployees = 500): ?int
 {
     $headcount = 0;
