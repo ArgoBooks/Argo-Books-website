@@ -501,6 +501,7 @@ final class DesktopApiTest extends TestCase
         $page = shopify_pending_page($this->pdo, $this->shop(), '');
 
         $this->assertSame(['a', 'b', 'c'], array_column($page['orders'][0]['lines'], 'title'));
+        $this->assertSame([null, null, null], array_column($page['orders'][0]['lines'], 'variant_title'));
         $this->assertCount(2, $queries);
     }
 

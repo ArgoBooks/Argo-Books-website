@@ -397,7 +397,7 @@ function shopify_pending_refunds(PDO $pdo, int $shopId, string $where, array $pa
  */
 function shopify_desktop_line_fields(): string
 {
-    return 'title sku quantity originalUnitPriceSet { shopMoney { amount } }'
+    return 'title variantTitle sku quantityoriginalUnitPriceSet { shopMoney { amount } }'
         . ' discountAllocations { allocatedAmountSet { shopMoney { amount } } }'
         . ' taxLines { title ratePercentage priceSet { shopMoney { amount } } }';
 }
@@ -547,6 +547,7 @@ function shopify_desktop_order(array $gqlOrder, string $timezone): array
         $sku = trim((string) ($item['sku'] ?? ''));
         $lines[] = [
             'title' => (string) ($item['title'] ?? ''),
+            'variant_title' => isset($item['variantTitle']) && $item['variantTitle'] !== '' ? (string) $item['variantTitle'] : null,
             'sku' => $sku === '' ? null : $sku,
             'quantity' => (int) ($item['quantity'] ?? 0),
             'unit_price' => $money($item['originalUnitPriceSet'] ?? null),

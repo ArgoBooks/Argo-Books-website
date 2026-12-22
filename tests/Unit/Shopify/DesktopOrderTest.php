@@ -35,6 +35,7 @@ final class DesktopOrderTest extends TestCase
         $this->assertCount(2, $order['lines']);
         $this->assertSame([
             'title' => 'Maple Mug',
+            'variant_title' => 'Large / Red',
             'sku' => 'MUG-01',
             'quantity' => 2,
             'unit_price' => 2000,
@@ -45,6 +46,7 @@ final class DesktopOrderTest extends TestCase
             ],
         ], $order['lines'][0]);
         $this->assertNull($order['lines'][1]['sku']);
+        $this->assertNull($order['lines'][1]['variant_title']);
         $this->assertSame(500, $order['lines'][1]['discount']);
         $this->assertSame(1, $order['lines'][1]['quantity']);
         $this->assertCount(2, $order['lines'][1]['tax_lines']);

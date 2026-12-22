@@ -52,6 +52,7 @@
         "nodes": [
             {
                 "title": "Maple Mug",
+                "variantTitle": "Large / Red",
                 "sku": "MUG-01",
                 "quantity": 2,
                 "originalUnitPriceSet": {
@@ -83,6 +84,7 @@
             },
             {
                 "title": "Tea Towel",
+                "variantTitle": null,
                 "sku": "",
                 "quantity": 1,
                 "originalUnitPriceSet": {
