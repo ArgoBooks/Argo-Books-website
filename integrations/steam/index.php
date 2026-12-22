@@ -10,7 +10,7 @@ require_once __DIR__ . '/../../partials/fonts.php';
 $faqs = [
     [
         'q' => 'How does the Argo Books Steam integration work?',
-        'a' => 'Create a Financial API group in Steamworks and copy its key. Under Settings > Integrations > Steam, choose the first day to bring in, paste the key, and click Connect. Then click Sync now. Argo Books shows a summary of the sales, refunds, and Steam\'s share, and imports them once you confirm.',
+        'a' => 'Create a Financial API group in Steamworks and copy its key. Under Settings, Integrations, Steam, choose the first day to bring in, paste the key, and click Connect. Then click Sync now. Argo Books shows a summary of the sales, refunds, and Steam\'s share, and imports them once you confirm.',
     ],
     [
         'q' => 'Can Argo Books change anything in Steamworks?',
