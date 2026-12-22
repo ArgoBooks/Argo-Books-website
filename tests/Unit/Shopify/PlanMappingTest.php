@@ -64,6 +64,17 @@ final class PlanMappingTest extends TestCase
         $this->assertSame('2027-01-04T00:00:00Z', $plan['trial_ends_at']);
     }
 
+    public function testPendingDowngradeToFreeEndsAtCycleEnd(): void
+    {
+        $toFree = shopify_plan_from_subscription(self::subscription('premium', ['pendingUpdate' => ['items' => [['handle' => 'free']]]]));
+        $this->assertTrue($toFree['cancel_at_end']);
+        $this->assertSame('premium', $toFree['tier']);
+
+        $toPremium = shopify_plan_from_subscription(self::subscription('premium-payroll', ['pendingUpdate' => ['items' => [['handle' => 'premium']]]]));
+        $this->assertFalse($toPremium['cancel_at_end']);
+        $this->assertSame('premium_payroll', $toPremium['tier']);
+    }
+
     public function testCancelAtEndOfCycle(): void
     {
         $plan = shopify_plan_from_subscription(self::subscription('premium', ['cancelAtEndOfCycle' => true]));

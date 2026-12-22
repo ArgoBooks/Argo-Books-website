@@ -333,4 +333,18 @@ final class ShopifySyncTest extends TestCase
         $status->execute([$later['id'], $env]);
         $this->assertSame('active', $status->fetchColumn());
     }
+
+    public function testPlanChecksLeftByTheBudgetAreCounted(): void
+    {
+        $ending = $this->seedShop('ending');
+        $this->pdo->prepare(
+            "UPDATE shopify_shops SET shop_gid = ?, plan_handle = 'premium', plan_cycle_end_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE) WHERE id = ? AND environment = ?"
+        )->execute(['gid://shopify/Shop/' . $ending['id'], $ending['id'], current_environment()]);
+
+        $run = $this->runCron(['_budget' => 0, $ending['domain'] => ['mode' => 'ok']]);
+
+        $this->assertSame(0, $run['metrics']['plans_rechecked'] ?? null);
+        $this->assertSame(1, $run['metrics']['plans_deferred'] ?? null);
+        $this->assertSame('premium', $this->shopRow($ending['id'])['plan_handle']);
+    }
 }

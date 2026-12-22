@@ -135,10 +135,16 @@ function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, a
             // Reading the results can take longer than Shopify waits for an answer, so it runs after the response.
             return;
         case 'app_subscriptions/update':
-            // A plan that cannot be read fails the delivery, so Shopify sends it again.
-            if ($shop['uninstalled_at'] === null) {
-                shopify_plan_sync($pdo, $shopId);
+            if ($shop['uninstalled_at'] !== null) {
+                return;
             }
+            if ((string) $shop['shop_gid'] === '') {
+                // The session reads the plan once the first token exchange has stored the gid.
+                error_log('shopify webhook: app_subscriptions/update for ' . $shopDomain . ' before the shop gid is known, left to the next app open');
+                return;
+            }
+            // A plan that cannot be read fails the delivery, so Shopify sends it again.
+            shopify_plan_sync($pdo, $shopId);
             return;
         default:
             error_log('shopify webhook: unhandled topic ' . $topic . ' for ' . $shopDomain);

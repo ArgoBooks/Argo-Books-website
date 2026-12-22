@@ -35,7 +35,11 @@ function shopify_active_subscription(string $shopGid): ?array
         ['appId' => $appGid, 'shopId' => $shopGid]
     );
 
-    $subscription = $data['activeSubscription'] ?? null;
+    // An answer without the field is not an answer that the shop has no plan, so it must not end a paid one.
+    if (!array_key_exists('activeSubscription', $data)) {
+        throw new ShopifyApiError('Shopify Partner API answered without activeSubscription; check SHOPIFY_APP_GID.');
+    }
+    $subscription = $data['activeSubscription'];
     return is_array($subscription) ? $subscription : null;
 }
 
@@ -61,12 +65,22 @@ function shopify_plan_from_subscription(?array $subscription): array
     $trialEndsAt = is_string($subscription['trialEndsAt'] ?? null) ? $subscription['trialEndsAt'] : null;
     $cycleEnd = $subscription['currentBillingCycle']['endTime'] ?? null;
 
+    // A change to the free plan waits for the end of the cycle, so until then the paid plan runs out like a cancelled one.
+    $pending = $subscription['pendingUpdate'] ?? null;
+    $pendingPaid = false;
+    foreach (is_array($pending['items'] ?? null) ? $pending['items'] : [] as $item) {
+        if (is_array($item) && isset(SHOPIFY_PLAN_TIERS[$item['handle'] ?? ''])) {
+            $pendingPaid = true;
+        }
+    }
+    $endsPaid = is_array($pending) && !$pendingPaid;
+
     return [
         'handle' => $handle,
         'tier' => SHOPIFY_PLAN_TIERS[$handle],
         'ends_at' => is_string($cycleEnd) ? $cycleEnd : $trialEndsAt,
         'trial_ends_at' => $trialEndsAt,
-        'cancel_at_end' => ($subscription['cancelAtEndOfCycle'] ?? false) === true,
+        'cancel_at_end' => ($subscription['cancelAtEndOfCycle'] ?? false) === true || $endsPaid,
     ];
 }
 
@@ -88,8 +102,10 @@ function shopify_plan_timestamp(?string $iso): ?int
 
 /**
  * Mirror the shop's plan into its Premium row and key, creating them the first time the shop pays.
+ *
+ * $readStartedAt is when the plan was read, on the database's clock; a read that started before the stored one is dropped and false is returned.
  */
-function shopify_plan_apply(PDO $pdo, int $shopId, array $plan): void
+function shopify_plan_apply(PDO $pdo, int $shopId, array $plan, ?string $readStartedAt = null): bool
 {
     $env = current_environment();
     $tier = $plan['tier'] ?? null;
@@ -107,10 +123,28 @@ function shopify_plan_apply(PDO $pdo, int $shopId, array $plan): void
     }
     try {
         // Locking the shop row makes two deliveries of the same webhook create one Premium row between them.
-        $lock = $pdo->prepare('SELECT id FROM shopify_shops WHERE id = ? AND environment = ? FOR UPDATE');
-        $lock->execute([$shopId, $env]);
-        if ($lock->fetchColumn() === false) {
+        $lock = $pdo->prepare(
+            'SELECT uninstalled_at IS NOT NULL AS uninstalled, COALESCE(plan_checked_at IS NULL OR COALESCE(?, NOW()) >= plan_checked_at, 1) AS newer
+             FROM shopify_shops WHERE id = ? AND environment = ? FOR UPDATE'
+        );
+        $lock->execute([$readStartedAt, $shopId, $env]);
+        $shop = $lock->fetch();
+        if ($shop === false) {
             throw new RuntimeException('Unknown Shopify shop ' . $shopId);
+        }
+        if ((int) $shop['newer'] !== 1) {
+            if ($ownTransaction) {
+                $pdo->commit();
+            }
+            return false;
+        }
+        // A read that saw the plan before an uninstall must not bring back the Premium the uninstall ended.
+        if ((int) $shop['uninstalled'] === 1) {
+            $plan = shopify_plan_from_subscription(null);
+            $tier = null;
+            $endsAt = null;
+            $trialEndsAt = null;
+            $cancelAtEnd = false;
         }
 
         $stmt = $pdo->prepare('SELECT subscription_id FROM premium_subscriptions WHERE shopify_shop_id = ? AND environment = ? FOR UPDATE');
@@ -143,13 +177,15 @@ function shopify_plan_apply(PDO $pdo, int $shopId, array $plan): void
 
         $pdo->prepare(
             'UPDATE shopify_shops
-             SET plan_handle = ?, plan_cycle_end_at = FROM_UNIXTIME(?), trial_ends_at = FROM_UNIXTIME(?), cancel_at_cycle_end = ?, subscription_id = ?
+             SET plan_handle = ?, plan_cycle_end_at = FROM_UNIXTIME(?), trial_ends_at = FROM_UNIXTIME(?), cancel_at_cycle_end = ?, subscription_id = ?,
+                 plan_checked_at = COALESCE(?, NOW())
              WHERE id = ? AND environment = ?'
-        )->execute([(string) $plan['handle'], $tier === null ? null : $endsAt, $trialEndsAt, $cancelAtEnd ? 1 : 0, $subscriptionId, $shopId, $env]);
+        )->execute([(string) $plan['handle'], $tier === null ? null : $endsAt, $trialEndsAt, $cancelAtEnd ? 1 : 0, $subscriptionId, $readStartedAt, $shopId, $env]);
 
         if ($ownTransaction) {
             $pdo->commit();
         }
+        return true;
     } catch (Throwable $e) {
         if ($ownTransaction && $pdo->inTransaction()) {
             $pdo->rollBack();
@@ -211,12 +247,12 @@ function shopify_plan_sync(PDO $pdo, int $shopId): array
         throw new RuntimeException('Shopify shop ' . $shopId . ' has no shop gid yet');
     }
 
+    $startedAt = (string) $pdo->query('SELECT NOW()')->fetchColumn();
     $plan = shopify_plan_from_subscription(shopify_active_subscription((string) $shop['shop_gid']));
-    shopify_plan_apply($pdo, $shopId, $plan);
-    $pdo->prepare('UPDATE shopify_shops SET plan_checked_at = NOW() WHERE id = ? AND environment = ?')
-        ->execute([$shopId, current_environment()]);
-
-    return $plan;
+    if (shopify_plan_apply($pdo, $shopId, $plan, $startedAt)) {
+        return $plan;
+    }
+    return shopify_plan_stored(shopify_plan_row($pdo, $shopId) ?? []);
 }
 
 /**
@@ -226,15 +262,8 @@ function shopify_plan_sync(PDO $pdo, int $shopId): array
  */
 function shopify_plan_refresh(PDO $pdo, int $shopId, bool $force = false): array
 {
-    $stmt = $pdo->prepare(
-        'SELECT shop_gid, plan_handle, cancel_at_cycle_end,
-                UNIX_TIMESTAMP(plan_cycle_end_at) AS cycle_end_ts, UNIX_TIMESTAMP(trial_ends_at) AS trial_end_ts,
-                COALESCE(plan_checked_at > DATE_SUB(NOW(), INTERVAL ' . SHOPIFY_PLAN_CACHE_SECONDS . ' SECOND), 0) AS plan_fresh
-         FROM shopify_shops WHERE id = ? AND environment = ?'
-    );
-    $stmt->execute([$shopId, current_environment()]);
-    $shop = $stmt->fetch();
-    if ($shop === false) {
+    $shop = shopify_plan_row($pdo, $shopId);
+    if ($shop === null) {
         return shopify_plan_from_subscription(null);
     }
 
@@ -252,12 +281,28 @@ function shopify_plan_refresh(PDO $pdo, int $shopId, bool $force = false): array
 }
 
 /**
+ * The shop's stored plan columns, as shopify_plan_stored() reads them, or null for an unknown shop.
+ */
+function shopify_plan_row(PDO $pdo, int $shopId): ?array
+{
+    $stmt = $pdo->prepare(
+        'SELECT shop_gid, plan_handle, cancel_at_cycle_end,
+                UNIX_TIMESTAMP(plan_cycle_end_at) AS cycle_end_ts, UNIX_TIMESTAMP(trial_ends_at) AS trial_end_ts,
+                COALESCE(plan_checked_at > DATE_SUB(NOW(), INTERVAL ' . SHOPIFY_PLAN_CACHE_SECONDS . ' SECOND), 0) AS plan_fresh
+         FROM shopify_shops WHERE id = ? AND environment = ?'
+    );
+    $stmt->execute([$shopId, current_environment()]);
+    $row = $stmt->fetch();
+    return $row === false ? null : $row;
+}
+
+/**
  * The plan as last stored on the shop, in the shape shopify_plan_from_subscription() gives.
  */
 function shopify_plan_stored(array $shop): array
 {
     $iso = static fn ($ts): ?string => $ts === null ? null : gmdate('Y-m-d\TH:i:s\Z', (int) $ts);
-    $handle = (string) $shop['plan_handle'];
+    $handle = (string) ($shop['plan_handle'] ?? 'free');
     $tier = SHOPIFY_PLAN_TIERS[$handle] ?? null;
 
     return [

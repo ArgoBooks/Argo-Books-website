@@ -676,10 +676,10 @@ The dev site needs its own line with its own folder, the dev subdomain's documen
 
 Keeps the Shopify app's data current for each store in this environment that has the app installed (read-me/Shopify-app.md):
 
-1. Reads again, from Shopify, the orders the webhooks queued, so the order index matches Shopify.
-2. Finishes a past-order backfill whose `bulk_operations/finish` webhook did not arrive.
-3. Reads the store's Shopify Payments deposits into `shopify_payouts` when they were last read over 14 minutes ago. A store never read before, or whose backfill has finished since, is read back to the first day of its order index; otherwise the last 60 days, and back to any payout still scheduled. A store without Shopify Payments is skipped.
-4. Reads again, from the Partner API, the plan of each store whose billing cycle ends within the hour, so a renewal moves the end date of its Premium row and a cancelled plan ends it.
+1. Reads again, from the Partner API, the plan of each store whose billing cycle ends within the hour, so a renewal moves the end date of its Premium row and a cancelled plan ends it.
+2. Reads again, from Shopify, the orders the webhooks queued, so the order index matches Shopify.
+3. Finishes a past-order backfill whose `bulk_operations/finish` webhook did not arrive.
+4. Reads the store's Shopify Payments deposits into `shopify_payouts` when they were last read over 14 minutes ago. A store never read before, or whose backfill has finished since, is read back to the first day of its order index; otherwise the last 60 days, and back to any payout still scheduled. A store without Shopify Payments is skipped.
 5. Deletes every row of a store uninstalled more than 30 days ago, in case Shopify's `shop/redact` never came.
 6. Deletes webhook ids older than 7 days and pairing codes that expired over a day ago.
 
@@ -695,7 +695,7 @@ Overlap protection: an exclusive lock on `cron/logs/shopify_sync.lock`. A run th
 
 ### Metrics
 
-`shop_errors` should stay at zero; it also counts plan checks that failed. `plans_rechecked` counts stores whose plan was read again near the end of a billing cycle. `backfills_failed` counts backfills given up, and `backfill_retries` result files that could not be read this time. `shops_uninstalled` counts stores found uninstalled through a refused token; a steady number there means `app/uninstalled` webhooks are not arriving.
+`shop_errors` should stay at zero; it also counts plan checks that failed. `plans_rechecked` counts stores whose plan was read again near the end of a billing cycle. Plans are read before anything else in the run; `plans_deferred` counts plan checks left for the next run once the 10 minutes are spent, and should stay at zero. `backfills_failed` counts backfills given up, and `backfill_retries` result files that could not be read this time. `shops_uninstalled` counts stores found uninstalled through a refused token; a steady number there means `app/uninstalled` webhooks are not arriving.
 
 ### Logs
 

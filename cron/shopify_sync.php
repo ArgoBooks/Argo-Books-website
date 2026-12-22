@@ -185,7 +185,8 @@ function shopify_sync_plans(PDO $pdo, float $deadline): void
 
     foreach (array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)) as $shopId) {
         if (microtime(true) >= $deadline) {
-            return;
+            cron_metric_incr('plans_deferred');
+            continue;
         }
         try {
             shopify_plan_sync($pdo, $shopId);
@@ -255,9 +256,12 @@ $runId = cron_run_start($pdo, 'shopify_sync');
 $deadline = microtime(true) + SHOPIFY_SYNC_BUDGET_SECONDS;
 
 try {
-    foreach (['shops_checked', 'orders_refreshed', 'backfills_finished', 'payouts_new', 'payouts_updated', 'plans_rechecked', 'shops_purged', 'shop_errors'] as $metric) {
+    foreach (['shops_checked', 'orders_refreshed', 'backfills_finished', 'payouts_new', 'payouts_updated', 'plans_rechecked', 'plans_deferred', 'shops_purged', 'shop_errors'] as $metric) {
         cron_metric_set($metric, 0);
     }
+
+    // Plans go first because a renewal read late lets a paying store's Premium lapse, and each takes one short call.
+    shopify_sync_plans($pdo, $deadline);
 
     // Stores read longest ago go first, so the ones a run's time budget left out are read first by the next.
     $shops = $pdo->prepare('SELECT id FROM shopify_shops WHERE environment = ? AND uninstalled_at IS NULL ORDER BY payouts_checked_at IS NOT NULL, payouts_checked_at, id');
@@ -297,8 +301,6 @@ try {
     }
 
     $note = shopify_sync_apply_revoked($pdo, $revoked, $tokenRenewed, $failedShops);
-
-    shopify_sync_plans($pdo, $deadline);
     shopify_sync_purge($pdo);
     shopify_sync_tidy($pdo);
 

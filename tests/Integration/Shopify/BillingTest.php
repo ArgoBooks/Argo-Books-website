@@ -23,6 +23,10 @@ final class BillingTest extends DatabaseTestCase
     private ?array $subscription = null;
     private bool $partnerFails = false;
     private int $partnerCalls = 0;
+    /** When set, the Partner API answers with this data in place of the subscription. */
+    private ?array $partnerData = null;
+    /** When set, runs inside the Partner API call, before it answers. */
+    private ?\Closure $duringRead = null;
 
     protected function setUp(): void
     {
@@ -53,7 +57,13 @@ final class BillingTest extends DatabaseTestCase
             if ($this->partnerFails) {
                 return ['status' => 503, 'headers' => [], 'body' => 'Service Unavailable'];
             }
-            return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => ['activeSubscription' => $this->subscription]])];
+            if ($this->duringRead !== null) {
+                $during = $this->duringRead;
+                $this->duringRead = null;
+                $during();
+            }
+            $data = $this->partnerData ?? ['activeSubscription' => $this->subscription];
+            return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => $data])];
         });
     }
 
@@ -81,14 +91,14 @@ final class BillingTest extends DatabaseTestCase
         return shopify_plan_from_subscription(self::subscription($handle, $cancelAtEnd, $endsIn));
     }
 
-    private static function subscription(string $handle, bool $cancelAtEnd = false, int $endsIn = 30 * 86400): array
+    private static function subscription(string $handle, bool $cancelAtEnd = false, int $endsIn = 30 * 86400, ?array $pendingUpdate = null): array
     {
         return [
             'trialEndsAt' => null,
             'cancelAtEndOfCycle' => $cancelAtEnd,
             'currentBillingCycle' => ['startTime' => self::iso(-86400), 'endTime' => self::iso($endsIn)],
             'items' => [['handle' => $handle]],
-            'pendingUpdate' => null,
+            'pendingUpdate' => $pendingUpdate,
         ];
     }
 
@@ -341,6 +351,77 @@ final class BillingTest extends DatabaseTestCase
 
         $this->expectException(\RuntimeException::class);
         shopify_webhook_dispatch($this->pdo, 'app_subscriptions/update', $this->domain, ['app_subscription' => ['status' => 'ACTIVE']]);
+    }
+
+    public function testUninstalledShopStaysExpired(): void
+    {
+        $this->pair();
+        shopify_plan_apply($this->pdo, $this->shopId, self::paid('premium'));
+        $subscriptionId = $this->premiumRow()['subscription_id'];
+
+        // A plan read before the uninstall applies after it.
+        shopify_shop_uninstalled($this->pdo, $this->shopId);
+        shopify_plan_apply($this->pdo, $this->shopId, self::paid('premium'));
+
+        $this->assertSame('expired', $this->premiumRow()['status']);
+        $this->assertSame(0, (int) $this->premiumRow()['auto_renew']);
+        $this->assertSame('expired', validate_license($subscriptionId, $this->deviceId)['status']);
+    }
+
+    public function testAnswerWithoutActiveSubscriptionKeepsThePlan(): void
+    {
+        $this->subscription = self::subscription('premium');
+        shopify_plan_refresh($this->pdo, $this->shopId, true);
+
+        $this->partnerData = [];
+        $plan = shopify_plan_refresh($this->pdo, $this->shopId, true);
+
+        $this->assertSame('premium', $plan['handle']);
+        $this->assertSame('active', $this->premiumRow()['status']);
+        $this->assertSame('premium', $this->shop()['plan_handle']);
+
+        $this->expectException(\RuntimeException::class);
+        shopify_active_subscription('gid://shopify/Shop/1');
+    }
+
+    public function testOlderReadDoesNotOverwriteNewer(): void
+    {
+        $this->subscription = self::subscription('premium');
+        // A read that starts later and finishes first, while this one waits on the Partner API.
+        $this->duringRead = function (): void {
+            $started = $this->pdo->query('SELECT DATE_ADD(NOW(), INTERVAL 2 SECOND)')->fetchColumn();
+            shopify_plan_apply($this->pdo, $this->shopId, self::paid('premium-payroll'), (string) $started);
+        };
+
+        $plan = shopify_plan_refresh($this->pdo, $this->shopId, true);
+
+        $this->assertSame('premium-payroll', $plan['handle']);
+        $this->assertSame('premium-payroll', $this->shop()['plan_handle']);
+        $this->assertSame('premium_payroll', $this->premiumRow()['plan_tier']);
+    }
+
+    public function testScheduledDowngradeToFreeStopsRenewal(): void
+    {
+        $this->pair();
+        $this->subscription = self::subscription('premium', false, 10 * 86400, ['items' => [['handle' => 'free']]]);
+
+        shopify_plan_refresh($this->pdo, $this->shopId, true);
+
+        $row = $this->premiumRow();
+        $this->assertSame(0, (int) $row['auto_renew']);
+        $this->assertSame('premium', $row['plan_tier']);
+        $this->assertTrue(validate_license($row['subscription_id'], $this->deviceId)['success'], 'Premium lasts to the end of the paid cycle');
+    }
+
+    public function testPlanWebhookWithoutShopGidWaitsForTheSession(): void
+    {
+        $this->pdo->prepare('UPDATE shopify_shops SET shop_gid = NULL WHERE id = ? AND environment = ?')
+            ->execute([$this->shopId, current_environment()]);
+
+        shopify_webhook_dispatch($this->pdo, 'app_subscriptions/update', $this->domain, ['app_subscription' => ['status' => 'ACTIVE']]);
+
+        $this->assertSame(0, $this->partnerCalls);
+        $this->assertSame('free', $this->shop()['plan_handle']);
     }
 
     public function testOpeningTheAppRefreshesThePlan(): void
