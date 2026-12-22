@@ -200,7 +200,7 @@ function shopify_shop_uninstalled(PDO $pdo, int $shopId): void
 /**
  * Delete every row the app holds for a shop, keeping its Premium row without the email or the link to the shop.
  *
- * $requestedAt is when Shopify created the request; a shop installed since then, or installed now, is a newer install and is kept.
+ * $requestedAt is when Shopify created the request; a shop installed since then is a newer install and is kept, as is any installed shop when the time is unknown.
  */
 function shopify_shop_redact(PDO $pdo, string $shopDomain, ?int $requestedAt = null): void
 {
@@ -215,10 +215,17 @@ function shopify_shop_redact(PDO $pdo, string $shopDomain, ?int $requestedAt = n
         $shop = $stmt->fetch();
 
         if ($shop !== false) {
-            $reinstalled = $requestedAt !== null && $shop['installed_ts'] !== null && (int) $shop['installed_ts'] >= $requestedAt;
-            if ((int) $shop['installed'] === 1 || $reinstalled) {
+            $reinstalled = $requestedAt === null
+                ? (int) $shop['installed'] === 1
+                : $shop['installed_ts'] !== null && (int) $shop['installed_ts'] >= $requestedAt;
+            if ($reinstalled) {
                 error_log('shopify webhook: shop/redact for ' . $shopDomain . ' skipped, the shop has been installed again');
                 return;
+            }
+            if ((int) $shop['installed'] === 1) {
+                // Shopify sends shop/redact only 48 hours after an uninstall, so a shop still marked installed lost its app/uninstalled webhook.
+                error_log('shopify webhook: shop/redact for ' . $shopDomain . ' found the shop still marked installed, ending it first');
+                shopify_shop_uninstalled($pdo, (int) $shop['id']);
             }
         }
 

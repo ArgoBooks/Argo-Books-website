@@ -23,7 +23,7 @@ const SHOPIFY_SYNC_PURGE_DAYS = 30;
 const SHOPIFY_SYNC_WEBHOOK_ID_DAYS = 7;
 // One minute short of the schedule, so a store read late in one run is still due in the next.
 const SHOPIFY_SYNC_PAYOUT_MINUTES = 14;
-// Ten minutes leaves the run time to finish before the next one starts; the test runner sets it lower.
+// Reads already started can run past the deadline, so ten minutes leaves room before the next run; the test runner sets it lower.
 if (!defined('SHOPIFY_SYNC_BUDGET_SECONDS')) {
     define('SHOPIFY_SYNC_BUDGET_SECONDS', 600);
 }
@@ -137,7 +137,7 @@ function shopify_sync_probe_token(PDO $pdo, array $exclude): ?bool
 /**
  * Mark the stores whose token Shopify refused as uninstalled, unless the refusals look like a fault in this server's settings; returns a note for the run, or null.
  *
- * @param array<int, bool> $revoked Shop id => whether its tokens were stored within the last hour.
+ * @param list<int> $revoked
  */
 function shopify_sync_apply_revoked(PDO $pdo, array $revoked, bool $tokenRenewed, int &$failedShops): ?string
 {
@@ -147,22 +147,16 @@ function shopify_sync_apply_revoked(PDO $pdo, array $revoked, bool $tokenRenewed
 
     $trusted = $tokenRenewed;
     if (!$trusted && count($revoked) === 1) {
-        $probe = shopify_sync_probe_token($pdo, array_keys($revoked));
-        $trusted = $probe !== false;
+        $trusted = shopify_sync_probe_token($pdo, $revoked) === true;
     }
     if (!$trusted) {
-        error_log('shopify_sync: ' . count($revoked) . ' stores refused their tokens and no renewal worked; check SHOPIFY_API_KEY and SHOPIFY_API_SECRET. No store was marked uninstalled.');
+        $refused = count($revoked) === 1 ? '1 store refused its token' : count($revoked) . ' stores refused their tokens';
+        error_log('shopify_sync: ' . $refused . ' and no renewal worked; check SHOPIFY_API_KEY and SHOPIFY_API_SECRET. No store was marked uninstalled.');
         cron_metric_incr('shops_need_reopen', count($revoked));
-        return count($revoked) . ' stores refused their tokens and no renewal worked; check the Shopify app settings in .env.';
+        return $refused . ' and no renewal worked; check the Shopify app settings in .env.';
     }
 
-    foreach ($revoked as $shopId => $recent) {
-        if ($recent) {
-            // A token exchange whose answer never reached the server retires the stored tokens while the merchant is using the app.
-            error_log('shopify_sync: shop ' . $shopId . ' refused tokens stored within the hour, so it is not marked uninstalled');
-            cron_metric_incr('shops_need_reopen');
-            continue;
-        }
+    foreach ($revoked as $shopId) {
         try {
             // Shopify revokes every token on uninstall, so a store whose app/uninstalled webhook was lost is ended here and purged after 30 days.
             shopify_shop_uninstalled($pdo, $shopId);
@@ -220,7 +214,7 @@ function shopify_sync_tidy(PDO $pdo): void
 
 global $pdo;
 
-// Overlapping runs would read the same stores twice and race over their tokens.
+// A second run would read the same stores' queues and payouts again while the first is still reading them.
 $lockFile = __DIR__ . '/logs/shopify_sync.lock';
 $lockHandle = fopen($lockFile, 'c');
 if ($lockHandle === false || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
@@ -238,11 +232,12 @@ try {
         cron_metric_set($metric, 0);
     }
 
-    $shops = $pdo->prepare('SELECT id FROM shopify_shops WHERE environment = ? AND uninstalled_at IS NULL ORDER BY id');
+    // Stores read longest ago go first, so the ones a run's time budget left out are read first by the next.
+    $shops = $pdo->prepare('SELECT id FROM shopify_shops WHERE environment = ? AND uninstalled_at IS NULL ORDER BY payouts_checked_at IS NOT NULL, payouts_checked_at, id');
     $shops->execute([current_environment()]);
     $shopIds = array_map('intval', $shops->fetchAll(PDO::FETCH_COLUMN));
 
-    $tokenState = $pdo->prepare('SELECT access_token_enc, access_expires_at > NOW() AS recent FROM shopify_shops WHERE id = ? AND environment = ?');
+    $tokenState = $pdo->prepare('SELECT access_token_enc FROM shopify_shops WHERE id = ? AND environment = ?');
     $failedShops = 0;
     $checkedShops = 0;
     $revoked = [];
@@ -265,7 +260,7 @@ try {
         }
 
         if ($outcome === 'revoked') {
-            $revoked[$shopId] = $before !== false && (int) $before['recent'] === 1;
+            $revoked[] = $shopId;
         } elseif ($outcome === 'reopen') {
             cron_metric_incr('shops_need_reopen');
         } elseif ($outcome === 'failed') {

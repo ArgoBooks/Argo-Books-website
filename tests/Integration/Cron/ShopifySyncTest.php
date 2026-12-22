@@ -195,18 +195,17 @@ final class ShopifySyncTest extends TestCase
         $this->assertSame(0, (int) $payouts->fetchColumn());
     }
 
-    public function testRevokedTokenMarksTheShopUninstalled(): void
+    public function testTheOnlyStoreRefusingItsTokenIsNotUninstalled(): void
     {
         $revoked = $this->seedShop('revoked', false);
 
         $run = $this->runCron([$revoked['domain'] => ['mode' => 'revoked']]);
 
-        $this->assertSame('ok', $run['status']);
-        $this->assertSame(1, $run['metrics']['shops_uninstalled'] ?? null);
-        $this->assertSame(0, $run['metrics']['shop_errors'] ?? null);
-        $shop = $this->shopRow($revoked['id']);
-        $this->assertNotNull($shop['uninstalled_at']);
-        $this->assertNull($shop['refresh_token_enc']);
+        // With no other store to renew, a wrong secret on this server looks the same as an uninstall.
+        $this->assertSame('error', $run['status']);
+        $this->assertArrayNotHasKey('shops_uninstalled', $run['metrics']);
+        $this->assertSame(1, $run['metrics']['shops_need_reopen'] ?? null);
+        $this->assertNull($this->shopRow($revoked['id'])['uninstalled_at']);
     }
 
     public function testEveryStoreRefusingItsTokenUninstallsNone(): void
@@ -242,15 +241,17 @@ final class ShopifySyncTest extends TestCase
         $this->assertNull($this->shopRow($birch['id'])['uninstalled_at']);
     }
 
-    public function testRecentTokensRefusedAreNotTreatedAsUninstalled(): void
+    public function testRecentlyStoredTokensRefusedAreUninstalledToo(): void
     {
         $recent = $this->seedShop('recent');
+        $maple = $this->seedShop('maple');
 
-        $run = $this->runCron([$recent['domain'] => ['mode' => 'revoked']]);
+        $run = $this->runCron([$recent['domain'] => ['mode' => 'revoked'], $maple['domain'] => ['mode' => 'ok']]);
 
-        $this->assertArrayNotHasKey('shops_uninstalled', $run['metrics']);
-        $this->assertSame(1, $run['metrics']['shops_need_reopen'] ?? null);
-        $this->assertNull($this->shopRow($recent['id'])['uninstalled_at']);
+        $this->assertSame(1, $run['metrics']['shops_uninstalled'] ?? null);
+        $shop = $this->shopRow($recent['id']);
+        $this->assertNotNull($shop['uninstalled_at']);
+        $this->assertNull($shop['refresh_token_enc']);
     }
 
     public function testTimeBudgetDefersStoresToTheNextRun(): void

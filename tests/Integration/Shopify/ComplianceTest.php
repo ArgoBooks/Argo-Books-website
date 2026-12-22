@@ -140,15 +140,41 @@ final class ComplianceTest extends DatabaseTestCase
         $this->assertNotSame($shopId, (int) $reinstalled['id']);
     }
 
-    public function testShopRedactSkipsAnInstalledShop(): void
+    public function testShopRedactSkipsAShopInstalledAfterTheRequest(): void
     {
         $domain = self::domain('a3-installed');
+        $shopId = $this->seedShop($domain);
+        $before = $this->rowsFor($shopId, $domain);
+
+        shopify_webhook_dispatch($this->pdo, 'shop/redact', $domain, ['shop_domain' => $domain], time() - 86400);
+
+        $this->assertSame($before, $this->rowsFor($shopId, $domain));
+    }
+
+    public function testShopRedactSkipsAnInstalledShopWhenTheRequestTimeIsUnknown(): void
+    {
+        $domain = self::domain('a3-untimed');
         $shopId = $this->seedShop($domain);
         $before = $this->rowsFor($shopId, $domain);
 
         shopify_webhook_dispatch($this->pdo, 'shop/redact', $domain, ['shop_domain' => $domain]);
 
         $this->assertSame($before, $this->rowsFor($shopId, $domain));
+    }
+
+    public function testShopRedactUninstallsAndPurgesAShopThatLooksInstalledButWasInstalledBeforeTheRequest(): void
+    {
+        $domain = self::domain('a3-lost-uninstall');
+        $shopId = $this->seedShop($domain);
+        $this->pdo->prepare('UPDATE shopify_shops SET installed_at = NOW() - INTERVAL 10 DAY WHERE id = ? AND environment = ?')
+            ->execute([$shopId, current_environment()]);
+
+        shopify_webhook_dispatch($this->pdo, 'shop/redact', $domain, ['shop_domain' => $domain], time() - 86400);
+
+        $this->assertSame(array_fill_keys(array_keys($this->rowsFor($shopId, $domain)), 0), $this->rowsFor($shopId, $domain));
+        $premium = $this->pdo->prepare('SELECT email, shopify_shop_id, status FROM premium_subscriptions WHERE subscription_id = ? AND environment = ?');
+        $premium->execute([$this->subscriptions[$shopId], current_environment()]);
+        $this->assertSame(['email' => null, 'shopify_shop_id' => null, 'status' => 'expired'], $premium->fetch());
     }
 
     public function testCustomersRedactClearsOnlyListedOrders(): void
