@@ -1,27 +1,107 @@
 {
-  "id": "gid://shopify/Order/5001",
-  "name": "#1001",
-  "processedAt": "2026-12-10T15:00:00Z",
-  "updatedAt": "2026-12-10T15:05:00Z",
-  "cancelledAt": null,
-  "test": false,
-  "displayFinancialStatus": "PAID",
-  "currencyCode": "CAD",
-  "taxesIncluded": false,
-  "subtotalPriceSet": {"shopMoney": {"amount": "100.0", "currencyCode": "CAD"}},
-  "totalDiscountsSet": {"shopMoney": {"amount": "0.0", "currencyCode": "CAD"}},
-  "totalShippingPriceSet": {"shopMoney": {"amount": "10.0", "currencyCode": "CAD"}},
-  "totalTaxSet": {"shopMoney": {"amount": "14.3", "currencyCode": "CAD"}},
-  "totalPriceSet": {"shopMoney": {"amount": "124.3", "currencyCode": "CAD"}},
-  "totalRefundedSet": {"shopMoney": {"amount": "0.0", "currencyCode": "CAD"}},
-  "shippingAddress": {"countryCodeV2": "CA", "provinceCode": "ON"},
-  "billingAddress": {"countryCodeV2": "CA", "provinceCode": "BC"},
-  "taxLines": [
-    {"title": "HST", "ratePercentage": 13.0, "priceSet": {"shopMoney": {"amount": "14.3"}}}
-  ],
-  "transactions": [
-    {"kind": "SALE", "status": "FAILURE", "fees": [{"amount": {"amount": "3.9"}, "taxAmount": {"amount": "0.51"}}]},
-    {"kind": "SALE", "status": "SUCCESS", "fees": [{"amount": {"amount": "3.9"}, "taxAmount": {"amount": "0.51"}}]}
-  ],
-  "refunds": []
+    "id": "gid://shopify/Order/5001",
+    "name": "#1001",
+    "processedAt": "2026-12-10T15:00:00Z",
+    "updatedAt": "2026-12-10T15:05:00Z",
+    "cancelledAt": null,
+    "test": false,
+    "displayFinancialStatus": "PAID",
+    "currencyCode": "CAD",
+    "taxesIncluded": false,
+    "subtotalPriceSet": {
+        "shopMoney": {
+            "amount": "100.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "totalDiscountsSet": {
+        "shopMoney": {
+            "amount": "0.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "totalShippingPriceSet": {
+        "shopMoney": {
+            "amount": "10.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "totalTaxSet": {
+        "shopMoney": {
+            "amount": "14.3",
+            "currencyCode": "CAD"
+        }
+    },
+    "currentTotalTaxSet": {
+        "shopMoney": {
+            "amount": "14.3",
+            "currencyCode": "CAD"
+        }
+    },
+    "totalPriceSet": {
+        "shopMoney": {
+            "amount": "124.3",
+            "currencyCode": "CAD"
+        }
+    },
+    "totalRefundedSet": {
+        "shopMoney": {
+            "amount": "0.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "shippingAddress": {
+        "countryCodeV2": "CA",
+        "provinceCode": "ON"
+    },
+    "billingAddress": {
+        "countryCodeV2": "CA",
+        "provinceCode": "BC"
+    },
+    "taxLines": [
+        {
+            "title": "HST",
+            "ratePercentage": 13,
+            "priceSet": {
+                "shopMoney": {
+                    "amount": "14.3"
+                }
+            }
+        }
+    ],
+    "transactions": [
+        {
+            "kind": "SALE",
+            "status": "FAILURE",
+            "fees": [
+                {
+                    "amount": {
+                        "amount": "3.9",
+                        "currencyCode": "CAD"
+                    },
+                    "taxAmount": {
+                        "amount": "0.51",
+                        "currencyCode": "CAD"
+                    }
+                }
+            ]
+        },
+        {
+            "kind": "SALE",
+            "status": "SUCCESS",
+            "fees": [
+                {
+                    "amount": {
+                        "amount": "3.9",
+                        "currencyCode": "CAD"
+                    },
+                    "taxAmount": {
+                        "amount": "0.51",
+                        "currencyCode": "CAD"
+                    }
+                }
+            ]
+        }
+    ],
+    "refunds": []
 }

@@ -67,10 +67,13 @@ final class BackfillTest extends DatabaseTestCase
         return $stmt->fetch();
     }
 
-    private function setBackfill(?string $operationId, ?string $status, ?string $indexedFrom = null): void
+    private function setBackfill(?string $operationId, ?string $status, ?string $indexedFrom = null, ?string $bulkFrom = null, int $failures = 0, int $ageDays = 0): void
     {
-        $this->pdo->prepare('UPDATE shopify_shops SET bulk_operation_id = ?, bulk_status = ?, indexed_from = ? WHERE id = ? AND environment = ?')
-            ->execute([$operationId, $status, $indexedFrom, $this->shopId, current_environment()]);
+        $this->pdo->prepare(
+            'UPDATE shopify_shops
+             SET bulk_operation_id = ?, bulk_status = ?, indexed_from = ?, bulk_from = ?, bulk_failures = ?, bulk_started_at = DATE_SUB(NOW(), INTERVAL ? DAY)
+             WHERE id = ? AND environment = ?'
+        )->execute([$operationId, $status, $indexedFrom, $bulkFrom, $failures, $ageDays, $this->shopId, current_environment()]);
     }
 
     private function orderCounts(): array
@@ -81,13 +84,14 @@ final class BackfillTest extends DatabaseTestCase
         return [(int) $row['orders'], (int) $row['counting']];
     }
 
-    private function finishFake(string $status, ?string $url, int &$downloads): callable
+    private function finishFake(string $status, ?string $url, int &$downloads, int $downloadStatus = 200): callable
     {
-        return function (string $method, string $url_, array $headers, ?string $body) use ($status, $url, &$downloads): array {
+        return function (string $method, string $url_, array $headers, ?string $body) use ($status, $url, &$downloads, $downloadStatus): array {
             if ($url_ === self::RESULT_URL) {
                 $this->assertSame('GET', $method);
                 $downloads++;
-                return ['status' => 200, 'headers' => [], 'body' => (string) file_get_contents(PROJECT_ROOT . '/tests/Fixtures/Shopify/backfill.jsonl')];
+                $file = $downloadStatus === 200 ? (string) file_get_contents(PROJECT_ROOT . '/tests/Fixtures/Shopify/backfill.jsonl') : 'Expired';
+                return ['status' => $downloadStatus, 'headers' => [], 'body' => $file];
             }
             $sent = json_decode((string) $body, true);
             $this->assertStringContainsString('bulkOperation(id: $id)', $sent['query']);
@@ -107,10 +111,41 @@ final class BackfillTest extends DatabaseTestCase
 
         $this->assertSame(3, $stored);
         $this->assertSame([3, 2], $this->orderCounts());
-        // The bulk read leaves out each refund's tax, so an order with refunds is read again on its own.
-        $queue = $this->pdo->prepare('SELECT gid FROM shopify_refresh_queue WHERE shop_id = ? AND environment = ?');
+        // The one refund's tax is what the order's tax fell by, so nothing needs reading again.
+        $refund = $this->pdo->prepare('SELECT tax FROM shopify_refunds WHERE shop_id = ? AND environment = ?');
+        $refund->execute([$this->shopId, 'production']);
+        $this->assertSame([650], array_map('intval', $refund->fetchAll(\PDO::FETCH_COLUMN)));
+        $queue = $this->pdo->prepare('SELECT COUNT(*) FROM shopify_refresh_queue WHERE shop_id = ? AND environment = ?');
         $queue->execute([$this->shopId, 'production']);
-        $this->assertSame(['gid://shopify/Order/6003'], $queue->fetchAll(\PDO::FETCH_COLUMN));
+        $this->assertSame(0, (int) $queue->fetchColumn());
+    }
+
+    public function testIngestQueuesAnOrderWithSeveralRefunds(): void
+    {
+        $order = json_decode((string) file_get_contents(PROJECT_ROOT . '/tests/Fixtures/Shopify/order_ontario.json'), true);
+        $order['currentTotalTaxSet'] = ['shopMoney' => ['amount' => '7.8', 'currencyCode' => 'CAD']];
+        $order['refunds'] = [
+            ['id' => 'gid://shopify/Refund/7101', 'processedAt' => '2026-12-11T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '20']]],
+            ['id' => 'gid://shopify/Refund/7102', 'processedAt' => '2026-12-12T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '36.5']]],
+        ];
+        $path = (string) tempnam(sys_get_temp_dir(), 'a4-test-');
+        file_put_contents($path, json_encode($order) . "\n");
+
+        try {
+            $this->assertSame(1, shopify_backfill_ingest($this->pdo, $this->shopId, $path));
+        } finally {
+            unlink($path);
+        }
+
+        $queue = $this->pdo->prepare('SELECT gid, from_backfill FROM shopify_refresh_queue WHERE shop_id = ? AND environment = ?');
+        $queue->execute([$this->shopId, current_environment()]);
+        $this->assertSame([['gid' => 'gid://shopify/Order/5001', 'from_backfill' => 1]], array_map(
+            fn (array $r): array => ['gid' => $r['gid'], 'from_backfill' => (int) $r['from_backfill']],
+            $queue->fetchAll()
+        ));
+        $refunds = $this->pdo->prepare('SELECT tax FROM shopify_refunds WHERE shop_id = ? AND environment = ?');
+        $refunds->execute([$this->shopId, current_environment()]);
+        $this->assertSame([null, null], $refunds->fetchAll(\PDO::FETCH_COLUMN));
     }
 
     public function testStartSendsProcessedAtFilter(): void
@@ -121,6 +156,7 @@ final class BackfillTest extends DatabaseTestCase
             $this->assertStringContainsString('processed_at:>=2026-01-01', $sent['variables']['query']);
             $this->assertStringContainsString('displayFinancialStatus', $sent['variables']['query']);
             $this->assertStringNotContainsString('refundLineItems', $sent['variables']['query']);
+            $this->assertStringContainsString('currentTotalTaxSet', $sent['variables']['query']);
             return self::reply(['data' => ['bulkOperationRunQuery' => [
                 'bulkOperation' => ['id' => self::OPERATION, 'status' => 'CREATED'],
                 'userErrors' => [],
@@ -132,12 +168,67 @@ final class BackfillTest extends DatabaseTestCase
         $shop = $this->shopRow();
         $this->assertSame(self::OPERATION, $shop['bulk_operation_id']);
         $this->assertSame('running', $shop['bulk_status']);
-        $this->assertSame('2026-01-01', $shop['indexed_from']);
+        $this->assertSame('2026-01-01', $shop['bulk_from']);
+        $this->assertNotNull($shop['bulk_started_at']);
+        $this->assertSame(0, (int) $shop['bulk_failures']);
+        // The index covers the earlier days only once the backfill is done.
+        $this->assertNull($shop['indexed_from']);
     }
 
-    public function testStartKeepsAnEarlierIndexedFrom(): void
+    public function testDoneMovesIndexedFromBack(): void
     {
-        $this->setBackfill(null, 'done', '2025-06-01');
+        $this->setBackfill(self::OPERATION, 'running', '2026-03-01', '2026-01-01');
+        $downloads = 0;
+        shopify_http_fake($this->finishFake('COMPLETED', null, $downloads));
+
+        $this->assertSame('done', shopify_backfill_finish($this->pdo, $this->shopId));
+
+        $this->assertSame('2026-01-01', $this->shopRow()['indexed_from']);
+    }
+
+    public function testDoneKeepsAnEarlierIndexedFrom(): void
+    {
+        $this->setBackfill(self::OPERATION, 'running', '2025-06-01', '2026-01-01');
+        $downloads = 0;
+        shopify_http_fake($this->finishFake('COMPLETED', null, $downloads));
+
+        shopify_backfill_finish($this->pdo, $this->shopId);
+
+        $this->assertSame('2025-06-01', $this->shopRow()['indexed_from']);
+    }
+
+    public function testDownloadFailuresRetryThenGiveUp(): void
+    {
+        $this->setBackfill(self::OPERATION, 'running', '2026-03-01', '2026-01-01');
+        $downloads = 0;
+        shopify_http_fake($this->finishFake('COMPLETED', self::RESULT_URL, $downloads, 403));
+
+        for ($i = 1; $i <= 4; $i++) {
+            $this->assertSame('retry', shopify_backfill_finish($this->pdo, $this->shopId));
+            $this->assertSame('running', $this->shopRow()['bulk_status']);
+            $this->assertSame($i, (int) $this->shopRow()['bulk_failures']);
+        }
+        $this->assertSame('failed', shopify_backfill_finish($this->pdo, $this->shopId));
+
+        $shop = $this->shopRow();
+        $this->assertSame('failed', $shop['bulk_status']);
+        $this->assertSame('2026-03-01', $shop['indexed_from']);
+        $this->assertSame(5, $downloads);
+    }
+
+    public function testOldBackfillGivesUpOnItsFirstFailure(): void
+    {
+        $this->setBackfill(self::OPERATION, 'running', null, '2026-01-01', 0, 7);
+        $downloads = 0;
+        shopify_http_fake($this->finishFake('COMPLETED', self::RESULT_URL, $downloads, 403));
+
+        $this->assertSame('failed', shopify_backfill_finish($this->pdo, $this->shopId));
+        $this->assertSame('failed', $this->shopRow()['bulk_status']);
+    }
+
+    public function testGivenUpBackfillCanStartAgain(): void
+    {
+        $this->setBackfill('gid://shopify/BulkOperation/1', 'failed', null, '2026-01-01', 5);
         shopify_http_fake(fn (): array => self::reply(['data' => ['bulkOperationRunQuery' => [
             'bulkOperation' => ['id' => self::OPERATION, 'status' => 'CREATED'],
             'userErrors' => [],
@@ -145,18 +236,21 @@ final class BackfillTest extends DatabaseTestCase
 
         shopify_backfill_start($this->pdo, $this->shopId, '2026-01-01');
 
-        $this->assertSame('2025-06-01', $this->shopRow()['indexed_from']);
+        $shop = $this->shopRow();
+        $this->assertSame('running', $shop['bulk_status']);
+        $this->assertSame(0, (int) $shop['bulk_failures']);
     }
 
     public function testStartWhileRunningDoesNothing(): void
     {
-        $this->setBackfill('gid://shopify/BulkOperation/1', 'running', '2026-03-01');
+        $this->setBackfill('gid://shopify/BulkOperation/1', 'running', '2026-03-01', '2026-02-01');
         shopify_http_fake(self::noCalls());
 
         shopify_backfill_start($this->pdo, $this->shopId, '2026-01-01');
 
         $shop = $this->shopRow();
         $this->assertSame('gid://shopify/BulkOperation/1', $shop['bulk_operation_id']);
+        $this->assertSame('2026-02-01', $shop['bulk_from']);
         $this->assertSame('2026-03-01', $shop['indexed_from']);
     }
 
@@ -186,7 +280,7 @@ final class BackfillTest extends DatabaseTestCase
 
     public function testFinishWebhookIngests(): void
     {
-        $this->setBackfill(self::OPERATION, 'running', '2026-01-01');
+        $this->setBackfill(self::OPERATION, 'running', '2026-03-01', '2026-01-01');
         $downloads = 0;
         shopify_http_fake($this->finishFake('COMPLETED', self::RESULT_URL, $downloads));
         $payload = ['admin_graphql_api_id' => self::OPERATION, 'status' => 'completed', 'type' => 'query', 'error_code' => null];
@@ -197,11 +291,12 @@ final class BackfillTest extends DatabaseTestCase
         $this->assertSame(1, $downloads);
         $this->assertSame(3, $this->orderCounts()[0]);
         $this->assertSame('done', $this->shopRow()['bulk_status']);
+        $this->assertSame('2026-01-01', $this->shopRow()['indexed_from']);
 
         // A second delivery under a new id finds the backfill done and reads nothing.
         shopify_http_fake(self::noCalls());
         shopify_webhook_dispatch($this->pdo, 'bulk_operations/finish', $this->domain, $payload);
-        shopify_backfill_finish($this->pdo, $this->shopId);
+        $this->assertSame('idle', shopify_backfill_finish($this->pdo, $this->shopId));
         $this->assertSame(3, $this->orderCounts()[0]);
     }
 
@@ -211,7 +306,7 @@ final class BackfillTest extends DatabaseTestCase
         $downloads = 0;
         shopify_http_fake($this->finishFake('RUNNING', null, $downloads));
 
-        shopify_backfill_finish($this->pdo, $this->shopId);
+        $this->assertSame('running', shopify_backfill_finish($this->pdo, $this->shopId));
 
         $this->assertSame('running', $this->shopRow()['bulk_status']);
         $this->assertSame(0, $downloads);
@@ -219,13 +314,14 @@ final class BackfillTest extends DatabaseTestCase
 
     public function testFinishFailedOperationIsMarkedFailed(): void
     {
-        $this->setBackfill(self::OPERATION, 'running');
+        $this->setBackfill(self::OPERATION, 'running', '2026-03-01', '2026-01-01');
         $downloads = 0;
         shopify_http_fake($this->finishFake('FAILED', null, $downloads));
 
-        shopify_backfill_finish($this->pdo, $this->shopId);
+        $this->assertSame('failed', shopify_backfill_finish($this->pdo, $this->shopId));
 
         $this->assertSame('failed', $this->shopRow()['bulk_status']);
+        $this->assertSame('2026-03-01', $this->shopRow()['indexed_from']);
         $this->assertSame(0, $downloads);
     }
 

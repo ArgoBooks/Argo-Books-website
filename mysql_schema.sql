@@ -2264,6 +2264,9 @@ CREATE TABLE IF NOT EXISTS shopify_shops (
     indexed_from DATE NULL COMMENT 'The first day the order index covers.',
     bulk_operation_id VARCHAR(100) NULL,
     bulk_status VARCHAR(20) NULL,
+    bulk_from DATE NULL COMMENT 'The first day the running backfill reads; indexed_from moves to it once the backfill is done.',
+    bulk_started_at DATETIME NULL,
+    bulk_failures INT NOT NULL DEFAULT 0 COMMENT 'Failed downloads or reads of the backfill''s results; the backfill is given up after 5.',
     payouts_checked_at DATETIME NULL,
     setup_dismissed TINYINT(1) NOT NULL DEFAULT 0,
     installed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -2325,11 +2328,10 @@ CREATE TABLE IF NOT EXISTS shopify_orders (
     tax BIGINT NOT NULL DEFAULT 0,
     total BIGINT NOT NULL DEFAULT 0,
     refunded BIGINT NOT NULL DEFAULT 0,
-    fees BIGINT NOT NULL DEFAULT 0 COMMENT 'Shopify Payments fees on the order''s transactions.',
-    fee_tax BIGINT NOT NULL DEFAULT 0,
+    fees BIGINT NULL DEFAULT 0 COMMENT 'Shopify Payments fees on the order''s transactions; NULL when a fee is in another currency.',
+    fee_tax BIGINT NULL DEFAULT 0,
     country CHAR(2) NULL COMMENT 'Where the sale was supplied; cleared by customers/redact.',
     region VARCHAR(10) NULL,
-    place_redacted TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 once customers/redact cleared the place, so a later read of the order never restores it.',
     tax_charged TINYINT(1) NOT NULL DEFAULT 0,
     shopify_updated_at DATETIME NOT NULL COMMENT 'The order''s updatedAt, so an older copy never replaces a newer one.',
     import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
@@ -2361,7 +2363,7 @@ CREATE TABLE IF NOT EXISTS shopify_refunds (
     order_id BIGINT NOT NULL COMMENT 'shopify_orders.id.',
     created_on DATE NOT NULL COMMENT 'The day in the shop''s time zone.',
     amount BIGINT NOT NULL DEFAULT 0,
-    tax BIGINT NOT NULL DEFAULT 0,
+    tax BIGINT NULL DEFAULT NULL COMMENT 'NULL until the refund''s tax is read.',
     currency CHAR(3) NOT NULL,
     import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
     import_batch_id INT NULL,
@@ -2417,8 +2419,18 @@ CREATE TABLE IF NOT EXISTS shopify_refresh_queue (
     attempts INT NOT NULL DEFAULT 0,
     claim_token CHAR(32) NULL COMMENT 'The drain reading the order now; cleared when the order is queued again meanwhile.',
     claimed_at DATETIME NULL COMMENT 'When a drain took the row; a claim older than 10 minutes is abandoned and taken over.',
+    from_backfill TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 when only the backfill queued the order, so changes from webhooks are read first.',
     UNIQUE KEY uq_ssrq_shop_gid (shop_id, gid),
     INDEX idx_ssrq_env_queued (environment, queued_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_redacted_orders (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    order_gid VARCHAR(64) NOT NULL COMMENT 'An order customers/redact named, whose place is never stored, even if it is first read later.',
+    redacted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssro_shop_order (shop_id, order_gid, environment)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS shopify_webhook_seen (

@@ -7,6 +7,8 @@ require_once __DIR__ . '/webhooks.php';
 const SHOPIFY_COUNTED_STATUSES = ['PAID', 'PARTIALLY_PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'];
 const SHOPIFY_QUEUE_CLAIM_MINUTES = 10;
 const SHOPIFY_QUEUE_MAX_ATTEMPTS = 5;
+// A row is still a drain's while it holds the drain's token, or no token but the drain's claim time after the order was queued again.
+const SHOPIFY_QUEUE_STILL_CLAIMED = '(claim_token = ? OR (claim_token IS NULL AND claimed_at = ?))';
 
 /**
  * A Shopify decimal amount, such as "124.3", in minor units of the currency (12430), rounding half away from zero.
@@ -28,9 +30,7 @@ function shopify_minor(string $amount, string $currency): int
 }
 
 /**
- * The GraphQL selection for one order, shared by the single-order read and the bulk backfill.
- *
- * $refundTax adds each refund's line and shipping tax, which are connections a bulk query cannot read inside a refund.
+ * The GraphQL selection for one order; $refundTax adds the refund connections a bulk query cannot read inside a refund.
  */
 function shopify_order_index_fields(bool $refundTax = true): string
 {
@@ -38,6 +38,7 @@ function shopify_order_index_fields(bool $refundTax = true): string
     $refundTaxFields = $refundTax
         ? ' refundLineItems(first: 250) { nodes { totalTaxSet { shopMoney { amount } } } }'
             . ' refundShippingLines(first: 50) { nodes { taxAmountSet { shopMoney { amount } } } }'
+            . ' orderAdjustments(first: 10) { nodes { taxAmountSet { shopMoney { amount } } } }'
         : '';
 
     return 'id name processedAt updatedAt cancelledAt test displayFinancialStatus currencyCode taxesIncluded'
@@ -45,13 +46,14 @@ function shopify_order_index_fields(bool $refundTax = true): string
         . ' totalDiscountsSet ' . $money
         . ' totalShippingPriceSet ' . $money
         . ' totalTaxSet ' . $money
+        . ' currentTotalTaxSet ' . $money
         . ' totalPriceSet ' . $money
         . ' totalRefundedSet ' . $money
         . ' shippingAddress { countryCodeV2 provinceCode }'
         . ' billingAddress { countryCodeV2 provinceCode }'
         . ' taxLines { title ratePercentage priceSet { shopMoney { amount } } }'
-        . ' transactions { kind status fees { amount { amount } taxAmount { amount } } }'
-        . ' refunds { id createdAt totalRefundedSet { shopMoney { amount } }' . $refundTaxFields . ' }';
+        . ' transactions { kind status fees { amount { amount currencyCode } taxAmount { amount currencyCode } } }'
+        . ' refunds { id processedAt totalRefundedSet { shopMoney { amount } }' . $refundTaxFields . ' }';
 }
 
 /**
@@ -100,9 +102,7 @@ function shopify_order_place(?array $shippingAddress, ?array $billingAddress): a
 }
 
 /**
- * One order from Shopify as the index's order, tax and refund rows, in minor units of the shop's currency.
- *
- * A refund's tax is null when the read left out its tax detail, as the bulk backfill does.
+ * One order from Shopify as index rows in minor units of the shop's currency; a fee or refund tax that cannot be known is null.
  *
  * @return array{order: array, taxes: list<array{title: string, rate_percent: float, amount: int}>, refunds: list<array{refund_gid: string, created_on: string, amount: int, tax: ?int}>}
  */
@@ -114,18 +114,7 @@ function shopify_order_row(array $order, string $timezone, bool $sandbox): array
     }
     $money = static fn (mixed $set): int => shopify_minor((string) ($set['shopMoney']['amount'] ?? '0'), $currency);
 
-    $fees = 0;
-    $feeTax = 0;
-    foreach ($order['transactions'] ?? [] as $transaction) {
-        if (($transaction['status'] ?? '') !== 'SUCCESS') {
-            continue;
-        }
-        foreach ($transaction['fees'] ?? [] as $fee) {
-            $fees += shopify_minor((string) ($fee['amount']['amount'] ?? '0'), $currency);
-            $feeTax += shopify_minor((string) ($fee['taxAmount']['amount'] ?? '0'), $currency);
-        }
-    }
-
+    [$fees, $feeTax] = shopify_order_fees($order, $currency);
     $status = strtoupper((string) ($order['displayFinancialStatus'] ?? ''));
     $test = !empty($order['test']);
     $tax = $money($order['totalTaxSet'] ?? null);
@@ -141,10 +130,11 @@ function shopify_order_row(array $order, string $timezone, bool $sandbox): array
         ];
     }
 
+    $orderRefunds = $order['refunds'] ?? [];
     $refunds = [];
-    foreach ($order['refunds'] ?? [] as $refund) {
+    foreach ($orderRefunds as $refund) {
         $refundTax = null;
-        if (isset($refund['refundLineItems']) || isset($refund['refundShippingLines'])) {
+        if (isset($refund['refundLineItems']) || isset($refund['refundShippingLines']) || isset($refund['orderAdjustments'])) {
             $refundTax = 0;
             foreach ($refund['refundLineItems']['nodes'] ?? [] as $item) {
                 $refundTax += $money($item['totalTaxSet'] ?? null);
@@ -152,10 +142,17 @@ function shopify_order_row(array $order, string $timezone, bool $sandbox): array
             foreach ($refund['refundShippingLines']['nodes'] ?? [] as $shippingLine) {
                 $refundTax += $money($shippingLine['taxAmountSet'] ?? null);
             }
+            // Assumes Shopify signs a discrepancy's tax as it changes the tax refunded; to be confirmed on the dev store.
+            foreach ($refund['orderAdjustments']['nodes'] ?? [] as $adjustment) {
+                $refundTax += $money($adjustment['taxAmountSet'] ?? null);
+            }
+        } elseif (count($orderRefunds) === 1 && isset($order['currentTotalTaxSet'])) {
+            // With one refund, every unit of tax the order no longer holds went back through that refund.
+            $refundTax = $tax - $money($order['currentTotalTaxSet']);
         }
         $refunds[] = [
             'refund_gid' => (string) ($refund['id'] ?? ''),
-            'created_on' => shopify_shop_date((string) ($refund['createdAt'] ?? ''), $timezone),
+            'created_on' => shopify_shop_date((string) ($refund['processedAt'] ?? ''), $timezone),
             'amount' => $money($refund['totalRefundedSet'] ?? null),
             'tax' => $refundTax,
         ];
@@ -191,6 +188,34 @@ function shopify_order_row(array $order, string $timezone, bool $sandbox): array
 }
 
 /**
+ * The fees and fee tax on an order's successful transactions, both null when any fee is in a currency other than the shop's.
+ *
+ * @return array{0: ?int, 1: ?int}
+ */
+function shopify_order_fees(array $order, string $currency): array
+{
+    $fees = 0;
+    $feeTax = 0;
+    foreach ($order['transactions'] ?? [] as $transaction) {
+        if (($transaction['status'] ?? '') !== 'SUCCESS') {
+            continue;
+        }
+        foreach ($transaction['fees'] ?? [] as $fee) {
+            foreach (['amount', 'taxAmount'] as $part) {
+                $feeCurrency = strtoupper((string) ($fee[$part]['currencyCode'] ?? $currency));
+                if ($feeCurrency !== $currency) {
+                    error_log('shopify_order_row: ' . ($order['id'] ?? '?') . ' has a fee in ' . $feeCurrency . ', not the shop\'s ' . $currency . ', so its fees are left unknown');
+                    return [null, null];
+                }
+            }
+            $fees += shopify_minor((string) ($fee['amount']['amount'] ?? '0'), $currency);
+            $feeTax += shopify_minor((string) ($fee['taxAmount']['amount'] ?? '0'), $currency);
+        }
+    }
+    return [$fees, $feeTax];
+}
+
+/**
  * Save one order's rows, unless the index already holds a newer copy of the order.
  */
 function shopify_order_store(PDO $pdo, int $shopId, array $row): void
@@ -205,22 +230,26 @@ function shopify_order_store(PDO $pdo, int $shopId, array $row): void
         'name', 'processed_at', 'processed_on', 'financial_status', 'counts', 'test', 'cancelled_at', 'currency',
         'subtotal', 'discounts', 'shipping', 'tax', 'total', 'refunded', 'fees', 'fee_tax', 'country', 'region', 'tax_charged',
     ];
-    $older = 'shopify_updated_at > VALUES(shopify_updated_at)';
     $updates = [];
     foreach ($columns as $column) {
-        $keep = in_array($column, ['country', 'region'], true) ? "{$older} OR place_redacted = 1" : $older;
-        $updates[] = "{$column} = IF({$keep}, {$column}, VALUES({$column}))";
+        $updates[] = "{$column} = IF(shopify_updated_at > VALUES(shopify_updated_at), {$column}, VALUES({$column}))";
     }
     // MySQL applies the assignments in order, so the time is compared above before it changes here.
     $updates[] = 'shopify_updated_at = GREATEST(shopify_updated_at, VALUES(shopify_updated_at))';
-
     $insertColumns = array_merge(['environment', 'shop_id', 'order_gid'], $columns, ['shopify_updated_at']);
-    $values = [$env, $shopId, $order['order_gid']];
-    foreach (array_merge($columns, ['shopify_updated_at']) as $column) {
-        $values[] = $order[$column];
-    }
 
-    shopify_webhook_atomically($pdo, static function () use ($pdo, $shopId, $env, $order, $row, $insertColumns, $values, $updates): void {
+    shopify_webhook_atomically($pdo, static function () use ($pdo, $shopId, $env, $order, $row, $columns, $insertColumns, $updates): void {
+        $redacted = $pdo->prepare('SELECT 1 FROM shopify_redacted_orders WHERE shop_id = ? AND order_gid = ? AND environment = ?');
+        $redacted->execute([$shopId, $order['order_gid'], $env]);
+        if ($redacted->fetchColumn() !== false) {
+            $order['country'] = null;
+            $order['region'] = null;
+        }
+
+        $values = [$env, $shopId, $order['order_gid']];
+        foreach (array_merge($columns, ['shopify_updated_at']) as $column) {
+            $values[] = $order[$column];
+        }
         $pdo->prepare(
             'INSERT INTO shopify_orders (' . implode(', ', $insertColumns) . ')
              VALUES (' . implode(', ', array_fill(0, count($insertColumns), '?')) . ')
@@ -248,15 +277,14 @@ function shopify_order_store(PDO $pdo, int $shopId, array $row): void
             'INSERT INTO shopify_refunds (environment, shop_id, refund_gid, order_id, created_on, amount, tax, currency)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE order_id = VALUES(order_id), created_on = VALUES(created_on), amount = VALUES(amount),
-                 tax = IF(?, VALUES(tax), tax), currency = VALUES(currency)'
+                 tax = COALESCE(VALUES(tax), tax), currency = VALUES(currency)'
         );
         foreach ($row['refunds'] as $refund) {
             if ($refund['refund_gid'] === '') {
                 continue;
             }
             $upsertRefund->execute([
-                $env, $shopId, $refund['refund_gid'], $orderId, $refund['created_on'], $refund['amount'],
-                $refund['tax'] ?? 0, $order['currency'], $refund['tax'] === null ? 0 : 1,
+                $env, $shopId, $refund['refund_gid'], $orderId, $refund['created_on'], $refund['amount'], $refund['tax'], $order['currency'],
             ]);
         }
     });
@@ -306,9 +334,7 @@ function shopify_order_refresh(PDO $pdo, int $shopId, string $orderGid): void
 }
 
 /**
- * Read up to $max queued orders again and return how many were read.
- *
- * Each row is claimed first, so two drains running at once never read the same order.
+ * Claim up to $max queued orders, webhook changes before backfill ones, read each again and return how many were read.
  */
 function shopify_queue_drain(PDO $pdo, int $shopId, int $max = 50): int
 {
@@ -319,10 +345,12 @@ function shopify_queue_drain(PDO $pdo, int $shopId, int $max = 50): int
         'UPDATE shopify_refresh_queue SET claim_token = ?, claimed_at = NOW()
          WHERE shop_id = ? AND environment = ?
            AND (claimed_at IS NULL OR claimed_at < DATE_SUB(NOW(), INTERVAL ' . SHOPIFY_QUEUE_CLAIM_MINUTES . ' MINUTE))
-         ORDER BY id LIMIT ' . max(1, $max)
+         ORDER BY from_backfill, id LIMIT ' . max(1, $max)
     )->execute([$token, $shopId, $env]);
 
-    $stmt = $pdo->prepare('SELECT id, gid FROM shopify_refresh_queue WHERE claim_token = ? AND shop_id = ? AND environment = ? ORDER BY id');
+    $stmt = $pdo->prepare(
+        'SELECT id, gid, claimed_at FROM shopify_refresh_queue WHERE claim_token = ? AND shop_id = ? AND environment = ? ORDER BY from_backfill, id'
+    );
     $stmt->execute([$token, $shopId, $env]);
     $rows = $stmt->fetchAll();
 
@@ -333,11 +361,13 @@ function shopify_queue_drain(PDO $pdo, int $shopId, int $max = 50): int
             shopify_order_refresh($pdo, $shopId, (string) $row['gid']);
         } catch (ShopifyReauthNeeded | ShopifyTokenUnavailable $e) {
             // The shop cannot be read at all right now, so the rows wait without using up their attempts.
-            shopify_queue_release($pdo, array_map('intval', array_column(array_slice($rows, $index), 'id')));
+            foreach (array_slice($rows, $index) as $waiting) {
+                shopify_queue_release($pdo, (int) $waiting['id'], $token, (string) $waiting['claimed_at']);
+            }
             throw $e;
         } catch (Throwable $e) {
             error_log('shopify_queue_drain: ' . $row['gid'] . ' for shop ' . $shopId . ' failed: ' . $e->getMessage());
-            shopify_queue_failed($pdo, $id);
+            shopify_queue_failed($pdo, $id, $token, (string) $row['claimed_at']);
             continue;
         }
 
@@ -346,7 +376,7 @@ function shopify_queue_drain(PDO $pdo, int $shopId, int $max = 50): int
         $delete->execute([$id, $token, $env]);
         if ($delete->rowCount() === 0) {
             // The order changed again while it was being read, so the row stays for the next drain.
-            shopify_queue_release($pdo, [$id]);
+            shopify_queue_release($pdo, $id, $token, (string) $row['claimed_at']);
         }
     }
 
@@ -354,32 +384,34 @@ function shopify_queue_drain(PDO $pdo, int $shopId, int $max = 50): int
 }
 
 /**
- * Hand claimed queue rows back so the next drain takes them.
- *
- * @param list<int> $ids
+ * Hand a claimed queue row back so the next drain takes it, unless another drain has taken it over since.
  */
-function shopify_queue_release(PDO $pdo, array $ids): void
+function shopify_queue_release(PDO $pdo, int $id, string $token, string $claimedAt): void
 {
-    if ($ids === []) {
-        return;
-    }
     $pdo->prepare(
         'UPDATE shopify_refresh_queue SET claim_token = NULL, claimed_at = NULL
-         WHERE environment = ? AND id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')'
-    )->execute(array_merge([current_environment()], $ids));
+         WHERE id = ? AND environment = ? AND ' . SHOPIFY_QUEUE_STILL_CLAIMED
+    )->execute([$id, current_environment(), $token, $claimedAt]);
 }
 
 /**
- * Count a failed read of a queued order, dropping the row once it has failed SHOPIFY_QUEUE_MAX_ATTEMPTS times.
+ * Count a failed read of a queued order this drain still holds, dropping the row after SHOPIFY_QUEUE_MAX_ATTEMPTS failures.
  */
-function shopify_queue_failed(PDO $pdo, int $id): void
+function shopify_queue_failed(PDO $pdo, int $id, string $token, string $claimedAt): void
 {
     $env = current_environment();
-    $pdo->prepare(
-        'UPDATE shopify_refresh_queue SET attempts = attempts + 1, claim_token = NULL, claimed_at = NULL WHERE id = ? AND environment = ?'
-    )->execute([$id, $env]);
+    $failed = $pdo->prepare(
+        'UPDATE shopify_refresh_queue SET attempts = attempts + 1, claim_token = NULL, claimed_at = NULL
+         WHERE id = ? AND environment = ? AND ' . SHOPIFY_QUEUE_STILL_CLAIMED
+    );
+    $failed->execute([$id, $env, $token, $claimedAt]);
+    if ($failed->rowCount() === 0) {
+        return;
+    }
 
-    $drop = $pdo->prepare('DELETE FROM shopify_refresh_queue WHERE id = ? AND environment = ? AND attempts >= ?');
+    $drop = $pdo->prepare(
+        'DELETE FROM shopify_refresh_queue WHERE id = ? AND environment = ? AND attempts >= ? AND claim_token IS NULL AND claimed_at IS NULL'
+    );
     $drop->execute([$id, $env, SHOPIFY_QUEUE_MAX_ATTEMPTS]);
     if ($drop->rowCount() > 0) {
         error_log('shopify_queue_drain: dropped queue row ' . $id . ' after ' . SHOPIFY_QUEUE_MAX_ATTEMPTS . ' failed reads');

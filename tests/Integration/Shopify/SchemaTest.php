@@ -20,6 +20,7 @@ final class SchemaTest extends TestCase
         'shopify_refresh_queue',
         'shopify_webhook_seen',
         'shopify_books_summaries',
+        'shopify_redacted_orders',
     ];
 
     private PDO $pdo;

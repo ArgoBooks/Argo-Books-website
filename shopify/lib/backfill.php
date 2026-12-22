@@ -4,6 +4,10 @@ require_once __DIR__ . '/shops.php';
 require_once __DIR__ . '/orders.php';
 require_once __DIR__ . '/webhooks.php';
 
+const SHOPIFY_BACKFILL_MAX_FAILURES = 5;
+// Shopify's result link lasts a week, so a backfill still failing near then is given up.
+const SHOPIFY_BACKFILL_MAX_AGE_DAYS = 6;
+
 /**
  * Ask Shopify to read every order processed on or after $fromDate (YYYY-MM-DD) in one bulk operation; nothing happens while one runs.
  */
@@ -39,30 +43,29 @@ function shopify_backfill_start(PDO $pdo, int $shopId, string $fromDate): void
         }
 
         $pdo->prepare(
-            "UPDATE shopify_shops SET bulk_operation_id = ?, bulk_status = 'running', indexed_from = LEAST(COALESCE(indexed_from, ?), ?)
+            "UPDATE shopify_shops
+             SET bulk_operation_id = ?, bulk_status = 'running', bulk_from = ?, bulk_started_at = NOW(), bulk_failures = 0
              WHERE id = ? AND environment = ?"
-        )->execute([$operationId, $fromDate, $fromDate, $shopId, current_environment()]);
+        )->execute([$operationId, $fromDate, $shopId, current_environment()]);
     } finally {
         shopify_backfill_unlock($pdo, $shopId);
     }
 }
 
 /**
- * Check the shop's running backfill and, once Shopify has finished it, read its results into the index.
- *
- * A download or read that fails leaves the backfill running, so the next check tries again.
+ * Check the shop's backfill and read finished results into the index; returns idle, running, done, retry or failed for the cron to count.
  */
-function shopify_backfill_finish(PDO $pdo, int $shopId): void
+function shopify_backfill_finish(PDO $pdo, int $shopId): string
 {
     if (!shopify_backfill_lock($pdo, $shopId)) {
-        return;
+        return 'idle';
     }
 
     try {
         $shop = shopify_shop($pdo, $shopId);
         $operationId = (string) ($shop['bulk_operation_id'] ?? '');
         if ($shop === null || $shop['bulk_status'] !== 'running' || $operationId === '') {
-            return;
+            return 'idle';
         }
 
         $data = shopify_graphql(
@@ -74,37 +77,76 @@ function shopify_backfill_finish(PDO $pdo, int $shopId): void
         $operation = $data['bulkOperation'] ?? null;
         $status = is_array($operation) ? (string) ($operation['status'] ?? '') : '';
         if (in_array($status, ['CREATED', 'RUNNING', 'CANCELING'], true)) {
-            return;
+            return 'running';
         }
         if ($status !== 'COMPLETED') {
             error_log('shopify_backfill_finish: ' . $operationId . ' for shop ' . $shopId . ' ended ' . ($status ?: 'missing')
                 . ' (' . ($operation['errorCode'] ?? 'no error code') . ')');
             shopify_backfill_set_status($pdo, $shopId, $operationId, 'failed');
-            return;
+            return 'failed';
         }
 
         // Shopify gives no file when the operation found no orders.
         $url = $operation['url'] ?? null;
         if (is_string($url) && $url !== '') {
-            $path = tempnam(sys_get_temp_dir(), 'shopify-bulk-');
-            if ($path === false) {
-                throw new RuntimeException('No temporary file for the Shopify backfill of shop ' . $shopId);
-            }
             try {
-                $httpStatus = shopify_http_download($url, $path);
-                if ($httpStatus !== 200) {
-                    throw new RuntimeException('Downloading the Shopify backfill of shop ' . $shopId . ' failed with HTTP ' . $httpStatus);
-                }
-                shopify_backfill_ingest($pdo, $shopId, $path);
-            } finally {
-                @unlink($path);
+                shopify_backfill_read_results($pdo, $shopId, $url);
+            } catch (Throwable $e) {
+                return shopify_backfill_failed_attempt($pdo, $shopId, $operationId, $e);
             }
         }
 
-        shopify_backfill_set_status($pdo, $shopId, $operationId, 'done');
+        $pdo->prepare(
+            "UPDATE shopify_shops
+             SET bulk_status = 'done',
+                 indexed_from = CASE WHEN bulk_from IS NULL THEN indexed_from WHEN indexed_from IS NULL THEN bulk_from ELSE LEAST(indexed_from, bulk_from) END
+             WHERE id = ? AND environment = ? AND bulk_operation_id = ? AND bulk_status = 'running'"
+        )->execute([$shopId, current_environment(), $operationId]);
+        return 'done';
     } finally {
         shopify_backfill_unlock($pdo, $shopId);
     }
+}
+
+function shopify_backfill_read_results(PDO $pdo, int $shopId, string $url): void
+{
+    $path = tempnam(sys_get_temp_dir(), 'shopify-bulk-');
+    if ($path === false) {
+        throw new RuntimeException('No temporary file for the Shopify backfill of shop ' . $shopId);
+    }
+    try {
+        $httpStatus = shopify_http_download($url, $path);
+        if ($httpStatus !== 200) {
+            throw new RuntimeException('Downloading the Shopify backfill of shop ' . $shopId . ' failed with HTTP ' . $httpStatus);
+        }
+        shopify_backfill_ingest($pdo, $shopId, $path);
+    } finally {
+        @unlink($path);
+    }
+}
+
+/**
+ * Count a failed download or read, giving the backfill up once it has failed too often or its results are about to expire.
+ */
+function shopify_backfill_failed_attempt(PDO $pdo, int $shopId, string $operationId, Throwable $error): string
+{
+    $env = current_environment();
+    // MySQL applies the assignments in order, so the status test sees the count that includes this failure.
+    $pdo->prepare(
+        "UPDATE shopify_shops
+         SET bulk_failures = bulk_failures + 1,
+             bulk_status = IF(bulk_failures >= ? OR bulk_started_at < DATE_SUB(NOW(), INTERVAL ? DAY), 'failed', bulk_status)
+         WHERE id = ? AND environment = ? AND bulk_operation_id = ? AND bulk_status = 'running'"
+    )->execute([SHOPIFY_BACKFILL_MAX_FAILURES, SHOPIFY_BACKFILL_MAX_AGE_DAYS, $shopId, $env, $operationId]);
+
+    $stmt = $pdo->prepare('SELECT bulk_status, bulk_failures FROM shopify_shops WHERE id = ? AND environment = ?');
+    $stmt->execute([$shopId, $env]);
+    $shop = $stmt->fetch();
+    $gaveUp = $shop !== false && $shop['bulk_status'] === 'failed';
+
+    error_log('shopify_backfill_finish: ' . $operationId . ' for shop ' . $shopId . ' failed (attempt ' . ($shop['bulk_failures'] ?? '?') . ')'
+        . ($gaveUp ? ', giving up: ' : ', will retry: ') . $error->getMessage());
+    return $gaveUp ? 'failed' : 'retry';
 }
 
 /**
@@ -142,9 +184,9 @@ function shopify_backfill_ingest(PDO $pdo, int $shopId, string $jsonlPath): int
 
             shopify_order_store($pdo, $shopId, $row);
             $stored++;
-            // The bulk read cannot include each refund's tax, so an order with refunds is read again on its own.
-            if ($row['refunds'] !== []) {
-                shopify_queue_order($pdo, $shopId, $row['order']['order_gid']);
+            // The bulk read cannot split tax across several refunds, so such an order is read again on its own.
+            if (in_array(null, array_column($row['refunds'], 'tax'), true)) {
+                shopify_queue_order($pdo, $shopId, $row['order']['order_gid'], true);
             }
         }
     } finally {

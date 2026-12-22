@@ -95,33 +95,61 @@ final class OrderRowTest extends TestCase
         }
     }
 
-    public function testRefundTaxAddsLineItemsAndShipping(): void
+    public function testRefundTaxAddsLinesShippingAndAdjustments(): void
     {
         $order = self::fixture('order_ontario.json');
         $order['displayFinancialStatus'] = 'PARTIALLY_REFUNDED';
         $order['totalRefundedSet'] = ['shopMoney' => ['amount' => '67.8', 'currencyCode' => 'CAD']];
         $order['refunds'] = [[
             'id' => 'gid://shopify/Refund/9001',
-            'createdAt' => '2026-12-01T03:00:00Z',
+            'processedAt' => '2026-12-01T03:00:00Z',
             'totalRefundedSet' => ['shopMoney' => ['amount' => '67.8']],
             'refundLineItems' => ['nodes' => [['totalTaxSet' => ['shopMoney' => ['amount' => '6.5']]]]],
             'refundShippingLines' => ['nodes' => [['taxAmountSet' => ['shopMoney' => ['amount' => '1.3']]]]],
+            'orderAdjustments' => ['nodes' => [['taxAmountSet' => ['shopMoney' => ['amount' => '-0.1']]]]],
         ]];
 
         $row = shopify_order_row($order, 'America/Toronto', false);
 
         $this->assertSame(6780, $row['order']['refunded']);
         $this->assertSame([
-            ['refund_gid' => 'gid://shopify/Refund/9001', 'created_on' => '2026-11-30', 'amount' => 6780, 'tax' => 780],
+            ['refund_gid' => 'gid://shopify/Refund/9001', 'created_on' => '2026-11-30', 'amount' => 6780, 'tax' => 770],
         ], $row['refunds']);
     }
 
-    public function testRefundWithoutTaxDetailHasUnknownTax(): void
+    public function testSingleRefundTaxComesFromCurrentTotalTax(): void
     {
         $order = self::fixture('order_ontario.json');
-        $order['refunds'] = [['id' => 'gid://shopify/Refund/9002', 'createdAt' => '2026-12-11T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '10']]]];
+        $order['currentTotalTaxSet'] = ['shopMoney' => ['amount' => '7.8', 'currencyCode' => 'CAD']];
+        $order['refunds'] = [['id' => 'gid://shopify/Refund/9002', 'processedAt' => '2026-12-11T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '56.5']]]];
 
-        $this->assertNull(shopify_order_row($order, 'America/Toronto', false)['refunds'][0]['tax']);
+        $this->assertSame(650, shopify_order_row($order, 'America/Toronto', false)['refunds'][0]['tax']);
+    }
+
+    public function testSeveralRefundsWithoutTaxDetailHaveUnknownTax(): void
+    {
+        $order = self::fixture('order_ontario.json');
+        $order['currentTotalTaxSet'] = ['shopMoney' => ['amount' => '7.8', 'currencyCode' => 'CAD']];
+        $order['refunds'] = [
+            ['id' => 'gid://shopify/Refund/9003', 'processedAt' => '2026-12-11T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '20']]],
+            ['id' => 'gid://shopify/Refund/9004', 'processedAt' => '2026-12-12T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '36.5']]],
+        ];
+
+        $refunds = shopify_order_row($order, 'America/Toronto', false)['refunds'];
+
+        $this->assertNull($refunds[0]['tax']);
+        $this->assertNull($refunds[1]['tax']);
+    }
+
+    public function testFeeInAnotherCurrencyIsUnknown(): void
+    {
+        $order = self::fixture('order_ontario.json');
+        $order['transactions'][1]['fees'][0]['amount']['currencyCode'] = 'USD';
+
+        $row = shopify_order_row($order, 'America/Toronto', false)['order'];
+
+        $this->assertNull($row['fees']);
+        $this->assertNull($row['fee_tax']);
     }
 
     public function testZeroDecimalCurrency(): void

@@ -86,7 +86,7 @@ final class OrderIndexTest extends DatabaseTestCase
         $newer['totalRefundedSet'] = ['shopMoney' => ['amount' => '20.0', 'currencyCode' => 'CAD']];
         $newer['refunds'] = [[
             'id' => 'gid://shopify/Refund/8001',
-            'createdAt' => '2026-12-10T16:00:00Z',
+            'processedAt' => '2026-12-10T16:00:00Z',
             'totalRefundedSet' => ['shopMoney' => ['amount' => '20.0']],
             'refundLineItems' => ['nodes' => [['totalTaxSet' => ['shopMoney' => ['amount' => '2.3']]]]],
             'refundShippingLines' => ['nodes' => []],
@@ -165,14 +165,14 @@ final class OrderIndexTest extends DatabaseTestCase
         $order = self::fixture('order_ontario.json');
         $order['refunds'] = [[
             'id' => 'gid://shopify/Refund/8002',
-            'createdAt' => '2026-12-10T16:00:00Z',
+            'processedAt' => '2026-12-10T16:00:00Z',
             'totalRefundedSet' => ['shopMoney' => ['amount' => '11.3']],
             'refundLineItems' => ['nodes' => [['totalTaxSet' => ['shopMoney' => ['amount' => '1.3']]]]],
             'refundShippingLines' => ['nodes' => []],
         ]];
         $this->store($order);
 
-        unset($order['refunds'][0]['refundLineItems'], $order['refunds'][0]['refundShippingLines']);
+        unset($order['refunds'][0]['refundLineItems'], $order['refunds'][0]['refundShippingLines'], $order['currentTotalTaxSet']);
         $this->store($order);
 
         $refunds = $this->refundRows();
@@ -195,6 +195,85 @@ final class OrderIndexTest extends DatabaseTestCase
         $this->assertNull($row['country']);
         $this->assertNull($row['region']);
         $this->assertSame('2026-12-14 08:00:00', $row['shopify_updated_at']);
+    }
+
+    public function testRedactBeforeTheOrderIsIndexedKeepsItsPlaceOut(): void
+    {
+        shopify_webhook_dispatch($this->pdo, 'customers/redact', $this->domain, ['orders_to_redact' => [5001]]);
+        shopify_webhook_dispatch($this->pdo, 'customers/redact', $this->domain, ['orders_to_redact' => [5001]]);
+
+        $this->store(self::fixture('order_ontario.json'));
+
+        $row = $this->orderRows()[0];
+        $this->assertNull($row['country']);
+        $this->assertNull($row['region']);
+    }
+
+    public function testUnknownRefundTaxIsStoredAsNull(): void
+    {
+        $order = self::fixture('order_ontario.json');
+        $order['refunds'] = [
+            ['id' => 'gid://shopify/Refund/8003', 'processedAt' => '2026-12-11T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '20']]],
+            ['id' => 'gid://shopify/Refund/8004', 'processedAt' => '2026-12-12T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '36.5']]],
+        ];
+
+        $this->store($order);
+
+        $this->assertSame([null, null], array_column($this->refundRows(), 'tax'));
+    }
+
+    public function testFeeInAnotherCurrencyIsStoredAsNull(): void
+    {
+        $order = self::fixture('order_ontario.json');
+        $order['transactions'][1]['fees'][0]['amount']['currencyCode'] = 'USD';
+
+        $this->store($order);
+
+        $this->assertNull($this->orderRows()[0]['fees']);
+        $this->assertNull($this->orderRows()[0]['fee_tax']);
+    }
+
+    public function testWebhookRowsDrainBeforeBackfillRows(): void
+    {
+        shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5002', true);
+        shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5001');
+        $read = [];
+        shopify_http_fake(function (string $method, string $url, array $headers, ?string $body) use (&$read): array {
+            $read[] = json_decode((string) $body, true)['variables']['id'];
+            return self::reply(['data' => ['order' => self::fixture('order_ontario.json')]]);
+        });
+
+        $this->assertSame(1, shopify_queue_drain($this->pdo, $this->shopId, 1));
+
+        $this->assertSame(['gid://shopify/Order/5001'], $read);
+        $this->assertSame(['gid://shopify/Order/5002'], array_column($this->queueRows(), 'gid'));
+    }
+
+    public function testWebhookRequeueMovesABackfillRowForward(): void
+    {
+        shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5001', true);
+        shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5001');
+        shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5001', true);
+
+        $this->assertSame(0, (int) $this->queueRows()[0]['from_backfill']);
+    }
+
+    public function testFailedReadAfterATakeoverLeavesTheOtherClaim(): void
+    {
+        shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5001');
+        $other = str_repeat('b', 32);
+        shopify_http_fake(function () use ($other): array {
+            $this->pdo->prepare('UPDATE shopify_refresh_queue SET claim_token = ?, claimed_at = DATE_ADD(NOW(), INTERVAL 1 SECOND) WHERE shop_id = ? AND environment = ?')
+                ->execute([$other, $this->shopId, current_environment()]);
+            return ['status' => 500, 'headers' => [], 'body' => 'Internal Server Error'];
+        });
+
+        $this->assertSame(0, shopify_queue_drain($this->pdo, $this->shopId));
+
+        $row = $this->queueRows()[0];
+        $this->assertSame($other, $row['claim_token']);
+        $this->assertNotNull($row['claimed_at']);
+        $this->assertSame(0, (int) $row['attempts']);
     }
 
     public function testQueueDrainRefreshesAndDeletes(): void

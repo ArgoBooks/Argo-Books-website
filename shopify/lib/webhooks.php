@@ -161,15 +161,14 @@ function shopify_webhook_after_response(PDO $pdo, string $topic, string $shopDom
 
 /**
  * Queue an order to be read again from Shopify; an order already waiting keeps its place.
- *
- * Clearing the claim token tells a drain reading the order now that it changed again, so the drain leaves the row queued.
  */
-function shopify_queue_order(PDO $pdo, int $shopId, string $orderGid): void
+function shopify_queue_order(PDO $pdo, int $shopId, string $orderGid, bool $fromBackfill = false): void
 {
+    // Clearing the token tells a drain reading the order now that it changed again, so that drain leaves the row queued.
     $pdo->prepare(
-        'INSERT INTO shopify_refresh_queue (environment, shop_id, gid, queued_at) VALUES (?, ?, ?, NOW())
-         ON DUPLICATE KEY UPDATE claim_token = NULL, attempts = 0'
-    )->execute([current_environment(), $shopId, $orderGid]);
+        'INSERT INTO shopify_refresh_queue (environment, shop_id, gid, from_backfill, queued_at) VALUES (?, ?, ?, ?, NOW())
+         ON DUPLICATE KEY UPDATE claim_token = NULL, attempts = 0, from_backfill = LEAST(from_backfill, VALUES(from_backfill))'
+    )->execute([current_environment(), $shopId, $orderGid, $fromBackfill ? 1 : 0]);
 }
 
 /**
@@ -233,6 +232,7 @@ function shopify_shop_redact(PDO $pdo, string $shopDomain, ?int $requestedAt = n
         $tables = [
             'shopify_order_taxes', 'shopify_refunds', 'shopify_orders', 'shopify_payouts', 'shopify_import_batches',
             'shopify_pairing_codes', 'shopify_connections', 'shopify_refresh_queue', 'shopify_books_summaries',
+            'shopify_redacted_orders',
         ];
         foreach ($tables as $table) {
             $pdo->prepare('DELETE FROM ' . $table . ' WHERE shop_id = ? AND environment = ?')->execute([$shopId, $env]);
@@ -267,11 +267,24 @@ function shopify_customers_redact(PDO $pdo, string $shopDomain, array $orderIds)
         return;
     }
 
-    $placeholders = implode(', ', array_fill(0, count($gids), '?'));
-    $pdo->prepare(
-        'UPDATE shopify_orders SET country = NULL, region = NULL, place_redacted = 1
-         WHERE shop_id = ? AND environment = ? AND order_gid IN (' . $placeholders . ')'
-    )->execute(array_merge([(int) $shop['id'], current_environment()], $gids));
+    $shopId = (int) $shop['id'];
+    $env = current_environment();
+    shopify_webhook_atomically($pdo, static function () use ($pdo, $shopId, $env, $gids): void {
+        // The list also covers orders not indexed yet, so a later first read never stores their place.
+        $remember = $pdo->prepare(
+            'INSERT INTO shopify_redacted_orders (environment, shop_id, order_gid, redacted_at) VALUES (?, ?, ?, NOW())
+             ON DUPLICATE KEY UPDATE redacted_at = redacted_at'
+        );
+        foreach ($gids as $gid) {
+            $remember->execute([$env, $shopId, $gid]);
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($gids), '?'));
+        $pdo->prepare(
+            'UPDATE shopify_orders SET country = NULL, region = NULL
+             WHERE shop_id = ? AND environment = ? AND order_gid IN (' . $placeholders . ')'
+        )->execute(array_merge([$shopId, $env], $gids));
+    });
 }
 
 /**

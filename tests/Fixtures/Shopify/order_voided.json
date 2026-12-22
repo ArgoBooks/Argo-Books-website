@@ -1,25 +1,72 @@
 {
-  "id": "gid://shopify/Order/5004",
-  "name": "#1004",
-  "processedAt": "2026-12-13T09:00:00Z",
-  "updatedAt": "2026-12-13T10:00:00Z",
-  "cancelledAt": "2026-12-13T10:00:00Z",
-  "test": false,
-  "displayFinancialStatus": "VOIDED",
-  "currencyCode": "CAD",
-  "taxesIncluded": false,
-  "subtotalPriceSet": {"shopMoney": {"amount": "20.0", "currencyCode": "CAD"}},
-  "totalDiscountsSet": {"shopMoney": {"amount": "0.0", "currencyCode": "CAD"}},
-  "totalShippingPriceSet": {"shopMoney": {"amount": "0.0", "currencyCode": "CAD"}},
-  "totalTaxSet": {"shopMoney": {"amount": "0.0", "currencyCode": "CAD"}},
-  "totalPriceSet": {"shopMoney": {"amount": "20.0", "currencyCode": "CAD"}},
-  "totalRefundedSet": {"shopMoney": {"amount": "0.0", "currencyCode": "CAD"}},
-  "shippingAddress": {"countryCodeV2": "US", "provinceCode": "NY"},
-  "billingAddress": null,
-  "taxLines": [],
-  "transactions": [
-    {"kind": "AUTHORIZATION", "status": "SUCCESS", "fees": []},
-    {"kind": "VOID", "status": "SUCCESS", "fees": []}
-  ],
-  "refunds": []
+    "id": "gid://shopify/Order/5004",
+    "name": "#1004",
+    "processedAt": "2026-12-13T09:00:00Z",
+    "updatedAt": "2026-12-13T10:00:00Z",
+    "cancelledAt": "2026-12-13T10:00:00Z",
+    "test": false,
+    "displayFinancialStatus": "VOIDED",
+    "currencyCode": "CAD",
+    "taxesIncluded": false,
+    "subtotalPriceSet": {
+        "shopMoney": {
+            "amount": "20.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "totalDiscountsSet": {
+        "shopMoney": {
+            "amount": "0.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "totalShippingPriceSet": {
+        "shopMoney": {
+            "amount": "0.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "totalTaxSet": {
+        "shopMoney": {
+            "amount": "0.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "currentTotalTaxSet": {
+        "shopMoney": {
+            "amount": "0.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "totalPriceSet": {
+        "shopMoney": {
+            "amount": "20.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "totalRefundedSet": {
+        "shopMoney": {
+            "amount": "0.0",
+            "currencyCode": "CAD"
+        }
+    },
+    "shippingAddress": {
+        "countryCodeV2": "US",
+        "provinceCode": "NY"
+    },
+    "billingAddress": null,
+    "taxLines": [],
+    "transactions": [
+        {
+            "kind": "AUTHORIZATION",
+            "status": "SUCCESS",
+            "fees": []
+        },
+        {
+            "kind": "VOID",
+            "status": "SUCCESS",
+            "fees": []
+        }
+    ],
+    "refunds": []
 }
