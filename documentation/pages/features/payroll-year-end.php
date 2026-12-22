@@ -13,7 +13,7 @@ include __DIR__ . '/../../docs-header.php';
             file with the government. In Canada that means T4 slips, the T4 summary, Quebec RL-1 slips, and the
             Record of Employment file. In the US it means W-2s with the W-3, the file for the Social Security
             Administration (SSA), and worksheets for your quarterly and annual federal, state and local returns.
-            You need employees and approved pay runs first; see <a class="link" href="payroll.php">Payroll</a>.</p>
+            You need employees and approved pay runs first; see <a class="link" href="payroll.php">Payroll</a>. Year-end forms need the Premium with payroll plan; without it, the Year end button opens the upgrade window.</p>
 
             <div class="info-box">
                 <p><strong>Note:</strong> Argo Books does not file on your behalf. It generates the files, then you submit them through the CRA, Revenu Québec or ROE Web yourself. In the US, you upload the SSA file through Business Services Online and file your returns with the IRS, your state and any local tax collector yourself.</p>

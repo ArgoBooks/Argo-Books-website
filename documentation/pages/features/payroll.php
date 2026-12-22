@@ -5,6 +5,8 @@ $pageDescription = 'Run payroll in Argo Books for Canada or the US: add employee
 $currentPage = 'payroll';
 $pageCategory = 'features';
 
+require_once __DIR__ . '/../../../config/pricing.php';
+
 include __DIR__ . '/../../docs-header.php';
 ?>
 
@@ -15,7 +17,8 @@ include __DIR__ . '/../../docs-header.php';
             means federal income tax, Social Security and Medicare, plus state and local taxes.</p>
 
             <div class="info-box">
-                <p><strong>Note:</strong> Payroll is a Premium feature for companies in Canada and the US, and your company's country decides which payroll you run. A Canadian company follows CRA and Revenu Québec rules and produces T4, RL-1 and ROE forms. A US company follows IRS and state rules and produces W-2s and quarterly returns. Each company pays employees in its own country. <a href="../getting-started/version-comparison.php" class="link">See the version comparison</a> for what each plan includes.</p>
+                <p><strong>Note:</strong> Payroll is part of the Premium with payroll plan, which covers companies in Canada and the US with any number of employees for $<?= number_format(premium_plan_price('premium_payroll', 'monthly'), 0) ?> CAD a month or $<?= number_format(premium_plan_price('premium_payroll', 'yearly'), 0) ?> CAD a year. Your company's country decides which payroll you run. A Canadian company follows CRA and Revenu Québec rules and produces T4, RL-1 and ROE forms. A US company follows IRS and state rules and produces W-2s and quarterly returns. Each company pays employees in its own country. <a href="../getting-started/version-comparison.php" class="link">See the version comparison</a> for what each plan includes.</p>
+                <p>Without the payroll plan, your existing employees and pay runs stay listed, you can view and download pay stubs, open the payroll reports, and void a pay run. Running payroll, recording a remittance, payroll setup, year-end forms, and adding, editing, archiving or recording a Record of Employment for an employee open the upgrade window instead.</p>
             </div>
 
             <h2>Adding Employees</h2>
