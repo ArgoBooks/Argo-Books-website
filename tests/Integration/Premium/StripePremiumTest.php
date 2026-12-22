@@ -39,7 +39,8 @@ final class StripePremiumTest extends IntegrationTestCase
         premium_stripe_fake(function (string $op, mixed $arg): ?array {
             $this->stripeCalls[] = [$op, $arg];
             return match ($op) {
-                'price.for_cycle' => ['id' => "price_$arg"],
+                'price.for' => ['id' => "price_{$arg['plan']}_{$arg['cycle']}"],
+                'portal.create' => ['id' => 'bps_test_1', 'url' => 'https://billing.stripe.com/p/session/test_1'],
                 'checkout.create' => ['id' => 'cs_test_1', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1'],
                 'subscription.retrieve' => $this->stripeSubscriptions[$arg] ?? null,
                 'invoice_payments.for_payment_intent' => ['data' => $this->invoicePayments[$arg] ?? []],
@@ -80,7 +81,7 @@ final class StripePremiumTest extends IntegrationTestCase
         parent::tearDown();
     }
 
-    private function stripeSubscription(string $id, string $interval = 'month', int $unitAmount = 1500, array $extra = []): array
+    private function stripeSubscription(string $id, string $interval = 'month', int $unitAmount = 1500, array $extra = [], string $product = 'argo_books_premium'): array
     {
         return $extra + [
             'id' => $id,
@@ -91,8 +92,9 @@ final class StripePremiumTest extends IntegrationTestCase
             'cancel_at' => null,
             'ended_at' => null,
             'items' => ['data' => [[
+                'id' => "si_$id",
                 'current_period_end' => strtotime('+1 month'),
-                'price' => ['unit_amount' => $unitAmount, 'recurring' => ['interval' => $interval]],
+                'price' => ['product' => $product, 'unit_amount' => $unitAmount, 'recurring' => ['interval' => $interval]],
             ]]],
             'latest_invoice' => ['id' => "in_first_$id", 'total_excluding_tax' => $unitAmount, 'currency' => 'cad'],
         ];
@@ -118,9 +120,9 @@ final class StripePremiumTest extends IntegrationTestCase
         ];
     }
 
-    private function buy(string $subscriptionId, string $interval = 'month', int $unitAmount = 1500): array
+    private function buy(string $subscriptionId, string $interval = 'month', int $unitAmount = 1500, string $product = 'argo_books_premium'): array
     {
-        $this->stripeSubscriptions[$subscriptionId] = $this->stripeSubscription($subscriptionId, $interval, $unitAmount);
+        $this->stripeSubscriptions[$subscriptionId] = $this->stripeSubscription($subscriptionId, $interval, $unitAmount, product: $product);
         $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession($subscriptionId));
         $this->assertNotNull($row);
         return $row;
@@ -160,12 +162,22 @@ final class StripePremiumTest extends IntegrationTestCase
         $params = array_values(array_filter($this->stripeCalls, fn($call) => $call[0] === 'checkout.create'))[0][1];
         $this->assertSame('subscription', $params['mode']);
         $this->assertSame(['enabled' => true], $params['managed_payments']);
-        $this->assertSame([['price' => 'price_yearly', 'quantity' => 1]], $params['line_items']);
+        $this->assertSame([['price' => 'price_premium_yearly', 'quantity' => 1]], $params['line_items']);
         $this->assertSame($this->email, $params['customer_email']);
         $this->assertSame('yearly', $params['metadata']['billing_cycle']);
         $this->assertSame('203.0.113.5', $params['subscription_data']['metadata']['buyer_ip']);
         $this->assertArrayNotHasKey('source_code', $params['metadata']);
         $this->assertStringContainsString('session_id={CHECKOUT_SESSION_ID}', $params['success_url']);
+    }
+
+    public function test_checkout_for_payroll_uses_the_payroll_price_and_records_the_plan(): void
+    {
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', [], 'premium_payroll');
+
+        $params = $this->checkoutParams();
+        $this->assertSame([['price' => 'price_premium_payroll_monthly', 'quantity' => 1]], $params['line_items']);
+        $this->assertSame('premium_payroll', $params['metadata']['argo_plan']);
+        $this->assertSame('premium_payroll', $params['subscription_data']['metadata']['argo_plan']);
     }
 
     /** An approved affiliate in this environment whose link the tests check out through; returns its source code. */
@@ -272,6 +284,19 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertNull($key['device_id']);
 
         $this->assertSame(['send_premium_welcome_email', 'send_premium_new_customer_admin_notification'], $this->mailNames());
+    }
+
+    public function test_a_paid_payroll_checkout_creates_a_payroll_row_and_key(): void
+    {
+        $row = $this->buy('sub_payroll', 'month', 3000, 'argo_books_premium_payroll');
+
+        $this->assertSame('premium_payroll', $row['plan_tier']);
+        $this->assertSame('30.00', $row['amount']);
+        $key = $this->pdo->prepare('SELECT plan_tier FROM premium_subscription_keys WHERE subscription_key = ?');
+        $key->execute([$row['subscription_id']]);
+        $this->assertSame('premium_payroll', $key->fetchColumn());
+        $welcome = array_values(array_filter($this->mails, fn($mail) => $mail[0] === 'send_premium_welcome_email'))[0][1];
+        $this->assertSame('premium_payroll', $welcome[4]);
     }
 
     public function test_the_success_page_and_stripes_notice_create_only_one_key(): void
@@ -450,6 +475,114 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertSame('monthly', $cycle);
         $this->assertSame($monthEnd, (int) $endDate);
         $this->assertCount(1, $this->payments($row['subscription_id']));
+    }
+
+    public function test_switching_to_payroll_moves_the_tier_whichever_notice_comes_first(): void
+    {
+        $invoiceFirst = $this->buy('sub_invoice_first');
+        $updateFirst = $this->buy('sub_update_first');
+        $periodEnd = strtotime('+1 month +3 days');
+        $invoice = fn(string $id) => [
+            'id' => "in_payroll_$id",
+            'livemode' => false,
+            'billing_reason' => 'subscription_update',
+            'total_excluding_tax' => 1500,
+            'currency' => 'cad',
+            'parent' => ['subscription_details' => ['subscription' => $id]],
+            'lines' => ['data' => [
+                ['amount' => -1500, 'period' => ['end' => strtotime('+1 month')]],
+                ['amount' => 3000, 'period' => ['end' => $periodEnd]],
+            ]],
+        ];
+
+        premium_record_invoice_paid($this->pdo, $invoice('sub_invoice_first'));
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_invoice_first', 'month', 3000, product: 'argo_books_premium_payroll'));
+
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_update_first', 'month', 3000, product: 'argo_books_premium_payroll'));
+        premium_record_invoice_paid($this->pdo, $invoice('sub_update_first'));
+
+        foreach ([$invoiceFirst, $updateFirst] as $before) {
+            $stmt = $this->pdo->prepare('SELECT plan_tier, amount, UNIX_TIMESTAMP(end_date) AS end_at FROM premium_subscriptions WHERE id = ?');
+            $stmt->execute([$before['id']]);
+            $after = $stmt->fetch(\PDO::FETCH_ASSOC);
+            $this->assertSame('premium_payroll', $after['plan_tier']);
+            $this->assertSame('30.00', $after['amount']);
+            $this->assertSame($periodEnd, (int) $after['end_at']);
+        }
+    }
+
+    public function test_switching_back_to_premium_locks_payroll(): void
+    {
+        $row = $this->buy('sub_payroll_back', 'month', 3000, 'argo_books_premium_payroll');
+
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_payroll_back'));
+
+        $this->assertSame('premium', $this->row($row['subscription_id'])['plan_tier']);
+    }
+
+    public function test_a_canadian_payroll_row_keeps_its_tier_on_the_premium_price(): void
+    {
+        $row = $this->buy('sub_canadian');
+        $this->pdo->prepare("UPDATE premium_subscriptions SET plan_tier = 'premium_payroll_ca' WHERE id = ?")->execute([$row['id']]);
+
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_canadian', 'year', 15000));
+
+        $this->assertSame('premium_payroll_ca', $this->row($row['subscription_id'])['plan_tier']);
+        $this->assertSame('yearly', $this->row($row['subscription_id'])['billing_cycle']);
+    }
+
+    private function portalCalls(): array
+    {
+        return array_values(array_map(fn($call) => $call[1], array_filter($this->stripeCalls, fn($call) => $call[0] === 'portal.create')));
+    }
+
+    public function test_add_payroll_opens_the_billing_page_at_the_confirm_step(): void
+    {
+        $row = $this->buy('sub_add_payroll', 'year', 15000);
+
+        $url = premium_billing_portal_url($row, 'premium_payroll');
+
+        $this->assertSame('https://billing.stripe.com/p/session/test_1', $url);
+        $this->assertSame(
+            ['subscription' => 'sub_add_payroll', 'item' => 'si_sub_add_payroll', 'plan' => 'premium_payroll', 'cycle' => 'yearly'],
+            $this->portalCalls()[0]['switch']
+        );
+        $this->assertSame('cus_test_1', $this->portalCalls()[0]['customer']);
+    }
+
+    public function test_add_payroll_falls_back_to_the_plain_billing_page(): void
+    {
+        $row = $this->buy('sub_add_fallback');
+        $portalCalls = 0;
+        premium_stripe_fake(function (string $op, mixed $arg) use (&$portalCalls): ?array {
+            $this->stripeCalls[] = [$op, $arg];
+            return match ($op) {
+                'subscription.retrieve' => $this->stripeSubscriptions[$arg] ?? null,
+                'portal.create' => ++$portalCalls === 1 ? null : ['id' => 'bps_plain', 'url' => 'https://billing.stripe.com/p/session/plain'],
+                default => ['id' => 'ok'],
+            };
+        });
+
+        $url = premium_billing_portal_url($row, 'premium_payroll');
+
+        $this->assertSame('https://billing.stripe.com/p/session/plain', $url);
+        $calls = $this->portalCalls();
+        $this->assertCount(2, $calls);
+        $this->assertArrayHasKey('switch', $calls[0]);
+        $this->assertArrayNotHasKey('switch', $calls[1]);
+    }
+
+    public function test_only_a_stripe_premium_row_can_add_payroll(): void
+    {
+        $row = $this->buy('sub_can_add');
+
+        $this->assertTrue(premium_can_add_payroll($row));
+        $this->assertTrue(premium_can_add_payroll(['plan_tier' => 'premium_payroll_ca'] + $row));
+        $this->assertTrue(premium_can_add_payroll(['status' => 'cancelled'] + $row));
+        $this->assertFalse(premium_can_add_payroll(['plan_tier' => 'premium_payroll'] + $row));
+        $this->assertFalse(premium_can_add_payroll(['status' => 'expired'] + $row));
+        $this->assertFalse(premium_can_add_payroll(['payment_method' => 'shopify'] + $row));
+        $this->assertFalse(premium_can_add_payroll(['stripe_customer_id' => null] + $row));
     }
 
     public function test_a_full_refund_ends_premium_now_and_cancels_the_stripe_subscription(): void
