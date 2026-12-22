@@ -12,8 +12,12 @@ $salesTaxCountries = [];
 $salesTaxBlocs = [];
 if (is_array($salesTaxIndex) && isset($salesTaxIndex['countries']) && is_array($salesTaxIndex['countries'])) {
     foreach ($salesTaxIndex['countries'] as $entry) {
-        if (!is_array($entry) || empty($entry['name'])) {
+        if (!is_array($entry) || !is_string($entry['name'] ?? null) || $entry['name'] === '') {
             continue;
+        }
+        // A list holding anything other than plain values is read as holding only its plain values, so one bad entry can't break the table.
+        foreach (['parts', 'partlyClaimable', 'schemes', 'frequencies'] as $field) {
+            $entry[$field] = array_values(array_map('strval', array_filter((array) ($entry[$field] ?? []), 'is_scalar')));
         }
         // A bloc's file, such as the European Union's, holds the One Stop Shop rules and no rates or agencies of its own.
         if (empty($entry['parts']) && empty($entry['frequencies'])) {
