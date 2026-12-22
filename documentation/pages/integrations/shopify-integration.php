@@ -20,7 +20,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li>In Argo Books, open <strong>Settings</strong>, then <strong>Integrations</strong>, then <strong>Shopify</strong>. Type the code and click <strong>Connect</strong>.</li>
                 <li>Back in Shopify, choose how far back to bring in orders: the start of this year, today, or a date you choose. Then click <strong>Start syncing</strong>.</li>
             </ol>
-            <p>Until Shopify approves access to your full order history, Argo Books can read your orders from the last 60 days. Older ones come in automatically once Shopify approves it.</p>
+            <p>Until Shopify approves access to your full order history, Argo Books can read your orders from the last 60 days. Older orders, back to the date you chose, come in on their own once Shopify approves it.</p>
             <p>Argo Books checks your store as soon as it connects and shows you what is ready to bring in. To add older orders later, open the app's <strong>Settings</strong> page in Shopify, choose an earlier date under <strong>Add older orders</strong> and click <strong>Add orders</strong>.</p>
 
             <h2>What You See in Shopify</h2>

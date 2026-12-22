@@ -378,7 +378,7 @@
             <p>A Premium key issued through a paid Shopify plan, and the identifier of the computer it was
                 activated on, are kept as a licence record after the store's data is deleted. Argo Books on
                 that computer checks its key against this record, which is how it learns that the plan has
-                ended. The record has no set end date; email us to have it removed.</p>
+                ended. The record is not deleted on a schedule; email us to have it removed.</p>
 
             <h3>Asking for Deletion</h3>
             <p>Uninstalling the app from the store's Shopify admin deletes the store's data as described
