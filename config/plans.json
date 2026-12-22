@@ -34,11 +34,19 @@
             {"label": "Scan {receipt_scan_monthly_limit} receipts a month, no typing"},
             {"label": "Import {premium_ai_import_monthly_limit} spreadsheets a month"},
             {"label": "Import {premium_bank_import_monthly_limit} bank statements a month"},
-            {"label": "Run payroll and produce T4s or W-2s"},
             {"label": "Connect your store and apps to the API"},
             {"label": "Forecast revenue and spot trends early"},
             {"label": "Sign in with your fingerprint or face"},
             {"label": "Priority support when you need it"}
+        ]
+    },
+    "premium_payroll": {
+        "features": [
+            {"label": "Run payroll for Canada and the US"},
+            {"label": "Any number of employees, no per-head fees"},
+            {"label": "Pay stubs and remittances worked out"},
+            {"label": "T4s and ROEs, or W-2s and 941s"},
+            {"label": "Wages recorded in your books for you"}
         ]
     }
 }
