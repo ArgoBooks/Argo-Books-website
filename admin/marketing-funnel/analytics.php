@@ -385,6 +385,9 @@ function funnel_visitors_with_event(string $event_type, ?string $period_start, ?
                AND visitor_id IS NOT NULL
                AND visitor_id <> ''";
     $params = [$event_type, current_environment()];
+    if ($event_type === 'app_first_run') {
+        $sql .= ' AND ' . funnel_new_install_sql('referral_events');
+    }
 
     if ($period_start !== null) {
         $sql .= ' AND created_at >= ?';
@@ -477,6 +480,7 @@ function funnel_stage_dimension(string $column, ?string $period_start, ?string $
     $confirmed = funnel_confirmed_visitor_sql('referral_events');
     $first_run = funnel_first_run_key_sql();
     $where .= " AND (event_type NOT IN ('download_click', 'premium_buy_click') OR $confirmed)";
+    $where .= " AND (event_type <> 'app_first_run' OR " . funnel_new_install_sql('referral_events') . ')';
 
     $sql = "SELECT event_type, $column AS k,
                    COUNT(DISTINCT CASE WHEN event_type = 'app_first_run'
@@ -762,6 +766,18 @@ function funnel_confirmed_visitor_sql(string $alias): string
            AND pv.environment = {$alias}.environment)";
 }
 
+/** SQL fragment: true when an app_first_run row is the first one ever recorded for its computer, so a reinstall never counts as a new user. */
+function funnel_new_install_sql(string $alias): string
+{
+    return "NOT EXISTS (
+        SELECT 1 FROM referral_events earlier
+         WHERE earlier.event_type = 'app_first_run'
+           AND earlier.environment = {$alias}.environment
+           AND earlier.id < {$alias}.id
+           AND JSON_UNQUOTE(JSON_EXTRACT(earlier.event_data, '$.machine_uuid'))
+             = JSON_UNQUOTE(JSON_EXTRACT({$alias}.event_data, '$.machine_uuid')))";
+}
+
 /**
  * SQL fragment: dedupe key for app_first_run rows. Rows can have
  * visitor_id = NULL (install token missing or outside the 14-day attribution
@@ -819,6 +835,7 @@ function get_funnel_stage_counts(?string $period_start, ?string $source_code): a
 
     $confirmed_visitor_exists = funnel_confirmed_visitor_sql('referral_events');
     $first_run_key = funnel_first_run_key_sql();
+    $new_install = funnel_new_install_sql('referral_events');
 
     if ($period_start !== null) {
         $where_clauses[] = 'created_at >= ?';
@@ -837,7 +854,7 @@ function get_funnel_stage_counts(?string $period_start, ?string $source_code): a
           COUNT(DISTINCT CASE WHEN event_type='download_click'
                                AND $confirmed_visitor_exists
                               THEN visitor_id END) AS download_click,
-          COUNT(DISTINCT CASE WHEN event_type='app_first_run' THEN $first_run_key END) AS app_first_run,
+          COUNT(DISTINCT CASE WHEN event_type='app_first_run' AND $new_install THEN $first_run_key END) AS app_first_run,
           COUNT(DISTINCT CASE WHEN event_type='premium_buy_click'
                                AND $confirmed_visitor_exists
                               THEN visitor_id END) AS premium_buy_click,
@@ -877,6 +894,7 @@ function get_funnel_per_source(?string $period_start, string $environment): arra
     // via the shared fragment helpers ('re' is this query's table alias).
     $confirmed_click = funnel_confirmed_visitor_sql('re');
     $first_run_key   = funnel_first_run_key_sql();
+    $new_install     = funnel_new_install_sql('re');
 
     $params = [$environment];
     $event_period_clause = '';
@@ -925,7 +943,7 @@ function get_funnel_per_source(?string $period_start, string $environment): arra
               COUNT(DISTINCT CASE WHEN event_type='download_click'
                                    AND {$confirmed_click}
                                   THEN visitor_id END) AS dl_clicks,
-              COUNT(DISTINCT CASE WHEN event_type='app_first_run'
+              COUNT(DISTINCT CASE WHEN event_type='app_first_run' AND {$new_install}
                                   THEN {$first_run_key} END) AS first_runs,
               COUNT(DISTINCT CASE WHEN event_type='premium_buy_click'
                                    AND {$confirmed_click}
