@@ -2,7 +2,3 @@
 <IfModule mod_headers.c>
     Header unset X-Frame-Options
 </IfModule>
-
-# The site's own Content Security Policy skips these pages, which send theirs from PHP.
-SetEnv ARGO_SHOPIFY_PAGE 1
-UnsetEnv ARGO_DIAG_B

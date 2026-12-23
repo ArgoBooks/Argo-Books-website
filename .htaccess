@@ -96,14 +96,9 @@ AddDefaultCharset UTF-8
         Header always set X-Robots-Tag "noindex, nofollow" env=ARGO_STAGING_HOST
     </IfModule>
 
-    SetEnvIf Request_URI "^(?!.*/shopify/)" ARGO_DIAG_A
-    Header always set X-Argo-Diag-A "1" env=ARGO_DIAG_A
-    SetEnv ARGO_DIAG_B 1
-    Header always set X-Argo-Diag-B "1" env=ARGO_DIAG_B
-    SetEnvIf Request_URI "." ARGO_DIAG_C
-    SetEnvIf Request_URI "/shopify/" !ARGO_DIAG_C
-    Header always set X-Argo-Diag-C "1" env=ARGO_DIAG_C
-    # Content Security Policy, except on the Shopify app's pages, whose .htaccess sets ARGO_SHOPIFY_PAGE because they send their own so the Shopify admin can frame them.
+    # Every page but the Shopify app's, which send their own policy so the admin can frame them; the server ignores env=!, so the test is positive.
+    SetEnvIf Request_URI "." ARGO_SITE_CSP
+    SetEnvIf Request_URI "/shopify/" !ARGO_SITE_CSP
     Header set Content-Security-Policy "default-src 'self'; \
         script-src 'self' 'unsafe-inline' 'unsafe-eval' \
             https://challenges.cloudflare.com \
@@ -217,7 +212,7 @@ AddDefaultCharset UTF-8
             https://www.google.com/pagead/1p-conversion \
             https://www.google.com/pagead/viewthroughconversion \
             https://googleleads.g.doubleclick.net/pagead/viewthroughconversion \
-            https://www.google.com/pagead/1p-conversion;" env=!ARGO_SHOPIFY_PAGE
+            https://www.google.com/pagead/1p-conversion;" env=ARGO_SITE_CSP
     
     # Add Cache Control for better performance
     <FilesMatch "\.(html|htm|js|css)$">
