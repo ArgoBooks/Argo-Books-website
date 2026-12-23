@@ -3,56 +3,249 @@
  * Shared helpers for the mobile sync endpoints (api/sync/*).
  *
  * Auth model:
- *  - Desktop ("owner") authenticates with its existing license key (premium) or
- *    device id (free), via portal-helper's authenticate_license_request /
- *    authenticate_device_request. resolve_owner_identity() returns the owner hash.
+ *  - Desktop ("owner") authenticates with X-Sync-Owner, a 32-byte secret kept in the company file, when it
+ *    sends one; otherwise with its license key (premium) or device id (free) as desktop 2.0.27 does.
+ *    sync_require_owner() returns the owner hash.
  *  - Phone authenticates with a long-lived device token (X-Sync-Device-Token),
- *    issued at pairing, via authenticate_sync_device().
+ *    issued at pairing, via sync_require_device().
  *
  * The AES key and all plaintext live only on the paired devices; this server
  * only moves opaque ciphertext.
  */
 
+require_once __DIR__ . '/_guard.php';
 require_once __DIR__ . '/../portal/portal-helper.php';
 
 // Each queued receipt carries its photo, so a pull stops here to stay inside PHP's memory and the desktop's 30-second timeout.
 const SYNC_PULL_BYTE_BUDGET = 8388608;
 
-/**
- * The oldest queued receipts for one company, as many as fit in the byte budget and always at least one.
- *
- * @return array<int, array{id: int, ciphertext: string}>
- */
-function sync_pull_queue(string $companyUid, string $ownerHash, int $byteBudget = SYNC_PULL_BYTE_BUDGET): array
+// One phone operation, photo included, has to fit well inside a pull and PHP's memory; a smaller post_max_size lowers it further.
+const SYNC_PUSH_MAX_BYTES = 10485760;
+
+function sync_require_post(): void
+{
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    if ($method === 'OPTIONS') {
+        header('Access-Control-Allow-Methods: POST, OPTIONS');
+        sync_respond_empty(204);
+    }
+    if ($method !== 'POST') {
+        sync_fail(405, 'METHOD_NOT_ALLOWED', 'Method not allowed. Allowed: POST');
+    }
+}
+
+function sync_require_database(): void
 {
     global $pdo;
-
-    $sizes = $pdo->prepare(
-        'SELECT id, LENGTH(ciphertext) AS size FROM mobile_sync_queue
-         WHERE company_uid = ? AND owner_identity_hash = ? ORDER BY id ASC LIMIT 200'
-    );
-    $sizes->execute([$companyUid, $ownerHash]);
-
-    $ids = [];
-    $total = 0;
-    foreach ($sizes->fetchAll() as $row) {
-        if ($ids && $total + (int) $row['size'] > $byteBudget) {
-            break;
-        }
-        $ids[] = (int) $row['id'];
-        $total += (int) $row['size'];
+    if (!$pdo instanceof PDO) {
+        header('Retry-After: 30');
+        sync_fail(503, 'SERVICE_UNAVAILABLE', 'The sync server is busy. Please try again shortly.');
     }
-    if (!$ids) {
+}
+
+/** post_max_size in bytes, or 0 when PHP sets no limit. */
+function sync_post_max_bytes(): int
+{
+    return max(0, ini_parse_quantity((string) ini_get('post_max_size')));
+}
+
+function sync_push_limit_bytes(): int
+{
+    $postMax = sync_post_max_bytes();
+    return $postMax > 0 ? min($postMax, SYNC_PUSH_MAX_BYTES) : SYNC_PUSH_MAX_BYTES;
+}
+
+/** The request body as an array: 413 PAYLOAD_TOO_LARGE when it is over $maxBytes or PHP dropped it for its size, 400 INVALID_JSON when it is not a JSON object. */
+function sync_read_json_body(?int $maxBytes = null, bool $allowEmpty = false): array
+{
+    $declared = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($maxBytes !== null && $declared > $maxBytes) {
+        sync_body_too_large($maxBytes);
+    }
+
+    $raw = (string) file_get_contents('php://input', false, null, 0, $maxBytes === null ? null : $maxBytes + 1);
+    if ($maxBytes !== null && strlen($raw) > $maxBytes) {
+        sync_body_too_large($maxBytes);
+    }
+
+    // Some PHP setups hand the script an empty body when it is over post_max_size, which must not read as a malformed request.
+    $postMax = sync_post_max_bytes();
+    if ($raw === '' && $postMax > 0 && $declared > $postMax) {
+        sync_body_too_large($postMax);
+    }
+    if ($raw === '' && $allowEmpty) {
         return [];
     }
 
-    $in = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $pdo->prepare(
-        "SELECT id, ciphertext FROM mobile_sync_queue
-         WHERE company_uid = ? AND owner_identity_hash = ? AND id IN ($in) ORDER BY id ASC"
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        sync_fail(400, 'INVALID_JSON', 'Invalid JSON body.');
+    }
+    return $data;
+}
+
+function sync_body_too_large(int $limitBytes): never
+{
+    sync_fail(413, 'PAYLOAD_TOO_LARGE', 'This item is larger than the sync server accepts.', ['limit_bytes' => $limitBytes]);
+}
+
+/** A trimmed string field, where an array or object reads as '' rather than the "Array" a cast would give. */
+function sync_field(array $data, string $key): string
+{
+    $value = $data[$key] ?? '';
+    return is_scalar($value) ? trim((string) $value) : '';
+}
+
+function sync_rate_limited(string $limitName): never
+{
+    header('Retry-After: ' . rate_limit_window($limitName));
+    sync_fail(429, 'RATE_LIMITED', 'Too many requests. Please try again in ' . rate_limit_wait_phrase($limitName) . '.');
+}
+
+/** The 32 raw bytes of X-Sync-Owner, or null when the header is missing or is not 32 bytes of base64. */
+function sync_owner_secret_from_request(): ?string
+{
+    $header = trim((string) ($_SERVER['HTTP_X_SYNC_OWNER'] ?? ''));
+    if ($header === '') {
+        return null;
+    }
+    $secret = base64_decode($header, true);
+    if ($secret === false || strlen($secret) !== 32) {
+        error_log('api/sync: ignoring an X-Sync-Owner header that is not 32 bytes of base64');
+        return null;
+    }
+    return $secret;
+}
+
+/** The owner hash of a company's sync secret; the environment is part of it because production and sandbox share these tables. */
+function sync_owner_v2_hash(string $secret, ?string $environment = null): string
+{
+    return hash('sha256', 'sync-v2|' . ($environment ?? current_environment()) . '|' . $secret);
+}
+
+/** Every owner hash desktop 2.0.27 could have filed this request's rows under: its license key, current or lapsed, and its device id. */
+function sync_legacy_identity_hashes(): array
+{
+    $licenseKey = '';
+    if (!empty($_SERVER['HTTP_X_LICENSE_KEY'])) {
+        $licenseKey = (string) $_SERVER['HTTP_X_LICENSE_KEY'];
+    } elseif (preg_match('/Bearer\s+(.+)/i', (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? ''), $matches)) {
+        $licenseKey = $matches[1];
+    }
+
+    $hashes = [];
+    if ($licenseKey !== '') {
+        $hashes[] = hash('sha256', $licenseKey);
+    }
+    $deviceHash = authenticate_device_request();
+    if ($deviceHash !== null) {
+        $hashes[] = $deviceHash;
+    }
+    return array_values(array_unique($hashes));
+}
+
+/** The desktop owner hash: the X-Sync-Owner secret's, after this company's rows move over from the license or device identity, or else the license or device identity exactly as before. */
+function sync_owner_identity(string $companyUid = ''): ?string
+{
+    $secret = sync_owner_secret_from_request();
+    if ($secret === null) {
+        return resolve_owner_identity();
+    }
+
+    $owner = sync_owner_v2_hash($secret);
+    if ($companyUid !== '' && strlen($companyUid) <= 64) {
+        sync_move_legacy_rows($companyUid, sync_legacy_identity_hashes(), $owner);
+    }
+    return $owner;
+}
+
+function sync_require_owner(string $companyUid = ''): string
+{
+    $owner = sync_owner_identity($companyUid);
+    if ($owner === null) {
+        sync_fail(401, 'UNAUTHORIZED', 'Missing or invalid sync owner, license key or device id.');
+    }
+    return $owner;
+}
+
+/** Moves one company's phones, pairings, queue and snapshot from the license or device identity to the owner secret's, in one transaction. */
+function sync_move_legacy_rows(string $companyUid, array $legacyHashes, string $ownerHash): void
+{
+    global $pdo;
+
+    $legacyHashes = array_values(array_diff(array_unique($legacyHashes), [$ownerHash]));
+    if ($companyUid === '' || $legacyHashes === []) {
+        return;
+    }
+    $in = implode(',', array_fill(0, count($legacyHashes), '?'));
+    $scope = array_merge([$companyUid], $legacyHashes);
+
+    // A plain read first, so a company with nothing left to move costs four index lookups and takes no locks.
+    $waiting = $pdo->prepare(
+        "SELECT EXISTS(SELECT 1 FROM mobile_sync_devices WHERE company_uid = ? AND owner_identity_hash IN ($in))
+             OR EXISTS(SELECT 1 FROM mobile_sync_pairings WHERE company_uid = ? AND owner_identity_hash IN ($in))
+             OR EXISTS(SELECT 1 FROM mobile_sync_queue WHERE company_uid = ? AND owner_identity_hash IN ($in))
+             OR EXISTS(SELECT 1 FROM mobile_sync_snapshots WHERE company_uid = ? AND owner_identity_hash IN ($in))"
     );
-    $stmt->execute(array_merge([$companyUid, $ownerHash], $ids));
-    return $stmt->fetchAll();
+    $waiting->execute(array_merge($scope, $scope, $scope, $scope));
+    if (!(int) $waiting->fetchColumn()) {
+        return;
+    }
+
+    $ownTransaction = !$pdo->inTransaction();
+    if ($ownTransaction) {
+        $pdo->beginTransaction();
+    }
+    try {
+        // Phones move before the queue, because a push files its row under the owner its phone has at that moment.
+        foreach (['mobile_sync_devices', 'mobile_sync_pairings', 'mobile_sync_queue'] as $table) {
+            $pdo->prepare("UPDATE $table SET owner_identity_hash = ? WHERE company_uid = ? AND owner_identity_hash IN ($in)")
+                ->execute(array_merge([$ownerHash], $scope));
+        }
+        sync_merge_legacy_snapshots($companyUid, $legacyHashes, $ownerHash);
+
+        if ($ownTransaction) {
+            $pdo->commit();
+        }
+    } catch (Throwable $e) {
+        if ($ownTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+/** Leaves the owner one snapshot: its own when it has one, otherwise the newest legacy one with its updated_at kept, so phones do not download it again. */
+function sync_merge_legacy_snapshots(string $companyUid, array $legacyHashes, string $ownerHash): void
+{
+    global $pdo;
+
+    $in = implode(',', array_fill(0, count($legacyHashes), '?'));
+    $stmt = $pdo->prepare(
+        "SELECT id, owner_identity_hash, updated_at FROM mobile_sync_snapshots
+         WHERE company_uid = ? AND owner_identity_hash IN (?, $in)
+         ORDER BY owner_identity_hash = ? DESC, updated_at DESC, id DESC
+         FOR UPDATE"
+    );
+    $stmt->execute(array_merge([$companyUid, $ownerHash], $legacyHashes, [$ownerHash]));
+    $rows = $stmt->fetchAll();
+    if ($rows === []) {
+        return;
+    }
+
+    $keep = array_shift($rows);
+    // A phone holding a dropped copy with the same time would otherwise be told it already has the kept one.
+    $bump = in_array($keep['updated_at'], array_column($rows, 'updated_at'), true) ? 1 : 0;
+
+    if ($rows !== []) {
+        $ids = array_column($rows, 'id');
+        $pdo->prepare('DELETE FROM mobile_sync_snapshots WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')')
+            ->execute($ids);
+    }
+    if ($keep['owner_identity_hash'] !== $ownerHash || $bump === 1) {
+        $pdo->prepare('UPDATE mobile_sync_snapshots SET owner_identity_hash = ?, updated_at = updated_at + INTERVAL ? SECOND WHERE id = ?')
+            ->execute([$ownerHash, $bump, $keep['id']]);
+    }
 }
 
 /**
@@ -143,6 +336,167 @@ function authenticate_sync_device(): ?array
     ];
 }
 
+/** The calling phone, or a 401 whose DEVICE_REVOKED code means only that the server does not know its token, since the phone unpairs on that code. */
+function sync_require_device(): array
+{
+    if ((string) ($_SERVER['HTTP_X_SYNC_DEVICE_TOKEN'] ?? '') === '') {
+        sync_fail(401, 'UNAUTHORIZED', 'Missing device token.');
+    }
+    $device = authenticate_sync_device();
+    if ($device === null) {
+        sync_fail(401, 'DEVICE_REVOKED', 'This phone is no longer connected to the company. Connect it again from Argo Books on your computer.');
+    }
+    return $device;
+}
+
+/** A Unix time as UTC ISO-8601 with Z, the form every sync answer uses. */
+function sync_utc(?int $unixTime): ?string
+{
+    return $unixTime === null ? null : gmdate('Y-m-d\TH:i:s\Z', $unixTime);
+}
+
+/** A time a client sent back, such as known_updated_at, as a Unix time; one without a zone counts as UTC. */
+function sync_parse_utc(mixed $value): ?int
+{
+    if (!is_string($value) || trim($value) === '' || strlen($value) > 64) {
+        return null;
+    }
+    try {
+        return (new DateTimeImmutable(trim($value), new DateTimeZone('UTC')))->getTimestamp();
+    } catch (Exception) {
+        return null;
+    }
+}
+
+/** The database clock as a Unix time; answers use it rather than PHP's, because the stored times come from the database. */
+function sync_db_now(): int
+{
+    global $pdo;
+    return (int) $pdo->query('SELECT UNIX_TIMESTAMP()')->fetchColumn();
+}
+
+function sync_queue_count(string $companyUid, string $ownerHash, int $afterId = 0): int
+{
+    global $pdo;
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM mobile_sync_queue WHERE company_uid = ? AND owner_identity_hash = ? AND id > ?');
+    $stmt->execute([$companyUid, $ownerHash, $afterId]);
+    return (int) $stmt->fetchColumn();
+}
+
+/** The stored snapshot, with the ciphertext left out when the caller already holds the copy with that updated_at. */
+function sync_read_snapshot(string $companyUid, string $ownerHash, ?int $knownUpdatedAt = null): array
+{
+    global $pdo;
+
+    // updated_at is stored in the database session's zone and UNIX_TIMESTAMP() reads it back in that zone, which gives true UTC wherever the database runs.
+    $stmt = $pdo->prepare(
+        'SELECT IF(UNIX_TIMESTAMP(updated_at) = ?, NULL, ciphertext) AS ciphertext,
+                UNIX_TIMESTAMP(updated_at) AS updated_at, UNIX_TIMESTAMP() AS server_now
+         FROM mobile_sync_snapshots WHERE owner_identity_hash = ? AND company_uid = ? LIMIT 1'
+    );
+    $stmt->execute([$knownUpdatedAt ?? -1, $ownerHash, $companyUid]);
+    $row = $stmt->fetch();
+    $queueCount = sync_queue_count($companyUid, $ownerHash);
+
+    if (!$row) {
+        return ['found' => false, 'unchanged' => false, 'ciphertext' => null, 'updated_at' => null, 'server_now' => sync_db_now(), 'queue_count' => $queueCount];
+    }
+    return [
+        'found' => true,
+        'unchanged' => $row['ciphertext'] === null,
+        'ciphertext' => $row['ciphertext'],
+        'updated_at' => (int) $row['updated_at'],
+        'server_now' => (int) $row['server_now'],
+        'queue_count' => $queueCount,
+    ];
+}
+
+/** Stores a desktop's snapshot and returns its updated_at, which is later than the previous upload's even within one second, so a phone never takes a new snapshot for the copy it holds. */
+function sync_store_snapshot(string $companyUid, string $ownerHash, string $ciphertext): int
+{
+    global $pdo;
+    $pdo->prepare(
+        'INSERT INTO mobile_sync_snapshots (company_uid, owner_identity_hash, ciphertext)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE ciphertext = VALUES(ciphertext),
+             updated_at = GREATEST(NOW(), COALESCE(updated_at, NOW()) + INTERVAL 1 SECOND)'
+    )->execute([$companyUid, $ownerHash, $ciphertext]);
+
+    $stmt = $pdo->prepare('SELECT UNIX_TIMESTAMP(updated_at) FROM mobile_sync_snapshots WHERE owner_identity_hash = ? AND company_uid = ?');
+    $stmt->execute([$ownerHash, $companyUid]);
+    return (int) $stmt->fetchColumn();
+}
+
+/** Queues one phone operation and returns its id, or null when the phone was unpaired a moment earlier. */
+function sync_queue_push(int $deviceId, string $ciphertext): ?int
+{
+    global $pdo;
+    // The company and owner are read from the phone's row as the item is written, so a phone moved to a new owner a moment earlier files under that owner.
+    $stmt = $pdo->prepare(
+        'INSERT INTO mobile_sync_queue (company_uid, owner_identity_hash, from_device_id, ciphertext)
+         SELECT company_uid, owner_identity_hash, id, ? FROM mobile_sync_devices WHERE id = ?'
+    );
+    $stmt->execute([$ciphertext, $deviceId]);
+    return $stmt->rowCount() === 1 ? (int) $pdo->lastInsertId() : null;
+}
+
+/**
+ * The oldest queued receipts for one company after $afterId, as many as fit in the byte budget and always at least one.
+ *
+ * @return array<int, array{id: int, ciphertext: string}>
+ */
+function sync_pull_queue(string $companyUid, string $ownerHash, int $byteBudget = SYNC_PULL_BYTE_BUDGET, int $afterId = 0): array
+{
+    global $pdo;
+
+    $sizes = $pdo->prepare(
+        'SELECT id, LENGTH(ciphertext) AS size FROM mobile_sync_queue
+         WHERE company_uid = ? AND owner_identity_hash = ? AND id > ? ORDER BY id ASC LIMIT 200'
+    );
+    $sizes->execute([$companyUid, $ownerHash, $afterId]);
+
+    $ids = [];
+    $total = 0;
+    foreach ($sizes->fetchAll() as $row) {
+        if ($ids && $total + (int) $row['size'] > $byteBudget) {
+            break;
+        }
+        $ids[] = (int) $row['id'];
+        $total += (int) $row['size'];
+    }
+    if (!$ids) {
+        return [];
+    }
+
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $stmt = $pdo->prepare(
+        "SELECT id, ciphertext FROM mobile_sync_queue
+         WHERE company_uid = ? AND owner_identity_hash = ? AND id IN ($in) ORDER BY id ASC"
+    );
+    $stmt->execute(array_merge([$companyUid, $ownerHash], $ids));
+    return $stmt->fetchAll();
+}
+
+/** Unpairs one phone; what it sent stays queued until the desktop books it, and the snapshot goes only once no phone and no queued item is left. */
+function sync_revoke_device(string $companyUid, string $ownerHash, int $deviceId): array
+{
+    global $pdo;
+
+    $pdo->prepare('DELETE FROM mobile_sync_devices WHERE id = ? AND owner_identity_hash = ? AND company_uid = ?')
+        ->execute([$deviceId, $ownerHash, $companyUid]);
+
+    $pdo->prepare(
+        'DELETE FROM mobile_sync_snapshots WHERE company_uid = ? AND owner_identity_hash = ?
+           AND NOT EXISTS (SELECT 1 FROM mobile_sync_devices WHERE company_uid = ? AND owner_identity_hash = ?)
+           AND NOT EXISTS (SELECT 1 FROM mobile_sync_queue WHERE company_uid = ? AND owner_identity_hash = ?)'
+    )->execute([$companyUid, $ownerHash, $companyUid, $ownerHash, $companyUid, $ownerHash]);
+
+    $count = $pdo->prepare('SELECT COUNT(*) FROM mobile_sync_devices WHERE company_uid = ? AND owner_identity_hash = ?');
+    $count->execute([$companyUid, $ownerHash]);
+
+    return ['remaining_devices' => (int) $count->fetchColumn(), 'queue_count' => sync_queue_count($companyUid, $ownerHash)];
+}
+
 /**
  * Generate an 8-char short code from an alphabet that excludes ambiguous
  * characters (no 0 1 I L O U), for the phone to type in manually.
@@ -227,6 +581,49 @@ function consume_pairing_token(string $token): ?array
     return $row;
 }
 
+/** Redeems a QR pairing token and adds the phone in one transaction, so a failure part way leaves the code usable; null when the token is unknown, used or expired. */
+function redeem_pairing_token(string $token, string $deviceLabel): ?array
+{
+    global $pdo;
+
+    $ownTransaction = !$pdo->inTransaction();
+    if ($ownTransaction) {
+        $pdo->beginTransaction();
+    }
+    try {
+        $binding = consume_pairing_token($token);
+        if ($binding === null) {
+            if ($ownTransaction) {
+                $pdo->rollBack();
+            }
+            return null;
+        }
+
+        $deviceToken = bin2hex(random_bytes(32));
+        $pdo->prepare(
+            'INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label, last_seen_at)
+             VALUES (?, ?, ?, ?, NOW())'
+        )->execute([hash('sha256', $deviceToken), $binding['owner_identity_hash'], $binding['company_uid'], $deviceLabel]);
+        $deviceId = (int) $pdo->lastInsertId();
+
+        if ($ownTransaction) {
+            $pdo->commit();
+        }
+    } catch (Throwable $e) {
+        if ($ownTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+
+    return [
+        'device_id' => $deviceId,
+        'device_token' => $deviceToken,
+        'company_uid' => $binding['company_uid'],
+        'company_label' => $binding['company_label'],
+    ];
+}
+
 /**
  * Normalize a phone-typed short code: uppercase, then strip anything outside
  * the pairing alphabet (23456789ABCDEFGHJKMNPQRSTVWXYZ) so stray dashes,
@@ -246,7 +643,7 @@ function normalize_pairing_short_code(string $code): string
  * concurrent caller, so rowCount() === 1 is the single source of truth for
  * "this call won the claim."
  *
- * Returns ['company_uid', 'company_label', 'device_token'] on success, or
+ * Returns ['company_uid', 'company_label', 'device_token', 'device_id'] on success, or
  * null if the code doesn't resolve to a pending, unexpired row. Unknown,
  * expired, and already-claimed codes all collapse to the same null so
  * callers can surface one generic error without leaking which codes exist.
@@ -292,6 +689,7 @@ function claim_pairing_code(string $rawCode, string $phonePublicKey, string $dev
             'INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label, last_seen_at)
              VALUES (?, ?, ?, ?, NOW())'
         )->execute([$deviceTokenHash, $row['owner_identity_hash'], $row['company_uid'], $deviceLabel]);
+        $deviceId = (int) $pdo->lastInsertId();
 
         $pdo->prepare('UPDATE mobile_sync_pairings SET device_token_hash = ? WHERE short_code = ?')
             ->execute([$deviceTokenHash, $code]);
@@ -310,6 +708,7 @@ function claim_pairing_code(string $rawCode, string $phonePublicKey, string $dev
         'company_uid' => $row['company_uid'],
         'company_label' => $row['company_label'],
         'device_token' => $deviceToken,
+        'device_id' => $deviceId,
     ];
 }
 

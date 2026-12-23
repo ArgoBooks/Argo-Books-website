@@ -1,28 +1,26 @@
 <?php
-/**
- * POST /api/sync/queue/pull - desktop fetches pending scanned transactions for a company.
- * Auth: desktop owner. Body: { "company_uid": "..." }
- * Returns: { success, items: [ { id, ciphertext } ] }
- */
-require_once __DIR__ . '/../sync-helper.php';
-require_once __DIR__ . '/../../../vendor/autoload.php';
-Dotenv\Dotenv::createImmutable(__DIR__ . '/../../../')->safeLoad();
+// POST /api/sync/queue/pull (desktop owner): { company_uid, after_id? } answers { success, items: [{ id, ciphertext }], remaining }, oldest first after after_id; remaining counts the items after this batch.
+require_once __DIR__ . '/../_bootstrap.php';
 
-set_portal_headers();
-require_method(['POST']);
+$data = sync_read_json_body();
+$companyUid = sync_field($data, 'company_uid');
+$owner = sync_require_owner($companyUid);
 
-$owner = resolve_owner_identity();
-if (!$owner) {
-    send_error_response(401, 'Unauthorized.', 'UNAUTHORIZED');
-}
-
-$data = json_decode(file_get_contents('php://input'), true);
-if (json_last_error() !== JSON_ERROR_NONE) {
-    send_error_response(400, 'Invalid JSON body.', 'INVALID_JSON');
-}
-$companyUid = trim((string) ($data['company_uid'] ?? ''));
 if ($companyUid === '' || strlen($companyUid) > 64) {
-    send_error_response(400, 'company_uid (max 64 chars) is required.', 'INVALID_COMPANY');
+    sync_fail(400, 'INVALID_COMPANY', 'company_uid (max 64 chars) is required.');
 }
 
-send_json_response(200, ['success' => true, 'items' => sync_pull_queue($companyUid, $owner)]);
+$afterId = $data['after_id'] ?? 0;
+if (!is_int($afterId) && !(is_string($afterId) && ctype_digit($afterId))) {
+    sync_fail(400, 'INVALID_INPUT', 'after_id must be a whole number of 0 or more.');
+}
+$afterId = max(0, (int) $afterId);
+
+$items = sync_pull_queue($companyUid, $owner, SYNC_PULL_BYTE_BUDGET, $afterId);
+$lastId = $items === [] ? $afterId : (int) $items[count($items) - 1]['id'];
+
+sync_respond(200, [
+    'success' => true,
+    'items' => $items,
+    'remaining' => sync_queue_count($companyUid, $owner, $lastId),
+]);

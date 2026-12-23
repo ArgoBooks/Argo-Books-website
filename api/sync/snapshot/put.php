@@ -1,35 +1,15 @@
 <?php
-/**
- * POST /api/sync/snapshot/put - desktop uploads the encrypted read-model snapshot.
- * Auth: desktop owner. Body: { "company_uid": "...", "ciphertext": "<opaque base64>" }
- */
-require_once __DIR__ . '/../sync-helper.php';
-require_once __DIR__ . '/../../../vendor/autoload.php';
-Dotenv\Dotenv::createImmutable(__DIR__ . '/../../../')->safeLoad();
+// POST /api/sync/snapshot/put (desktop owner): { company_uid, ciphertext } answers { success, updated_at } with updated_at in UTC ISO-8601 with Z.
+require_once __DIR__ . '/../_bootstrap.php';
 
-set_portal_headers();
-require_method(['POST']);
+$data = sync_read_json_body();
+$companyUid = sync_field($data, 'company_uid');
+$owner = sync_require_owner($companyUid);
 
-$owner = resolve_owner_identity();
-if (!$owner) {
-    send_error_response(401, 'Unauthorized.', 'UNAUTHORIZED');
-}
-
-$data = json_decode(file_get_contents('php://input'), true);
-if (json_last_error() !== JSON_ERROR_NONE) {
-    send_error_response(400, 'Invalid JSON body.', 'INVALID_JSON');
-}
-$companyUid = trim((string) ($data['company_uid'] ?? ''));
-$ciphertext = (string) ($data['ciphertext'] ?? '');
+$ciphertext = is_string($data['ciphertext'] ?? null) ? $data['ciphertext'] : '';
 if ($companyUid === '' || strlen($companyUid) > 64 || $ciphertext === '') {
-    send_error_response(400, 'company_uid (max 64 chars) and ciphertext are required.', 'INVALID_INPUT');
+    sync_fail(400, 'INVALID_INPUT', 'company_uid (max 64 chars) and ciphertext are required.');
 }
 
-global $pdo;
-$pdo->prepare(
-    'INSERT INTO mobile_sync_snapshots (company_uid, owner_identity_hash, ciphertext)
-     VALUES (?, ?, ?)
-     ON DUPLICATE KEY UPDATE ciphertext = VALUES(ciphertext)'
-)->execute([$companyUid, $owner, $ciphertext]);
-
-send_json_response(200, ['success' => true]);
+$updatedAt = sync_store_snapshot($companyUid, $owner, $ciphertext);
+sync_respond(200, ['success' => true, 'updated_at' => sync_utc($updatedAt)]);

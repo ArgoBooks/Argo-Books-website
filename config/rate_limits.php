@@ -153,8 +153,9 @@ function rate_limits(): array
         'slowsunday_play_ip' => [_rl_env('RL_SLOWSUNDAY_PLAY_IP_MAX', 240), _rl_env('RL_SLOWSUNDAY_PLAY_IP_WINDOW', 3600)],
         'slowsunday_play_player' => [_rl_env('RL_SLOWSUNDAY_PLAY_PLAYER_MAX', 40), _rl_env('RL_SLOWSUNDAY_PLAY_PLAYER_WINDOW', 3600)],
 
-        // Mobile sync pairing.
-        'sync_push' => [_rl_env('RL_SYNC_PUSH_MAX', 120), _rl_env('RL_SYNC_PUSH_WINDOW', 900)],
+        // Mobile sync. Each phone has its own push allowance, so the per-address one is wide enough for several phones on one office connection.
+        'sync_push' => [_rl_env('RL_SYNC_PUSH_MAX', 600), _rl_env('RL_SYNC_PUSH_WINDOW', 900)],
+        'sync_push_device' => [_rl_env('RL_SYNC_PUSH_DEVICE_MAX', 120), _rl_env('RL_SYNC_PUSH_DEVICE_WINDOW', 900)],
         'sync_redeem' => [_rl_env('RL_SYNC_REDEEM_MAX', 30), _rl_env('RL_SYNC_REDEEM_WINDOW', 900)],
         'sync_pair' => [_rl_env('RL_SYNC_PAIR_MAX', 30), _rl_env('RL_SYNC_PAIR_WINDOW', 900)],
         'sync_claim' => [_rl_env('RL_SYNC_CLAIM_MAX', 10), _rl_env('RL_SYNC_CLAIM_WINDOW', 900)],
