@@ -43,6 +43,16 @@ final class OrderIndexTest extends DatabaseTestCase
         return ['status' => 200, 'headers' => [], 'body' => json_encode($json)];
     }
 
+    private static function isLinesQuery(?string $body): bool
+    {
+        return str_contains((string) (json_decode((string) $body, true)['query'] ?? ''), 'lineItems(first:');
+    }
+
+    private static function noLines(): array
+    {
+        return self::reply(['data' => ['order' => ['lineItems' => ['pageInfo' => ['hasNextPage' => false, 'endCursor' => null], 'nodes' => []]]]]);
+    }
+
     private function store(array $order): void
     {
         shopify_order_store($this->pdo, $this->shopId, shopify_order_row($order, 'America/Toronto', true));
@@ -146,6 +156,9 @@ final class OrderIndexTest extends DatabaseTestCase
         $changed['id'] = 'gid://shopify/Order/5001';
         $changed['updatedAt'] = '2026-12-12T10:00:00Z';
         shopify_http_fake(function (string $method, string $url, array $headers, ?string $body) use ($changed): array {
+            if (self::isLinesQuery($body)) {
+                return self::noLines();
+            }
             $sent = json_decode((string) $body, true);
             $this->assertStringContainsString('order(id: $id)', $sent['query']);
             $this->assertStringContainsString('displayFinancialStatus', $sent['query']);
@@ -239,6 +252,9 @@ final class OrderIndexTest extends DatabaseTestCase
         shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5001');
         $read = [];
         shopify_http_fake(function (string $method, string $url, array $headers, ?string $body) use (&$read): array {
+            if (self::isLinesQuery($body)) {
+                return self::noLines();
+            }
             $read[] = json_decode((string) $body, true)['variables']['id'];
             return self::reply(['data' => ['order' => self::fixture('order_ontario.json')]]);
         });
@@ -290,10 +306,11 @@ final class OrderIndexTest extends DatabaseTestCase
     public function testQueueDrainDropsAfterFiveFailures(): void
     {
         shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5001');
-        shopify_http_fake(fn (): array => ['status' => 500, 'headers' => [], 'body' => 'Internal Server Error']);
+        shopify_http_fake(fn (): array => self::reply(['errors' => [['message' => 'Invalid id', 'extensions' => ['code' => 'BAD_REQUEST']]]]));
 
         for ($i = 1; $i <= 4; $i++) {
-            $this->assertSame(0, shopify_queue_drain($this->pdo, $this->shopId));
+            $this->assertSame(0, shopify_queue_drain($this->pdo, $this->shopId, 50, $failures));
+            $this->assertSame(['failed' => 1, 'dropped' => 0], $failures);
             $rows = $this->queueRows();
             $this->assertCount(1, $rows);
             $this->assertSame($i, (int) $rows[0]['attempts']);
@@ -301,8 +318,103 @@ final class OrderIndexTest extends DatabaseTestCase
             $this->assertNull($rows[0]['claimed_at']);
         }
 
-        $this->assertSame(0, shopify_queue_drain($this->pdo, $this->shopId));
+        $this->assertSame(0, shopify_queue_drain($this->pdo, $this->shopId, 50, $failures));
+        $this->assertSame(['failed' => 1, 'dropped' => 1], $failures);
         $this->assertSame([], $this->queueRows());
+    }
+
+    public function testServerErrorsKeepTheRowQueued(): void
+    {
+        shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5001');
+        shopify_http_fake(fn (): array => ['status' => 502, 'headers' => [], 'body' => 'Bad Gateway']);
+
+        for ($i = 1; $i <= 5; $i++) {
+            $this->assertSame(0, shopify_queue_drain($this->pdo, $this->shopId, 50, $failures));
+            $this->assertSame(['failed' => 1, 'dropped' => 0], $failures);
+            $rows = $this->queueRows();
+            $this->assertCount(1, $rows);
+            $this->assertSame(0, (int) $rows[0]['attempts']);
+            $this->assertNull($rows[0]['claim_token']);
+            // The row rests until its claim runs out, so the next drain leaves it alone.
+            $this->assertNotNull($rows[0]['claimed_at']);
+            $this->assertSame(0, shopify_queue_drain($this->pdo, $this->shopId, 50, $failures));
+            $this->assertSame(['failed' => 0, 'dropped' => 0], $failures);
+            $this->pdo->prepare('UPDATE shopify_refresh_queue SET claimed_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE shop_id = ? AND environment = ?')
+                ->execute([$this->shopId, current_environment()]);
+        }
+
+        shopify_http_fake(function (string $method, string $url, array $headers, ?string $body): array {
+            return self::isLinesQuery($body) ? self::noLines() : self::reply(['data' => ['order' => self::fixture('order_ontario.json')]]);
+        });
+        $this->assertSame(1, shopify_queue_drain($this->pdo, $this->shopId));
+        $this->assertSame([], $this->queueRows());
+    }
+
+    public function testThrottledReadKeepsTheRowQueued(): void
+    {
+        shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5001');
+        shopify_sleep_fake(static function (): void {
+        });
+        shopify_http_fake(fn (): array => self::reply(['errors' => [['message' => 'Throttled', 'extensions' => ['code' => 'THROTTLED']]]]));
+
+        $this->assertSame(0, shopify_queue_drain($this->pdo, $this->shopId, 50, $failures));
+
+        $this->assertSame(['failed' => 1, 'dropped' => 0], $failures);
+        $this->assertSame(0, (int) $this->queueRows()[0]['attempts']);
+    }
+
+    public function testTwoUnreachableReadsInARowStopTheDrain(): void
+    {
+        foreach (['5001', '5002', '5003'] as $id) {
+            shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/' . $id);
+        }
+        $calls = 0;
+        shopify_http_fake(function () use (&$calls): array {
+            $calls++;
+            return ['status' => 0, 'headers' => [], 'body' => ''];
+        });
+
+        $this->assertSame(0, shopify_queue_drain($this->pdo, $this->shopId, 50, $failures));
+
+        $this->assertSame(2, $calls);
+        $this->assertSame(['failed' => 2, 'dropped' => 0], $failures);
+        $rows = $this->queueRows();
+        $this->assertSame([0, 0, 0], array_map(fn (array $r): int => (int) $r['attempts'], $rows));
+        // The order never tried goes back at once, while the two that failed rest out their claim.
+        $this->assertNotNull($rows[0]['claimed_at']);
+        $this->assertNotNull($rows[1]['claimed_at']);
+        $this->assertNull($rows[2]['claimed_at']);
+    }
+
+    public function testRefreshLeavesGiftCardLinesOutOfTheSale(): void
+    {
+        $order = self::fixture('order_ontario.json');
+        $order['subtotalPriceSet'] = ['shopMoney' => ['amount' => '150.0', 'currencyCode' => 'CAD']];
+        $order['totalPriceSet'] = ['shopMoney' => ['amount' => '174.3', 'currencyCode' => 'CAD']];
+        $pages = [
+            ['pageInfo' => ['hasNextPage' => true, 'endCursor' => 'c1'], 'nodes' => [
+                ['id' => 'gid://shopify/LineItem/1', 'isGiftCard' => false, 'originalTotalSet' => ['shopMoney' => ['amount' => '100.0']], 'discountAllocations' => []],
+            ]],
+            ['pageInfo' => ['hasNextPage' => false, 'endCursor' => 'c2'], 'nodes' => [
+                ['id' => 'gid://shopify/LineItem/2', 'isGiftCard' => true, 'originalTotalSet' => ['shopMoney' => ['amount' => '50.0']], 'discountAllocations' => []],
+            ]],
+        ];
+        $afters = [];
+        shopify_http_fake(function (string $method, string $url, array $headers, ?string $body) use ($order, &$pages, &$afters): array {
+            if (!self::isLinesQuery($body)) {
+                return self::reply(['data' => ['order' => $order]]);
+            }
+            $afters[] = json_decode((string) $body, true)['variables']['after'] ?? null;
+            return self::reply(['data' => ['order' => ['lineItems' => array_shift($pages)]]]);
+        });
+
+        shopify_order_refresh($this->pdo, $this->shopId, 'gid://shopify/Order/5001');
+
+        $this->assertSame([null, 'c1'], $afters);
+        $row = $this->orderRows()[0];
+        $this->assertSame(10000, (int) $row['subtotal']);
+        $this->assertSame(12430, (int) $row['total']);
+        $this->assertSame(1, (int) $row['counts']);
     }
 
     public function testQueueDrainSkipsRowClaimedByAnotherDrain(): void

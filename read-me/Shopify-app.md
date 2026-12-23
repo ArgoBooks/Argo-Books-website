@@ -6,7 +6,9 @@ Prices here are in Canadian dollars, except the plan prices Shopify bills, which
 
 Argo Books for Shopify is a small embedded app at `https://argorobots.com/shopify/` that runs inside the Shopify admin. A merchant installs it from the Shopify App Store and sees this month's sales, refunds, Shopify fees, payouts and the sales tax they have collected, straight from their own orders. Pairing the store with Argo Books on their computer brings every order, refund, fee and payout into their books, with each order's tax split by agency. A paid Shopify plan unlocks Argo Books Premium on the paired computer with no key to type.
 
-The server keeps an index of each store's orders (totals, tax lines and the destination country and region), fed by order webhooks, a one-time bulk read of past orders and a cron. It never keeps customer names or addresses: when the desktop asks for orders, the full detail is read from Shopify at that moment and passed straight through.
+The server keeps an index of each store's orders (totals, tax lines and the destination country and region), fed by order webhooks, a one-time bulk read of past orders and a cron. It never keeps customer names, or any part of an address beyond the destination country and region: when the desktop asks for orders, the full detail is read from Shopify at that moment and passed straight through.
+
+A gift card sold is left out of the order's sales, because Shopify counts a gift card as a sale only when it is spent. An order that sold nothing but gift cards does not count and is not offered to the desktop. Each line the desktop receives carries `is_gift_card`, and the desktop leaves those lines out of the sale too.
 
 ## The two Shopify apps
 
@@ -38,7 +40,7 @@ A development store can approve a paid plan at no charge and keep it. On product
 - `cron/shopify_sync.php`: payouts, order refreshes, plan checks and cleanup.
 - `admin/shopify/`: the admin page.
 
-The embedded pages are framed by the Shopify admin, so `shopify/.htaccess` removes the site-wide `X-Frame-Options` header and each page sends its own `Content-Security-Policy` from `shopify_frame_csp()`, which lets only that store's admin frame it. The root `.htaccess` sets its own policy only on paths outside `/shopify/`, using a positive `env=` test, because LiteSpeed ignores both `setifempty` and `env=!`.
+The embedded pages are framed by the Shopify admin, so `shopify/.htaccess` removes the site-wide `X-Frame-Options` header and each page sends its own `Content-Security-Policy` from `shopify_frame_csp()`, which lets only that store's admin frame it. The root `.htaccess` sets its own policy on every path outside the embedded app's `/shopify/` folder, so `/admin/shopify/` and `/api/shopify/` keep it. It uses a positive `env=` test, because LiteSpeed ignores both `setifempty` and `env=!`.
 
 The staging password on `dev.argorobots.com` (`dev-gate.php`) lets `/shopify/`, `/webhooks/shopify.php` and `/api/shopify/` through, because Shopify cannot answer a password prompt and each of them checks its own credentials.
 
@@ -91,7 +93,7 @@ Every table has an `environment` column, and every query filters on `current_env
 | `shopify_refunds` | Refunds with their tax | `shop/redact` |
 | `shopify_payouts` | Shopify Payments payouts and whether the books matched them | `shop/redact` |
 | `shopify_import_batches` | Each desktop import, so it can be undone | `shop/redact` |
-| `shopify_refresh_queue` | Orders waiting to be read again from Shopify | Until read |
+| `shopify_refresh_queue` | Orders waiting to be read again from Shopify | Until read. A read that fails because Shopify or the database is busy, or Shopify is out of reach, keeps its place; after 5 failed reads for any other reason the row is dropped |
 | `shopify_webhook_seen` | Webhook ids already handled, so a retry is not handled twice | 7 days |
 | `shopify_books_summaries` | The latest summary of the books the desktop sent | `shop/redact` |
 | `shopify_redacted_orders` | Orders named by `customers/redact`, so their place is never stored | `shop/redact` |
@@ -99,7 +101,7 @@ Every table has an `environment` column, and every query filters on `current_env
 
 `premium_subscriptions` gains `plan_tier` (`premium`, `premium_payroll` or `premium_payroll_ca`) and `shopify_shop_id`, the store whose plan bills the row.
 
-On `app/uninstalled` the tokens are deleted, the desktop connection ends, the store's Premium row expires and the store goes back to the free plan, so a reinstall has no paid access until its plan is read again. Shopify sends `shop/redact` 48 hours after the uninstall, and every row for the store is deleted then; the Premium row stays with its email cleared and its store link removed. Merchants are told the data is gone within 30 days of uninstalling. A store still marked installed when `shop/redact` arrives is ended and deleted only when it was installed more than 49 hours before the request and holds no tokens, the signs of a lost `app/uninstalled` webhook. Any other store marked installed may be a live reinstall and is kept. `customers/redact` clears the destination country and region of the listed orders.
+On `app/uninstalled` the tokens are deleted, the desktop connection ends, the store's Premium row expires and the store goes back to the free plan, so a reinstall has no paid access until its plan is read again. Shopify sends `shop/redact` 48 hours after the uninstall, and every row for the store is deleted then; the Premium row stays with its email cleared and its store link removed. Merchants are told the data is gone within 30 days of uninstalling. A store still marked installed when `shop/redact` arrives is ended and deleted only when it was installed more than 49 hours before the request and holds no tokens, the signs of a lost `app/uninstalled` webhook. Any other store marked installed may be a live reinstall and is kept. A session token issued before the uninstall, from an app page left open, never marks the store installed again. A store that reinstalls before `shop/redact` has every order read again from its start date, because Shopify sends no webhooks while the app is uninstalled. `customers/redact` clears the destination country and region of the listed orders. `customers/data_request` emails support@argorobots.com the destination country and region the index holds for the listed orders, with each order's name, for support to send to the store owner within 30 days of the request; when the index holds none of them, nothing is sent.
 
 ## The desktop endpoints
 
@@ -112,7 +114,7 @@ The paired desktop calls `api/shopify/`. Pairing sends `X-Device-Id`; every othe
 | `GET pending.php?cursor=&limit=50` | A page of orders, each read from Shopify at that moment, with their refunds; the counts, refunds of orders already in the books and payouts come on the first page only |
 | `POST claim.php` | Marks orders, refunds and payouts as in the books, as one batch; the same `idempotency_key` gives the same batch |
 | `POST release.php` | Puts a batch back to pending when the merchant undoes the import |
-| `POST summary.php` | Keeps the books summary the Overview shows and marks the payouts the books matched; at most 64 KB |
+| `POST summary.php` | Keeps the books summary the Overview shows and marks the payouts the books matched; at most 512 KB |
 | `POST disconnect.php` | Ends the connection |
 
 The free plan offers the first 50 counting orders of each month in the store's time zone; the rest wait until the store pays. Nothing is offered before the merchant's chosen start day, or before the start of the order index until they choose one. Until Shopify approves `read_all_orders`, orders older than 60 days are not offered, since Shopify does not return them. An order Shopify returns nothing for is marked `unreadable` and offered again once Shopify sends the order.

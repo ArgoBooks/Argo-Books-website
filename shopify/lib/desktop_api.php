@@ -399,7 +399,7 @@ function shopify_pending_refunds(PDO $pdo, int $shopId, string $where, array $pa
  */
 function shopify_desktop_line_fields(): string
 {
-    return 'title variantTitle sku quantity originalUnitPriceSet { shopMoney { amount } }'
+    return 'title variantTitle sku quantity isGiftCard originalUnitPriceSet { shopMoney { amount } }'
         . ' discountAllocations { allocatedAmountSet { shopMoney { amount } } }'
         . ' taxLines { title ratePercentage priceSet { shopMoney { amount } } }';
 }
@@ -585,7 +585,7 @@ function shopify_desktop_read_rest(PDO $pdo, int $shopId, array $order, string $
 }
 
 /**
- * One order from Shopify in the shape the desktop imports, in minor units of the shop's currency; a fee in another currency is left out and sets fees_unknown.
+ * One order from Shopify in the shape the desktop imports, in minor units of the shop's currency; a fee in another currency is left out and sets fees_unknown, and gift card lines stay in the totals, marked for the desktop to take out.
  */
 function shopify_desktop_order(array $gqlOrder, string $timezone): array
 {
@@ -621,6 +621,7 @@ function shopify_desktop_order(array $gqlOrder, string $timezone): array
             'unit_price' => $money($item['originalUnitPriceSet'] ?? null),
             'discount' => $discount,
             'tax_lines' => $taxLines($item['taxLines'] ?? null),
+            'is_gift_card' => !empty($item['isGiftCard']),
         ];
     }
 

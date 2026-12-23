@@ -44,6 +44,7 @@ final class DesktopOrderTest extends TestCase
                 ['title' => 'GST', 'rate_percent' => 5.0, 'amount' => 200],
                 ['title' => 'PST', 'rate_percent' => 7.0, 'amount' => 280],
             ],
+            'is_gift_card' => false,
         ], $order['lines'][0]);
         $this->assertNull($order['lines'][1]['sku']);
         $this->assertNull($order['lines'][1]['variant_title']);
@@ -67,9 +68,23 @@ final class DesktopOrderTest extends TestCase
         $this->assertSame($order['tax'], $sum);
     }
 
+    public function testGiftCardLineIsMarked(): void
+    {
+        $gql = self::fixture();
+        $gql['lineItems']['nodes'][1]['isGiftCard'] = true;
+
+        $order = shopify_desktop_order($gql, 'America/Vancouver');
+
+        $this->assertFalse($order['lines'][0]['is_gift_card']);
+        $this->assertTrue($order['lines'][1]['is_gift_card']);
+        // The totals keep the gift card, and the desktop takes the marked line out of the sale.
+        $this->assertSame(7770, $order['total']);
+    }
+
     public function testLineFieldsKeepTheirSeparators(): void
     {
         $fields = shopify_desktop_line_fields();
+        $this->assertStringContainsString(" isGiftCard ", $fields);
         $this->assertStringContainsString(" variantTitle ", $fields);
         $this->assertStringContainsString(" quantity ", $fields);
         $this->assertStringContainsString(" originalUnitPriceSet {", $fields);

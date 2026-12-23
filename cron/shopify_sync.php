@@ -51,8 +51,11 @@ function shopify_sync_shop(PDO $pdo, int $shopId, float $deadline): string
     try {
         $step('order refresh', static function () use ($pdo, $shopId, $deadline, &$deferred): void {
             for ($round = 0; $round < SHOPIFY_SYNC_DRAIN_ROUNDS; $round++) {
-                $read = shopify_queue_drain($pdo, $shopId);
+                $failures = null;
+                $read = shopify_queue_drain($pdo, $shopId, 50, $failures);
                 cron_metric_incr('orders_refreshed', $read);
+                cron_metric_incr('order_reads_failed', $failures['failed']);
+                cron_metric_incr('order_reads_dropped', $failures['dropped']);
                 if ($read < 50) {
                     return;
                 }
@@ -269,7 +272,7 @@ $runId = cron_run_start($pdo, 'shopify_sync');
 $deadline = microtime(true) + SHOPIFY_SYNC_BUDGET_SECONDS;
 
 try {
-    foreach (['shops_checked', 'orders_refreshed', 'backfills_finished', 'backfills_started', 'payouts_new', 'payouts_updated', 'plans_rechecked', 'plans_deferred', 'shops_purged', 'shop_errors'] as $metric) {
+    foreach (['shops_checked', 'orders_refreshed', 'order_reads_failed', 'order_reads_dropped', 'backfills_finished', 'backfills_started', 'payouts_new', 'payouts_updated', 'plans_rechecked', 'plans_deferred', 'shops_purged', 'shop_errors'] as $metric) {
         cron_metric_set($metric, 0);
     }
 

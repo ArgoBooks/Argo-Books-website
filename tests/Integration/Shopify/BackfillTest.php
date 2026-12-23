@@ -112,10 +112,10 @@ final class BackfillTest extends DatabaseTestCase
 
         $this->assertSame(3, $stored);
         $this->assertSame([3, 2], $this->orderCounts());
-        // The one refund's tax is what the order's tax fell by, kept until the order is read on its own.
+        // The bulk read has no tax detail per refund, so the refund's tax waits for the order's own read.
         $refund = $this->pdo->prepare('SELECT tax FROM shopify_refunds WHERE shop_id = ? AND environment = ?');
         $refund->execute([$this->shopId, 'production']);
-        $this->assertSame([650], array_map('intval', $refund->fetchAll(\PDO::FETCH_COLUMN)));
+        $this->assertSame([null], $refund->fetchAll(\PDO::FETCH_COLUMN));
         $queue = $this->pdo->prepare('SELECT gid, from_backfill FROM shopify_refresh_queue WHERE shop_id = ? AND environment = ?');
         $queue->execute([$this->shopId, 'production']);
         $this->assertSame([['gid' => 'gid://shopify/Order/6003', 'from_backfill' => 1]], array_map(
@@ -124,7 +124,55 @@ final class BackfillTest extends DatabaseTestCase
         ));
     }
 
-    public function testRefreshReplacesTheProvisionalRefundTax(): void
+    public function testIngestLeavesGiftCardLinesOutOfTheSale(): void
+    {
+        $order = json_decode((string) file_get_contents(PROJECT_ROOT . '/tests/Fixtures/Shopify/order_ontario.json'), true);
+        $order['subtotalPriceSet'] = ['shopMoney' => ['amount' => '150.0', 'currencyCode' => 'CAD']];
+        $order['totalPriceSet'] = ['shopMoney' => ['amount' => '174.3', 'currencyCode' => 'CAD']];
+        $card = json_decode((string) file_get_contents(PROJECT_ROOT . '/tests/Fixtures/Shopify/order_ontario.json'), true);
+        $card['id'] = 'gid://shopify/Order/5002';
+        $card['name'] = '#1002';
+        $card['subtotalPriceSet'] = ['shopMoney' => ['amount' => '50.0', 'currencyCode' => 'CAD']];
+        $card['totalShippingPriceSet'] = ['shopMoney' => ['amount' => '0.0', 'currencyCode' => 'CAD']];
+        $card['totalTaxSet'] = ['shopMoney' => ['amount' => '0.0', 'currencyCode' => 'CAD']];
+        $card['totalPriceSet'] = ['shopMoney' => ['amount' => '50.0', 'currencyCode' => 'CAD']];
+        $card['taxLines'] = [];
+        $line = static fn (string $id, string $parent, bool $giftCard, string $amount): array => [
+            'id' => 'gid://shopify/LineItem/' . $id, 'isGiftCard' => $giftCard,
+            'originalTotalSet' => ['shopMoney' => ['amount' => $amount]], 'discountAllocations' => [], '__parentId' => $parent,
+        ];
+        $rows = [
+            $order,
+            $line('1', 'gid://shopify/Order/5001', false, '100.0'),
+            $line('2', 'gid://shopify/Order/5001', true, '50.0'),
+            $card,
+            $line('3', 'gid://shopify/Order/5002', true, '50.0'),
+            // A line apart from its order sends that order to be read again on its own.
+            $line('4', 'gid://shopify/Order/5001', false, '10.0'),
+        ];
+        $path = (string) tempnam(sys_get_temp_dir(), 'a4-test-');
+        file_put_contents($path, implode("\n", array_map('json_encode', $rows)) . "\n");
+
+        try {
+            $this->assertSame(2, shopify_backfill_ingest($this->pdo, $this->shopId, $path));
+        } finally {
+            unlink($path);
+        }
+
+        $stmt = $this->pdo->prepare('SELECT order_gid, subtotal, total, counts FROM shopify_orders WHERE shop_id = ? AND environment = ? ORDER BY order_gid');
+        $stmt->execute([$this->shopId, current_environment()]);
+        $this->assertSame([
+            ['order_gid' => 'gid://shopify/Order/5001', 'subtotal' => 10000, 'total' => 12430, 'counts' => 1],
+            ['order_gid' => 'gid://shopify/Order/5002', 'subtotal' => 0, 'total' => 0, 'counts' => 0],
+        ], array_map(fn (array $r): array => [
+            'order_gid' => $r['order_gid'], 'subtotal' => (int) $r['subtotal'], 'total' => (int) $r['total'], 'counts' => (int) $r['counts'],
+        ], $stmt->fetchAll()));
+        $queue = $this->pdo->prepare('SELECT gid FROM shopify_refresh_queue WHERE shop_id = ? AND environment = ?');
+        $queue->execute([$this->shopId, current_environment()]);
+        $this->assertSame(['gid://shopify/Order/5001'], $queue->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    public function testRefreshFillsInTheRefundTax(): void
     {
         shopify_backfill_ingest($this->pdo, $this->shopId, PROJECT_ROOT . '/tests/Fixtures/Shopify/backfill.jsonl');
         $lines = file(PROJECT_ROOT . '/tests/Fixtures/Shopify/backfill.jsonl', FILE_IGNORE_NEW_LINES);
@@ -177,7 +225,7 @@ final class BackfillTest extends DatabaseTestCase
             $this->assertStringContainsString('processed_at:>=2026-01-01', $sent['variables']['query']);
             $this->assertStringContainsString('displayFinancialStatus', $sent['variables']['query']);
             $this->assertStringNotContainsString('refundLineItems', $sent['variables']['query']);
-            $this->assertStringContainsString('currentTotalTaxSet', $sent['variables']['query']);
+            $this->assertStringContainsString('lineItems { edges { node { id isGiftCard', $sent['variables']['query']);
             return self::reply(['data' => ['bulkOperationRunQuery' => [
                 'bulkOperation' => ['id' => self::OPERATION, 'status' => 'CREATED'],
                 'userErrors' => [],

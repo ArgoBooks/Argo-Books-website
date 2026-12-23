@@ -50,7 +50,8 @@ function shopify_graphql(PDO $pdo, int $shopId, string $query, array $variables 
             continue;
         }
         if ($errors !== []) {
-            throw new ShopifyApiError('Shopify GraphQL error for shop ' . $shopId . ': ' . shopify_graphql_error_text($errors), $errors);
+            // Shopify also answers a server error with an errors body, so the status travels with the errors to tell the two apart.
+            throw new ShopifyApiError('Shopify GraphQL error for shop ' . $shopId . ': ' . shopify_graphql_error_text($errors), $errors, (int) $response['status']);
         }
         if ($response['status'] !== 200 || !is_array($json)) {
             throw new ShopifyApiError('Shopify GraphQL request for shop ' . $shopId . ' failed with HTTP ' . $response['status'], [], (int) $response['status']);
