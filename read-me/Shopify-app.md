@@ -97,7 +97,7 @@ Every table has an `environment` column, and every query filters on `current_env
 | `shopify_redacted_orders` | Orders named by `customers/redact`, so their place is never stored | `shop/redact` |
 | `shopify_data_access_log` | Each time the server read customer names or addresses: the store, whether the order sync or a desktop import read them, and how many orders | A year, kept after `shop/redact` since it holds no customer data |
 
-`premium_subscriptions` gains `plan_tier` (`premium`, `premium_payroll` or `premium_payroll_ca`) and `shopify_shop_id`, the store whose plan bills the row.
+`premium_subscriptions` gains `plan_tier` (`premium`, `premium_payroll` or `premium_payroll_ca`) and `shopify_shop_id`, the store whose plan bills the row. `premium_subscription_keys` gains `plan_tier` too, the plan a redemption of the key creates.
 
 On `app/uninstalled` the tokens are deleted, the desktop connection ends, the store's Premium row expires and the store goes back to the free plan, so a reinstall has no paid access until its plan is read again. Shopify sends `shop/redact` 48 hours after the uninstall, and every row for the store is deleted then; the Premium row stays with its email cleared and its store link removed. Merchants are told the data is gone within 30 days of uninstalling. A store still marked installed when `shop/redact` arrives is ended and deleted only when it was installed more than 49 hours before the request and holds no tokens, the signs of a lost `app/uninstalled` webhook. Any other store marked installed may be a live reinstall and is kept. `customers/redact` clears the destination country and region of the listed orders.
 
@@ -163,7 +163,7 @@ This store's address is the listing's demo store.
 2. **Keys in `.env`.** On each server's `.env` (production values in the production file, dev values in the sandbox file): `SHOPIFY_API_KEY` (client id), `SHOPIFY_API_SECRET` (client secret), `SHOPIFY_APP_HANDLE` (`argo-books` or `argo-books-dev`), `SHOPIFY_APP_GID` (`gid://shopify/App/{app id}`). Create a Partner API client under Settings > Partner API clients with **Manage apps**, and set `SHOPIFY_PARTNER_ID` and `SHOPIFY_PARTNER_TOKEN` in both files.
 3. **Shopify App Pricing.** In the app's listing, Pricing: choose Shopify App Pricing and add three public plans: `free` (US\$0, "Up to 50 orders a month"), `premium` (US\$11 every 30 days, 14-day trial), `premium-payroll` (US\$22 every 30 days, 14-day trial), with the features from the plan table above; welcome link `/`. Test the paid plans with the dev app on the dev store. If Shopify's review needs a paid plan, mark the paid plans free to test and put the review store's address in `SHOPIFY_NO_CHARGE_SHOPS` on the production server; any other store that approves a paid plan at no charge gets the free plan.
 4. **Data access requests.** In the Dev Dashboard, app Settings > Access requests: Protected customer data, select Customer data with the reason "Record each sale in the merchant's own books", then the fields **Name** ("customer on the sale") and **Address** ("which province, state or country the sale's tax is owed to"), and complete Data protection details. Request **Read all orders** ("bring a full year of past orders into the merchant's books"). Enable bulk operations if the Dev Dashboard asks. Once Shopify approves Read all orders, add `read_all_orders` back to `scopes` in both TOML files and deploy again; the Dev Dashboard refuses it until then.
-5. **Database.** Run the HeidiSQL block below once. It reaches production and dev, since they share the database.
+5. **Database.** Run the HeidiSQL block below once. It reaches production and dev, since they share the database. Run the release block under it once, right after the production deploy.
 6. **IP allowlist.** In the Dev Dashboard, set the Admin API IP allowlist for both apps to the server's outbound address (cPanel, General Information, Shared IP Address).
 7. **Cron.** In cPanel Cron Jobs add the crontab line above for each host.
 8. **Development store.** Set up and test the dev store as in Testing above.
@@ -171,7 +171,7 @@ This store's address is the listing's demo store.
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once, before deploying the Shopify code. The `CREATE TABLE` statements are safe to run again. The `ALTER TABLE` runs once: a second run fails on the columns that already exist.
+The database is shared by production and dev, so run this once, before deploying the Shopify code. The `CREATE TABLE` statements are safe to run again. Each `ALTER TABLE` runs once: a second run fails on the columns that already exist, so skip one that has already run.
 
 ```sql
 CREATE TABLE IF NOT EXISTS shopify_shops (
@@ -404,4 +404,16 @@ ALTER TABLE premium_subscriptions
     ADD plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds US and Canadian payroll, premium_payroll_ca Canadian payroll only; set by the Shopify app''s plans.',
     ADD shopify_shop_id INT NULL COMMENT 'The shopify_shops.id whose Shopify plan bills this row.',
     ADD UNIQUE KEY uq_shopify_shop (shopify_shop_id);
+
+ALTER TABLE premium_subscription_keys
+    ADD plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'The plan a redemption of this key creates.' AFTER duration_months;
+```
+
+### Release block
+
+Run this once, right after the production deploy of the release that adds Premium with payroll. Premium sold before then includes Canadian payroll, so every subscription and key still on plain Premium, other than a Shopify plan, moves to `premium_payroll_ca`. Run before the deploy, it would miss Premium bought in between, and that customer would lose the Canadian payroll they paid for.
+
+```sql
+UPDATE premium_subscriptions SET plan_tier = 'premium_payroll_ca' WHERE shopify_shop_id IS NULL AND plan_tier = 'premium';
+UPDATE premium_subscription_keys k LEFT JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id SET k.plan_tier = 'premium_payroll_ca' WHERE s.shopify_shop_id IS NULL AND k.plan_tier = 'premium';
 ```
