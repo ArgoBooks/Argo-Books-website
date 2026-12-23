@@ -38,7 +38,7 @@ A development store can approve a paid plan at no charge and keep it. On product
 - `cron/shopify_sync.php`: payouts, order refreshes, plan checks and cleanup.
 - `admin/shopify/`: the admin page.
 
-The embedded pages are framed by the Shopify admin, so `shopify/.htaccess` removes the site-wide `X-Frame-Options` header and each page sends its own `Content-Security-Policy` from `shopify_frame_csp()`, which lets only that store's admin frame it. The root `.htaccess` sets its policy with `setifempty`, so it does not replace a policy a page sends itself.
+The embedded pages are framed by the Shopify admin, so `shopify/.htaccess` removes the site-wide `X-Frame-Options` header and each page sends its own `Content-Security-Policy` from `shopify_frame_csp()`, which lets only that store's admin frame it. The root `.htaccess` sets its own policy only on paths outside `/shopify/`, using a positive `env=` test, because LiteSpeed ignores both `setifempty` and `env=!`.
 
 The staging password on `dev.argorobots.com` (`dev-gate.php`) lets `/shopify/`, `/webhooks/shopify.php` and `/api/shopify/` through, because Shopify cannot answer a password prompt and each of them checks its own credentials.
 
