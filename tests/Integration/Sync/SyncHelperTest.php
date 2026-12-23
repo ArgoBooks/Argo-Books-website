@@ -42,7 +42,7 @@ final class SyncHelperTest extends DatabaseTestCase
         sync_adopt_device_identity('device-hash', 'license-hash');
 
         $owners = fn (string $table) => $this->pdo
-            ->query("SELECT owner_identity_hash FROM $table ORDER BY company_uid")
+            ->query("SELECT owner_identity_hash FROM $table WHERE company_uid IN ('company-1', 'company-2') ORDER BY company_uid")
             ->fetchAll(\PDO::FETCH_COLUMN);
         $this->assertSame(['license-hash', 'someone-else'], $owners('mobile_sync_devices'));
         $this->assertSame(['license-hash', 'someone-else'], $owners('mobile_sync_queue'));

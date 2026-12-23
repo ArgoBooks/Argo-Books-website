@@ -24,14 +24,17 @@ foreach (explode(',', (string) ($_SERVER['HTTP_X_HARNESS_ENV'] ?? '')) as $pair)
 
 $uri = (string) parse_url((string) $_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $script = null;
+$scriptName = $uri;
 
 if ($uri === '/harness/sync-fault') {
     $script = __DIR__ . '/sync-fault-endpoint.php';
-} elseif (preg_match('#^/api/sync/[a-z]+/[a-z]+\.php$#D', $uri) === 1) {
-    $real = realpath($root . $uri);
+} elseif (preg_match('#^/api/sync/([a-z]+/[a-z]+)(?:\.php|/)?$#D', $uri, $match) === 1) {
+    // The apps call each endpoint without .php, which the site's .htaccess maps to the script, so the router maps it the same way.
+    $real = realpath($root . '/api/sync/' . $match[1] . '.php');
     $base = realpath($root . '/api/sync');
     if ($real !== false && $base !== false && str_starts_with($real, $base . DIRECTORY_SEPARATOR)) {
         $script = $real;
+        $scriptName = '/api/sync/' . $match[1] . '.php';
     }
 }
 
@@ -42,7 +45,7 @@ if ($script === null) {
     return true;
 }
 
-$_SERVER['SCRIPT_NAME'] = $uri;
+$_SERVER['SCRIPT_NAME'] = $scriptName;
 $_SERVER['SCRIPT_FILENAME'] = $script;
 chdir(dirname($script));
 require $script;
