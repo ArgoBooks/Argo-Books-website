@@ -96,8 +96,9 @@ AddDefaultCharset UTF-8
         Header always set X-Robots-Tag "noindex, nofollow" env=ARGO_STAGING_HOST
     </IfModule>
 
-    # Content Security Policy, unless the page sends its own, as the Shopify app's pages do to be framed by the Shopify admin.
-    Header setifempty Content-Security-Policy "default-src 'self'; \
+    # Content Security Policy, except on the Shopify app's pages, which send their own so the Shopify admin can frame them.
+    SetEnvIf Request_URI "/shopify/" ARGO_SHOPIFY_PAGE
+    Header set Content-Security-Policy "default-src 'self'; \
         script-src 'self' 'unsafe-inline' 'unsafe-eval' \
             https://challenges.cloudflare.com \
             https://openfpcdn.io \
@@ -210,7 +211,7 @@ AddDefaultCharset UTF-8
             https://www.google.com/pagead/1p-conversion \
             https://www.google.com/pagead/viewthroughconversion \
             https://googleleads.g.doubleclick.net/pagead/viewthroughconversion \
-            https://www.google.com/pagead/1p-conversion;"
+            https://www.google.com/pagead/1p-conversion;" env=!ARGO_SHOPIFY_PAGE
     
     # Add Cache Control for better performance
     <FilesMatch "\.(html|htm|js|css)$">
