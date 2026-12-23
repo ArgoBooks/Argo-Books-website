@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-namespace Tests;
+namespace Tests\Unit\Cron;
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../cron/lib/payroll_us_check.php';
+require_once __DIR__ . '/../../../cron/lib/payroll_us_check.php';
 
 final class PayrollUsCheckTest extends TestCase
 {
