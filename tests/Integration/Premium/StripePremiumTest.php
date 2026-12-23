@@ -96,7 +96,7 @@ final class StripePremiumTest extends IntegrationTestCase
                 'current_period_end' => strtotime('+1 month'),
                 'price' => ['product' => $product, 'unit_amount' => $unitAmount, 'recurring' => ['interval' => $interval]],
             ]]],
-            'latest_invoice' => ['id' => "in_first_$id", 'total_excluding_tax' => $unitAmount, 'currency' => 'cad'],
+            'latest_invoice' => ['id' => "in_first_$id", 'total_excluding_tax' => $unitAmount, 'total' => $unitAmount, 'amount_paid' => $unitAmount, 'currency' => 'cad'],
         ];
     }
 
@@ -237,6 +237,8 @@ final class StripePremiumTest extends IntegrationTestCase
             'livemode' => false,
             'billing_reason' => 'subscription_cycle',
             'total_excluding_tax' => 1500,
+            'total' => 1695,
+            'amount_paid' => 1695,
             'currency' => 'cad',
             'parent' => ['subscription_details' => ['subscription' => 'sub_trial']],
             'lines' => ['data' => [['period' => ['end' => strtotime('+2 months')]]]],
@@ -246,6 +248,94 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertCount(1, $payments);
         $this->assertSame('initial', $payments[0]['payment_type']);
         $this->assertSame('15.00', $payments[0]['amount']);
+    }
+
+    public function test_a_plan_switch_that_ends_a_trial_counts_as_the_first_payment_and_sets_the_new_period(): void
+    {
+        $this->stripeSubscriptions['sub_trial_switch'] = $this->stripeSubscription('sub_trial_switch', extra: [
+            'status' => 'trialing',
+            'latest_invoice' => ['id' => 'in_trial_switch_start', 'total_excluding_tax' => 0, 'currency' => 'cad'],
+        ]);
+        $row = premium_fulfil_checkout($this->pdo, ['payment_status' => 'no_payment_required'] + $this->checkoutSession('sub_trial_switch'));
+        $this->assertNotNull($row);
+        $this->pdo->prepare('UPDATE premium_subscriptions SET end_date = NOW() + INTERVAL 60 DAY WHERE id = ?')->execute([$row['id']]);
+        $newPeriodEnd = strtotime('+30 days');
+
+        premium_record_invoice_paid($this->pdo, [
+            'id' => 'in_trial_switch',
+            'livemode' => false,
+            'billing_reason' => 'subscription_update',
+            'total_excluding_tax' => 3000,
+            'total' => 3390,
+            'amount_paid' => 3390,
+            'currency' => 'cad',
+            'parent' => ['subscription_details' => ['subscription' => 'sub_trial_switch']],
+            'lines' => ['data' => [['amount' => 3000, 'period' => ['end' => $newPeriodEnd]]]],
+        ]);
+
+        $payments = $this->payments($row['subscription_id']);
+        $this->assertCount(1, $payments);
+        $this->assertSame('initial', $payments[0]['payment_type']);
+        $this->assertSame('30.00', $payments[0]['amount']);
+        $end = $this->pdo->prepare('SELECT UNIX_TIMESTAMP(end_date) FROM premium_subscriptions WHERE id = ?');
+        $end->execute([$row['id']]);
+        $this->assertSame($newPeriodEnd, (int) $end->fetchColumn());
+    }
+
+    public function test_a_returning_customer_whose_first_invoice_is_paid_from_credit_records_no_payment(): void
+    {
+        $this->stripeSubscriptions['sub_first_credit'] = $this->stripeSubscription('sub_first_credit', extra: [
+            'latest_invoice' => ['id' => 'in_first_credit', 'total_excluding_tax' => 1500, 'total' => 1500, 'amount_paid' => 0, 'currency' => 'cad'],
+        ]);
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_first_credit'));
+        $this->assertNotNull($row);
+        $this->assertSame([], $this->payments($row['subscription_id']));
+        $this->assertTrue($this->entitled($row['subscription_id']));
+    }
+
+    public function test_a_renewal_paid_from_customer_credit_records_no_payment_but_moves_the_end_date(): void
+    {
+        $row = $this->buy('sub_credit');
+        $nextEnd = strtotime('+2 months');
+
+        premium_record_invoice_paid($this->pdo, [
+            'id' => 'in_from_credit',
+            'livemode' => false,
+            'billing_reason' => 'subscription_cycle',
+            'total_excluding_tax' => 1500,
+            'total' => 1695,
+            'amount_paid' => 0,
+            'currency' => 'cad',
+            'parent' => ['subscription_details' => ['subscription' => 'sub_credit']],
+            'lines' => ['data' => [['period' => ['end' => $nextEnd]]]],
+        ]);
+
+        $this->assertCount(1, $this->payments($row['subscription_id']));
+        $end = $this->pdo->prepare('SELECT UNIX_TIMESTAMP(end_date) FROM premium_subscriptions WHERE id = ?');
+        $end->execute([$row['id']]);
+        $this->assertSame($nextEnd, (int) $end->fetchColumn());
+    }
+
+    public function test_a_renewal_partly_paid_from_customer_credit_records_the_collected_share_before_tax(): void
+    {
+        $row = $this->buy('sub_part_credit');
+
+        premium_record_invoice_paid($this->pdo, [
+            'id' => 'in_part_credit',
+            'livemode' => false,
+            'billing_reason' => 'subscription_cycle',
+            'total_excluding_tax' => 1500,
+            'total' => 1695,
+            'amount_paid' => 1000,
+            'currency' => 'cad',
+            'parent' => ['subscription_details' => ['subscription' => 'sub_part_credit']],
+            'lines' => ['data' => [['period' => ['end' => strtotime('+2 months')]]]],
+        ]);
+
+        $payments = $this->payments($row['subscription_id']);
+        $this->assertCount(2, $payments);
+        $this->assertSame('renewal', $payments[1]['payment_type']);
+        $this->assertSame('8.85', $payments[1]['amount']);
     }
 
     public function test_a_returning_customer_checks_out_as_the_same_stripe_customer(): void
@@ -330,6 +420,8 @@ final class StripePremiumTest extends IntegrationTestCase
             'livemode' => false,
             'billing_reason' => 'subscription_cycle',
             'total_excluding_tax' => 1500,
+            'total' => 1695,
+            'amount_paid' => 1695,
             'currency' => 'cad',
             'parent' => ['subscription_details' => ['subscription' => 'sub_renew']],
             'lines' => ['data' => [['period' => ['end' => $nextEnd]]]],
@@ -355,6 +447,8 @@ final class StripePremiumTest extends IntegrationTestCase
             'livemode' => false,
             'billing_reason' => 'subscription_create',
             'total_excluding_tax' => 1500,
+            'total' => 1695,
+            'amount_paid' => 1695,
             'parent' => ['subscription_details' => ['subscription' => 'sub_first']],
             'lines' => ['data' => [['period' => ['end' => strtotime('+1 month')]]]],
         ]);
@@ -383,6 +477,8 @@ final class StripePremiumTest extends IntegrationTestCase
             'livemode' => false,
             'billing_reason' => 'subscription_cycle',
             'total_excluding_tax' => 1500,
+            'total' => 1695,
+            'amount_paid' => 1695,
             'currency' => 'cad',
             'parent' => ['subscription_details' => ['subscription' => 'sub_declined']],
             'lines' => ['data' => [['period' => ['end' => strtotime('+25 days')]]]],
@@ -436,6 +532,8 @@ final class StripePremiumTest extends IntegrationTestCase
             'livemode' => false,
             'billing_reason' => 'subscription_update',
             'total_excluding_tax' => 13700,
+            'total' => 15481,
+            'amount_paid' => 15481,
             'currency' => 'cad',
             'parent' => ['subscription_details' => ['subscription' => 'sub_switch']],
             'lines' => ['data' => [['period' => ['end' => strtotime('+1 year')]]]],
@@ -461,6 +559,8 @@ final class StripePremiumTest extends IntegrationTestCase
             'livemode' => false,
             'billing_reason' => 'subscription_update',
             'total_excluding_tax' => -12250,
+            'total' => -13843,
+            'amount_paid' => 0,
             'currency' => 'cad',
             'parent' => ['subscription_details' => ['subscription' => 'sub_down']],
             'lines' => ['data' => [
@@ -487,6 +587,8 @@ final class StripePremiumTest extends IntegrationTestCase
             'livemode' => false,
             'billing_reason' => 'subscription_update',
             'total_excluding_tax' => 1500,
+            'total' => 1695,
+            'amount_paid' => 1695,
             'currency' => 'cad',
             'parent' => ['subscription_details' => ['subscription' => $id]],
             'lines' => ['data' => [
@@ -529,6 +631,19 @@ final class StripePremiumTest extends IntegrationTestCase
 
         $this->assertSame('premium_payroll_ca', $this->row($row['subscription_id'])['plan_tier']);
         $this->assertSame('yearly', $this->row($row['subscription_id'])['billing_cycle']);
+    }
+
+    public function test_a_canadian_payroll_row_keeps_canadian_payroll_after_adding_us_payroll_and_moving_back(): void
+    {
+        $row = $this->buy('sub_round_trip');
+        $this->pdo->prepare("UPDATE premium_subscriptions SET plan_tier = 'premium_payroll_ca' WHERE id = ?")->execute([$row['id']]);
+        $this->pdo->prepare("UPDATE premium_subscription_keys SET plan_tier = 'premium_payroll_ca' WHERE subscription_key = ?")->execute([$row['subscription_id']]);
+
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_round_trip', 'month', 3000, product: 'argo_books_premium_payroll'));
+        $this->assertSame('premium_payroll', $this->row($row['subscription_id'])['plan_tier']);
+
+        premium_sync_subscription($this->pdo, $this->stripeSubscription('sub_round_trip'));
+        $this->assertSame('premium_payroll_ca', $this->row($row['subscription_id'])['plan_tier']);
     }
 
     public function test_a_late_notice_is_synced_from_the_subscription_stripe_holds_now(): void
@@ -591,6 +706,19 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertCount(2, $calls);
         $this->assertArrayHasKey('switch', $calls[0]);
         $this->assertArrayNotHasKey('switch', $calls[1]);
+    }
+
+    public function test_the_billing_page_is_told_the_price_the_subscription_is_on(): void
+    {
+        $row = $this->buy('sub_older_price');
+        $this->stripeSubscriptions['sub_older_price']['items']['data'][0]['price']['id'] = 'price_older_monthly';
+
+        premium_billing_portal_url($row);
+
+        $this->assertSame(
+            ['id' => 'price_older_monthly', 'product' => 'argo_books_premium', 'interval' => 'month'],
+            $this->portalCalls()[0]['current_price']
+        );
     }
 
     public function test_only_a_stripe_premium_row_can_add_payroll(): void
