@@ -10,7 +10,7 @@ header('Cache-Control: no-store');
 
 $pdo = shopify_desktop_pdo();
 ['shop' => $shop] = shopify_desktop_auth($pdo);
-$body = shopify_desktop_body(SHOPIFY_SUMMARY_MAX_BYTES);
+$body = shopify_desktop_body(SHOPIFY_DESKTOP_BODY_MAX_BYTES);
 
 $batchId = is_string($body['batch_id'] ?? null) ? $body['batch_id'] : '';
 if (!shopify_release($pdo, $shop, $batchId)) {

@@ -448,12 +448,18 @@ final class DesktopApiTest extends TestCase
     public function testOversizeSummaryIs413(): void
     {
         $pair = $this->pairInProcess();
+        $ids = static fn (int $count): array => array_map(static fn (int $i): string => 'gid://shopify/ShopifyPaymentsPayout/' . (100000000 + $i), range(1, $count));
         $summary = [
             'generated_at' => '2026-12-21T10:00:00Z', 'currency' => 'CAD', 'registrations' => [], 'unregistered' => [],
-            'matched_payout_ids' => array_fill(0, 2000, 'gid://shopify/ShopifyPaymentsPayout/123456789'),
+            'matched_payout_ids' => $ids(5000),
         ];
+        // The most payout ids the desktop sends fit.
         $this->assertGreaterThan(65536, strlen(json_encode($summary)));
+        $accepted = $this->desktop($pair['token'], 'POST', '/api/shopify/summary.php', $summary);
+        $this->assertSame(200, $accepted['status'], $accepted['body']);
 
+        $summary['matched_payout_ids'] = $ids(12000);
+        $this->assertGreaterThan(SHOPIFY_SUMMARY_MAX_BYTES, strlen(json_encode($summary)));
         $response = $this->desktop($pair['token'], 'POST', '/api/shopify/summary.php', $summary);
 
         $this->assertSame(413, $response['status']);

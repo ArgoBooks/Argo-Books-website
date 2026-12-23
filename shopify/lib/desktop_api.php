@@ -21,7 +21,9 @@ const SHOPIFY_PENDING_PAGE_MAX = 50;
 const SHOPIFY_PENDING_EXTRA_MAX = 500;
 const SHOPIFY_CLAIM_MAX_IDS = 10000;
 const SHOPIFY_CLAIM_MAX_BYTES = 1048576;
-const SHOPIFY_SUMMARY_MAX_BYTES = 65536;
+const SHOPIFY_DESKTOP_BODY_MAX_BYTES = 65536;
+// A summary may list 5,000 matched payout ids, as the desktop allows, which take about 250 KB.
+const SHOPIFY_SUMMARY_MAX_BYTES = 524288;
 const SHOPIFY_CLAIM_TABLES = [
     'order_ids' => ['table' => 'shopify_orders', 'gid' => 'order_gid', 'count' => 'orders'],
     'refund_ids' => ['table' => 'shopify_refunds', 'gid' => 'refund_gid', 'count' => 'refunds'],
