@@ -6,7 +6,7 @@ The desktop app converts every transaction to USD at the rate for the transactio
 
 Every date, today included, is fetched once and stored in the `exchange_rates` table for good, one row per date with every currency's rate against USD. A stored date is never fetched or changed again, so every transaction on a date converts at the same rate, whichever request priced it first. Each row records where its rates came from in the `source` column.
 
-A day is only stored when it has a rate for every currency the app supports (`shared/currencies.php`), apart from currencies that did not exist yet on that day (GHS before July 2007, BYN before July 2016). Otherwise the next source is asked. The Bulgarian lev is filled in from the euro at its fixed rate of 1.95583 when a source does not publish it, as Frankfurter stopped doing when Bulgaria adopted the euro.
+A day is only stored when it has a rate for every currency the app supports (`shared/currencies.php`), apart from currencies that did not exist yet on that day (GHS before July 2007, BYN before July 2016), or that no source published yet (ZWG before September 2024). Otherwise the next source is asked. The Bulgarian lev is filled in from the euro at its fixed rate of 1.95583 when a source does not publish it, as Frankfurter stopped doing when Bulgaria adopted the euro.
 
 ## Sources
 

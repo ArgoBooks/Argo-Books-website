@@ -26,7 +26,7 @@ When a line here and the live site disagree, do not use either. Say so in your s
 10. On Mac it needs macOS 14 Sonoma or later, and there are versions for both Apple Silicon and Intel Macs. It can also be installed with Homebrew. (Downloads page, What's New.)
 11. On Linux it comes as an AppImage, which runs on Ubuntu, Debian, Fedora and others with nothing else to install. (Downloads page.)
 12. It is available in 54 languages, and a new install opens in the computer's own language when that translation exists. (Site: "54 languages supported". What's New.)
-13. It works in 55 currencies. (What's New.)
+13. It works in 59 currencies. (Pricing page.)
 14. It labels tax with the term each country uses, such as GST/HST in Canada, VAT in the UK and EU, and Sales Tax in the US. (Report builder page.)
 
 ## The free plan

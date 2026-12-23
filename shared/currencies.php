@@ -34,6 +34,7 @@ function argo_currencies_all(): array
         'BDT' => ['name' => 'Bangladeshi Taka',          'symbol' => 'Tk',   'locale' => 'en-BD', 'decimals' => 2],
         'BGN' => ['name' => 'Bulgarian Lev',             'symbol' => 'лв',   'locale' => 'bg-BG', 'decimals' => 2],
         'BRL' => ['name' => 'Brazilian Real',            'symbol' => 'R$',   'locale' => 'pt-BR', 'decimals' => 2],
+        'BWP' => ['name' => 'Botswana Pula',             'symbol' => 'P',    'locale' => 'en-BW', 'decimals' => 2],
         'BYN' => ['name' => 'Belarusian Ruble',          'symbol' => 'Br',   'locale' => 'be-BY', 'decimals' => 2],
         'CAD' => ['name' => 'Canadian Dollar',           'symbol' => '$',    'locale' => 'en-CA', 'decimals' => 2],
         'CHF' => ['name' => 'Swiss Franc',               'symbol' => 'CHF',  'locale' => 'de-CH', 'decimals' => 2],
@@ -52,6 +53,7 @@ function argo_currencies_all(): array
         'ILS' => ['name' => 'Israeli Shekel',            'symbol' => '₪',    'locale' => 'he-IL', 'decimals' => 2],
         'INR' => ['name' => 'Indian Rupee',              'symbol' => '₹',    'locale' => 'en-IN', 'decimals' => 2],
         'ISK' => ['name' => 'Icelandic Króna',           'symbol' => 'kr',   'locale' => 'is-IS', 'decimals' => 0],
+        'JMD' => ['name' => 'Jamaican Dollar',           'symbol' => 'J$',   'locale' => 'en-JM', 'decimals' => 2],
         'JPY' => ['name' => 'Japanese Yen',              'symbol' => '¥',    'locale' => 'ja-JP', 'decimals' => 0],
         'KES' => ['name' => 'Kenyan Shilling',           'symbol' => 'KSh',  'locale' => 'en-KE', 'decimals' => 2],
         'KRW' => ['name' => 'South Korean Won',          'symbol' => '₩',    'locale' => 'ko-KR', 'decimals' => 0],
@@ -76,11 +78,13 @@ function argo_currencies_all(): array
         'SGD' => ['name' => 'Singapore Dollar',          'symbol' => 'S$',   'locale' => 'en-SG', 'decimals' => 2],
         'THB' => ['name' => 'Thai Baht',                 'symbol' => 'THB',  'locale' => 'th-TH', 'decimals' => 2],
         'TRY' => ['name' => 'Turkish Lira',              'symbol' => '₺',    'locale' => 'tr-TR', 'decimals' => 2],
+        'TTD' => ['name' => 'Trinidad and Tobago Dollar', 'symbol' => 'TT$', 'locale' => 'en-TT', 'decimals' => 2],
         'TWD' => ['name' => 'Taiwan Dollar',             'symbol' => 'NT$',  'locale' => 'zh-TW', 'decimals' => 2],
         'UAH' => ['name' => 'Ukrainian Hryvnia',         'symbol' => '₴',    'locale' => 'uk-UA', 'decimals' => 2],
         'USD' => ['name' => 'US Dollar',                 'symbol' => '$',    'locale' => 'en-US', 'decimals' => 2],
         'VND' => ['name' => 'Vietnamese Dong',           'symbol' => '₫',    'locale' => 'vi-VN', 'decimals' => 0],
         'ZAR' => ['name' => 'South African Rand',        'symbol' => 'R',    'locale' => 'en-ZA', 'decimals' => 2],
+        'ZWG' => ['name' => 'Zimbabwe Gold',             'symbol' => 'ZiG',  'locale' => 'en-ZW', 'decimals' => 2],
     ];
     return $all;
 }

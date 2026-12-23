@@ -188,7 +188,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
                     ['Rentals and security deposits', true, true],
                     ['Companies', 'Unlimited', 'Unlimited'],
                     ['Automatic backups', true, true],
-                    ['54 languages and 55 currencies', true, true],
+                    ['54 languages and 59 currencies', true, true],
                 ],
                 'Invoicing' => [
                     ['Invoices sent', $perMonth('free_invoice_monthly_limit'), 'Unlimited'],
