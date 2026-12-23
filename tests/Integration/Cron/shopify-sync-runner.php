@@ -5,7 +5,8 @@
  * The first argument is a JSON file naming each store's behaviour: "ok" answers every query, "fail" answers
  * every GraphQL call with a server error, and "revoked" refuses its access token and the token refresh with 401.
  * An "ok" store may also give "bulk_status", the status its running backfill reports. A "_budget" key sets the run's time budget in seconds.
- * A "_partner" key maps a shop gid to the subscription the Partner API reports for it; a gid it leaves out has none.
+ * A "_partner" key maps a shop gid to the subscription the Partner API reports for it, or to "fail" for a Partner API that refuses
+ * the request with 401 as it does a bad token; a gid it leaves out has none.
  *
  * Usage: php shopify-sync-runner.php <scenario.json>
  */
@@ -49,6 +50,9 @@ shopify_http_fake(static function (string $method, string $url, array $headers, 
     $domain = (string) parse_url($url, PHP_URL_HOST);
     if ($domain === 'partners.shopify.com') {
         $shopGid = (string) (json_decode((string) $body, true)['variables']['shopId'] ?? '');
+        if (($partner[$shopGid] ?? null) === 'fail') {
+            return $reply(401, ['errors' => '[API] Invalid API key or access token (unrecognized login or wrong password)']);
+        }
         return $reply(200, ['data' => ['activeSubscription' => $partner[$shopGid] ?? null]]);
     }
     $shop = $scenario[$domain] ?? null;

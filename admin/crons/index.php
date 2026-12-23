@@ -271,7 +271,7 @@ $cronConfig = [
     'shopify_sync' => [
         'label'     => 'Shopify sync',
         'frequency' => 'every 15 minutes',
-        'description' => "Keeps each Shopify store's data current. It reads again the orders the webhooks queued, finishes a past-order backfill whose webhook did not arrive, reads new and changed Shopify Payments payouts, reads again the plan of each store whose billing cycle ends within the hour, deletes the data of stores uninstalled over 30 days ago, and deletes old webhook ids, expired pairing codes and access log rows over a year old. 'Store errors' counts stores the run could not finish; one failing store never stops the others, and the run is an error only when every store failed. 'Stores to reopen' counts stores whose tokens are gone until the merchant opens the app again. 'Found uninstalled' counts stores Shopify refused a token for, which are treated as uninstalled; when no token renews at all the run is an error and nothing is uninstalled, since that points at the app settings in .env. 'Stores deferred' counts stores left for the next run once a run passes 10 minutes, and 'Plans deferred' the plan checks left the same way.",
+        'description' => "Keeps each Shopify store's data current. It reads again the orders the webhooks queued, finishes a past-order backfill whose webhook did not arrive, reads new and changed Shopify Payments payouts, reads again the plan of each store whose billing cycle ends within the hour, deletes the data of stores uninstalled over 30 days ago, and deletes old webhook ids, expired pairing codes and access log rows over a year old. 'Store errors' counts stores the run could not finish; one failing store never stops the others, and the run is an error only when every store failed or every plan check failed, which points at the Partner API settings in .env. 'Stores to reopen' counts stores whose tokens are gone until the merchant opens the app again. 'Found uninstalled' counts stores Shopify refused a token for, which are treated as uninstalled; when no token renews at all the run is an error and nothing is uninstalled, since that points at the app settings in .env. 'Stores deferred' counts stores left for the next run once a run passes 10 minutes, and 'Plans deferred' the plan checks left the same way.",
         'metrics'   => [
             'shops_checked'         => 'Stores checked',
             'orders_refreshed'      => 'Orders refreshed',
@@ -295,6 +295,10 @@ $cronConfig = [
         'expected_interval_hours' => 1,
     ],
 ];
+$cronConfig['shopify_sync_sandbox'] = [
+    'label'       => 'Shopify sync (dev)',
+    'description' => "The same Shopify sync on the dev host, for the dev app's stores. Its runs are recorded apart from production's, so neither card shows the other's results.",
+] + $cronConfig['shopify_sync'];
 
 // ─── Aggregate runs in the time range ───────────────────────────────────────
 $intervalClause = $rangeInterval ? "started_at >= DATE_SUB(NOW(), INTERVAL $rangeInterval)" : '1=1';

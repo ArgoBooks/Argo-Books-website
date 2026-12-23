@@ -17,6 +17,8 @@ final class ShopifySyncTest extends TestCase
         'shopify_order_taxes', 'shopify_refunds', 'shopify_orders', 'shopify_payouts', 'shopify_import_batches',
         'shopify_pairing_codes', 'shopify_connections', 'shopify_refresh_queue', 'shopify_books_summaries', 'shopify_redacted_orders',
     ];
+    // Tests run as sandbox, whose runs the cron records apart from production's.
+    private const CRON_NAME = 'shopify_sync_sandbox';
 
     private PDO $pdo;
     private string $scenarioFile = '';
@@ -32,7 +34,7 @@ final class ShopifySyncTest extends TestCase
         }
         // The cron reads every store in the environment, so the test database starts with none.
         $this->clearShops();
-        $this->pdo->exec("DELETE FROM cron_runs WHERE cron_name = 'shopify_sync'");
+        $this->pdo->exec("DELETE FROM cron_runs WHERE cron_name IN ('shopify_sync', 'shopify_sync_sandbox')");
     }
 
     protected function tearDown(): void
@@ -42,7 +44,7 @@ final class ShopifySyncTest extends TestCase
             $this->pdo->prepare('DELETE FROM premium_subscriptions WHERE subscription_id = ?')->execute([$subscriptionId]);
         }
         $this->clearShops();
-        $this->pdo->exec("DELETE FROM cron_runs WHERE cron_name = 'shopify_sync'");
+        $this->pdo->exec("DELETE FROM cron_runs WHERE cron_name IN ('shopify_sync', 'shopify_sync_sandbox')");
         if ($this->scenarioFile !== '') {
             @unlink($this->scenarioFile);
         }
@@ -89,10 +91,13 @@ final class ShopifySyncTest extends TestCase
         fclose($pipes[2]);
         $exit = proc_close($process);
 
-        $runs = $this->pdo->query("SELECT status, metrics, error_message FROM cron_runs WHERE cron_name = 'shopify_sync' ORDER BY id")->fetchAll();
+        $runs = $this->pdo->prepare('SELECT status, metrics, error_message FROM cron_runs WHERE cron_name = ? ORDER BY id');
+        $runs->execute([self::CRON_NAME]);
+        $runs = $runs->fetchAll();
         $this->assertSame(0, $exit, "the cron exited $exit: $output");
         $this->assertSame('', trim($output), 'the cron wrote output');
         $this->assertCount(1, $runs, 'one run is recorded');
+        $this->assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM cron_runs WHERE cron_name = 'shopify_sync'")->fetchColumn(), 'a sandbox run is recorded under the production name');
         $runs[0]['metrics'] = json_decode((string) $runs[0]['metrics'], true) ?? [];
         return $runs[0];
     }
@@ -107,6 +112,23 @@ final class ShopifySyncTest extends TestCase
             'net' => ['amount' => '100.00', 'currencyCode' => 'CAD'],
             'transactionType' => 'DEPOSIT',
         ];
+    }
+
+    /** Give a store a Shopify-billed Premium row whose billing cycle ends in 30 minutes, so the run reads its plan again. */
+    private function planEndingSoon(array $shop): void
+    {
+        $env = current_environment();
+        $subscriptionId = 'PREM-TEST-A6-' . strtoupper(bin2hex(random_bytes(4)));
+        $this->premiumIds[] = $subscriptionId;
+        $this->pdo->prepare(
+            "UPDATE shopify_shops SET shop_gid = ?, plan_handle = 'premium', plan_checked_at = NOW(), plan_cycle_end_at = DATE_ADD(NOW(), INTERVAL 30 MINUTE), subscription_id = ?
+             WHERE id = ? AND environment = ?"
+        )->execute(['gid://shopify/Shop/' . $shop['id'], $subscriptionId, $shop['id'], $env]);
+        $this->pdo->prepare(
+            "INSERT INTO premium_subscriptions
+             (subscription_id, billing_cycle, amount, currency, start_date, end_date, status, payment_method, auto_renew, plan_tier, shopify_shop_id, environment)
+             VALUES (?, 'monthly', 11.00, 'USD', NOW(), DATE_ADD(NOW(), INTERVAL 30 MINUTE), 'active', 'shopify', 1, 'premium', ?, ?)"
+        )->execute([$subscriptionId, $shop['id'], $env]);
     }
 
     private function shopRow(int $shopId): array|false
@@ -352,6 +374,43 @@ final class ShopifySyncTest extends TestCase
         $this->assertSame('expired', $status->fetchColumn());
         $status->execute([$later['id'], $env]);
         $this->assertSame('active', $status->fetchColumn());
+    }
+
+    public function testEveryPlanCheckFailingIsAnError(): void
+    {
+        $ending = $this->seedShop('ending');
+        $this->planEndingSoon($ending);
+
+        $run = $this->runCron([
+            $ending['domain'] => ['mode' => 'ok'],
+            '_partner' => ['gid://shopify/Shop/' . $ending['id'] => 'fail'],
+        ]);
+
+        $this->assertSame('error', $run['status']);
+        $this->assertSame('Every plan check failed; check SHOPIFY_PARTNER_TOKEN and SHOPIFY_APP_GID.', $run['error_message']);
+        $this->assertSame(0, $run['metrics']['plans_rechecked'] ?? null);
+        $this->assertSame(1, $run['metrics']['shop_errors'] ?? null);
+        $this->assertSame('premium', $this->shopRow($ending['id'])['plan_handle']);
+    }
+
+    public function testOnePlanCheckFailingIsNotAnError(): void
+    {
+        $failing = $this->seedShop('failing');
+        $ending = $this->seedShop('ending');
+        $this->planEndingSoon($failing);
+        $this->planEndingSoon($ending);
+
+        $run = $this->runCron([
+            $failing['domain'] => ['mode' => 'ok'],
+            $ending['domain'] => ['mode' => 'ok'],
+            '_partner' => ['gid://shopify/Shop/' . $failing['id'] => 'fail'],
+        ]);
+
+        $this->assertSame('ok', $run['status'], (string) $run['error_message']);
+        $this->assertSame(1, $run['metrics']['plans_rechecked'] ?? null);
+        $this->assertSame(1, $run['metrics']['shop_errors'] ?? null);
+        $this->assertSame('premium', $this->shopRow($failing['id'])['plan_handle']);
+        $this->assertSame('free', $this->shopRow($ending['id'])['plan_handle']);
     }
 
     public function testPlanChecksLeftByTheBudgetAreCounted(): void

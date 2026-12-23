@@ -126,7 +126,7 @@ if ($day >= 10 && $liveProblems) {
     // The month in this key gives one email a month for as long as the edition stays incomplete.
     $liveKey = 'monthly reminder for US ' . $live . ' in ' . date('Y-m');
 
-    if ($alreadySent($liveKey)) {
+    if ($alreadySent('Sent ' . $liveKey, true)) {
         cron_metric_set('us_live_already_sent', 1);
     } else {
         $liveBody = '
@@ -139,7 +139,7 @@ if ($day >= 10 && $liveProblems) {
         cron_metric_set('us_live_email_sent', $liveSent ? 1 : 0);
 
         if ($liveSent) {
-            // This wording IS the dedupe key above, matched case for case. Keep "monthly reminder for US <fileId> in <YYYY-MM>" intact.
+            // This wording IS the dedupe key above, matched case for case. Keep "Sent monthly reminder for US <fileId> in <YYYY-MM>" intact.
             $summaries[] = 'Sent ' . $liveKey;
         } else {
             error_log('payroll_rate_reminder: failed to send monthly reminder for US edition ' . $live);
@@ -257,7 +257,7 @@ cron_metric_set('file_present', $filePresent ? 1 : 0);
 
 if ($filePresent) {
     $summaries[] = $edition . ' is already uploaded, nothing to remind about';
-} elseif ($alreadySent($stage . ' reminder for ' . $edition)) {
+} elseif ($alreadySent('Sent ' . $stage . ' reminder for ' . $edition, true)) {
     cron_metric_set('already_sent', 1);
 } else {
     $steps = '
@@ -315,7 +315,7 @@ if ($filePresent) {
     cron_metric_set('email_sent', $sent ? 1 : 0);
 
     if ($sent) {
-        // This wording IS the dedupe key above, matched case for case. Keep the phrase "<stage> reminder for <edition>" intact or the same email sends every day of the window.
+        // This wording IS the dedupe key above, matched case for case. Keep the phrase "Sent <stage> reminder for <edition>" intact or the same email sends every day of the window.
         $summaries[] = 'Sent ' . $stage . ' reminder for ' . $edition . ', effective ' . $effectiveDate;
     } else {
         error_log('payroll_rate_reminder: failed to send ' . $stage . ' reminder for edition ' . $edition);
@@ -333,7 +333,7 @@ cron_metric_set('us_states_missing', count($usCheck['missing']));
 
 if (!$usProblems) {
     $summaries[] = 'US ' . $edition . ' is complete, nothing to remind about';
-} elseif ($alreadySent($stage . ' reminder for US ' . $edition)) {
+} elseif ($alreadySent('Sent ' . $stage . ' reminder for US ' . $edition, true)) {
     cron_metric_set('us_already_sent', 1);
 } else {
     $gap = $usProblemsHtml($usProblems);
@@ -359,7 +359,7 @@ if (!$usProblems) {
     cron_metric_set('us_email_sent', $usSent ? 1 : 0);
 
     if ($usSent) {
-        // This wording IS the dedupe key above, matched case for case. Keep the phrase "<stage> reminder for US <fileId>" intact.
+        // This wording IS the dedupe key above, matched case for case. Keep the phrase "Sent <stage> reminder for US <fileId>" intact.
         $summaries[] = 'Sent ' . $stage . ' reminder for US ' . $edition . ', effective ' . $effectiveDate;
     } else {
         error_log('payroll_rate_reminder: failed to send ' . $stage . ' reminder for US edition ' . $edition);

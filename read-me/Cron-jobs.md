@@ -340,7 +340,7 @@ Runs daily. The coming-edition emails go out only in the two windows: the 10th t
 
 ### Behaviour Worth Knowing
 
-Sends **once per window**, not once per day. It checks `cron_runs` for a successful send naming the same edition in the last 30 days, so a daily schedule produces one email rather than eleven.
+Sends **once per window**, not once per day. It checks `cron_runs` for a run in the last 30 days that recorded a send naming the same edition, counting a run that ended in error after that email went out, so a daily schedule produces one email rather than eleven and a failure in another step does not send it again.
 
 **Cannot be disabled.** There is no notification preference for it. The whole point is that it arrives in a month when payroll is not on anyone's mind, and missing a changeover means every pay run calculated afterwards uses the wrong rates.
 
@@ -350,7 +350,7 @@ The US email runs in the same windows and reads `resources/downloads/payroll/us/
 
 A state carried into an edition can publish its new rules after the changeover, so the US edition in force is also read every day, in every month. From the 10th, while it has any of the problems above, it sends one email a month naming them. Its dedupe key is `Sent monthly reminder for US {edition} in {YYYY-MM}`, so the month in it allows one email a month. Metrics: `us_states_carried` and `us_local_carried` (the carried-forward states and local files in the edition in force), `us_live_email_sent`, `us_live_already_sent`.
 
-The same cron checks the sales tax rules in `resources/downloads/sales-tax/` every day, in every month. From the 10th it emails once a month when `index.json` names a country with no `{CC}.json.gz`, when a file will not open, or when a country's `reviewBy` date is past or within 30 days. A missing folder or index is not a problem, and sends nothing. The fix is `dotnet run --project tools/ArgoBooks.SalesTaxRules -- build all --website ...`, since only `build all` writes `index.json`, then uploading the changed `{CC}.json.gz` files and `index.json`. Its dedupe key is `Sent sales tax reminder for {YYYY-MM}`, and unlike the payroll keys it also counts runs that ended in error, so a later payroll failure does not resend it. A failure in this check is recorded (`st_failed`) and the payroll emails still run. Metrics: `st_files`, `st_review_due`, `st_missing`, `st_failed`, `st_email_sent`, `st_already_sent`.
+The same cron checks the sales tax rules in `resources/downloads/sales-tax/` every day, in every month. From the 10th it emails once a month when `index.json` names a country with no `{CC}.json.gz`, when a file will not open, or when a country's `reviewBy` date is past or within 30 days. A missing folder or index is not a problem, and sends nothing. The fix is `dotnet run --project tools/ArgoBooks.SalesTaxRules -- build all --website ...`, since only `build all` writes `index.json`, then uploading the changed `{CC}.json.gz` files and `index.json`. Its dedupe key is `Sent sales tax reminder for {YYYY-MM}`, and like the payroll keys it also counts runs that ended in error, so a later payroll failure does not resend it. A failure in this check is recorded (`st_failed`) and the payroll emails still run. Metrics: `st_files`, `st_review_due`, `st_missing`, `st_failed`, `st_email_sent`, `st_already_sent`.
 
 ### Logs
 
@@ -674,6 +674,8 @@ The dev site needs its own line with its own folder, the dev subdomain's documen
 */15 * * * * /usr/bin/php /home/argorobots/{dev folder}/cron/shopify_sync.php
 ```
 
+Both hosts write to the same `cron_runs` table, so each records its runs under its own name: production's runs are the "Shopify sync" card on `/admin/crons/` and the dev site's are the "Shopify sync (dev)" card.
+
 ### What It Does
 
 Keeps the Shopify app's data current for each store in this environment that has the app installed (read-me/Shopify-app.md):
@@ -688,7 +690,7 @@ Keeps the Shopify app's data current for each store in this environment that has
 
 ### Behaviour Worth Knowing
 
-One store failing is logged and counted under "Store errors" and never stops the others. The run is an error only when every store failed or the run itself failed.
+One store failing is logged and counted under "Store errors" and never stops the others. The run is an error only when every store failed, every plan check failed or the run itself failed. Every plan check failing points at `SHOPIFY_PARTNER_TOKEN` or `SHOPIFY_APP_GID`, since the store reads use each store's own token and keep working.
 
 Shopify refuses every token of a store that uninstalled the app. When a token refresh is refused that way, the store is treated as uninstalled, as `app/uninstalled` would have done, so its data is still deleted 30 days later if that webhook was lost. A refusal can also mean this server's own app settings are wrong, so stores are marked uninstalled only when another store's token was renewed in the same run, or, when only one store was refused, when another store's token renews on a test. Otherwise, including when the refused store is the only one installed, no store is marked uninstalled, the run is an error and its note says to check the Shopify settings in `.env`. A store held back this way is deleted when Shopify's `shop/redact` arrives, if it was installed more than 49 hours before that request and holds no tokens. A store whose tokens are gone is counted under "Stores to reopen" and waits for the merchant to open the app again.
 
