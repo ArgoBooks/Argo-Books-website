@@ -1,5 +1,5 @@
 {
-  "generatedOn": "2026-12-22T00:00:00-06:00",
+  "generatedOn": "2026-12-23T00:00:00-06:00",
   "countries": [
     {
       "code": "AE",
@@ -579,9 +579,9 @@
     {
       "code": "GH",
       "name": "Ghana",
-      "revision": 2,
-      "checkedOn": "2026-12-22T00:00:00",
-      "reviewBy": "2027-12-21T00:00:00",
+      "revision": 3,
+      "checkedOn": "2026-12-23T00:00:00",
+      "reviewBy": "2027-12-22T00:00:00",
       "parts": [
         "COVID-19 Health Recovery Levy 0%",
         "VAT 15%",
