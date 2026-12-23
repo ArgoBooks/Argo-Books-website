@@ -96,11 +96,13 @@ AddDefaultCharset UTF-8
         Header always set X-Robots-Tag "noindex, nofollow" env=ARGO_STAGING_HOST
     </IfModule>
 
-    SetEnvIf Request_URI "/shopify/" ARGO_DIAG_URI
-    Header always set X-Argo-Diag-Uri "1" env=ARGO_DIAG_URI
-    Header always set X-Argo-Diag-NotUri "1" env=!ARGO_DIAG_URI
-    Header always set X-Argo-Diag-SetEnv "1" env=ARGO_SHOPIFY_PAGE
-    Header always set X-Argo-Diag-NotSetEnv "1" env=!ARGO_SHOPIFY_PAGE
+    SetEnvIf Request_URI "^(?!.*/shopify/)" ARGO_DIAG_A
+    Header always set X-Argo-Diag-A "1" env=ARGO_DIAG_A
+    SetEnv ARGO_DIAG_B 1
+    Header always set X-Argo-Diag-B "1" env=ARGO_DIAG_B
+    SetEnvIf Request_URI "." ARGO_DIAG_C
+    SetEnvIf Request_URI "/shopify/" !ARGO_DIAG_C
+    Header always set X-Argo-Diag-C "1" env=ARGO_DIAG_C
     # Content Security Policy, except on the Shopify app's pages, whose .htaccess sets ARGO_SHOPIFY_PAGE because they send their own so the Shopify admin can frame them.
     Header set Content-Security-Policy "default-src 'self'; \
         script-src 'self' 'unsafe-inline' 'unsafe-eval' \
