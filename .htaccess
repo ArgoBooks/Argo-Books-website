@@ -98,7 +98,7 @@ AddDefaultCharset UTF-8
 
     # Every page but the Shopify app's, which send their own policy so the admin can frame them; the server ignores env=!, so the test is positive.
     SetEnvIf Request_URI "." ARGO_SITE_CSP
-    SetEnvIf Request_URI "/shopify/" !ARGO_SITE_CSP
+    SetEnvIf Request_URI "^/(argo-books-website/)?shopify/" !ARGO_SITE_CSP
     Header set Content-Security-Policy "default-src 'self'; \
         script-src 'self' 'unsafe-inline' 'unsafe-eval' \
             https://challenges.cloudflare.com \
