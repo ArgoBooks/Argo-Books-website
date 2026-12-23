@@ -47,9 +47,17 @@ final class SessionTokenTest extends TestCase
     public function testValidTokenGivesShop(): void
     {
         $this->assertSame(
-            ['shop' => 'maple.myshopify.com', 'sub' => '42', 'sid' => self::claims()['sid']],
+            ['shop' => 'maple.myshopify.com', 'sub' => '42', 'sid' => self::claims()['sid'], 'iat' => self::NOW - 5],
             self::verify(self::token(self::claims()))
         );
+    }
+
+    public function testTokenWithoutIatIsIssuedAtItsStart(): void
+    {
+        $claims = self::claims(['nbf' => self::NOW - 7]);
+        unset($claims['iat']);
+
+        $this->assertSame(self::NOW - 7, self::verify(self::token($claims))['iat']);
     }
 
     public function testWrongSignature(): void
