@@ -35,6 +35,12 @@ final class ComplianceTest extends DatabaseTestCase
         self::stopApiServer();
     }
 
+    protected function tearDown(): void
+    {
+        shopify_mail_fake(null);
+        parent::tearDown();
+    }
+
     private static function domain(string $name): string
     {
         return $name . '-' . bin2hex(random_bytes(4)) . '.myshopify.com';
@@ -230,24 +236,64 @@ final class ComplianceTest extends DatabaseTestCase
         $this->assertSame(['country' => 'CA', 'region' => 'BC'], $this->orderPlace($otherId, 'gid://shopify/Order/1001'));
     }
 
-    public function testDataRequestChangesNothing(): void
+    public function testDataRequestEmailsSupportThePlaceHeldAndChangesNothing(): void
     {
         $domain = self::domain('a3-request');
         $shopId = $this->seedShop($domain);
+        $this->seedOrder($shopId, 'gid://shopify/Order/450789470', null, null);
         $before = $this->rowsFor($shopId, $domain);
         $shopBefore = shopify_shop($this->pdo, $shopId);
         $orderBefore = $this->orderPlace($shopId, 'gid://shopify/Order/450789469');
+        $sent = [];
+        shopify_mail_fake(static function (string $to, string $subject, string $html) use (&$sent): bool {
+            $sent[] = ['to' => $to, 'subject' => $subject, 'html' => $html];
+            return true;
+        });
 
         shopify_webhook_dispatch($this->pdo, 'customers/data_request', $domain, [
             'shop_domain' => $domain,
             'customer' => ['id' => 207119551],
-            'orders_requested' => [450789469],
+            'orders_requested' => [450789469, 450789470, 'not-an-id'],
             'data_request' => ['id' => 9999],
         ]);
 
+        $this->assertCount(1, $sent);
+        $this->assertSame('support@argorobots.com', $sent[0]['to']);
+        $this->assertStringContainsString($domain, $sent[0]['subject']);
+        $this->assertStringContainsString('(request 9999)', $sent[0]['html']);
+        $this->assertStringContainsString('<tr><td>450789469</td><td>CA</td><td>ON</td></tr>', $sent[0]['html']);
+        // An order whose place was never kept, or was redacted, holds nothing about the customer.
+        $this->assertStringNotContainsString('450789470', $sent[0]['html']);
         $this->assertSame($before, $this->rowsFor($shopId, $domain));
         $this->assertSame($shopBefore, shopify_shop($this->pdo, $shopId));
         $this->assertSame($orderBefore, $this->orderPlace($shopId, 'gid://shopify/Order/450789469'));
+    }
+
+    public function testDataRequestWithNothingHeldSendsNothing(): void
+    {
+        $domain = self::domain('a3-request-none');
+        $this->seedShop($domain);
+        $sent = 0;
+        shopify_mail_fake(static function () use (&$sent): bool {
+            $sent++;
+            return true;
+        });
+
+        shopify_webhook_dispatch($this->pdo, 'customers/data_request', $domain, ['orders_requested' => [1]]);
+        shopify_webhook_dispatch($this->pdo, 'customers/data_request', self::domain('a3-request-unknown'), ['orders_requested' => [450789469]]);
+
+        $this->assertSame(0, $sent);
+    }
+
+    public function testDataRequestThatCannotBeEmailedFails(): void
+    {
+        $domain = self::domain('a3-request-fail');
+        $this->seedShop($domain);
+        shopify_mail_fake(static fn (): bool => false);
+
+        // The webhook then answers with an error, so Shopify sends the request again.
+        $this->expectException(\RuntimeException::class);
+        shopify_webhook_dispatch($this->pdo, 'customers/data_request', $domain, ['orders_requested' => [450789469]]);
     }
 
     public function testRedactForUnknownShopIs200(): void
