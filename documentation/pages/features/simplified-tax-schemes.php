@@ -41,7 +41,7 @@ include __DIR__ . '/../../docs-header.php';
             <p>The <a class="link" href="tax-return-summary.php">Tax Return Summary</a> reports the kept tax the way the T2125 asks: CA$305.60 is part of your gross sales on line 8000, and the CA$113.00 credit is other income on line 8230.</p>
 
             <h2>United Kingdom: The Flat Rate Scheme</h2>
-            <p>Choose <strong>Flat Rate Scheme</strong>, the scheme rate for your trade, and the <strong>Date you joined the scheme</strong>. For sales in your first year on the scheme, the rate is one percentage point lower, and Argo Books applies that for you.</p>
+            <p>Choose <strong>Flat Rate Scheme</strong>, the scheme rate for your trade, and the <strong>Date you registered for VAT</strong>. Until the day before the first anniversary of your VAT registration, the rate is one percentage point lower, and Argo Books applies that for you.</p>
             <p>A business whose trade is <strong>Any other activity not listed elsewhere</strong>, at 12%, sells £1,000.00 plus £200.00 VAT:</p>
             <div class="comparison-table-wrapper">
                 <table class="comparison-table">

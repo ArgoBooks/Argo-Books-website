@@ -22,7 +22,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Choose the <strong>Country</strong> and the <strong>Agency</strong>.</li>
                 <li>Choose <strong>How often you file</strong>. The list holds the frequencies that agency allows.</li>
                 <li>Choose the month your <strong>Tax year starts in</strong>. Quarters and years count from it.</li>
-                <li>Choose your <strong>Filing method</strong>. Most businesses use the regular method. For a simplified scheme, also choose its <strong>Scheme rate</strong>, and for the UK Flat Rate Scheme the <strong>Date you joined the scheme</strong>. See <a class="link" href="simplified-tax-schemes.php">Simplified Tax Schemes</a>.</li>
+                <li>Choose your <strong>Filing method</strong>. Most businesses use the regular method. For a simplified scheme, also choose its <strong>Scheme rate</strong>, and for the UK Flat Rate Scheme the <strong>Date you registered for VAT</strong>. See <a class="link" href="simplified-tax-schemes.php">Simplified Tax Schemes</a>.</li>
                 <li>Tick <strong>Count tax when it is paid (cash basis)</strong> if you account for tax when money is paid rather than when you invoice. It is offered only where the filing method allows it.</li>
                 <li>Optionally enter your <strong>Registration number</strong>. It prints under your address on invoices, quotes and purchase orders, as the agency's name and the number.</li>
                 <li>Click <strong>Save</strong>, then save Edit Company.</li>
