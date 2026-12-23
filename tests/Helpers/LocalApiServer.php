@@ -16,15 +16,21 @@ trait LocalApiServer
     /** @var resource|null */
     private static $apiServer = null;
 
-    /** Starts the server and returns its address, without a trailing slash or the /v1 path; $router defaults to the public API's. */
-    protected static function startApiServer(?string $router = null): string
+    /** Starts the server and returns its address, without a trailing slash or the /v1 path; $router defaults to the public API's, and $ini sets php.ini values for the server process. */
+    protected static function startApiServer(?string $router = null, array $ini = []): string
     {
         $port = self::freeApiPort();
         $router ??= PROJECT_ROOT . '/tests/Integration/PublicApi/sample-router.php';
         $nowhere = DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null';
 
+        $command = [PHP_BINARY];
+        foreach ($ini as $setting => $value) {
+            array_push($command, '-d', $setting . '=' . $value);
+        }
+        array_push($command, '-S', "127.0.0.1:$port", '-t', PROJECT_ROOT, $router);
+
         self::$apiServer = proc_open(
-            [PHP_BINARY, '-S', "127.0.0.1:$port", '-t', PROJECT_ROOT, $router],
+            $command,
             [1 => ['file', $nowhere, 'w'], 2 => ['file', $nowhere, 'w']],
             $pipes
         );

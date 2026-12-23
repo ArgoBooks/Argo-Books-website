@@ -17,43 +17,63 @@ final class DevicesEndpointsTest extends DatabaseTestCase
         return (int) $this->pdo->lastInsertId();
     }
 
-    public function test_revoking_last_device_purges_snapshot_and_queue(): void
+    private function queueItem(string $company, string $owner, int $deviceId): int
+    {
+        $this->pdo->prepare('INSERT INTO mobile_sync_queue (company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (?,?,?,?)')
+            ->execute([$company, $owner, $deviceId, 'ITEM']);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    private function snapshotCount(string $company): int
+    {
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM mobile_sync_snapshots WHERE company_uid = ?');
+        $stmt->execute([$company]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** Receipts a phone sent before it was unpaired are still the desktop's to book. */
+    public function test_revoking_the_last_device_keeps_its_queue_and_the_snapshot_until_the_queue_is_empty(): void
     {
         $owner = 'owner-1';
         $company = 'company-1';
         $id = $this->addDevice($company, $owner, 'Pixel 8');
         $this->pdo->prepare('INSERT INTO mobile_sync_snapshots (company_uid, owner_identity_hash, ciphertext) VALUES (?,?,?)')
             ->execute([$company, $owner, 'BLOB']);
-        $this->pdo->prepare('INSERT INTO mobile_sync_queue (company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (?,?,?,?)')
-            ->execute([$company, $owner, $id, 'ITEM']);
+        $itemId = $this->queueItem($company, $owner, $id);
 
-        // revoke.php logic: delete device scoped to owner+company, then purge if none remain.
-        $this->pdo->prepare('DELETE FROM mobile_sync_devices WHERE id = ? AND owner_identity_hash = ? AND company_uid = ?')
-            ->execute([$id, $owner, $company]);
-        $remaining = (int) $this->pdo->query("SELECT COUNT(*) c FROM mobile_sync_devices WHERE company_uid='$company'")->fetch()['c'];
-        if ($remaining === 0) {
-            $this->pdo->prepare('DELETE FROM mobile_sync_snapshots WHERE company_uid = ?')->execute([$company]);
-            $this->pdo->prepare('DELETE FROM mobile_sync_queue WHERE company_uid = ?')->execute([$company]);
-        }
+        $this->assertSame(['remaining_devices' => 0, 'queue_count' => 1], sync_revoke_device($company, $owner, $id));
+        $this->assertSame(1, sync_queue_count($company, $owner));
+        $this->assertSame(1, $this->snapshotCount($company));
 
-        $this->assertEquals(0, $this->pdo->query("SELECT COUNT(*) c FROM mobile_sync_snapshots WHERE company_uid='$company'")->fetch()['c']);
-        $this->assertEquals(0, $this->pdo->query("SELECT COUNT(*) c FROM mobile_sync_queue WHERE company_uid='$company'")->fetch()['c']);
+        $this->pdo->prepare('DELETE FROM mobile_sync_queue WHERE id = ?')->execute([$itemId]);
+        $this->assertSame(['remaining_devices' => 0, 'queue_count' => 0], sync_revoke_device($company, $owner, $id));
+        $this->assertSame(0, $this->snapshotCount($company));
     }
 
-    public function test_revoking_one_of_two_devices_keeps_snapshot(): void
+    public function test_revoking_one_of_two_devices_keeps_snapshot_and_both_queues(): void
     {
         $owner = 'owner-1';
         $company = 'company-1';
         $a = $this->addDevice($company, $owner, 'Pixel 8');
-        $this->addDevice($company, $owner, 'Galaxy S23');
+        $b = $this->addDevice($company, $owner, 'Galaxy S23');
+        $this->queueItem($company, $owner, $a);
+        $this->queueItem($company, $owner, $b);
         $this->pdo->prepare('INSERT INTO mobile_sync_snapshots (company_uid, owner_identity_hash, ciphertext) VALUES (?,?,?)')
             ->execute([$company, $owner, 'BLOB']);
 
-        $this->pdo->prepare('DELETE FROM mobile_sync_devices WHERE id = ? AND owner_identity_hash = ? AND company_uid = ?')
-            ->execute([$a, $owner, $company]);
-        $remaining = (int) $this->pdo->query("SELECT COUNT(*) c FROM mobile_sync_devices WHERE company_uid='$company'")->fetch()['c'];
-        $this->assertEquals(1, $remaining);
-        // snapshot still present because a device remains
-        $this->assertEquals(1, $this->pdo->query("SELECT COUNT(*) c FROM mobile_sync_snapshots WHERE company_uid='$company'")->fetch()['c']);
+        $this->assertSame(['remaining_devices' => 1, 'queue_count' => 2], sync_revoke_device($company, $owner, $a));
+        $this->assertSame(1, $this->snapshotCount($company));
+    }
+
+    public function test_revoking_is_scoped_to_the_owner_and_company(): void
+    {
+        $id = $this->addDevice('company-1', 'owner-1', 'Pixel 8');
+
+        $this->assertSame(['remaining_devices' => 0, 'queue_count' => 0], sync_revoke_device('company-1', 'owner-2', $id));
+        $this->assertSame(['remaining_devices' => 0, 'queue_count' => 0], sync_revoke_device('company-2', 'owner-1', $id));
+
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM mobile_sync_devices WHERE id = ?');
+        $stmt->execute([$id]);
+        $this->assertSame(1, (int) $stmt->fetchColumn());
     }
 }
