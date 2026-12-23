@@ -247,6 +247,15 @@ function shopify_order_fee_currency(array $fee, string $currency): string
 }
 
 /**
+ * Record that the server read customer names or addresses for $orderCount of a store's orders, for Shopify's protected customer data rules.
+ */
+function shopify_log_data_access(PDO $pdo, int $shopId, string $source, int $orderCount): void
+{
+    $pdo->prepare('INSERT INTO shopify_data_access_log (environment, shop_id, source, order_count) VALUES (?, ?, ?, ?)')
+        ->execute([current_environment(), $shopId, $source, $orderCount]);
+}
+
+/**
  * Save one order's rows, unless the index already holds a newer copy of the order.
  */
 function shopify_order_store(PDO $pdo, int $shopId, array $row): void
@@ -279,6 +288,7 @@ function shopify_order_store(PDO $pdo, int $shopId, array $row): void
             $order['country'] = null;
             $order['region'] = null;
         }
+        shopify_log_data_access($pdo, $shopId, 'order_sync', 1);
 
         $values = [$env, $shopId, $order['order_gid']];
         foreach (array_merge($columns, ['shopify_updated_at']) as $column) {

@@ -684,7 +684,7 @@ Keeps the Shopify app's data current for each store in this environment that has
 4. Starts a backfill when the order index does not reach back far enough: the merchant chose an earlier start date while another backfill ran, Shopify has since approved full order history, or the first backfill failed. A store without full order history is read from the first day Shopify allows, 59 days back in the store's own time zone.
 5. Reads the store's Shopify Payments deposits into `shopify_payouts` when they were last read over 14 minutes ago. A store never read before, or whose backfill has finished since, is read back to the first day of its order index; otherwise the last 60 days, and back to any payout still scheduled. A store without Shopify Payments is skipped.
 6. Deletes every row of a store uninstalled more than 30 days ago, in case Shopify's `shop/redact` never came.
-7. Deletes webhook ids older than 7 days and pairing codes that expired over a day ago.
+7. Deletes webhook ids older than 7 days, pairing codes that expired over a day ago and `shopify_data_access_log` rows over a year old.
 
 ### Behaviour Worth Knowing
 

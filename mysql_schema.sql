@@ -2471,6 +2471,17 @@ CREATE TABLE IF NOT EXISTS shopify_webhook_seen (
     INDEX idx_ssws_received (received_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS shopify_data_access_log (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL COMMENT 'Kept after shop/redact, since the row holds no customer data.',
+    source ENUM('order_sync','desktop_import') NOT NULL COMMENT 'order_sync read an order''s address region; desktop_import read names and regions for the paired desktop.',
+    order_count INT NOT NULL,
+    accessed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ssdal_env_accessed (environment, accessed_at),
+    INDEX idx_ssdal_shop (shop_id, accessed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS shopify_books_summaries (
     shop_id INT NOT NULL,
     environment ENUM('production','sandbox') NOT NULL,

@@ -177,3 +177,4 @@ The `read-me/` directory has authoritative reference docs:
 - `read-me/setup/Local-email-setup.md`: MailHog setup
 - `read-me/setup/Google-Ads-campaign-setup.md`: Google Ads campaign + UET/gtag wiring
 - `read-me/procedures/Refund-block-response-procedure.md`: what to do when the refund safety check fires
+- `read-me/procedures/Security-incident-response.md`: what to do when customer or merchant data may have been exposed

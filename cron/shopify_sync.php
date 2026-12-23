@@ -22,6 +22,7 @@ require_once __DIR__ . '/lib/run_tracker.php';
 const SHOPIFY_SYNC_DRAIN_ROUNDS = 10;
 const SHOPIFY_SYNC_PURGE_DAYS = 30;
 const SHOPIFY_SYNC_WEBHOOK_ID_DAYS = 7;
+const SHOPIFY_SYNC_ACCESS_LOG_DAYS = 365;
 // One minute short of the schedule, so a store read late in one run is still due in the next.
 const SHOPIFY_SYNC_PAYOUT_MINUTES = 14;
 // Reads already started can run past the deadline, so ten minutes leaves room before the next run; the test runner sets it lower.
@@ -233,7 +234,7 @@ function shopify_sync_purge(PDO $pdo): void
 }
 
 /**
- * Delete webhook ids past Shopify's retry window and pairing codes that expired over a day ago.
+ * Delete webhook ids past Shopify's retry window, pairing codes that expired over a day ago and access log rows over a year old.
  */
 function shopify_sync_tidy(PDO $pdo): void
 {
@@ -246,6 +247,10 @@ function shopify_sync_tidy(PDO $pdo): void
     $codes = $pdo->prepare('DELETE FROM shopify_pairing_codes WHERE environment = ? AND expires_at < DATE_SUB(NOW(), INTERVAL 1 DAY)');
     $codes->execute([$env]);
     cron_metric_incr('pairing_codes_deleted', $codes->rowCount());
+
+    $log = $pdo->prepare('DELETE FROM shopify_data_access_log WHERE environment = ? AND accessed_at < DATE_SUB(NOW(), INTERVAL ' . SHOPIFY_SYNC_ACCESS_LOG_DAYS . ' DAY)');
+    $log->execute([$env]);
+    cron_metric_incr('access_log_deleted', $log->rowCount());
 }
 
 global $pdo;

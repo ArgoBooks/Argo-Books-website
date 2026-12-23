@@ -491,6 +491,9 @@ function shopify_desktop_order_details(PDO $pdo, array $shop, array $gids): arra
         }
         array_push($missing, ...array_values(array_diff($chunk, $returned)));
     }
+    if ($details !== []) {
+        shopify_log_data_access($pdo, $shopId, 'desktop_import', count($details));
+    }
     return ['orders' => $details, 'missing' => $missing];
 }
 

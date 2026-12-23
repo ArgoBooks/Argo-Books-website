@@ -94,6 +94,8 @@ Every table has an `environment` column, and every query filters on `current_env
 | `shopify_refresh_queue` | Orders waiting to be read again from Shopify | Until read |
 | `shopify_webhook_seen` | Webhook ids already handled, so a retry is not handled twice | 7 days |
 | `shopify_books_summaries` | The latest summary of the books the desktop sent | `shop/redact` |
+| `shopify_redacted_orders` | Orders named by `customers/redact`, so their place is never stored | `shop/redact` |
+| `shopify_data_access_log` | Each time the server read customer names or addresses: the store, whether the order sync or a desktop import read them, and how many orders | A year, kept after `shop/redact` since it holds no customer data |
 
 `premium_subscriptions` gains `plan_tier` (`premium`, `premium_payroll` or `premium_payroll_ca`) and `shopify_shop_id`, the store whose plan bills the row.
 
@@ -196,6 +198,10 @@ CREATE TABLE IF NOT EXISTS shopify_shops (
     indexed_from DATE NULL COMMENT 'The first day the order index covers.',
     bulk_operation_id VARCHAR(100) NULL,
     bulk_status VARCHAR(20) NULL,
+    bulk_from DATE NULL COMMENT 'The first day the running backfill reads; indexed_from moves to it once the backfill is done.',
+    bulk_started_at DATETIME NULL,
+    bulk_failures INT NOT NULL DEFAULT 0 COMMENT 'Failed downloads or reads of the backfill''s results; the backfill is given up after 5.',
+    bulk_retries INT NOT NULL DEFAULT 0 COMMENT 'Times a failed backfill was started again for the same days; it is not started again after 3.',
     payouts_checked_at DATETIME NULL,
     setup_dismissed TINYINT(1) NOT NULL DEFAULT 0,
     installed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -257,19 +263,20 @@ CREATE TABLE IF NOT EXISTS shopify_orders (
     tax BIGINT NOT NULL DEFAULT 0,
     total BIGINT NOT NULL DEFAULT 0,
     refunded BIGINT NOT NULL DEFAULT 0,
-    fees BIGINT NOT NULL DEFAULT 0 COMMENT 'Shopify Payments fees on the order''s transactions.',
-    fee_tax BIGINT NOT NULL DEFAULT 0,
+    fees BIGINT NULL DEFAULT 0 COMMENT 'Shopify Payments fees on the order''s transactions; NULL when a fee is in another currency.',
+    fee_tax BIGINT NULL DEFAULT 0,
     country CHAR(2) NULL COMMENT 'Where the sale was supplied; cleared by customers/redact.',
     region VARCHAR(10) NULL,
     tax_charged TINYINT(1) NOT NULL DEFAULT 0,
     shopify_updated_at DATETIME NOT NULL COMMENT 'The order''s updatedAt, so an older copy never replaces a newer one.',
-    import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
+    import_status ENUM('pending','imported','unreadable') NOT NULL DEFAULT 'pending' COMMENT 'unreadable: Shopify returned nothing for the order when the desktop asked, until the next copy of the order from Shopify makes it pending again.',
     import_batch_id INT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_sso_shop_order (shop_id, order_gid),
     INDEX idx_sso_shop_processed (shop_id, processed_on),
-    INDEX idx_sso_shop_import (shop_id, import_status, processed_on)
+    INDEX idx_sso_shop_import (shop_id, import_status, processed_on),
+    INDEX idx_sso_shop_batch (shop_id, import_batch_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS shopify_order_taxes (
@@ -292,14 +299,15 @@ CREATE TABLE IF NOT EXISTS shopify_refunds (
     order_id BIGINT NOT NULL COMMENT 'shopify_orders.id.',
     created_on DATE NOT NULL COMMENT 'The day in the shop''s time zone.',
     amount BIGINT NOT NULL DEFAULT 0,
-    tax BIGINT NOT NULL DEFAULT 0,
+    tax BIGINT NULL DEFAULT NULL COMMENT 'NULL until the refund''s tax is read.',
     currency CHAR(3) NOT NULL,
     import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
     import_batch_id INT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_ssr_shop_refund (shop_id, refund_gid),
     INDEX idx_ssr_order (order_id),
-    INDEX idx_ssr_shop_import (shop_id, import_status)
+    INDEX idx_ssr_shop_import (shop_id, import_status),
+    INDEX idx_ssr_shop_batch (shop_id, import_batch_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS shopify_payouts (
@@ -321,7 +329,8 @@ CREATE TABLE IF NOT EXISTS shopify_payouts (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_ssp_shop_payout (shop_id, payout_gid),
     INDEX idx_ssp_shop_issued (shop_id, issued_on),
-    INDEX idx_ssp_shop_import (shop_id, import_status)
+    INDEX idx_ssp_shop_import (shop_id, import_status),
+    INDEX idx_ssp_shop_batch (shop_id, import_batch_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS shopify_import_batches (
@@ -346,8 +355,20 @@ CREATE TABLE IF NOT EXISTS shopify_refresh_queue (
     gid VARCHAR(100) NOT NULL COMMENT 'The order to read again from Shopify.',
     queued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     attempts INT NOT NULL DEFAULT 0,
+    claim_token CHAR(32) NULL COMMENT 'The drain reading the order now; cleared when the order is queued again meanwhile.',
+    claimed_at DATETIME NULL COMMENT 'When a drain took the row; a claim older than 10 minutes is abandoned and taken over.',
+    from_backfill TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 when only the backfill queued the order, so changes from webhooks are read first.',
     UNIQUE KEY uq_ssrq_shop_gid (shop_id, gid),
     INDEX idx_ssrq_env_queued (environment, queued_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_redacted_orders (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    order_gid VARCHAR(64) NOT NULL COMMENT 'An order customers/redact named, whose place is never stored, even if it is first read later.',
+    redacted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssro_shop_order (shop_id, order_gid, environment)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS shopify_webhook_seen (
@@ -358,6 +379,17 @@ CREATE TABLE IF NOT EXISTS shopify_webhook_seen (
     received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (webhook_id, environment),
     INDEX idx_ssws_received (received_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_data_access_log (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL COMMENT 'Kept after shop/redact, since the row holds no customer data.',
+    source ENUM('order_sync','desktop_import') NOT NULL COMMENT 'order_sync read an order''s address region; desktop_import read names and regions for the paired desktop.',
+    order_count INT NOT NULL,
+    accessed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ssdal_env_accessed (environment, accessed_at),
+    INDEX idx_ssdal_shop (shop_id, accessed_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS shopify_books_summaries (
