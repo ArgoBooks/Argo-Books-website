@@ -58,7 +58,7 @@ Pixel Twin (`pixeltwin`, Windows and Mac only) is downloaded the same way but is
 
 ## Endpoints
 
-Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSON `POST` to `<name>.php` and answers JSON, HTTP 200 on success. An error answers `{"error": "<CODE>", "message": "<plain English>"}` with a non-200 status.
+Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call but `scores` reading is a JSON `POST` to `<name>.php` and answers JSON, HTTP 200 on success. An error answers `{"error": "<CODE>", "message": "<plain English>"}` with a non-200 status.
 
 | Endpoint | Body | Answer |
 |---|---|---|
@@ -67,6 +67,7 @@ Base address: `https://slowsundaygames.com/api/slowsunday/`. Every call is a JSO
 | `status` | `{game, install}` | `{owned}`: whether a paid, unrefunded purchase of that game is linked to that install. It first asks Stripe about this install's open checkouts for the game from the last 24 hours. |
 | `started` | `{game, install}` | `{ok: true}`. Only for Pixel Twin, which is free: it notes the copy as a player for the stats. |
 | `play` | `{game, channel, player, version, start, seconds, focused, milestones}` | `{ok: true}`, also when the report is not recorded. A desktop copy's play time and milestones from every game, website, itch and Steam alike. See [Play stats](#play-stats). |
+| `scores` | `POST` `{game, player, name, board, score, kills, seconds, vows, version, channel}`, or `GET ?game=&board=&player=` | `POST`: `{ok: true, rank, of, best}`. `GET`: `{top, you, of}`. Legionus Maximus leaderboards. See [Leaderboards](#leaderboards). |
 | `restore-code` | `{email}` | `{sent: true}`, always. When the email has a paid purchase, it gets a 6-digit code, valid 15 minutes, with 5 tries. Every guess spends a try, the right one included. A new code replaces the last one. |
 | `restore` | `{email, code, game, install}` | `{owned: true}`, and the install is linked to that email's purchase of the game. |
 | `redeem` | `{game, code, install}` | `{owned: true}`, and the install is linked to the giveaway code's free copy, so `status` answers owned from then on. The code is taken in any case, with or without dashes and spaces. The same install redeeming the same code again also answers owned. An unknown game answers `BAD_REQUEST`. See [Giveaway codes](#giveaway-codes). |
@@ -84,7 +85,8 @@ The exceptions are `unsubscribe.php` and `confirm.php`, which answer HTML pages:
 
 | Code | Status | When |
 |---|---|---|
-| `BAD_REQUEST` | 400 | The body is not JSON, `install`, `email` or `code` is missing or malformed, or a `play` report breaks one of its rules. 405 when the call is not a `POST`. |
+| `BAD_REQUEST` | 400 | The body is not JSON, `install`, `email` or `code` is missing or malformed, a `play` report or a `scores` post breaks one of its rules, or a `scores` read has a bad game, board or player. 405 when the call is not a `POST` (`scores` also takes a `GET`). |
+| `NAME_REFUSED` | 400 | `scores` only: the name is not 3 to 16 letters, digits or underscores, or holds a banned word. |
 | `UNKNOWN_GAME` | 400 | The game id is not in the table. `redeem` answers `BAD_REQUEST` instead. |
 | `RATE_LIMITED` | 429 | Too many calls; `Retry-After` gives the seconds to wait. |
 | `STORE_UNAVAILABLE` | 503 | Stripe or the database cannot be reached. `status` also answers this when it cannot ask Stripe about an open checkout and the copy is not yet owned, so a payment waiting at Stripe never reads as "not owned". |
@@ -134,6 +136,8 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_SLOWSUNDAY_DOWNLOAD_IP_*` | 20 per hour | Downloads counted per IP. Past it, the download still works but is not counted. |
 | `RL_SLOWSUNDAY_PLAY_IP_*` | 240 per hour | `play`, per IP. A game reports 12 times an hour, so this leaves room for a household sharing one address. |
 | `RL_SLOWSUNDAY_PLAY_PLAYER_*` | 40 per hour | `play`, per player code |
+| `RL_SLOWSUNDAY_SCORES_IP_*` | 60 per hour | `scores`, per IP. Posts and reads are counted apart, so reading boards never uses up the posts. |
+| `RL_SLOWSUNDAY_SCORES_PLAYER_*` | 30 per hour | `scores` posts, per player code |
 
 ## The webhook
 
@@ -184,7 +188,7 @@ The admin page at `https://slowsundaygames.com/admin/slowsunday-stats/` shows vi
 
 Bots (`is_likely_bot()` in `bot_filters.php`), datacenter addresses and `EXCLUDED_TRACKING_IPS` are never counted, so add your own IP there to keep your visits and test starts out.
 
-The same admin answers on both sites, with a separate login on each. On slowsundaygames.com the menu holds only Stats, Players, Outreach, News list and Pixel Twin, with the Slow Sunday logo; on argorobots.com it holds only the Argo Books pages. A page opened on the other site's address is sent to its own site (`admin/admin_site.php`). Dev and local copies show every page.
+The same admin answers on both sites, with a separate login on each. On slowsundaygames.com the menu holds only Stats, Players, Leaderboards, Outreach, News list and Pixel Twin, with the Slow Sunday logo; on argorobots.com it holds only the Argo Books pages. A page opened on the other site's address is sent to its own site (`admin/admin_site.php`). Dev and local copies show every page.
 
 ## Play stats
 
@@ -217,6 +221,31 @@ The page filters by period (7, 30 or 90 days, or all time), game and channel, an
 - With all games, a row per game: players, new players, median time, came back another day, and the share of the period's players who have reached the end of the free part (`trial_end` or `demo_end`) and who have bought.
 - With one game, its milestones, each with how many of the period's players have ever reached it and what share that is, most reached first, named for reading: "Achievement: First harvest", "Stage 3: First vineyard", "Reached the end of the free part", "Bought".
 - **Download all** saves everything on the page as JSON.
+
+## Leaderboards
+
+Legionus Maximus posts each finished run's score to `api/slowsunday/scores.php` and reads the boards back from it, so the game's leaderboards are the same for every copy, from the website, itch and Steam alike. The owner hides a name at `https://slowsundaygames.com/admin/slowsunday-boards/`.
+
+A board is `<province>:<endless|decimatio>:<easy|medium|hard>`, such as `latium:endless:easy`, or `daily:<YYYY-MM-DD>`, the one board everyone plays that day. A player is the same kind of one-way code as in play stats, made from a random key the copy keeps for leaderboards alone. Each player has one row per board, holding their best score.
+
+A post is a JSON `POST`, and the server refuses with 400 `BAD_REQUEST` any post that breaks one of the rules:
+
+| Field | Type | Rule |
+|---|---|---|
+| `game` | string | `legionus` |
+| `player` | string | 64 lowercase hex |
+| `name` | string | `^[A-Za-z0-9_]{3,16}$` and holding none of the banned words, or the post answers 400 `NAME_REFUSED`. Digits that look like letters count as those letters and underscores are ignored when checking, so `Sh1t` and `F_u_c_k` are refused. The words are `SLOWSUNDAY_SCORES_BANNED_WORDS` in `slowsunday/lib/scores.php`. |
+| `board` | string | a board as above, with a real date for a daily board |
+| `score`, `kills`, `seconds` | int | whole numbers from 0, with `seconds` at most 21600, `kills` at most 40 for each second, and `score` at most 4 for each kill |
+| `vows` | array | at most 20 ids of 1 to 32 characters of `[a-z0-9_-]`, at most 255 characters joined |
+| `version` | string | at most 20 characters of `[0-9A-Za-z.+-]` |
+| `channel` | string | `website`, `itch`, `steam` or `steam_demo` |
+
+A post answers `{ok: true, rank, of, best}`: the player's place on the board, how many players it holds, and their best score there. A post with a lower or equal score changes nothing but the name, which is always the latest one the player sent, so renaming works. A higher score replaces the row's score, kills, seconds, vows, channel and version together.
+
+A read is a `GET` of `scores.php?game=legionus&board=<board>&player=<code>`, where `player` is optional, and answers `{top, you, of}`. `top` is the best 10 rows, each `{rank, name, score, kills, seconds}`, best first, with equal scores sharing a place and the row that last changed earlier first. `you` is `{rank, score}` for the player, or `null` when they have no visible row. `of` is how many visible rows the board holds. A place is 1 more than the number of visible rows with a higher score.
+
+Hiding a row from the admin page takes it out of `top`, `you`, `of` and every place at once, and it stays hidden when that player posts again. The page picks a board from a list and shows its best 50, hidden rows included and marked, each with Hide or Unhide. Posts from `EXCLUDED_TRACKING_IPS` are recorded like any other, so testing the game fills the sandbox boards.
 
 ## Free copies and creator outreach
 
@@ -327,6 +356,7 @@ Every table but `slowsunday_visitor_salts` has an `environment` column, and ever
 | `slowsunday_players` | Each copy that has started: game, install hash, first and last start. |
 | `slowsunday_play_days` | Play stats, one row per game, player code and day: channel, seconds run, seconds in focus, starts and the last version. |
 | `slowsunday_play_milestones` | Play stats milestones, one row per game, player code and milestone: channel and when it first came. |
+| `slowsunday_scores` | Leaderboards, one row per game, board and player: the name shown, the best score with its kills, seconds, vows, channel and version, and whether the row is hidden. |
 | `slowsunday_creators` | Each creator to write to: name, email (unique per environment), channel, game, `audience` (`games`, `history`, `study`, `productivity` or `classroom`), note, status, the first email's draft and the follow-up's draft, the sent message id, the free copy's purchase id, the unsubscribe token (unique) and when each email was sent. |
 | `slowsunday_creator_log` | What happened to each creator (added, drafted, sent, followed up, unsubscribed, bounced and failures), newest first on the admin page. |
 | `slowsunday_giveaway_codes` | Each giveaway code: the code in capitals without dashes (unique per environment), its game, the creator it was made for (kept when the creator is deleted), its free copy in `slowsunday_purchases` and `max_installs`, the computers it may unlock (3, or 30 for a classroom code). |
@@ -373,13 +403,13 @@ Google does not take part in IndexNow. The site is a URL-prefix property in Sear
 
 ## Testing
 
-`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, and `AdminSiteTest` which admin pages open on which site. `BundleTest` covers the bundle's checkout, recording it once as four purchases with one receipt, the split, `bundle-status`, refunds and restoring each game. `NewsTest` covers signing up, asking again, confirming, suppressed addresses, unsubscribing and the list. `FreeCopyTest` covers giving and unlocking free copies and how they list, `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, failed sends, unsubscribing, bounces and deleting a creator, `FreeWeekendTest` covers the window's edges in Toronto time, a claim giving a copy that unlocks, claims before and after the window, an owner claiming, and the newsletter opt-in, `ItchBundleTest` covers a bundle link and a bare key unlocking their game, a key used twice, an owner keeping the key unused, bad keys, other people's games, and itch.io down or not set up, with itch.io replaced by a stand-in, and `GiveawayCodeTest` covers making codes up to 5, redeeming one, the same install twice, the limit of 3 installs, another game's code, wrong codes, typing with dashes, spaces and lower case, `status` after redeeming, and codes working after their creator is deleted. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
+`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, `ScoresTest` the leaderboard rules, keeping a player's best run, places, hidden rows and the answers' shape, and `AdminSiteTest` which admin pages open on which site. `BundleTest` covers the bundle's checkout, recording it once as four purchases with one receipt, the split, `bundle-status`, refunds and restoring each game. `NewsTest` covers signing up, asking again, confirming, suppressed addresses, unsubscribing and the list. `FreeCopyTest` covers giving and unlocking free copies and how they list, `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, failed sends, unsubscribing, bounces and deleting a creator, `FreeWeekendTest` covers the window's edges in Toronto time, a claim giving a copy that unlocks, claims before and after the window, an owner claiming, and the newsletter opt-in, `ItchBundleTest` covers a bundle link and a bare key unlocking their game, a key used twice, an owner keeping the key unused, bad keys, other people's games, and itch.io down or not set up, with itch.io replaced by a stand-in, and `GiveawayCodeTest` covers making codes up to 5, redeeming one, the same install twice, the limit of 3 installs, another game's code, wrong codes, typing with dashes, spaces and lower case, `status` after redeeming, and codes working after their creator is deleted. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
 
 Locally, `checkout` makes a real test-mode Checkout Session with the store's sandbox key. Paying it in the browser with a Stripe test card and the email `delivered@resend.dev`, Resend's test inbox, and then calling `status` records the purchase and sends the receipt without reaching a real person.
 
 ## HeidiSQL block
 
-The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. The `CREATE TABLE` statements are safe to run again; the `ALTER TABLE` lines at the top are not, and fail with "Duplicate column" or "Can't DROP" once they have run. A table made from its `CREATE` below already has the column or key, so skip its `ALTER TABLE` line. The `uq_ssp_session_game` line comes with the Maximus Bundle; until it runs, a bundle records only its first game, the webhook answers 500 and `bundle-status` answers 503, so run it before the bundle goes on sale. Stripe's retry after it runs adds the other three. Until `slowsunday_subscribers` exists, `subscribe` answers 503 and the News list page shows its missing-table state. The two `audience` lines come with the history channels; until they run, Find and adding a creator fail. The two `MODIFY COLUMN audience` lines and the `max_installs` line come with the study, productivity and classroom creators; until they run, adding one of those creators, making any giveaway code and redeeming a code fail. The two `MODIFY COLUMN` lines are safe to run again; the `max_installs` line is not. Until `slowsunday_itch_keys` exists, `itch-redeem` answers 503. Until `slowsunday_giveaway_codes` exists, `redeem` answers 503 and the Outreach page shows its missing-table state. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
+The database is shared by production and dev, so run this once. Run it before deploying this code, otherwise the stats page shows its missing-table state until the `ALTER TABLE` lines run, and the players page shows its own and `play` answers 503 until the two `slowsunday_play_` tables exist. Until `slowsunday_scores` exists, `scores` answers 503 and the Leaderboards page shows its missing-table state. The `CREATE TABLE` statements are safe to run again; the `ALTER TABLE` lines at the top are not, and fail with "Duplicate column" or "Can't DROP" once they have run. A table made from its `CREATE` below already has the column or key, so skip its `ALTER TABLE` line. The `uq_ssp_session_game` line comes with the Maximus Bundle; until it runs, a bundle records only its first game, the webhook answers 500 and `bundle-status` answers 503, so run it before the bundle goes on sale. Stripe's retry after it runs adds the other three. Until `slowsunday_subscribers` exists, `subscribe` answers 503 and the News list page shows its missing-table state. The two `audience` lines come with the history channels; until they run, Find and adding a creator fail. The two `MODIFY COLUMN audience` lines and the `max_installs` line come with the study, productivity and classroom creators; until they run, adding one of those creators, making any giveaway code and redeeming a code fail. The two `MODIFY COLUMN` lines are safe to run again; the `max_installs` line is not. Until `slowsunday_itch_keys` exists, `itch-redeem` answers 503. Until `slowsunday_giveaway_codes` exists, `redeem` answers 503 and the Outreach page shows its missing-table state. A `slowsunday_restore_codes` table made before photo pets needs the `ALTER TABLE` for `scope` in the HeidiSQL block of `read-me/Pixel-twin.md`; a table made from the `CREATE` below already has the column, so skip that `ADD COLUMN scope` line.
 
 ```sql
 ALTER TABLE slowsunday_purchases ADD COLUMN kind ENUM('sale','free') NOT NULL DEFAULT 'sale' AFTER status;
@@ -514,6 +544,27 @@ CREATE TABLE IF NOT EXISTS slowsunday_play_milestones (
     reached_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'When the server first heard of it.',
     PRIMARY KEY (environment, game, player, milestone),
     INDEX idx_sspm_env_game_milestone (environment, game, milestone)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS slowsunday_scores (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    board VARCHAR(64) NOT NULL COMMENT '<province>:<endless|decimatio>:<easy|medium|hard> or daily:<YYYY-MM-DD>.',
+    player CHAR(64) NOT NULL COMMENT 'SHA-256 of a random key the copy keeps for leaderboards alone.',
+    name VARCHAR(16) NOT NULL COMMENT 'The name shown on the board, as the player last sent it.',
+    score INT UNSIGNED NOT NULL COMMENT 'The player''s best score on the board.',
+    kills INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Of the run that made the best score.',
+    seconds INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Of the run that made the best score.',
+    vows VARCHAR(255) NOT NULL DEFAULT '' COMMENT 'Comma separated vow ids of the run that made the best score.',
+    channel VARCHAR(20) NOT NULL DEFAULT '' COMMENT 'website, itch, steam or steam_demo, as the best run gave it.',
+    version VARCHAR(20) NOT NULL DEFAULT '' COMMENT 'The game version of the best run.',
+    hidden TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Set from the admin page to leave a row off the board and out of ranks.',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_ssscore_player (environment, game, board, player),
+    INDEX idx_ssscore_board (environment, game, board, hidden, score)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS slowsunday_creators (

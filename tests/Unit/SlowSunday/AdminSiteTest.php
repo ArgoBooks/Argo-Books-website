@@ -32,6 +32,8 @@ final class AdminSiteTest extends TestCase
         $this->assertSame('https://slowsundaygames.com/admin/slowsunday-outreach/', admin_site_redirect('argo', '/admin/slowsunday-outreach/index.php', '/admin/slowsunday-outreach/'));
         $this->assertNull(admin_site_redirect('slowsunday', '/admin/slowsunday-players/index.php', '/admin/slowsunday-players/'));
         $this->assertSame('https://slowsundaygames.com/admin/slowsunday-players/?game=farmus', admin_site_redirect('argo', '/admin/slowsunday-players/index.php', '/admin/slowsunday-players/?game=farmus'));
+        $this->assertNull(admin_site_redirect('slowsunday', '/admin/slowsunday-boards/index.php', '/admin/slowsunday-boards/'));
+        $this->assertSame('https://slowsundaygames.com/admin/slowsunday-boards/?board=daily:2026-12-22', admin_site_redirect('argo', '/admin/slowsunday-boards/index.php', '/admin/slowsunday-boards/?board=daily:2026-12-22'));
         $this->assertNull(admin_site_redirect('slowsunday', '/admin/slowsunday-news/index.php', '/admin/slowsunday-news/?download=1'));
         $this->assertSame('https://slowsundaygames.com/admin/slowsunday-news/', admin_site_redirect('argo', '/admin/slowsunday-news/index.php', '/admin/slowsunday-news/'));
         $this->assertNull(admin_site_redirect('slowsunday', '/admin/login.php', '/admin/login.php'));

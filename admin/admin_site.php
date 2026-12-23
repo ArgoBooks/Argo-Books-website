@@ -1,7 +1,7 @@
 <?php
 // slowsundaygames.com serves this same admin, so every page belongs to one of the two sites and opens at that site's address.
 
-const ADMIN_SLOWSUNDAY_SECTIONS = ['slowsunday-stats', 'slowsunday-players', 'slowsunday-outreach', 'slowsunday-news', 'pixel-twin'];
+const ADMIN_SLOWSUNDAY_SECTIONS = ['slowsunday-stats', 'slowsunday-players', 'slowsunday-boards', 'slowsunday-outreach', 'slowsunday-news', 'pixel-twin'];
 
 /**
  * 'slowsunday' on slowsundaygames.com, 'argo' on argorobots.com, and 'both' anywhere else, so dev and local copies reach every page.

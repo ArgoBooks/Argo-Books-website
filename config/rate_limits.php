@@ -152,6 +152,8 @@ function rate_limits(): array
         // A game reports every 5 minutes, 12 an hour, and the per-IP limit leaves room for a household or school sharing one address.
         'slowsunday_play_ip' => [_rl_env('RL_SLOWSUNDAY_PLAY_IP_MAX', 240), _rl_env('RL_SLOWSUNDAY_PLAY_IP_WINDOW', 3600)],
         'slowsunday_play_player' => [_rl_env('RL_SLOWSUNDAY_PLAY_PLAYER_MAX', 40), _rl_env('RL_SLOWSUNDAY_PLAY_PLAYER_WINDOW', 3600)],
+        'slowsunday_scores_ip' => [_rl_env('RL_SLOWSUNDAY_SCORES_IP_MAX', 60), _rl_env('RL_SLOWSUNDAY_SCORES_IP_WINDOW', 3600)],
+        'slowsunday_scores_player' => [_rl_env('RL_SLOWSUNDAY_SCORES_PLAYER_MAX', 30), _rl_env('RL_SLOWSUNDAY_SCORES_PLAYER_WINDOW', 3600)],
 
         // Mobile sync pairing.
         'sync_push' => [_rl_env('RL_SYNC_PUSH_MAX', 120), _rl_env('RL_SYNC_PUSH_WINDOW', 900)],
