@@ -72,6 +72,7 @@
 
             <h2>Plan Changes</h2>
             <p>You may switch your Argo Books Premium subscription between monthly and yearly billing at any time from the Manage Billing page in your account. Plan changes are not refunds. The switch takes effect right away: the unused value of your current billing period is credited toward the new plan, any difference is charged immediately, and the new billing period begins on the day you switch.</p>
+            <p>You may also switch between Premium and Premium with payroll from the Manage Billing page. A move up to Premium with payroll takes effect right away: the unused value of your current plan is credited toward the new one, and the difference is charged right away. A move from Premium with payroll to Premium takes effect at the end of the billing period you have already paid for, and payroll stays available until then. If you keep the same monthly or yearly billing, your billing date stays the same.</p>
 
             <h2>Refund Eligibility</h2>
             <p>We offer refunds in the following situations:</p>

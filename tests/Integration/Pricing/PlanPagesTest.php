@@ -101,6 +101,29 @@ final class PlanPagesTest extends TestCase
         $this->assertStringNotContainsString('W-2', $html);
     }
 
+    public function test_account_without_a_subscription_is_offered_the_payroll_plan(): void
+    {
+        $pdo = $GLOBALS['pdo'];
+        $tag = bin2hex(random_bytes(4));
+        $pdo->prepare("INSERT INTO community_users (username, email, password_hash, email_verified) VALUES (?, ?, 'x', 1)")
+            ->execute(["nosub$tag", "nosub$tag@example.test"]);
+        $userId = (int) $pdo->lastInsertId();
+
+        try {
+            $html = $this->page('/community/users/subscription.php', $userId);
+        } finally {
+            $pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$userId]);
+        }
+
+        $this->assertStringContainsString('No Subscription on This Account', $html);
+        $this->assertStringContainsString('separate subscription from a license key or lifetime deal', $html);
+        $this->assertStringContainsString('change your plan in your Shopify admin', $html);
+        $this->assertStringContainsString('href="../../pricing/?plan=premium_payroll#premium-payroll"', $html);
+        $this->assertStringContainsString('<span class="price">$30</span>', $html);
+        $this->assertStringContainsString('<span class="price">$300</span>', $html);
+        $this->assertStringNotContainsString('Subscribe to Premium', $html);
+    }
+
     public function test_pricing_faq_explains_both_plans(): void
     {
         $html = $this->page('/pricing/');
