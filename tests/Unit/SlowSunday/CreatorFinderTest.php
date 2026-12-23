@@ -236,6 +236,14 @@ final class CreatorFinderTest extends StoreTestCase
         $this->assertSame(['UCplayer' => 'new', 'UCstudio' => 'hidden'], $rows->fetchAll(\PDO::FETCH_KEY_PAIR));
     }
 
+    public function test_legionus_searches_include_the_survivors_streamers(): void
+    {
+        $this->assertCount(4, SLOWSUNDAY_FINDER_QUERIES['legionus']);
+        foreach (['megabonk', 'vampire survivors like', 'survivors like roguelite'] as $query) {
+            $this->assertContains($query, SLOWSUNDAY_FINDER_QUERIES['legionus']);
+        }
+    }
+
     public function test_history_searches_mark_their_channels_and_the_mark_carries_over(): void
     {
         $queries = [];

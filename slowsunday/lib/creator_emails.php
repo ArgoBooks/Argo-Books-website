@@ -51,12 +51,89 @@ const SLOWSUNDAY_CREATOR_HISTORY = [
     ],
 ];
 
+// The emails to a gaming channel about Legionus Maximus, which lead with Twitch chat joining the legion and say the music is free to stream.
+const SLOWSUNDAY_CREATOR_LEGIONUS_STREAMER_TEMPLATES = [
+    ['Your chat as a Roman legion', <<<'TXT'
+Hi {name},
+
+I'm Evan, and I make small games on my own at Slow Sunday Games. One of them is {game}, {pitch}.
+
+It has a feature I think suits a channel like yours: your chat is your legion. Viewers type !join and they fight as named soldiers in your legion. Chat can also vote on the gods' choice and on every fifth level-up, and !elite brings an elite soldier in early. There are leaderboards, and a daily march everyone can try.
+
+The music is all CC0, so it's free to stream and monetise.
+
+I'd love to give you a free copy: {link}
+
+You don't owe me anything. You're free to monetise any video or stream of it, and I'll send you {codes} codes for the game in a separate email to give away to your viewers.
+
+Screenshots and art are in the press kit: {press}
+TXT],
+    ['Let your viewers join the legion in {game}', <<<'TXT'
+Hi {name},
+
+My name is Evan. I'm a solo developer, and I made {game}, {pitch}.
+
+On Twitch, your chat becomes your legion. Viewers type !join in chat and become named soldiers in the legion on your screen, and they get to vote too: on the gods' choice, and on every fifth level-up. Anyone can type !elite to bring an elite soldier in early. It also has leaderboards and a daily march.
+
+All of the game's music is CC0, so it's free to stream and monetise, with nothing to mute and no claims to worry about.
+
+Here is a free copy if you'd like to try it: {link}
+
+You owe me nothing, and any stream or video you make is yours to monetise. I'll also email you {codes} codes for the game, for a giveaway to your viewers if you like.
+
+The press kit has screenshots and art for thumbnails: {press}
+TXT],
+    ['Would your chat like to fight in {game}?', <<<'TXT'
+Hi {name},
+
+I'm Evan from Slow Sunday Games, a one-person studio. I'd like to offer you a free copy of {game}, {pitch}.
+
+If you stream it, your chat can be part of the legion. Viewers type !join and fight as named soldiers, so the men on screen are the people watching. Chat votes on the gods' choice and on every fifth level-up, and !elite brings an elite in early. There are leaderboards and a daily march too.
+
+The music is CC0, which means it's free to stream and monetise.
+
+Here's where to get your copy: {link}
+
+Play it, stream it or don't: you owe me nothing either way, and any video is yours to monetise. I'll send you {codes} codes for your viewers in a separate email too.
+
+Screenshots and art are in the press kit: {press}
+TXT],
+    ['A free copy of {game}, made for streaming', <<<'TXT'
+Hi {name},
+
+I make games about ancient Rome by myself, and I'd like to send you one of them. It's called {game}: {pitch}.
+
+I built it so a stream can play along. Your viewers type !join in Twitch chat and fight in your legion as named soldiers, and chat can vote on the gods' choice and on every fifth level-up. The music is all CC0, so it's free to stream and monetise.
+
+Your copy is free: {link}
+
+You don't owe me a stream or anything else, and anything you make is yours to monetise. In a separate email I'll send you {codes} codes so some of your viewers can win a copy too.
+
+The press kit has screenshots and art: {press}
+TXT],
+];
+
 /**
  * The emails to choose from by audience, as [subject, body] with {name}, {game}, {pitch}, {companion}, {history}, {idea}, {link}, {codes}, {installs} and {press} filled in when sent.
+ * Legionus Maximus gets its own emails for gaming channels.
  *
  * @return array<string, list<array{0:string, 1:string}>>
  */
-function slowsunday_creator_templates(): array
+function slowsunday_creator_templates(string $gameId = ''): array
+{
+    $templates = slowsunday_creator_generic_templates();
+    if ($gameId === 'legionus') {
+        $templates['games'] = SLOWSUNDAY_CREATOR_LEGIONUS_STREAMER_TEMPLATES;
+    }
+    return $templates;
+}
+
+/**
+ * The emails every game shares.
+ *
+ * @return array<string, list<array{0:string, 1:string}>>
+ */
+function slowsunday_creator_generic_templates(): array
 {
     return [
         'games' => [
@@ -301,7 +378,7 @@ function slowsunday_creator_email(array $creator, array $game, string $current =
         '{press}' => $game['press_url'],
     ];
     $emails = [];
-    foreach (slowsunday_creator_templates()[$audience] as [$subject, $body]) {
+    foreach (slowsunday_creator_templates($game['id'])[$audience] as [$subject, $body]) {
         $emails[] = ['subject' => strtr($subject, $fill), 'body' => strtr(str_replace("\r\n", "\n", $body), $fill)];
     }
     $others = array_values(array_filter($emails, fn (array $email): bool => $email['body'] !== $current));
