@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../db_connect.php';
 require_once __DIR__ . '/lib/config.php';
 header('Content-Security-Policy: ' . shopify_frame_csp(isset($_GET['shop']) && is_string($_GET['shop']) ? strtolower($_GET['shop']) : null));
 
