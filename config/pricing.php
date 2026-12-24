@@ -20,6 +20,7 @@
  *   FREE_INVOICE_MONTHLY_LIMIT       - Monthly invoice send limit for free tier (default: 25)
  *   WEB_RECEIPT_SCAN_DAILY_LIMIT       - Free web scanner per-visitor daily limit (default: 10)
  *   WEB_RECEIPT_SCAN_GLOBAL_DAILY_CAP  - Free web scanner total scans/day across all visitors (default: 500)
+ *   CATCHUP_PRICE               - One catch-up bookkeeping job at /catch-up-bookkeeping/ (default: 99.00)
  */
 
 /**
@@ -43,6 +44,7 @@ function get_pricing_config() {
     $config = [
         'premium_monthly_price' => _pricing_parse_env('PREMIUM_MONTHLY_PRICE', 15.00),
         'premium_yearly_price'  => _pricing_parse_env('PREMIUM_YEARLY_PRICE', 150.00),
+        'catchup_price' => _pricing_parse_env('CATCHUP_PRICE', 99.00),
         'processing_fee_percent' => _pricing_parse_env('PROCESSING_FEE_PERCENT', 2.90),
         'processing_fee_fixed'   => _pricing_parse_env('PROCESSING_FEE_FIXED', 0.30),
         'receipt_scan_monthly_limit'      => _pricing_parse_int_env('RECEIPT_SCAN_MONTHLY_LIMIT', 500),
