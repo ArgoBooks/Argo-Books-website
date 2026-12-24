@@ -55,6 +55,30 @@ function sync_push_limit_bytes(): int
     return $postMax > 0 ? min($postMax, SYNC_PUSH_MAX_BYTES) : SYNC_PUSH_MAX_BYTES;
 }
 
+// A phone downloads the whole snapshot on mobile data, so it stays well under what PHP and the database would take.
+const SYNC_SNAPSHOT_MAX_BYTES = 16777216;
+
+/** The largest snapshot upload this server stores: the lowest of its own cap, post_max_size and the database's packet limit. */
+function sync_snapshot_limit_bytes(): int
+{
+    global $pdo;
+    $limit = SYNC_SNAPSHOT_MAX_BYTES;
+    $postMax = sync_post_max_bytes();
+    if ($postMax > 0) {
+        $limit = min($limit, $postMax);
+    }
+    try {
+        // The ciphertext travels to the database in one packet, with room left for the rest of the statement.
+        $packet = (int) $pdo->query('SELECT @@max_allowed_packet')->fetchColumn();
+        if ($packet > 0) {
+            $limit = min($limit, max(0, $packet - 65536));
+        }
+    } catch (PDOException $e) {
+        error_log('api/sync: could not read max_allowed_packet: ' . $e->getMessage());
+    }
+    return $limit;
+}
+
 /** The request body as an array: 413 PAYLOAD_TOO_LARGE when it is over $maxBytes or PHP dropped it for its size, 400 INVALID_JSON when it is not a JSON object. */
 function sync_read_json_body(?int $maxBytes = null, bool $allowEmpty = false): array
 {
@@ -123,6 +147,12 @@ function sync_owner_v2_hash(string $secret, ?string $environment = null): string
     return hash('sha256', 'sync-v2|' . ($environment ?? current_environment()) . '|' . $secret);
 }
 
+/** The environment every sync row is filed under, since production and sandbox share these tables. */
+function sync_env(): string
+{
+    return current_environment();
+}
+
 /** Every owner hash desktop 2.0.27 could have filed this request's rows under: its license key, current or lapsed, and its device id. */
 function sync_legacy_identity_hashes(): array
 {
@@ -178,14 +208,15 @@ function sync_move_legacy_rows(string $companyUid, array $legacyHashes, string $
         return;
     }
     $in = implode(',', array_fill(0, count($legacyHashes), '?'));
-    $scope = array_merge([$companyUid], $legacyHashes);
+    // The legacy identity is the same in production and sandbox, so only this environment's rows move.
+    $scope = array_merge([sync_env(), $companyUid], $legacyHashes);
 
     // A plain read first, so a company with nothing left to move costs four index lookups and takes no locks.
     $waiting = $pdo->prepare(
-        "SELECT EXISTS(SELECT 1 FROM mobile_sync_devices WHERE company_uid = ? AND owner_identity_hash IN ($in))
-             OR EXISTS(SELECT 1 FROM mobile_sync_pairings WHERE company_uid = ? AND owner_identity_hash IN ($in))
-             OR EXISTS(SELECT 1 FROM mobile_sync_queue WHERE company_uid = ? AND owner_identity_hash IN ($in))
-             OR EXISTS(SELECT 1 FROM mobile_sync_snapshots WHERE company_uid = ? AND owner_identity_hash IN ($in))"
+        "SELECT EXISTS(SELECT 1 FROM mobile_sync_devices WHERE environment = ? AND company_uid = ? AND owner_identity_hash IN ($in))
+             OR EXISTS(SELECT 1 FROM mobile_sync_pairings WHERE environment = ? AND company_uid = ? AND owner_identity_hash IN ($in))
+             OR EXISTS(SELECT 1 FROM mobile_sync_queue WHERE environment = ? AND company_uid = ? AND owner_identity_hash IN ($in))
+             OR EXISTS(SELECT 1 FROM mobile_sync_snapshots WHERE environment = ? AND company_uid = ? AND owner_identity_hash IN ($in))"
     );
     $waiting->execute(array_merge($scope, $scope, $scope, $scope));
     if (!(int) $waiting->fetchColumn()) {
@@ -199,7 +230,7 @@ function sync_move_legacy_rows(string $companyUid, array $legacyHashes, string $
     try {
         // Phones move before the queue, because a push files its row under the owner its phone has at that moment.
         foreach (['mobile_sync_devices', 'mobile_sync_pairings', 'mobile_sync_queue'] as $table) {
-            $pdo->prepare("UPDATE $table SET owner_identity_hash = ? WHERE company_uid = ? AND owner_identity_hash IN ($in)")
+            $pdo->prepare("UPDATE $table SET owner_identity_hash = ? WHERE environment = ? AND company_uid = ? AND owner_identity_hash IN ($in)")
                 ->execute(array_merge([$ownerHash], $scope));
         }
         sync_merge_legacy_snapshots($companyUid, $legacyHashes, $ownerHash);
@@ -223,11 +254,11 @@ function sync_merge_legacy_snapshots(string $companyUid, array $legacyHashes, st
     $in = implode(',', array_fill(0, count($legacyHashes), '?'));
     $stmt = $pdo->prepare(
         "SELECT id, owner_identity_hash, updated_at FROM mobile_sync_snapshots
-         WHERE company_uid = ? AND owner_identity_hash IN (?, $in)
+         WHERE environment = ? AND company_uid = ? AND owner_identity_hash IN (?, $in)
          ORDER BY owner_identity_hash = ? DESC, updated_at DESC, id DESC
          FOR UPDATE"
     );
-    $stmt->execute(array_merge([$companyUid, $ownerHash], $legacyHashes, [$ownerHash]));
+    $stmt->execute(array_merge([sync_env(), $companyUid, $ownerHash], $legacyHashes, [$ownerHash]));
     $rows = $stmt->fetchAll();
     if ($rows === []) {
         return;
@@ -239,12 +270,12 @@ function sync_merge_legacy_snapshots(string $companyUid, array $legacyHashes, st
 
     if ($rows !== []) {
         $ids = array_column($rows, 'id');
-        $pdo->prepare('DELETE FROM mobile_sync_snapshots WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')')
-            ->execute($ids);
+        $pdo->prepare('DELETE FROM mobile_sync_snapshots WHERE environment = ? AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')')
+            ->execute(array_merge([sync_env()], $ids));
     }
     if ($keep['owner_identity_hash'] !== $ownerHash || $bump === 1) {
-        $pdo->prepare('UPDATE mobile_sync_snapshots SET owner_identity_hash = ?, updated_at = updated_at + INTERVAL ? SECOND WHERE id = ?')
-            ->execute([$ownerHash, $bump, $keep['id']]);
+        $pdo->prepare('UPDATE mobile_sync_snapshots SET owner_identity_hash = ?, updated_at = updated_at + INTERVAL ? SECOND WHERE id = ? AND environment = ?')
+            ->execute([$ownerHash, $bump, $keep['id'], sync_env()]);
     }
 }
 
@@ -286,8 +317,8 @@ function sync_adopt_device_identity(string $deviceHash, string $licenseHash): vo
     }
 
     try {
-        $stmt = $pdo->prepare('SELECT DISTINCT company_uid FROM mobile_sync_devices WHERE owner_identity_hash = ?');
-        $stmt->execute([$deviceHash]);
+        $stmt = $pdo->prepare('SELECT DISTINCT company_uid FROM mobile_sync_devices WHERE environment = ? AND owner_identity_hash = ?');
+        $stmt->execute([sync_env(), $deviceHash]);
         $companies = $stmt->fetchAll(PDO::FETCH_COLUMN);
         if (!$companies) {
             return;
@@ -296,13 +327,13 @@ function sync_adopt_device_identity(string $deviceHash, string $licenseHash): vo
         // The phones go last. They are what the lookup above finds, so a run cut
         // short part way is picked up again by the next request.
         foreach ($companies as $companyUid) {
-            $pdo->prepare('UPDATE mobile_sync_queue SET owner_identity_hash = ? WHERE company_uid = ? AND owner_identity_hash = ?')
-                ->execute([$licenseHash, $companyUid, $deviceHash]);
-            $pdo->prepare('DELETE FROM mobile_sync_snapshots WHERE company_uid = ? AND owner_identity_hash = ?')
-                ->execute([$companyUid, $deviceHash]);
+            $pdo->prepare('UPDATE mobile_sync_queue SET owner_identity_hash = ? WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?')
+                ->execute([$licenseHash, sync_env(), $companyUid, $deviceHash]);
+            $pdo->prepare('DELETE FROM mobile_sync_snapshots WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?')
+                ->execute([sync_env(), $companyUid, $deviceHash]);
         }
-        $pdo->prepare('UPDATE mobile_sync_devices SET owner_identity_hash = ? WHERE owner_identity_hash = ?')
-            ->execute([$licenseHash, $deviceHash]);
+        $pdo->prepare('UPDATE mobile_sync_devices SET owner_identity_hash = ? WHERE environment = ? AND owner_identity_hash = ?')
+            ->execute([$licenseHash, sync_env(), $deviceHash]);
     } catch (PDOException $e) {
         error_log('sync: could not move paired phones to the license identity: ' . $e->getMessage());
     }
@@ -321,14 +352,14 @@ function authenticate_sync_device(): ?array
     }
     $tokenHash = hash('sha256', $token);
     $stmt = $pdo->prepare(
-        'SELECT id, company_uid, owner_identity_hash FROM mobile_sync_devices WHERE device_token_hash = ? LIMIT 1'
+        'SELECT id, company_uid, owner_identity_hash FROM mobile_sync_devices WHERE device_token_hash = ? AND environment = ? LIMIT 1'
     );
-    $stmt->execute([$tokenHash]);
+    $stmt->execute([$tokenHash, sync_env()]);
     $row = $stmt->fetch();
     if (!$row) {
         return null;
     }
-    $pdo->prepare('UPDATE mobile_sync_devices SET last_seen_at = NOW() WHERE id = ?')->execute([$row['id']]);
+    $pdo->prepare('UPDATE mobile_sync_devices SET last_seen_at = NOW() WHERE id = ? AND environment = ?')->execute([$row['id'], sync_env()]);
     return [
         'device_id' => (int) $row['id'],
         'company_uid' => $row['company_uid'],
@@ -378,8 +409,8 @@ function sync_db_now(): int
 function sync_queue_count(string $companyUid, string $ownerHash, int $afterId = 0): int
 {
     global $pdo;
-    $stmt = $pdo->prepare('SELECT COUNT(*) FROM mobile_sync_queue WHERE company_uid = ? AND owner_identity_hash = ? AND id > ?');
-    $stmt->execute([$companyUid, $ownerHash, $afterId]);
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM mobile_sync_queue WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ? AND id > ?');
+    $stmt->execute([sync_env(), $companyUid, $ownerHash, $afterId]);
     return (int) $stmt->fetchColumn();
 }
 
@@ -392,9 +423,9 @@ function sync_read_snapshot(string $companyUid, string $ownerHash, ?int $knownUp
     $stmt = $pdo->prepare(
         'SELECT IF(UNIX_TIMESTAMP(updated_at) = ?, NULL, ciphertext) AS ciphertext,
                 UNIX_TIMESTAMP(updated_at) AS updated_at, UNIX_TIMESTAMP() AS server_now
-         FROM mobile_sync_snapshots WHERE owner_identity_hash = ? AND company_uid = ? LIMIT 1'
+         FROM mobile_sync_snapshots WHERE environment = ? AND owner_identity_hash = ? AND company_uid = ? LIMIT 1'
     );
-    $stmt->execute([$knownUpdatedAt ?? -1, $ownerHash, $companyUid]);
+    $stmt->execute([$knownUpdatedAt ?? -1, sync_env(), $ownerHash, $companyUid]);
     $row = $stmt->fetch();
     $queueCount = sync_queue_count($companyUid, $ownerHash);
 
@@ -416,28 +447,45 @@ function sync_store_snapshot(string $companyUid, string $ownerHash, string $ciph
 {
     global $pdo;
     $pdo->prepare(
-        'INSERT INTO mobile_sync_snapshots (company_uid, owner_identity_hash, ciphertext)
-         VALUES (?, ?, ?)
+        'INSERT INTO mobile_sync_snapshots (environment, company_uid, owner_identity_hash, ciphertext)
+         VALUES (?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE ciphertext = VALUES(ciphertext),
              updated_at = GREATEST(NOW(), COALESCE(updated_at, NOW()) + INTERVAL 1 SECOND)'
-    )->execute([$companyUid, $ownerHash, $ciphertext]);
+    )->execute([sync_env(), $companyUid, $ownerHash, $ciphertext]);
 
-    $stmt = $pdo->prepare('SELECT UNIX_TIMESTAMP(updated_at) FROM mobile_sync_snapshots WHERE owner_identity_hash = ? AND company_uid = ?');
-    $stmt->execute([$ownerHash, $companyUid]);
+    $stmt = $pdo->prepare('SELECT UNIX_TIMESTAMP(updated_at) FROM mobile_sync_snapshots WHERE environment = ? AND owner_identity_hash = ? AND company_uid = ?');
+    $stmt->execute([sync_env(), $ownerHash, $companyUid]);
     return (int) $stmt->fetchColumn();
 }
 
-/** Queues one phone operation and returns its id, or null when the phone was unpaired a moment earlier. */
-function sync_queue_push(int $deviceId, string $ciphertext): ?int
+/** Queues one phone operation and returns its id, the stored copy's id when the phone already sent this op id, or null when the phone was unpaired a moment earlier. */
+function sync_queue_push(int $deviceId, string $ciphertext, ?string $opId = null): ?int
 {
     global $pdo;
+    $env = sync_env();
     // The company and owner are read from the phone's row as the item is written, so a phone moved to a new owner a moment earlier files under that owner.
     $stmt = $pdo->prepare(
-        'INSERT INTO mobile_sync_queue (company_uid, owner_identity_hash, from_device_id, ciphertext)
-         SELECT company_uid, owner_identity_hash, id, ? FROM mobile_sync_devices WHERE id = ?'
+        'INSERT INTO mobile_sync_queue (environment, company_uid, owner_identity_hash, from_device_id, op_id, ciphertext)
+         SELECT d.environment, d.company_uid, d.owner_identity_hash, d.id, ?, ? FROM mobile_sync_devices d WHERE d.id = ? AND d.environment = ?
+         ON DUPLICATE KEY UPDATE mobile_sync_queue.id = mobile_sync_queue.id'
     );
-    $stmt->execute([$ciphertext, $deviceId]);
-    return $stmt->rowCount() === 1 ? (int) $pdo->lastInsertId() : null;
+    $stmt->execute([$opId, $ciphertext, $deviceId, $env]);
+    if ($stmt->rowCount() === 1) {
+        return (int) $pdo->lastInsertId();
+    }
+    if ($opId === null) {
+        return null;
+    }
+
+    // A retry of a push whose answer was lost finds the copy already stored, which stays exactly as it is.
+    $existing = $pdo->prepare(
+        'SELECT q.id FROM mobile_sync_queue q
+         JOIN mobile_sync_devices d ON d.environment = q.environment AND d.company_uid = q.company_uid AND d.owner_identity_hash = q.owner_identity_hash
+         WHERE d.id = ? AND d.environment = ? AND q.op_id = ? LIMIT 1'
+    );
+    $existing->execute([$deviceId, $env, $opId]);
+    $id = $existing->fetchColumn();
+    return $id === false ? null : (int) $id;
 }
 
 /**
@@ -445,15 +493,16 @@ function sync_queue_push(int $deviceId, string $ciphertext): ?int
  *
  * @return array<int, array{id: int, ciphertext: string}>
  */
-function sync_pull_queue(string $companyUid, string $ownerHash, int $byteBudget = SYNC_PULL_BYTE_BUDGET, int $afterId = 0): array
+function sync_pull_queue(string $companyUid, string $ownerHash, int $byteBudget = SYNC_PULL_BYTE_BUDGET, int $afterId = 0, ?string $receiverKey = null): array
 {
     global $pdo;
+    $env = sync_env();
 
     $sizes = $pdo->prepare(
         'SELECT id, LENGTH(ciphertext) AS size FROM mobile_sync_queue
-         WHERE company_uid = ? AND owner_identity_hash = ? AND id > ? ORDER BY id ASC LIMIT 200'
+         WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ? AND id > ? ORDER BY id ASC LIMIT 200'
     );
-    $sizes->execute([$companyUid, $ownerHash, $afterId]);
+    $sizes->execute([$env, $companyUid, $ownerHash, $afterId]);
 
     $ids = [];
     $total = 0;
@@ -471,10 +520,203 @@ function sync_pull_queue(string $companyUid, string $ownerHash, int $byteBudget 
     $in = implode(',', array_fill(0, count($ids), '?'));
     $stmt = $pdo->prepare(
         "SELECT id, ciphertext FROM mobile_sync_queue
-         WHERE company_uid = ? AND owner_identity_hash = ? AND id IN ($in) ORDER BY id ASC"
+         WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ? AND id IN ($in) ORDER BY id ASC"
     );
-    $stmt->execute(array_merge([$companyUid, $ownerHash], $ids));
-    return $stmt->fetchAll();
+    $stmt->execute(array_merge([$env, $companyUid, $ownerHash], $ids));
+    $items = $stmt->fetchAll();
+
+    if ($receiverKey !== null) {
+        $pdo->prepare(
+            "UPDATE mobile_sync_queue SET taken_by = ?, taken_at = NOW()
+             WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ? AND id IN ($in)"
+        )->execute(array_merge([$receiverKey, $env, $companyUid, $ownerHash], $ids));
+    }
+    return $items;
+}
+
+// A file that pulled items and hasn't acknowledged them may still be booking them, so another file can't take over receiving for this long.
+const SYNC_RECEIVER_BUSY_SECONDS = 600;
+
+/** The receiver_key and receiver_label a desktop on sync v2 sends, null for desktop 2.0.27, which has no receiver; a v2 desktop without one is refused. */
+function sync_receiver_from_request(array $data): ?array
+{
+    if (sync_owner_secret_from_request() === null) {
+        return null;
+    }
+    $key = sync_field($data, 'receiver_key');
+    if (!preg_match('/^[a-f0-9]{64}$/D', $key)) {
+        sync_fail(400, 'RECEIVER_REQUIRED', 'receiver_key must be 64 lowercase hex characters.');
+    }
+    $label = is_string($data['receiver_label'] ?? null) ? $data['receiver_label'] : '';
+    if (strlen($label) > 8000) {
+        sync_fail(400, 'INVALID_INPUT', 'receiver_label is too long.');
+    }
+    return ['key' => $key, 'label' => $label];
+}
+
+/** The company's receiver row, locked for the rest of the caller's transaction, or null when no file receives yet. */
+function sync_lock_receiver(string $companyUid, string $ownerHash): ?array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT receiver_key, receiver_label, UNIX_TIMESTAMP(claimed_at) AS claimed_at, UNIX_TIMESTAMP(last_pull_at) AS last_pull_at
+         FROM mobile_sync_receivers WHERE environment = ? AND owner_identity_hash = ? AND company_uid = ? FOR UPDATE'
+    );
+    $stmt->execute([sync_env(), $ownerHash, $companyUid]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+/** The company's receiver as the desktop and the phone see it: the sealed label and when it was chosen and last pulled. */
+function sync_receiver_answer(?array $row, ?string $receiverKey = null): ?array
+{
+    if ($row === null) {
+        return null;
+    }
+    $answer = [
+        'label' => $row['receiver_label'],
+        'claimed_at' => sync_utc($row['claimed_at'] === null ? null : (int) $row['claimed_at']),
+        'last_pull_at' => sync_utc($row['last_pull_at'] === null ? null : (int) $row['last_pull_at']),
+    ];
+    if ($receiverKey !== null) {
+        $answer['you'] = hash_equals($row['receiver_key'], $receiverKey);
+    }
+    return $answer;
+}
+
+/** The company's receiver, read without a lock, for peek and the phone. */
+function sync_read_receiver(string $companyUid, string $ownerHash): ?array
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT receiver_key, receiver_label, UNIX_TIMESTAMP(claimed_at) AS claimed_at, UNIX_TIMESTAMP(last_pull_at) AS last_pull_at
+         FROM mobile_sync_receivers WHERE environment = ? AND owner_identity_hash = ? AND company_uid = ?'
+    );
+    $stmt->execute([sync_env(), $ownerHash, $companyUid]);
+    $row = $stmt->fetch();
+    return $row ?: null;
+}
+
+/**
+ * Runs $work in one transaction only when $receiver is the company's receiver, making it the receiver first when the company has none yet,
+ * and answers 409 NOT_RECEIVER to any other file, so a copy can never take, acknowledge or overwrite anything. Desktop 2.0.27 passes null and is not checked.
+ */
+function sync_as_receiver(string $companyUid, string $ownerHash, ?array $receiver, callable $work, bool $pulling = false): mixed
+{
+    global $pdo;
+    if ($receiver === null) {
+        return $work();
+    }
+
+    $ownTransaction = !$pdo->inTransaction();
+    if ($ownTransaction) {
+        $pdo->beginTransaction();
+    }
+    try {
+        $env = sync_env();
+        $pdo->prepare(
+            'INSERT INTO mobile_sync_receivers (environment, owner_identity_hash, company_uid, receiver_key, receiver_label)
+             VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id'
+        )->execute([$env, $ownerHash, $companyUid, $receiver['key'], $receiver['label']]);
+        $row = sync_lock_receiver($companyUid, $ownerHash);
+        if ($row === null || !hash_equals($row['receiver_key'], $receiver['key'])) {
+            if ($ownTransaction) {
+                $pdo->rollBack();
+            }
+            sync_fail(409, 'NOT_RECEIVER', 'Phone items go to another copy of this company.', ['receiver' => sync_receiver_answer($row, $receiver['key'])]);
+        }
+
+        // The label follows the computer's name, and the license the receipt reads count against follows the desktop's.
+        $update = 'UPDATE mobile_sync_receivers SET receiver_label = ?, license_key_enc = COALESCE(?, license_key_enc), desktop_device_hash = COALESCE(?, desktop_device_hash)'
+            . ($pulling ? ', last_pull_at = NOW()' : '')
+            . ' WHERE environment = ? AND owner_identity_hash = ? AND company_uid = ?';
+        [$licenseEnc, $deviceHash] = sync_desktop_plan_identity();
+        $pdo->prepare($update)->execute([
+            $receiver['label'] !== '' ? $receiver['label'] : $row['receiver_label'], $licenseEnc, $deviceHash, $env, $ownerHash, $companyUid,
+        ]);
+
+        $result = $work();
+        if ($ownTransaction) {
+            $pdo->commit();
+        }
+        return $result;
+    } catch (Throwable $e) {
+        if ($ownTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+/** The license key (encrypted) and device id hash this desktop request carries, which the phone's receipt reads are counted against. */
+function sync_desktop_plan_identity(): array
+{
+    $licenseKey = '';
+    if (!empty($_SERVER['HTTP_X_LICENSE_KEY'])) {
+        $licenseKey = trim((string) $_SERVER['HTTP_X_LICENSE_KEY']);
+    } elseif (preg_match('/Bearer\s+(.+)/i', (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? ''), $matches)) {
+        $licenseKey = trim($matches[1]);
+    }
+    $deviceId = trim((string) ($_SERVER['HTTP_X_DEVICE_ID'] ?? ''));
+    $licenseEnc = null;
+    if ($licenseKey !== '' && strlen($licenseKey) <= 200) {
+        try {
+            $licenseEnc = portal_encrypt($licenseKey);
+        } catch (Throwable $e) {
+            error_log('api/sync: could not keep the license for receipt reads: ' . $e->getMessage());
+        }
+    }
+    return [$licenseEnc, $deviceId !== '' ? hash('sha256', $deviceId) : null];
+}
+
+/** Makes the calling file the company's receiver, unless the receiver it replaces pulled items it hasn't acknowledged in the last 10 minutes; answers the receiver it replaced. */
+function sync_claim_receiver(string $companyUid, string $ownerHash, array $receiver): array
+{
+    global $pdo;
+    $ownTransaction = !$pdo->inTransaction();
+    if ($ownTransaction) {
+        $pdo->beginTransaction();
+    }
+    try {
+        $env = sync_env();
+        $row = sync_lock_receiver($companyUid, $ownerHash);
+        if ($row !== null && !hash_equals($row['receiver_key'], $receiver['key'])) {
+            $busy = $pdo->prepare(
+                'SELECT COUNT(*) FROM mobile_sync_queue
+                 WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ? AND taken_by = ? AND taken_at > NOW() - INTERVAL ? SECOND'
+            );
+            $busy->execute([$env, $companyUid, $ownerHash, $row['receiver_key'], SYNC_RECEIVER_BUSY_SECONDS]);
+            if ((int) $busy->fetchColumn() > 0) {
+                if ($ownTransaction) {
+                    $pdo->rollBack();
+                }
+                sync_fail(409, 'RECEIVER_BUSY', 'The other copy is adding phone items right now.', ['receiver' => sync_receiver_answer($row, $receiver['key'])]);
+            }
+        }
+
+        [$licenseEnc, $deviceHash] = sync_desktop_plan_identity();
+        $pdo->prepare(
+            'INSERT INTO mobile_sync_receivers (environment, owner_identity_hash, company_uid, receiver_key, receiver_label, license_key_enc, desktop_device_hash)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE claimed_at = IF(receiver_key = VALUES(receiver_key), claimed_at, NOW()),
+                 last_pull_at = IF(receiver_key = VALUES(receiver_key), last_pull_at, NULL),
+                 receiver_key = VALUES(receiver_key), receiver_label = VALUES(receiver_label),
+                 license_key_enc = COALESCE(VALUES(license_key_enc), license_key_enc),
+                 desktop_device_hash = COALESCE(VALUES(desktop_device_hash), desktop_device_hash)'
+        )->execute([$env, $ownerHash, $companyUid, $receiver['key'], $receiver['label'], $licenseEnc, $deviceHash]);
+
+        if ($ownTransaction) {
+            $pdo->commit();
+        }
+    } catch (Throwable $e) {
+        if ($ownTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+
+    $previous = $row !== null && !hash_equals($row['receiver_key'], $receiver['key']) ? sync_receiver_answer($row) : null;
+    return ['previous' => $previous];
 }
 
 /** Unpairs one phone; what it sent stays queued until the desktop books it, and the snapshot goes only once no phone and no queued item is left. */
@@ -482,17 +724,21 @@ function sync_revoke_device(string $companyUid, string $ownerHash, int $deviceId
 {
     global $pdo;
 
-    $pdo->prepare('DELETE FROM mobile_sync_devices WHERE id = ? AND owner_identity_hash = ? AND company_uid = ?')
-        ->execute([$deviceId, $ownerHash, $companyUid]);
+    $env = sync_env();
+    $pdo->prepare('DELETE FROM mobile_sync_devices WHERE id = ? AND environment = ? AND owner_identity_hash = ? AND company_uid = ?')
+        ->execute([$deviceId, $env, $ownerHash, $companyUid]);
 
-    $pdo->prepare(
-        'DELETE FROM mobile_sync_snapshots WHERE company_uid = ? AND owner_identity_hash = ?
-           AND NOT EXISTS (SELECT 1 FROM mobile_sync_devices WHERE company_uid = ? AND owner_identity_hash = ?)
-           AND NOT EXISTS (SELECT 1 FROM mobile_sync_queue WHERE company_uid = ? AND owner_identity_hash = ?)'
-    )->execute([$companyUid, $ownerHash, $companyUid, $ownerHash, $companyUid, $ownerHash]);
+    // With no phone and nothing queued, the next company file to pair becomes the one that receives.
+    foreach (['mobile_sync_snapshots', 'mobile_sync_receivers'] as $table) {
+        $pdo->prepare(
+            "DELETE FROM $table WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?
+               AND NOT EXISTS (SELECT 1 FROM mobile_sync_devices WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?)
+               AND NOT EXISTS (SELECT 1 FROM mobile_sync_queue WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?)"
+        )->execute([$env, $companyUid, $ownerHash, $env, $companyUid, $ownerHash, $env, $companyUid, $ownerHash]);
+    }
 
-    $count = $pdo->prepare('SELECT COUNT(*) FROM mobile_sync_devices WHERE company_uid = ? AND owner_identity_hash = ?');
-    $count->execute([$companyUid, $ownerHash]);
+    $count = $pdo->prepare('SELECT COUNT(*) FROM mobile_sync_devices WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?');
+    $count->execute([$env, $companyUid, $ownerHash]);
 
     return ['remaining_devices' => (int) $count->fetchColumn(), 'queue_count' => sync_queue_count($companyUid, $ownerHash)];
 }
@@ -520,20 +766,20 @@ function generate_pairing_short_code(): string
 function create_pairing_token(string $ownerHash, string $companyUid, string $companyLabel): array
 {
     global $pdo;
-    $pdo->prepare('DELETE FROM mobile_sync_pairings WHERE expires_at < NOW()')->execute();
+    $pdo->prepare('DELETE FROM mobile_sync_pairings WHERE environment = ? AND expires_at < NOW()')->execute([sync_env()]);
 
     $token = bin2hex(random_bytes(16));
     $insert = $pdo->prepare(
         "INSERT INTO mobile_sync_pairings
-            (pairing_token, short_code, owner_identity_hash, company_uid, company_label, status, expires_at)
-         VALUES (?, ?, ?, ?, ?, 'pending', DATE_ADD(NOW(), INTERVAL 10 MINUTE))"
+            (environment, pairing_token, short_code, owner_identity_hash, company_uid, company_label, status, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending', DATE_ADD(NOW(), INTERVAL 10 MINUTE))"
     );
 
     $attempts = 0;
     while (true) {
         $code = generate_pairing_short_code();
         try {
-            $insert->execute([$token, $code, $ownerHash, $companyUid, $companyLabel]);
+            $insert->execute([sync_env(), $token, $code, $ownerHash, $companyUid, $companyLabel]);
             break;
         } catch (\PDOException $e) {
             $attempts++;
@@ -563,18 +809,18 @@ function consume_pairing_token(string $token): ?array
     global $pdo;
     $stmt = $pdo->prepare(
         "SELECT owner_identity_hash, company_uid, company_label
-         FROM mobile_sync_pairings WHERE pairing_token = ? AND status = 'pending' AND expires_at > NOW() LIMIT 1"
+         FROM mobile_sync_pairings WHERE pairing_token = ? AND environment = ? AND status = 'pending' AND expires_at > NOW() LIMIT 1"
     );
-    $stmt->execute([$token]);
+    $stmt->execute([$token, sync_env()]);
     $row = $stmt->fetch();
     if (!$row) {
         return null;
     }
     $redeem = $pdo->prepare(
         "UPDATE mobile_sync_pairings SET status = 'redeemed', claimed_at = NOW()
-         WHERE pairing_token = ? AND status = 'pending' AND expires_at > NOW()"
+         WHERE pairing_token = ? AND environment = ? AND status = 'pending' AND expires_at > NOW()"
     );
-    $redeem->execute([$token]);
+    $redeem->execute([$token, sync_env()]);
     if ($redeem->rowCount() !== 1) {
         return null;
     }
@@ -601,9 +847,9 @@ function redeem_pairing_token(string $token, string $deviceLabel): ?array
 
         $deviceToken = bin2hex(random_bytes(32));
         $pdo->prepare(
-            'INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label, last_seen_at)
-             VALUES (?, ?, ?, ?, NOW())'
-        )->execute([hash('sha256', $deviceToken), $binding['owner_identity_hash'], $binding['company_uid'], $deviceLabel]);
+            'INSERT INTO mobile_sync_devices (environment, device_token_hash, owner_identity_hash, company_uid, device_label, last_seen_at)
+             VALUES (?, ?, ?, ?, ?, NOW())'
+        )->execute([sync_env(), hash('sha256', $deviceToken), $binding['owner_identity_hash'], $binding['company_uid'], $deviceLabel]);
         $deviceId = (int) $pdo->lastInsertId();
 
         if ($ownTransaction) {
@@ -659,17 +905,17 @@ function claim_pairing_code(string $rawCode, string $phonePublicKey, string $dev
     $update = $pdo->prepare(
         "UPDATE mobile_sync_pairings
          SET status = 'claimed', phone_public_key = ?, device_label = ?, claimed_at = NOW()
-         WHERE short_code = ? AND status = 'pending' AND expires_at > NOW()"
+         WHERE short_code = ? AND environment = ? AND status = 'pending' AND expires_at > NOW()"
     );
-    $update->execute([$phonePublicKey, $deviceLabel, $code]);
+    $update->execute([$phonePublicKey, $deviceLabel, $code, sync_env()]);
     if ($update->rowCount() !== 1) {
         return null;
     }
 
     $select = $pdo->prepare(
-        'SELECT owner_identity_hash, company_uid, company_label FROM mobile_sync_pairings WHERE short_code = ? LIMIT 1'
+        'SELECT owner_identity_hash, company_uid, company_label FROM mobile_sync_pairings WHERE short_code = ? AND environment = ? LIMIT 1'
     );
-    $select->execute([$code]);
+    $select->execute([$code, sync_env()]);
     $row = $select->fetch();
     if (!$row) {
         // Shouldn't happen: the UPDATE above just matched this exact row.
@@ -686,13 +932,13 @@ function claim_pairing_code(string $rawCode, string $phonePublicKey, string $dev
     }
     try {
         $pdo->prepare(
-            'INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label, last_seen_at)
-             VALUES (?, ?, ?, ?, NOW())'
-        )->execute([$deviceTokenHash, $row['owner_identity_hash'], $row['company_uid'], $deviceLabel]);
+            'INSERT INTO mobile_sync_devices (environment, device_token_hash, owner_identity_hash, company_uid, device_label, last_seen_at)
+             VALUES (?, ?, ?, ?, ?, NOW())'
+        )->execute([sync_env(), $deviceTokenHash, $row['owner_identity_hash'], $row['company_uid'], $deviceLabel]);
         $deviceId = (int) $pdo->lastInsertId();
 
-        $pdo->prepare('UPDATE mobile_sync_pairings SET device_token_hash = ? WHERE short_code = ?')
-            ->execute([$deviceTokenHash, $code]);
+        $pdo->prepare('UPDATE mobile_sync_pairings SET device_token_hash = ? WHERE short_code = ? AND environment = ?')
+            ->execute([$deviceTokenHash, $code, sync_env()]);
 
         if ($ownTransaction) {
             $pdo->commit();
@@ -728,9 +974,9 @@ function get_pairing_status(string $pairingToken, string $ownerHash): ?array
     global $pdo;
     $stmt = $pdo->prepare(
         'SELECT status, phone_public_key, device_label
-         FROM mobile_sync_pairings WHERE pairing_token = ? AND owner_identity_hash = ? LIMIT 1'
+         FROM mobile_sync_pairings WHERE pairing_token = ? AND environment = ? AND owner_identity_hash = ? LIMIT 1'
     );
-    $stmt->execute([$pairingToken, $ownerHash]);
+    $stmt->execute([$pairingToken, sync_env(), $ownerHash]);
     $row = $stmt->fetch();
     if (!$row) {
         return null;
@@ -759,9 +1005,9 @@ function deliver_pairing_key(string $pairingToken, string $ownerHash, string $en
     $update = $pdo->prepare(
         "UPDATE mobile_sync_pairings
          SET encrypted_sync_key = ?, status = 'delivered'
-         WHERE pairing_token = ? AND owner_identity_hash = ? AND status = 'claimed' AND expires_at > NOW()"
+         WHERE pairing_token = ? AND environment = ? AND owner_identity_hash = ? AND status = 'claimed' AND expires_at > NOW()"
     );
-    $update->execute([$encryptedSyncKey, $pairingToken, $ownerHash]);
+    $update->execute([$encryptedSyncKey, $pairingToken, sync_env(), $ownerHash]);
     return $update->rowCount() === 1;
 }
 
@@ -787,9 +1033,9 @@ function fetch_and_consume_pairing_key(string $deviceToken): ?array
     $tokenHash = hash('sha256', $deviceToken);
     $stmt = $pdo->prepare(
         'SELECT id, status, encrypted_sync_key FROM mobile_sync_pairings
-         WHERE device_token_hash = ? AND expires_at > NOW() LIMIT 1'
+         WHERE device_token_hash = ? AND environment = ? AND expires_at > NOW() LIMIT 1'
     );
-    $stmt->execute([$tokenHash]);
+    $stmt->execute([$tokenHash, sync_env()]);
     $row = $stmt->fetch();
     if (!$row) {
         return null;
@@ -801,8 +1047,8 @@ function fetch_and_consume_pairing_key(string $deviceToken): ?array
 
     // Guarded delete: only the caller whose DELETE actually removes the row
     // gets to return the ciphertext, so two concurrent polls can't both consume it.
-    $delete = $pdo->prepare("DELETE FROM mobile_sync_pairings WHERE id = ? AND status = 'delivered'");
-    $delete->execute([$row['id']]);
+    $delete = $pdo->prepare("DELETE FROM mobile_sync_pairings WHERE id = ? AND environment = ? AND status = 'delivered'");
+    $delete->execute([$row['id'], sync_env()]);
     if ($delete->rowCount() !== 1) {
         return null;
     }

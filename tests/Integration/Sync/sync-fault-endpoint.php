@@ -15,6 +15,11 @@ if ($fault === 'exception') {
 if ($fault === 'database') {
     throw new PDOException('harness database failure');
 }
+if ($fault === 'database-refused' || $fault === 'database-too-large') {
+    $refusal = new PDOException('harness database refusal');
+    $refusal->errorInfo = ['HY000', $fault === 'database-refused' ? 1406 : 1153, 'harness'];
+    throw $refusal;
+}
 if ($fault === 'fatal') {
     require __DIR__ . '/no-such-file.php';
 }

@@ -21,8 +21,8 @@ final class PairEndpointsTest extends DatabaseTestCase
 
         $deviceToken = bin2hex(random_bytes(32));
         $this->pdo->prepare(
-            'INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label)
-             VALUES (?, ?, ?, ?)'
+            'INSERT INTO mobile_sync_devices (environment, device_token_hash, owner_identity_hash, company_uid, device_label)
+             VALUES (\'sandbox\', ?, ?, ?, ?)'
         )->execute([hash('sha256', $deviceToken), $binding['owner_identity_hash'], $binding['company_uid'], 'Pixel 8']);
 
         // The device token now authenticates for that company.

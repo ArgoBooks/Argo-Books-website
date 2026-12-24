@@ -169,3 +169,50 @@ if (!function_exists('receipt_scan_quota_refund')) {
         }
     }
 }
+
+if (!function_exists('receipt_scan_quota_identity_for_phone')) {
+    /**
+     * Resolves a paired phone's reads to the plan of the desktop that receives its company, or null when the token is unknown.
+     *
+     * @return array{tier:string,limit:int,identifier:string}|null
+     */
+    function receipt_scan_quota_identity_for_phone(PDO $pdo, string $deviceToken): ?array
+    {
+        if ($deviceToken === '') {
+            return null;
+        }
+        $environment = current_environment();
+        $stmt = $pdo->prepare('SELECT company_uid, owner_identity_hash FROM mobile_sync_devices WHERE device_token_hash = ? AND environment = ? LIMIT 1');
+        $stmt->execute([hash('sha256', $deviceToken), $environment]);
+        $device = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$device) {
+            return null;
+        }
+
+        $stmt = $pdo->prepare('SELECT license_key_enc, desktop_device_hash FROM mobile_sync_receivers WHERE environment = ? AND owner_identity_hash = ? AND company_uid = ?');
+        $stmt->execute([$environment, $device['owner_identity_hash'], $device['company_uid']]);
+        $receiver = $stmt->fetch(PDO::FETCH_ASSOC) ?: ['license_key_enc' => null, 'desktop_device_hash' => null];
+
+        $licenseKey = '';
+        if ($receiver['license_key_enc'] !== null) {
+            try {
+                $licenseKey = (string) portal_decrypt($receiver['license_key_enc']);
+            } catch (Throwable $e) {
+                error_log('Receipt scan quota: could not read the receiving desktop\'s license: ' . $e->getMessage());
+            }
+        }
+        $identity = $licenseKey !== '' ? receipt_scan_quota_identity($pdo, $licenseKey, $receiver['desktop_device_hash']) : null;
+        $identity ??= receipt_scan_quota_identity($pdo, '', $receiver['desktop_device_hash']);
+        if ($identity !== null) {
+            return $identity;
+        }
+
+        // Before any desktop has received the company, its owner and company still name one counter that a reinstall cannot reset.
+        $config = get_pricing_config();
+        return [
+            'tier'       => 'free',
+            'limit'      => (int) $config['free_receipt_scan_monthly_limit'],
+            'identifier' => 'sync_' . hash('sha256', $device['owner_identity_hash'] . '|' . $device['company_uid']),
+        ];
+    }
+}

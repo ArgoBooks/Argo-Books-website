@@ -12,14 +12,14 @@ final class DevicesEndpointsTest extends DatabaseTestCase
     private function addDevice(string $company, string $owner, string $label): int
     {
         $this->pdo->prepare(
-            'INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label) VALUES (?,?,?,?)'
+            'INSERT INTO mobile_sync_devices (environment, device_token_hash, owner_identity_hash, company_uid, device_label) VALUES (\'sandbox\', ?,?,?,?)'
         )->execute([hash('sha256', bin2hex(random_bytes(8))), $owner, $company, $label]);
         return (int) $this->pdo->lastInsertId();
     }
 
     private function queueItem(string $company, string $owner, int $deviceId): int
     {
-        $this->pdo->prepare('INSERT INTO mobile_sync_queue (company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (?,?,?,?)')
+        $this->pdo->prepare('INSERT INTO mobile_sync_queue (environment, company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (\'sandbox\', ?,?,?,?)')
             ->execute([$company, $owner, $deviceId, 'ITEM']);
         return (int) $this->pdo->lastInsertId();
     }
@@ -37,7 +37,7 @@ final class DevicesEndpointsTest extends DatabaseTestCase
         $owner = 'owner-1';
         $company = 'company-1';
         $id = $this->addDevice($company, $owner, 'Pixel 8');
-        $this->pdo->prepare('INSERT INTO mobile_sync_snapshots (company_uid, owner_identity_hash, ciphertext) VALUES (?,?,?)')
+        $this->pdo->prepare('INSERT INTO mobile_sync_snapshots (environment, company_uid, owner_identity_hash, ciphertext) VALUES (\'sandbox\', ?,?,?)')
             ->execute([$company, $owner, 'BLOB']);
         $itemId = $this->queueItem($company, $owner, $id);
 
@@ -58,7 +58,7 @@ final class DevicesEndpointsTest extends DatabaseTestCase
         $b = $this->addDevice($company, $owner, 'Galaxy S23');
         $this->queueItem($company, $owner, $a);
         $this->queueItem($company, $owner, $b);
-        $this->pdo->prepare('INSERT INTO mobile_sync_snapshots (company_uid, owner_identity_hash, ciphertext) VALUES (?,?,?)')
+        $this->pdo->prepare('INSERT INTO mobile_sync_snapshots (environment, company_uid, owner_identity_hash, ciphertext) VALUES (\'sandbox\', ?,?,?)')
             ->execute([$company, $owner, 'BLOB']);
 
         $this->assertSame(['remaining_devices' => 1, 'queue_count' => 2], sync_revoke_device($company, $owner, $a));

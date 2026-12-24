@@ -12,7 +12,7 @@ final class SyncStoreTest extends DatabaseTestCase
     /** The test database runs on local time, hours from UTC, so a time passed through unconverted would be hours out here. */
     public function test_snapshot_times_come_back_as_true_utc(): void
     {
-        $this->pdo->prepare('INSERT INTO mobile_sync_snapshots (company_uid, owner_identity_hash, ciphertext, updated_at) VALUES (?, ?, ?, NOW())')
+        $this->pdo->prepare('INSERT INTO mobile_sync_snapshots (environment, company_uid, owner_identity_hash, ciphertext, updated_at) VALUES (\'sandbox\', ?, ?, ?, NOW())')
             ->execute(['company-1', 'owner-1', 'SNAP']);
         $utcNow = strtotime((string) $this->pdo->query("SELECT DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%dT%H:%i:%sZ')")->fetchColumn());
 
@@ -156,7 +156,7 @@ final class SyncStoreTest extends DatabaseTestCase
     private function device(string $company, string $owner): int
     {
         $this->pdo->prepare(
-            'INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label) VALUES (?, ?, ?, ?)'
+            'INSERT INTO mobile_sync_devices (environment, device_token_hash, owner_identity_hash, company_uid, device_label) VALUES (\'sandbox\', ?, ?, ?, ?)'
         )->execute([hash('sha256', random_bytes(16)), $owner, $company, 'Phone']);
         return (int) $this->pdo->lastInsertId();
     }
@@ -164,7 +164,7 @@ final class SyncStoreTest extends DatabaseTestCase
     private function queueItem(string $company, string $owner, int $deviceId = 1, string $ciphertext = 'ITEM'): int
     {
         $this->pdo->prepare(
-            'INSERT INTO mobile_sync_queue (company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (?, ?, ?, ?)'
+            'INSERT INTO mobile_sync_queue (environment, company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (\'sandbox\', ?, ?, ?, ?)'
         )->execute([$company, $owner, $deviceId, $ciphertext]);
         return (int) $this->pdo->lastInsertId();
     }

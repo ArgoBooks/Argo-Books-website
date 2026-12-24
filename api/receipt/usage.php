@@ -40,15 +40,16 @@ if (!is_array($input)) {
 // Accept either license_key (premium) or device_id (free)
 $license_key = trim($input['license_key'] ?? '');
 $device_id = trim($input['device_id'] ?? '');
+$sync_device_token = trim((string) ($input['sync_device_token'] ?? ''));
 
 // Reject overly long identifiers
-if (strlen($license_key) > 100 || strlen($device_id) > 200) {
+if (strlen($license_key) > 100 || strlen($device_id) > 200 || strlen($sync_device_token) > 200) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Invalid identifier length.']);
     exit();
 }
 
-if (empty($license_key) && empty($device_id)) {
+if (empty($license_key) && empty($device_id) && $sync_device_token === '') {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Either license_key or device_id is required']);
     exit();
@@ -154,7 +155,9 @@ function buildResponse($scan_count, $monthly_limit, $tier, $can_scan = null) {
 
 try {
     // Validate identity and get tier
-    $tierInfo = validateAndGetTier($pdo, $license_key, $device_id);
+    $tierInfo = $sync_device_token !== ''
+        ? receipt_scan_quota_identity_for_phone($pdo, $sync_device_token)
+        : validateAndGetTier($pdo, $license_key, $device_id);
 
     if (!$tierInfo) {
         http_response_code(401);

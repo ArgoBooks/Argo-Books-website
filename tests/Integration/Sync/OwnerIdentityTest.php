@@ -276,45 +276,85 @@ final class OwnerIdentityTest extends DatabaseTestCase
     public function test_the_same_secret_in_production_is_a_different_owner(): void
     {
         $deviceId = 'machine-' . bin2hex(random_bytes(4));
-        $this->seedCompany('company-a', hash('sha256', $deviceId));
+        $legacy = hash('sha256', $deviceId);
+        $this->seedCompany('company-a', $legacy, environment: 'production');
         $secret = random_bytes(32);
         $_SERVER['HTTP_X_SYNC_OWNER'] = base64_encode($secret);
         $_SERVER['HTTP_X_DEVICE_ID'] = $deviceId;
 
+        // A dev build asks first, and the production rows stay where they are.
         $_ENV['APP_ENV'] = 'sandbox';
         $sandboxOwner = sync_owner_identity('company-a');
+        foreach (self::TABLES as $table) {
+            $this->assertSame([$legacy], $this->owners($table, 'company-a'), $table);
+        }
+
         $_ENV['APP_ENV'] = 'production';
         $productionOwner = sync_owner_identity('company-a');
 
         $this->assertSame(sync_owner_v2_hash($secret, 'sandbox'), $sandboxOwner);
         $this->assertSame(sync_owner_v2_hash($secret, 'production'), $productionOwner);
         foreach (self::TABLES as $table) {
-            $this->assertSame([$sandboxOwner], $this->owners($table, 'company-a'), $table);
+            $this->assertSame([$productionOwner], $this->owners($table, 'company-a'), $table);
+            $this->assertSame(['production'], $this->environments($table, 'company-a'), $table);
+        }
+    }
+
+    /** Each environment moves only its own older rows, so a company used in both keeps two separate sets. */
+    public function test_each_environment_moves_only_its_own_legacy_rows(): void
+    {
+        $deviceId = 'machine-' . bin2hex(random_bytes(4));
+        $legacy = hash('sha256', $deviceId);
+        $this->seedCompany('company-a', $legacy, environment: 'production');
+        $this->seedCompany('company-a', $legacy, environment: 'sandbox');
+        $secret = random_bytes(32);
+        $_SERVER['HTTP_X_SYNC_OWNER'] = base64_encode($secret);
+        $_SERVER['HTTP_X_DEVICE_ID'] = $deviceId;
+
+        $_ENV['APP_ENV'] = 'sandbox';
+        sync_owner_identity('company-a');
+
+        foreach (self::TABLES as $table) {
+            $stmt = $this->pdo->prepare("SELECT environment, owner_identity_hash FROM $table WHERE company_uid = ? ORDER BY environment");
+            $stmt->execute(['company-a']);
+            $this->assertSame(
+                [['environment' => 'production', 'owner_identity_hash' => $legacy], ['environment' => 'sandbox', 'owner_identity_hash' => sync_owner_v2_hash($secret, 'sandbox')]],
+                $stmt->fetchAll(),
+                $table
+            );
         }
     }
 
     /** One phone with a queued item, a pairing and a snapshot for $company under $owner. */
-    private function seedCompany(string $company, string $owner, ?string $snapshotUpdatedAt = null): void
+    private function seedCompany(string $company, string $owner, ?string $snapshotUpdatedAt = null, string $environment = 'sandbox'): void
     {
         $this->pdo->prepare(
-            'INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label) VALUES (?, ?, ?, ?)'
-        )->execute([hash('sha256', random_bytes(16)), $owner, $company, 'Phone']);
+            'INSERT INTO mobile_sync_devices (environment, device_token_hash, owner_identity_hash, company_uid, device_label) VALUES (?, ?, ?, ?, ?)'
+        )->execute([$environment, hash('sha256', random_bytes(16)), $owner, $company, 'Phone']);
         $deviceId = (int) $this->pdo->lastInsertId();
         $this->pdo->prepare(
-            'INSERT INTO mobile_sync_queue (company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (?, ?, ?, ?)'
-        )->execute([$company, $owner, $deviceId, 'ITEM']);
+            'INSERT INTO mobile_sync_queue (environment, company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (?, ?, ?, ?, ?)'
+        )->execute([$environment, $company, $owner, $deviceId, 'ITEM']);
         $this->pdo->prepare(
-            "INSERT INTO mobile_sync_pairings (pairing_token, owner_identity_hash, company_uid, company_label, status, expires_at)
-             VALUES (?, ?, ?, 'Acme', 'pending', DATE_ADD(NOW(), INTERVAL 10 MINUTE))"
-        )->execute([bin2hex(random_bytes(16)), $owner, $company]);
-        $this->seedSnapshot($company, $owner, 'SNAP-' . $owner, $snapshotUpdatedAt);
+            "INSERT INTO mobile_sync_pairings (environment, pairing_token, owner_identity_hash, company_uid, company_label, status, expires_at)
+             VALUES (?, ?, ?, ?, 'Acme', 'pending', DATE_ADD(NOW(), INTERVAL 10 MINUTE))"
+        )->execute([$environment, bin2hex(random_bytes(16)), $owner, $company]);
+        $this->seedSnapshot($company, $owner, 'SNAP-' . $owner, $snapshotUpdatedAt, $environment);
     }
 
-    private function seedSnapshot(string $company, string $owner, string $ciphertext, ?string $updatedAt = null): void
+    private function seedSnapshot(string $company, string $owner, string $ciphertext, ?string $updatedAt = null, string $environment = 'sandbox'): void
     {
         $this->pdo->prepare(
-            'INSERT INTO mobile_sync_snapshots (company_uid, owner_identity_hash, ciphertext, updated_at) VALUES (?, ?, ?, COALESCE(?, NOW()))'
-        )->execute([$company, $owner, $ciphertext, $updatedAt]);
+            'INSERT INTO mobile_sync_snapshots (environment, company_uid, owner_identity_hash, ciphertext, updated_at) VALUES (?, ?, ?, ?, COALESCE(?, NOW()))'
+        )->execute([$environment, $company, $owner, $ciphertext, $updatedAt]);
+    }
+
+    /** @return string[] The environment of each row of $table for $company, distinct and sorted. */
+    private function environments(string $table, string $company): array
+    {
+        $stmt = $this->pdo->prepare("SELECT DISTINCT environment FROM $table WHERE company_uid = ? ORDER BY environment");
+        $stmt->execute([$company]);
+        return $stmt->fetchAll(\PDO::FETCH_COLUMN);
     }
 
     /** @return string[] The owner of each row of $table for $company, sorted. */
