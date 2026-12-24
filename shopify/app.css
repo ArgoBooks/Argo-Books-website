@@ -35,8 +35,8 @@ body {
     border-radius: 8px;
 }
 
-.pairing-code[hidden] {
-    display: none;
+[hidden] {
+    display: none !important;
 }
 
 .price .amount {
