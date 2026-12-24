@@ -30,10 +30,10 @@ final class SyncHelperTest extends DatabaseTestCase
     {
         $add = function (string $owner, string $company): void {
             $this->pdo->prepare(
-                'INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label) VALUES (?,?,?,?)'
+                'INSERT INTO mobile_sync_devices (environment, device_token_hash, owner_identity_hash, company_uid, device_label) VALUES (\'sandbox\', ?,?,?,?)'
             )->execute([hash('sha256', bin2hex(random_bytes(8))), $owner, $company, 'Phone']);
             $this->pdo->prepare(
-                'INSERT INTO mobile_sync_queue (company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (?,?,?,?)'
+                'INSERT INTO mobile_sync_queue (environment, company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (\'sandbox\', ?,?,?,?)'
             )->execute([$company, $owner, (int) $this->pdo->lastInsertId(), 'ITEM']);
         };
         $add('device-hash', 'company-1');
@@ -70,8 +70,8 @@ final class SyncHelperTest extends DatabaseTestCase
     {
         $token = bin2hex(random_bytes(16));
         $this->pdo->prepare(
-            "INSERT INTO mobile_sync_pairings (pairing_token, owner_identity_hash, company_uid, company_label, expires_at)
-             VALUES (?, 'o', 'c', 'L', DATE_SUB(NOW(), INTERVAL 1 MINUTE))"
+            "INSERT INTO mobile_sync_pairings (environment, pairing_token, owner_identity_hash, company_uid, company_label, expires_at)
+             VALUES ('sandbox', ?, 'o', 'c', 'L', DATE_SUB(NOW(), INTERVAL 1 MINUTE))"
         )->execute([$token]);
         $this->assertNull(consume_pairing_token($token));
     }
@@ -80,8 +80,8 @@ final class SyncHelperTest extends DatabaseTestCase
     {
         $token = bin2hex(random_bytes(32));
         $this->pdo->prepare(
-            "INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label)
-             VALUES (?, 'owner-hash-1', 'company-uid-1', 'Pixel 8')"
+            "INSERT INTO mobile_sync_devices (environment, device_token_hash, owner_identity_hash, company_uid, device_label)
+             VALUES ('sandbox', ?, 'owner-hash-1', 'company-uid-1', 'Pixel 8')"
         )->execute([hash('sha256', $token)]);
 
         $_SERVER['HTTP_X_SYNC_DEVICE_TOKEN'] = $token;

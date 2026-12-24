@@ -75,14 +75,33 @@ function sync_guard_exception(Throwable $e): void
 {
     error_log('api/sync: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
 
-    // A database error is usually a lock or a dropped connection that clears up on the next try, so the client is told to wait rather than that something broke.
     if ($e instanceof PDOException) {
+        sync_database_failure($e);
+    }
+    sync_fail(500, 'SERVER_ERROR', 'The sync server ran into a problem. Please try again later.');
+}
+
+// MySQL errors that clear up on the next try: lock waits, deadlocks, too many connections and a lost connection.
+const SYNC_TRANSIENT_DB_ERRORS = [1040, 1205, 1213, 2002, 2006, 2013];
+
+// MySQL errors for a statement too large to send, which only a smaller upload fixes.
+const SYNC_TOO_LARGE_DB_ERRORS = [1153, 1301];
+
+/** Answers a database failure: a wait for one that clears up, 413 for an upload too large to store, and DATABASE_REFUSED with the code for the rest. */
+function sync_database_failure(PDOException $e): never
+{
+    $code = (int) ($e->errorInfo[1] ?? 0);
+    if (in_array($code, SYNC_TOO_LARGE_DB_ERRORS, true)) {
+        sync_fail(413, 'PAYLOAD_TOO_LARGE', "The sync server's database can't store anything this large.",
+            function_exists('sync_snapshot_limit_bytes') ? ['limit_bytes' => sync_snapshot_limit_bytes()] : []);
+    }
+    if ($code === 0 || in_array($code, SYNC_TRANSIENT_DB_ERRORS, true)) {
         if (!headers_sent()) {
             header('Retry-After: 30');
         }
         sync_fail(503, 'SERVICE_UNAVAILABLE', 'The sync server is busy. Please try again shortly.');
     }
-    sync_fail(500, 'SERVER_ERROR', 'The sync server ran into a problem. Please try again later.');
+    sync_fail(500, 'DATABASE_REFUSED', "The sync server's database refused the request (MySQL error $code).", ['db_error' => $code]);
 }
 
 function sync_guard_shutdown(): void

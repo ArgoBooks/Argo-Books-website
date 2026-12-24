@@ -13,9 +13,9 @@ if ($companyUid === '') {
 global $pdo;
 $stmt = $pdo->prepare(
     'SELECT id, device_label, last_seen_at, UNIX_TIMESTAMP(last_seen_at) AS last_seen_unix FROM mobile_sync_devices
-     WHERE company_uid = ? AND owner_identity_hash = ? ORDER BY created_at ASC'
+     WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ? ORDER BY created_at ASC'
 );
-$stmt->execute([$companyUid, $owner]);
+$stmt->execute([sync_env(), $companyUid, $owner]);
 
 $devices = [];
 foreach ($stmt->fetchAll() as $row) {

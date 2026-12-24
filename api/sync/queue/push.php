@@ -1,5 +1,5 @@
 <?php
-// POST /api/sync/queue/push (phone device token): { ciphertext, op_id? } answers { success, op_id } with op_id echoed (null when not sent); a body over the limit answers 413 PAYLOAD_TOO_LARGE with limit_bytes.
+// POST /api/sync/queue/push (phone device token): { ciphertext, op_id? } answers { success, op_id } with op_id echoed (null when not sent); the same op_id pushed again while its first copy waits stores nothing new; a body over the limit answers 413 PAYLOAD_TOO_LARGE with limit_bytes.
 require_once __DIR__ . '/../_bootstrap.php';
 
 $device = sync_require_device();
@@ -24,7 +24,7 @@ if ($opId !== null && (!is_string($opId) || !preg_match('/^[A-Za-z0-9-]{1,64}$/D
     sync_fail(400, 'INVALID_OP_ID', 'op_id must be 1 to 64 letters, digits or hyphens.');
 }
 
-if (sync_queue_push($device['device_id'], $ciphertext) === null) {
+if (sync_queue_push($device['device_id'], $ciphertext, $opId) === null) {
     sync_fail(401, 'DEVICE_REVOKED', 'This phone is no longer connected to the company. Connect it again from Argo Books on your computer.');
 }
 

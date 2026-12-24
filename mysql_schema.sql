@@ -1469,6 +1469,7 @@ CREATE TABLE IF NOT EXISTS ai_call_timings (
 -- back down (phone_public_key / encrypted_sync_key are opaque ciphertext to the server).
 CREATE TABLE IF NOT EXISTS mobile_sync_pairings (
     id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL DEFAULT 'production' COMMENT 'sandbox or production, which share this table',
     pairing_token VARCHAR(64) NOT NULL UNIQUE COMMENT 'bin2hex(random_bytes(16))',
     short_code VARCHAR(16) NULL COMMENT '8 chars from 23456789ABCDEFGHJKMNPQRSTVWXYZ, entered manually by the phone',
     owner_identity_hash VARCHAR(64) NOT NULL COMMENT 'sha256 license key hash (premium) or device id hash (free)',
@@ -1489,6 +1490,7 @@ CREATE TABLE IF NOT EXISTS mobile_sync_pairings (
 -- Paired phones. One row per phone per company.
 CREATE TABLE IF NOT EXISTS mobile_sync_devices (
     id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL DEFAULT 'production' COMMENT 'sandbox or production, which share this table',
     device_token_hash VARCHAR(64) NOT NULL UNIQUE COMMENT 'sha256 of the long-lived device token',
     owner_identity_hash VARCHAR(64) NOT NULL,
     company_uid VARCHAR(64) NOT NULL,
@@ -1496,29 +1498,65 @@ CREATE TABLE IF NOT EXISTS mobile_sync_devices (
     last_seen_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_company_uid (company_uid),
-    INDEX idx_owner_identity_hash (owner_identity_hash)
+    INDEX idx_owner_identity_hash (owner_identity_hash),
+    INDEX idx_env_company (environment, company_uid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- One current encrypted read-model snapshot per company. Ciphertext is opaque to the server.
 CREATE TABLE IF NOT EXISTS mobile_sync_snapshots (
     id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL DEFAULT 'production' COMMENT 'sandbox or production, which share this table',
     company_uid VARCHAR(64) NOT NULL,
     owner_identity_hash VARCHAR(64) NOT NULL,
     ciphertext LONGTEXT NOT NULL COMMENT 'opaque base64 blob, encrypted on the desktop',
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY unique_owner_company (owner_identity_hash, company_uid)
+    UNIQUE KEY unique_env_owner_company (environment, owner_identity_hash, company_uid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Pending phone-scanned transactions waiting for the desktop to ingest. Ciphertext is opaque.
 CREATE TABLE IF NOT EXISTS mobile_sync_queue (
     id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL DEFAULT 'production' COMMENT 'sandbox or production, which share this table',
     company_uid VARCHAR(64) NOT NULL,
     owner_identity_hash VARCHAR(64) NOT NULL,
     from_device_id INT NOT NULL,
+    op_id VARCHAR(64) NULL COMMENT 'the phone op id, so a retried push is stored once',
     ciphertext LONGTEXT NOT NULL COMMENT 'opaque base64 blob (scanned transaction + image), encrypted on the phone',
+    taken_by VARCHAR(64) NULL COMMENT 'receiver_key of the company file that last pulled it',
+    taken_at DATETIME NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_company_uid (company_uid)
+    INDEX idx_company_uid (company_uid),
+    INDEX idx_env_company (environment, company_uid),
+    UNIQUE KEY uq_env_owner_company_op (environment, owner_identity_hash, company_uid, op_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The one company file that books what the phones send, per sync owner and company. The label is opaque to the server.
+CREATE TABLE IF NOT EXISTS mobile_sync_receivers (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL COMMENT 'sandbox or production, which share this table',
+    owner_identity_hash VARCHAR(64) NOT NULL,
+    company_uid VARCHAR(64) NOT NULL,
+    receiver_key VARCHAR(64) NOT NULL COMMENT 'sha256 of the desktop install id and the company file path, made by the desktop',
+    receiver_label TEXT NOT NULL COMMENT 'file name and computer name, sealed with the sync key on the desktop',
+    license_key_enc TEXT NULL COMMENT 'portal_encrypt of the license key the receiving desktop last sent, for the phone''s receipt reads',
+    desktop_device_hash VARCHAR(64) NULL COMMENT 'sha256 of the device id the receiving desktop last sent',
+    claimed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_pull_at DATETIME NULL,
+    UNIQUE KEY uq_env_owner_company (environment, owner_identity_hash, company_uid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Invoice emails sent for a phone op, so a retry within 30 days answers the first result and emails nobody again.
+CREATE TABLE IF NOT EXISTS portal_email_sends (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL,
+    company_id INT NOT NULL,
+    send_key VARCHAR(64) NOT NULL COMMENT 'the phone op id the desktop sends as emailKey',
+    invoice_id VARCHAR(100) NOT NULL,
+    email_sent TINYINT(1) NULL COMMENT 'NULL while the email is being sent',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_env_company_key (environment, company_id, send_key),
+    INDEX idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================

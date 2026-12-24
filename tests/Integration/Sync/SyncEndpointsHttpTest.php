@@ -16,6 +16,7 @@ final class SyncEndpointsHttpTest extends TestCase
 
     private const PUSH_LIMIT = 262144;
     private const TABLES = ['mobile_sync_devices', 'mobile_sync_pairings', 'mobile_sync_queue', 'mobile_sync_snapshots'];
+    private const RECEIVER_ENDPOINTS = ['queue/pull', 'queue/ack', 'snapshot/put', 'receiver/claim'];
 
     private static string $baseUrl = '';
 
@@ -58,7 +59,7 @@ final class SyncEndpointsHttpTest extends TestCase
             $ids = $this->pdo->prepare("SELECT id FROM mobile_sync_devices WHERE company_uid IN ($in)");
             $ids->execute($this->companies);
             $this->deviceIds = array_merge($this->deviceIds, array_map('intval', $ids->fetchAll(PDO::FETCH_COLUMN)));
-            foreach (self::TABLES as $table) {
+            foreach ([...self::TABLES, 'mobile_sync_receivers'] as $table) {
                 $this->pdo->prepare("DELETE FROM $table WHERE company_uid IN ($in)")->execute($this->companies);
             }
         }
@@ -221,7 +222,7 @@ final class SyncEndpointsHttpTest extends TestCase
         $license = 'PREM-LAPSED-' . $this->tag;
         $company = $this->company('a');
         $token = bin2hex(random_bytes(32));
-        $this->pdo->prepare('INSERT INTO mobile_sync_devices (device_token_hash, owner_identity_hash, company_uid, device_label) VALUES (?, ?, ?, ?)')
+        $this->pdo->prepare('INSERT INTO mobile_sync_devices (environment, device_token_hash, owner_identity_hash, company_uid, device_label) VALUES (\'sandbox\', ?, ?, ?, ?)')
             ->execute([hash('sha256', $token), hash('sha256', $license), $company, 'Pixel 8']);
         $deviceId = (int) $this->pdo->lastInsertId();
         $desktop = $this->legacy('desktop-' . $this->tag, $license);
@@ -249,8 +250,12 @@ final class SyncEndpointsHttpTest extends TestCase
         $productionPhone = $this->pairPhone($production, $company);
         $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => 'PRODUCTION'], $production), 200);
 
+        $productionEnv = ['X-Harness-Env' => 'APP_ENV=production'];
         $this->assertSame('SANDBOX', $this->answer($this->post('snapshot/get', '{}', $this->phone($sandboxPhone['device_token'])), 200)['ciphertext']);
-        $this->assertSame('PRODUCTION', $this->answer($this->post('snapshot/get', '{}', $this->phone($productionPhone['device_token'])), 200)['ciphertext']);
+        $this->assertSame('PRODUCTION', $this->answer($this->post('snapshot/get', '{}', $this->phone($productionPhone['device_token'], $productionEnv)), 200)['ciphertext']);
+        // A phone's token works only in the environment that paired it.
+        $this->refused($this->post('snapshot/get', '{}', $this->phone($sandboxPhone['device_token'], $productionEnv)), 401, 'DEVICE_REVOKED');
+        $this->refused($this->post('snapshot/get', '{}', $this->phone($productionPhone['device_token'])), 401, 'DEVICE_REVOKED');
         $this->assertSame([$sandboxPhone['device_id']], array_column($this->answer($this->post('devices/list', ['company_uid' => $company], $sandbox), 200)['devices'], 'id'));
         $this->assertSame([$productionPhone['device_id']], array_column($this->answer($this->post('devices/list', ['company_uid' => $company], $production), 200)['devices'], 'id'));
 
@@ -343,6 +348,135 @@ final class SyncEndpointsHttpTest extends TestCase
         $this->refused($this->fault('fatal'), 500, 'SERVER_ERROR');
         $this->refused($this->fault('no-answer'), 500, 'SERVER_ERROR');
         $this->assertSame(['success' => true, 'fault' => 'none'], $this->answer($this->fault(''), 200));
+
+        $refused = $this->fault('database-refused');
+        $this->assertSame(1406, $this->refused($refused, 500, 'DATABASE_REFUSED')['db_error']);
+        $this->assertArrayNotHasKey('retry-after', $refused['headers']);
+        $tooLarge = $this->refused($this->fault('database-too-large'), 413, 'PAYLOAD_TOO_LARGE');
+        $this->assertIsInt($tooLarge['limit_bytes']);
+    }
+
+    public function test_only_the_receiving_file_pulls_acks_and_uploads(): void
+    {
+        $desktop = $this->owner(random_bytes(32));
+        $company = $this->company('a');
+        $phone = $this->pairPhone($desktop, $company);
+        $main = $this->file('main', $desktop);
+        $copy = $this->file('copy', $desktop);
+
+        // The first file to sync claims receiving.
+        $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => 'SNAPSHOT'] + $main, $desktop), 200);
+        $this->answer($this->post('queue/push', ['ciphertext' => 'RECEIPT', 'op_id' => 'op-1'], $this->phone($phone['device_token'])), 200);
+
+        foreach (['queue/pull' => [], 'queue/ack' => ['ids' => [1]], 'snapshot/put' => ['ciphertext' => 'COPY-SNAPSHOT']] as $endpoint => $body) {
+            $refusal = $this->refused($this->post($endpoint, ['company_uid' => $company] + $body + $copy, $desktop), 409, 'NOT_RECEIVER');
+            $this->assertSame('LABEL-main', $refusal['receiver']['label'], $endpoint);
+            $this->assertFalse($refusal['receiver']['you'], $endpoint);
+        }
+        $this->assertSame(1, $this->answer($this->post('snapshot/peek', ['company_uid' => $company], $desktop), 200)['queue_count']);
+
+        $peek = $this->answer($this->post('snapshot/peek', ['company_uid' => $company, 'receiver_key' => $copy['receiver_key']], $desktop), 200);
+        $this->assertSame('SNAPSHOT', $peek['ciphertext']);
+        $this->assertFalse($peek['receiver']['you']);
+        $this->assertSame('LABEL-main', $peek['receiver']['label']);
+        $this->assertNull($peek['receiver']['last_pull_at']);
+        $this->assertTrue($this->answer($this->post('snapshot/peek', ['company_uid' => $company, 'receiver_key' => $main['receiver_key']], $desktop), 200)['receiver']['you']);
+
+        $pull = $this->answer($this->post('queue/pull', ['company_uid' => $company] + $main, $desktop), 200);
+        $this->assertSame(['RECEIPT'], array_column($pull['items'], 'ciphertext'));
+        $this->assertUtcNow($this->answer($this->post('snapshot/get', '{}', $this->phone($phone['device_token'])), 200)['receiver']['last_pull_at']);
+
+        $this->refused($this->post('queue/pull', ['company_uid' => $company, 'receiver_key' => 'not-hex'], $desktop), 400, 'RECEIVER_REQUIRED');
+    }
+
+    public function test_claiming_moves_receiving_once_the_old_file_has_finished(): void
+    {
+        $desktop = $this->owner(random_bytes(32));
+        $company = $this->company('a');
+        $phone = $this->phone($this->pairPhone($desktop, $company)['device_token']);
+        $main = $this->file('main', $desktop);
+        $copy = $this->file('copy', $desktop);
+        $this->answer($this->post('queue/push', ['ciphertext' => 'RECEIPT', 'op_id' => 'op-1'], $phone), 200);
+        $pull = $this->answer($this->post('queue/pull', ['company_uid' => $company] + $main, $desktop), 200);
+
+        // The main file has taken an item and not acked it yet, so it may be booking it right now.
+        $busy = $this->refused($this->post('receiver/claim', ['company_uid' => $company] + $copy, $desktop), 409, 'RECEIVER_BUSY');
+        $this->assertSame('LABEL-main', $busy['receiver']['label']);
+
+        $this->answer($this->post('queue/ack', ['company_uid' => $company, 'ids' => array_column($pull['items'], 'id')] + $main, $desktop), 200);
+        $claim = $this->answer($this->post('receiver/claim', ['company_uid' => $company] + $copy, $desktop), 200);
+        $this->assertSame('LABEL-main', $claim['previous']['label']);
+        $this->assertNull($this->answer($this->post('receiver/claim', ['company_uid' => $company] + $copy, $desktop), 200)['previous']);
+
+        $this->answer($this->post('queue/push', ['ciphertext' => 'RECEIPT-2', 'op_id' => 'op-2'], $phone), 200);
+        $this->refused($this->post('queue/pull', ['company_uid' => $company] + $main, $desktop), 409, 'NOT_RECEIVER');
+        $this->assertSame(['RECEIPT-2'], array_column($this->answer($this->post('queue/pull', ['company_uid' => $company] + $copy, $desktop), 200)['items'], 'ciphertext'));
+    }
+
+    public function test_an_item_taken_long_ago_does_not_block_a_claim(): void
+    {
+        $desktop = $this->owner(random_bytes(32));
+        $company = $this->company('a');
+        $phone = $this->phone($this->pairPhone($desktop, $company)['device_token']);
+        $this->answer($this->post('queue/push', ['ciphertext' => 'RECEIPT'], $phone), 200);
+        $this->answer($this->post('queue/pull', ['company_uid' => $company] + $this->file('main', $desktop), $desktop), 200);
+        $this->pdo->prepare('UPDATE mobile_sync_queue SET taken_at = NOW() - INTERVAL 11 MINUTE WHERE company_uid = ?')->execute([$company]);
+
+        $this->answer($this->post('receiver/claim', ['company_uid' => $company] + $this->file('copy', $desktop), $desktop), 200);
+        $this->assertSame(['RECEIPT'], array_column($this->answer($this->post('queue/pull', ['company_uid' => $company] + $this->file('copy', $desktop), $desktop), 200)['items'], 'ciphertext'));
+    }
+
+    public function test_a_retried_push_is_stored_once_and_keeps_its_first_copy(): void
+    {
+        $desktop = $this->owner(random_bytes(32));
+        $company = $this->company('a');
+        $phone = $this->phone($this->pairPhone($desktop, $company)['device_token']);
+
+        $this->answer($this->post('queue/push', ['ciphertext' => 'FIRST', 'op_id' => 'op-1'], $phone), 200);
+        $this->assertSame('op-1', $this->answer($this->post('queue/push', ['ciphertext' => 'RETRY', 'op_id' => 'op-1'], $phone), 200)['op_id']);
+        $this->answer($this->post('queue/push', ['ciphertext' => 'OTHER', 'op_id' => 'op-2'], $phone), 200);
+
+        $pull = $this->answer($this->post('queue/pull', ['company_uid' => $company], $desktop), 200);
+        $this->assertSame(['FIRST', 'OTHER'], array_column($pull['items'], 'ciphertext'));
+
+        // Once booked and acked, the same op id is a new arrival that the desktop answers from its own record.
+        $this->answer($this->post('queue/ack', ['company_uid' => $company, 'ids' => array_column($pull['items'], 'id')], $desktop), 200);
+        $this->answer($this->post('queue/push', ['ciphertext' => 'LATE', 'op_id' => 'op-1'], $phone), 200);
+        $this->assertSame(['LATE'], array_column($this->answer($this->post('queue/pull', ['company_uid' => $company], $desktop), 200)['items'], 'ciphertext'));
+    }
+
+    public function test_a_phone_can_unpair_itself_and_what_it_sent_stays(): void
+    {
+        $desktop = $this->owner(random_bytes(32));
+        $company = $this->company('a');
+        $phone = $this->pairPhone($desktop, $company);
+        $token = $this->phone($phone['device_token']);
+        $this->answer($this->post('queue/push', ['ciphertext' => 'RECEIPT'], $token), 200);
+
+        $this->assertSame(['success' => true], $this->answer($this->post('devices/unpair', '{}', $token), 200));
+        $this->refused($this->post('snapshot/get', '{}', $token), 401, 'DEVICE_REVOKED');
+        $this->assertSame([], $this->answer($this->post('devices/list', ['company_uid' => $company], $desktop), 200)['devices']);
+        $this->assertSame(['RECEIPT'], array_column($this->answer($this->post('queue/pull', ['company_uid' => $company], $desktop), 200)['items'], 'ciphertext'));
+    }
+
+    public function test_once_no_phone_or_item_is_left_any_file_can_receive(): void
+    {
+        $desktop = $this->owner(random_bytes(32));
+        $company = $this->company('a');
+        $phone = $this->pairPhone($desktop, $company);
+        $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => 'SNAPSHOT'], $desktop), 200);
+        $this->answer($this->post('devices/revoke', ['company_uid' => $company, 'device_id' => $phone['device_id']], $desktop), 200);
+
+        $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => 'NEW'] + $this->file('new', $desktop), $desktop), 200);
+    }
+
+    public function test_desktop_2_0_27_needs_no_receiver(): void
+    {
+        $desktop = $this->legacy('desktop-' . $this->tag);
+        $company = $this->company('a');
+        $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => 'SNAPSHOT'], $desktop), 200);
+        $this->answer($this->post('queue/pull', ['company_uid' => $company], $desktop), 200);
+        $this->refused($this->post('receiver/claim', ['company_uid' => $company], $desktop), 400, 'RECEIVER_REQUIRED');
     }
 
     public function test_a_push_over_the_limit_answers_413_with_the_limit_and_queues_nothing(): void
@@ -358,16 +492,21 @@ final class SyncEndpointsHttpTest extends TestCase
         $this->assertSame(1, $this->answer($this->post('snapshot/peek', ['company_uid' => $company], $desktop), 200)['queue_count']);
     }
 
-    /** Desktop 2.0.27 uploads its snapshot whatever its size, so put keeps accepting one larger than post_max_size. */
-    public function test_a_snapshot_larger_than_post_max_size_still_uploads(): void
+    /** The desktop checks its snapshot against the limit peek reports, and a larger one is refused with that limit rather than lost to post_max_size. */
+    public function test_a_snapshot_over_the_limit_peek_reports_answers_413_with_that_limit(): void
     {
         $desktop = $this->owner(random_bytes(32));
         $company = $this->company('a');
         $phone = $this->phone($this->pairPhone($desktop, $company)['device_token']);
-        $snapshot = str_repeat('S', 300 * 1024);
+        $limit = $this->answer($this->post('snapshot/peek', ['company_uid' => $company], $desktop), 200)['snapshot_limit_bytes'];
+        $this->assertSame(self::PUSH_LIMIT, $limit);
 
-        $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => $snapshot], $desktop), 200);
-        $this->assertSame($snapshot, $this->answer($this->post('snapshot/get', '{}', $phone), 200)['ciphertext']);
+        $tooBig = $this->refused($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => str_repeat('S', 300 * 1024)], $desktop), 413, 'PAYLOAD_TOO_LARGE');
+        $this->assertSame($limit, $tooBig['limit_bytes']);
+
+        $fits = str_repeat('S', 200 * 1024);
+        $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => $fits], $desktop), 200);
+        $this->assertSame($fits, $this->answer($this->post('snapshot/get', '{}', $phone), 200)['ciphertext']);
     }
 
     public function test_each_phone_has_its_own_push_allowance(): void
@@ -393,7 +532,7 @@ final class SyncEndpointsHttpTest extends TestCase
         $secret = random_bytes(32);
         $desktop = $this->owner($secret);
         $company = $this->company('a');
-        $insert = $this->pdo->prepare('INSERT INTO mobile_sync_queue (company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (?, ?, 1, ?)');
+        $insert = $this->pdo->prepare('INSERT INTO mobile_sync_queue (environment, company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (\'sandbox\', ?, ?, 1, ?)');
         for ($i = 1; $i <= 205; $i++) {
             $insert->execute([$company, sync_owner_v2_hash($secret, 'sandbox'), 'ITEM-' . $i]);
         }
@@ -421,6 +560,12 @@ final class SyncEndpointsHttpTest extends TestCase
         return $uid;
     }
 
+    /** The receiver fields one company file of the desktop with $owner headers sends. */
+    private function file(string $name, array $owner): array
+    {
+        return ['receiver_key' => hash('sha256', $name . '|' . $owner['X-Sync-Owner']), 'receiver_label' => 'LABEL-' . $name];
+    }
+
     private function owner(string $secret, array $headers = []): array
     {
         return ['X-Sync-Owner' => base64_encode($secret)] + $headers;
@@ -446,7 +591,8 @@ final class SyncEndpointsHttpTest extends TestCase
     private function pairPhone(array $desktop, string $company, string $label = 'Pixel 8'): array
     {
         $pairing = $this->answer($this->post('pair/create', ['company_uid' => $company, 'company_label' => 'Acme'], $desktop), 200);
-        $phone = $this->answer($this->post('pair/redeem', ['pairing_token' => $pairing['pairing_token'], 'device_label' => $label]), 200);
+        $environment = isset($desktop['X-Harness-Env']) ? ['X-Harness-Env' => $desktop['X-Harness-Env']] : [];
+        $phone = $this->answer($this->post('pair/redeem', ['pairing_token' => $pairing['pairing_token'], 'device_label' => $label], $environment), 200);
         $this->deviceIds[] = $phone['device_id'];
         return $phone;
     }
@@ -465,6 +611,10 @@ final class SyncEndpointsHttpTest extends TestCase
 
     private function post(string $endpoint, array|string $body = '{}', array $headers = []): array
     {
+        // A desktop on sync v2 is one company file unless a test names another.
+        if (is_array($body) && isset($headers['X-Sync-Owner']) && in_array($endpoint, self::RECEIVER_ENDPOINTS, true) && !isset($body['receiver_key'])) {
+            $body += $this->file('main', $headers);
+        }
         return $this->send('POST', '/api/sync/' . $endpoint . '.php', is_string($body) ? $body : json_encode($body), $headers);
     }
 

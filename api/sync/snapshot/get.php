@@ -1,5 +1,5 @@
 <?php
-// POST /api/sync/snapshot/get (phone device token): { known_updated_at? } answers { success, unchanged, ciphertext (left out when unchanged), updated_at, server_now, queue_count }, or 404 NO_SNAPSHOT with server_now and queue_count.
+// POST /api/sync/snapshot/get (phone device token): { known_updated_at? } answers { success, unchanged, ciphertext (left out when unchanged), updated_at, server_now, queue_count, receiver: { label, claimed_at, last_pull_at } or null }, or 404 NO_SNAPSHOT with the same times.
 require_once __DIR__ . '/../_bootstrap.php';
 
 $device = sync_require_device();
@@ -10,6 +10,7 @@ $times = [
     'updated_at' => sync_utc($snapshot['updated_at']),
     'server_now' => sync_utc($snapshot['server_now']),
     'queue_count' => $snapshot['queue_count'],
+    'receiver' => sync_receiver_answer(sync_read_receiver($device['company_uid'], $device['owner_identity_hash'])),
 ];
 
 if (!$snapshot['found']) {
