@@ -169,7 +169,13 @@ This store's address is the listing's demo store.
 6. **IP allowlist.** In the Dev Dashboard, set the Admin API IP allowlist for both apps to the server's outbound address (cPanel, General Information, Shared IP Address).
 7. **Cron.** In cPanel Cron Jobs add the crontab line above for each host.
 8. **Development store.** Set up and test the dev store as in Testing above.
-9. **Submission.** Add the emergency developer contact, upload the icon (1200 × 1200), screenshots and feature image, record the captioned screencast, paste the listing copy, and submit "Argo Books" for review once the desktop side has shipped in a released build.
+9. **Submission, on release day.** The listing copy, plans, categories, data protection answers and capabilities are filled in already. The rest needs the production app running, so it follows the production deploy and the desktop release, in this order:
+   1. Add the production crontab line in cPanel and run the release block.
+   2. Install "Argo Books" (the production app) on a development store and open each page, so the embedded app checks on the App Store review page pass. They refresh every 2 hours.
+   3. Take 3 to 6 screenshots of the production app at 1600 × 900, each with alt text, and a 1600 × 900 feature image. Show no prices, since pricing belongs only in the pricing section.
+   4. Record the captioned screencast, upload it as an unlisted video, and paste its address under App testing information.
+   5. Add the emergency developer contact (email and phone) in the Partner account settings.
+   6. Run the automated checks, tick "I've reviewed all the App Store Requirements", and submit "Argo Books" for review.
 
 ## HeidiSQL block
 
