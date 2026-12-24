@@ -73,7 +73,7 @@ Hi {name},
 
 My name is Evan. I'm a solo developer, and I made {game}, {pitch}.
 
-On Twitch, your chat becomes your legion. Viewers type !join in chat and become named soldiers in the legion on your screen, and they get to vote too: on the gods' choice, and on every fifth level-up. Anyone can type !elite to bring an elite soldier in early. It also has leaderboards and a daily march.
+On Twitch, your chat becomes your legion. Viewers type !join in chat and become named soldiers in the legion on your screen, and they get to vote too: on the gods' choice, and on every fifth level-up. When enough of chat types !elite, they send an elite barbarian at you. It also has leaderboards and a daily march.
 
 All of the game's music is CC0, so it's free to stream and monetise, with nothing to mute.
 
