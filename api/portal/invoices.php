@@ -49,6 +49,17 @@ function handle_publish_invoice(): void
     $companyId = $company['id'];
     $invoiceId = $data['invoiceId'];
 
+    $emailKey = $data['emailKey'] ?? null;
+    if ($emailKey !== null && (!is_string($emailKey) || !preg_match('/^[A-Za-z0-9-]{1,64}$/D', $emailKey))) {
+        send_error_response(400, 'emailKey must be 1 to 64 letters, digits or hyphens.', 'INVALID_EMAIL_KEY');
+    }
+
+    // A desktop out of free sends asks only whether this key's email already went, changing nothing, so a repeat is neither refused nor counted again.
+    if (filter_var($data['emailRepeatOnly'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+        $sent = $emailKey !== null && portal_email_key_was_sent($pdo, (int) $companyId, $emailKey);
+        send_json_response(200, ['success' => true, 'emailSent' => $sent, 'emailRepeat' => $sent, 'timestamp' => date('c')]);
+    }
+
     // Check if invoice already exists (update vs create)
     $stmt = $pdo->prepare(
         'SELECT id, invoice_token, customer_token, status FROM portal_invoices
@@ -132,11 +143,6 @@ function handle_publish_invoice(): void
         send_error_response(500, 'Failed to save invoice. Please try again.', 'DB_ERROR');
     }
 
-    $emailKey = $data['emailKey'] ?? null;
-    if ($emailKey !== null && (!is_string($emailKey) || !preg_match('/^[A-Za-z0-9-]{1,64}$/D', $emailKey))) {
-        send_error_response(400, 'emailKey must be 1 to 64 letters, digits or hyphens.', 'INVALID_EMAIL_KEY');
-    }
-
     $invoiceUrl = site_url('/invoice/' . $invoiceToken);
     $portalUrl = site_url('/portal/' . $customerToken);
 
@@ -144,12 +150,7 @@ function handle_publish_invoice(): void
     $emailSent = false;
     $emailRepeat = false;
     $sendEmail = filter_var($data['sendEmail'] ?? false, FILTER_VALIDATE_BOOLEAN);
-    // A desktop out of free sends asks only whether this key already went, so a repeat isn't refused or counted again.
-    $emailRepeatOnly = filter_var($data['emailRepeatOnly'] ?? false, FILTER_VALIDATE_BOOLEAN);
-    if ($sendEmail && $emailRepeatOnly) {
-        $emailRepeat = $emailKey !== null && portal_email_key_was_sent($pdo, (int) $companyId, $emailKey);
-        $emailSent = $emailRepeat;
-    } elseif ($sendEmail && !empty($customerEmail)) {
+    if ($sendEmail && !empty($customerEmail)) {
         $once = portal_send_invoice_email_once($pdo, (int) $companyId, (string) $invoiceId, $emailKey, fn (): bool => send_invoice_notification([
                 'customerEmail' => $customerEmail,
                 'customerName' => $customerName,
