@@ -58,7 +58,7 @@ Hi {name},
 
 I'm Evan, and I make small games on my own at Slow Sunday Games. One of them is {game}, {pitch}.
 
-It has a feature I think suits a channel like yours: your chat is your legion. Viewers type !join and they fight as named soldiers in your legion. Chat can also vote on the gods' choice and on every fifth level-up, and !elite brings an elite soldier in early. There are leaderboards, and a daily march everyone can try.
+It has a feature I think suits a channel like yours: your chat is your legion. Viewers type !join and they fight as named soldiers in your legion. Chat can also vote on the gods' choice and on every fifth level-up, and when enough of chat types !elite, they send an elite barbarian at you. There are leaderboards, and a daily march everyone can try.
 
 The music is all CC0, so it's free to stream and monetise.
 
@@ -88,7 +88,7 @@ Hi {name},
 
 I'm Evan from Slow Sunday Games, a one-person studio. I'd like to offer you a free copy of {game}, {pitch}.
 
-If you stream it, your chat can be part of the legion. Viewers type !join and fight as named soldiers, so the men on screen are the people watching. Chat votes on the gods' choice and on every fifth level-up, and !elite brings an elite in early. There are leaderboards and a daily march too.
+If you stream it, your chat can be part of the legion. Viewers type !join and fight as named soldiers, so the men on screen are the people watching. Chat votes on the gods' choice and on every fifth level-up, and if enough of chat types !elite, they send an elite barbarian your way. There are leaderboards and a daily march too.
 
 The music is CC0, which means it's free to stream and monetise.
 
