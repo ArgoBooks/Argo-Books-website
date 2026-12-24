@@ -66,8 +66,11 @@ function shopify_sync_shop(PDO $pdo, int $shopId, float $deadline): string
             }
         });
 
-        $step('backfill', static function () use ($pdo, $shopId): void {
+        $step('backfill', static function () use ($pdo, $shopId, $deadline): void {
             $outcome = shopify_backfill_finish($pdo, $shopId);
+            if ($outcome === 'idle') {
+                $outcome = shopify_backfill_page_through($pdo, $shopId, $deadline);
+            }
             $metric = ['done' => 'backfills_finished', 'failed' => 'backfills_failed', 'retry' => 'backfill_retries'][$outcome] ?? null;
             if ($metric !== null) {
                 cron_metric_incr($metric);

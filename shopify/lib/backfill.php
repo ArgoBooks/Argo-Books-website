@@ -13,6 +13,11 @@ const SHOPIFY_READABLE_INDEX_DAYS = 59;
 const SHOPIFY_BACKFILL_RETRY_HOURS = 6;
 // A read that keeps failing is started again this many times, then waits for an earlier date or for support.
 const SHOPIFY_BACKFILL_MAX_RETRIES = 3;
+// A page read keeps each query under Shopify's limit on what one query may cost.
+const SHOPIFY_PAGED_ORDERS = 10;
+const SHOPIFY_PAGED_LINES = 25;
+// A backfill counts as under way both while Shopify runs a bulk read and while the cron reads the orders a page at a time.
+const SHOPIFY_BACKFILL_ACTIVE = ['running', 'paging'];
 
 /**
  * Ask Shopify to read every order processed on or after $fromDate (YYYY-MM-DD), or the first day it lets the app read if later, in one bulk operation; nothing happens while one runs.
@@ -29,7 +34,7 @@ function shopify_backfill_start(PDO $pdo, int $shopId, string $fromDate, ?DateTi
 
     try {
         $shop = shopify_shop($pdo, $shopId);
-        if ($shop === null || $shop['bulk_status'] === 'running') {
+        if ($shop === null || in_array($shop['bulk_status'], SHOPIFY_BACKFILL_ACTIVE, true)) {
             return;
         }
         // The floor is a day in the shop's own calendar, the same one catch-up measures against, so a finished read always covers its target.
@@ -41,12 +46,21 @@ function shopify_backfill_start(PDO $pdo, int $shopId, string $fromDate, ?DateTi
         $query = '{ orders(query: "processed_at:>=' . $fromDate . '", sortKey: PROCESSED_AT) { edges { node { '
             . shopify_order_index_fields(false)
             . ' lineItems { edges { node { ' . shopify_order_line_fields() . ' } } } } } } }';
-        $data = shopify_graphql(
-            $pdo,
-            $shopId,
-            'mutation ($query: String!) { bulkOperationRunQuery(query: $query) { bulkOperation { id status } userErrors { field message } } }',
-            ['query' => $query]
-        );
+        try {
+            $data = shopify_graphql(
+                $pdo,
+                $shopId,
+                'mutation ($query: String!) { bulkOperationRunQuery(query: $query) { bulkOperation { id status } userErrors { field message } } }',
+                ['query' => $query]
+            );
+        } catch (ShopifyApiError $e) {
+            if (!shopify_graphql_access_denied($e->errors)) {
+                throw $e;
+            }
+            error_log('shopify_backfill_start: Shopify denied a bulk read for shop ' . $shopId . ', so the orders are read a page at a time');
+            shopify_backfill_start_paging($pdo, $shopId, $fromDate);
+            return;
+        }
         $result = $data['bulkOperationRunQuery'] ?? [];
         $errors = is_array($result['userErrors'] ?? null) ? $result['userErrors'] : [];
         $operationId = $result['bulkOperation']['id'] ?? null;
@@ -91,6 +105,14 @@ function shopify_backfill_finish(PDO $pdo, int $shopId): string
         $operation = $data['bulkOperation'] ?? null;
         $status = is_array($operation) ? (string) ($operation['status'] ?? '') : '';
         if (in_array($status, ['CREATED', 'RUNNING', 'CANCELING'], true)) {
+            return 'running';
+        }
+        if ($status === 'FAILED' && ($operation['errorCode'] ?? null) === 'ACCESS_DENIED') {
+            error_log('shopify_backfill_finish: ' . $operationId . ' for shop ' . $shopId . ' was denied, so the orders are read a page at a time');
+            $pdo->prepare(
+                "UPDATE shopify_shops SET bulk_status = 'paging', bulk_operation_id = NULL, bulk_cursor = NULL
+                 WHERE id = ? AND environment = ? AND bulk_operation_id = ? AND bulk_status = 'running'"
+            )->execute([$shopId, current_environment(), $operationId]);
             return 'running';
         }
         if ($status !== 'COMPLETED') {
@@ -250,7 +272,7 @@ function shopify_index_reaches(array $shop): ?string
     if (is_string($shop['indexed_from'] ?? null)) {
         $dates[] = $shop['indexed_from'];
     }
-    if (($shop['bulk_status'] ?? null) === 'running' && is_string($shop['bulk_from'] ?? null)) {
+    if (in_array($shop['bulk_status'] ?? null, SHOPIFY_BACKFILL_ACTIVE, true) && is_string($shop['bulk_from'] ?? null)) {
         $dates[] = $shop['bulk_from'];
     }
     return $dates === [] ? null : min($dates);
@@ -287,7 +309,7 @@ function shopify_backfill_catch_up(PDO $pdo, array $shop, DateTimeImmutable $now
 {
     $target = shopify_backfill_target($shop, $now);
     $reaches = shopify_index_reaches($shop);
-    $running = ($shop['bulk_status'] ?? null) === 'running';
+    $running = in_array($shop['bulk_status'] ?? null, SHOPIFY_BACKFILL_ACTIVE, true);
 
     if ($reaches !== null && $target >= $reaches) {
         return $running ? 'running' : 'covered';
@@ -319,7 +341,7 @@ function shopify_backfill_catch_up(PDO $pdo, array $shop, DateTimeImmutable $now
         return 'waiting';
     }
     $after = shopify_shop($pdo, (int) $shop['id']);
-    return ($after['bulk_status'] ?? null) === 'running' && ($after['bulk_from'] ?? null) === $target ? 'started' : 'waiting';
+    return in_array($after['bulk_status'] ?? null, SHOPIFY_BACKFILL_ACTIVE, true) && ($after['bulk_from'] ?? null) === $target ? 'started' : 'waiting';
 }
 
 /**
@@ -359,8 +381,123 @@ function shopify_backfill_start_failed(PDO $pdo, int $shopId, string $fromDate):
         "UPDATE shopify_shops
          SET bulk_retries = IF(bulk_status = 'failed' AND bulk_from <= ?, bulk_retries + 1, 0),
              bulk_status = 'failed', bulk_from = ?, bulk_started_at = NOW()
-         WHERE id = ? AND environment = ? AND (bulk_status IS NULL OR bulk_status <> 'running')"
+         WHERE id = ? AND environment = ? AND (bulk_status IS NULL OR bulk_status NOT IN ('running', 'paging'))"
     )->execute([$fromDate, $fromDate, $shopId, current_environment()]);
+}
+
+/**
+ * Whether Shopify answered that the app may not run the call, as it does for bulk reads until they are enabled for the app.
+ */
+function shopify_graphql_access_denied(array $errors): bool
+{
+    foreach ($errors as $error) {
+        if (is_array($error) && ($error['extensions']['code'] ?? null) === 'ACCESS_DENIED') {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Mark the shop's backfill to be read a page at a time from $fromDate, counting toward the retry limit like a bulk read that was started.
+ */
+function shopify_backfill_start_paging(PDO $pdo, int $shopId, string $fromDate): void
+{
+    $pdo->prepare(
+        "UPDATE shopify_shops
+         SET bulk_retries = IF(bulk_status = 'failed' AND bulk_from <= ?, bulk_retries + 1, 0),
+             bulk_operation_id = NULL, bulk_cursor = NULL, bulk_status = 'paging', bulk_from = ?, bulk_started_at = NOW(), bulk_failures = 0
+         WHERE id = ? AND environment = ?"
+    )->execute([$fromDate, $fromDate, $shopId, current_environment()]);
+}
+
+/**
+ * Read the orders of a backfill Shopify would not run in bulk a page at a time, saving the place after each page, until done or the deadline; returns idle, running, done, retry or failed.
+ */
+function shopify_backfill_page_through(PDO $pdo, int $shopId, float $deadline): string
+{
+    if (!shopify_backfill_lock($pdo, $shopId)) {
+        return 'idle';
+    }
+
+    try {
+        $shop = shopify_shop($pdo, $shopId);
+        if ($shop === null || ($shop['bulk_status'] ?? null) !== 'paging' || !is_string($shop['bulk_from'] ?? null)) {
+            return 'idle';
+        }
+        $env = current_environment();
+        $timezone = shopify_shop_timezone($pdo, $shopId);
+        $sandbox = $env === 'sandbox';
+        $cursor = is_string($shop['bulk_cursor'] ?? null) && $shop['bulk_cursor'] !== '' ? $shop['bulk_cursor'] : null;
+        $query = 'query ($search: String!, $after: String) { orders(first: ' . SHOPIFY_PAGED_ORDERS . ', after: $after, query: $search, sortKey: PROCESSED_AT) {'
+            . ' pageInfo { hasNextPage endCursor } nodes { ' . shopify_order_index_fields(false)
+            . ' lineItems(first: ' . SHOPIFY_PAGED_LINES . ') { pageInfo { hasNextPage } nodes { ' . shopify_order_line_fields() . ' } } } } }';
+
+        do {
+            try {
+                $data = shopify_graphql($pdo, $shopId, $query, ['search' => 'processed_at:>=' . $shop['bulk_from'], 'after' => $cursor]);
+                $connection = $data['orders'] ?? null;
+                if (!is_array($connection)) {
+                    throw new ShopifyApiError('Shopify sent no orders for the paged backfill of shop ' . $shopId);
+                }
+            } catch (ShopifyReauthNeeded $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                return shopify_backfill_page_failed($pdo, $shopId, $e);
+            }
+
+            foreach (is_array($connection['nodes'] ?? null) ? $connection['nodes'] : [] as $order) {
+                if (!is_array($order) || !str_starts_with((string) ($order['id'] ?? ''), SHOPIFY_ORDER_GID_PREFIX)) {
+                    continue;
+                }
+                shopify_backfill_store_order($pdo, $shopId, $order, $timezone, $sandbox);
+                // An order with more lines than one page holds is read again on its own for the rest.
+                if (!empty($order['lineItems']['pageInfo']['hasNextPage'])) {
+                    shopify_queue_order($pdo, $shopId, $order['id'], true);
+                }
+            }
+
+            $cursor = (string) ($connection['pageInfo']['endCursor'] ?? '');
+            $more = !empty($connection['pageInfo']['hasNextPage']) && $cursor !== '';
+            if ($more) {
+                $pdo->prepare("UPDATE shopify_shops SET bulk_cursor = ?, bulk_failures = 0 WHERE id = ? AND environment = ? AND bulk_status = 'paging'")
+                    ->execute([$cursor, $shopId, $env]);
+            }
+        } while ($more && microtime(true) < $deadline);
+
+        if ($more) {
+            return 'running';
+        }
+        $pdo->prepare(
+            "UPDATE shopify_shops
+             SET bulk_status = 'done', bulk_cursor = NULL, payouts_checked_at = NULL,
+                 indexed_from = CASE WHEN indexed_from IS NULL THEN bulk_from ELSE LEAST(indexed_from, bulk_from) END
+             WHERE id = ? AND environment = ? AND bulk_status = 'paging'"
+        )->execute([$shopId, $env]);
+        return 'done';
+    } finally {
+        shopify_backfill_unlock($pdo, $shopId);
+    }
+}
+
+/**
+ * Count a page Shopify refused, giving the paged read up after too many; a call that did not get through is tried again on the next run without counting.
+ */
+function shopify_backfill_page_failed(PDO $pdo, int $shopId, Throwable $error): string
+{
+    error_log('shopify_backfill_page_through: a page for shop ' . $shopId . ' failed: ' . $error->getMessage());
+    if (!shopify_backfill_start_is_refusal($error)) {
+        return 'retry';
+    }
+    $env = current_environment();
+    $pdo->prepare(
+        "UPDATE shopify_shops
+         SET bulk_failures = bulk_failures + 1, bulk_status = IF(bulk_failures >= ?, 'failed', bulk_status)
+         WHERE id = ? AND environment = ? AND bulk_status = 'paging'"
+    )->execute([SHOPIFY_BACKFILL_MAX_FAILURES, $shopId, $env]);
+    $stmt = $pdo->prepare('SELECT bulk_status FROM shopify_shops WHERE id = ? AND environment = ?');
+    $stmt->execute([$shopId, $env]);
+    return $stmt->fetchColumn() === 'failed' ? 'failed' : 'retry';
 }
 
 function shopify_backfill_set_status(PDO $pdo, int $shopId, string $operationId, string $status): void

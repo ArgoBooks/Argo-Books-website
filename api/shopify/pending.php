@@ -26,6 +26,7 @@ if (!empty($_GET['count_only'])) {
     send_json_response(200, [
         'success' => true,
         'counts' => $counts,
+        'reading' => shopify_desktop_reading($shop),
         'plan' => $plan['plan'],
         'license_key' => $plan['license_key'],
         'last_import_at' => shopify_last_import_at($pdo, (int) $connection['id']),
@@ -54,6 +55,7 @@ send_json_response(200, [
     'refunds' => $page['refunds'],
     'payouts' => $page['payouts'],
     'counts' => $counts,
+    'reading' => shopify_desktop_reading($shop),
     'has_more' => $page['has_more'],
     'next_cursor' => $page['next_cursor'],
     'plan' => $plan['plan'],

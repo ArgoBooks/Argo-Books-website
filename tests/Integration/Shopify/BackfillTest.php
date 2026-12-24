@@ -536,4 +536,108 @@ final class BackfillTest extends DatabaseTestCase
             $this->assertSame(2, (int) $this->shopRow()['bulk_retries'], "HTTP $status counts");
         }
     }
+
+    /** @return list<array> The fixture's orders as a page read returns them. */
+    private static function pagedOrders(): array
+    {
+        $orders = [];
+        foreach (file(PROJECT_ROOT . '/tests/Fixtures/Shopify/backfill.jsonl', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            $object = json_decode($line, true);
+            if (is_array($object) && !isset($object['__parentId'])) {
+                $object['lineItems'] = ['pageInfo' => ['hasNextPage' => false], 'nodes' => []];
+                $orders[] = $object;
+            }
+        }
+        return $orders;
+    }
+
+    /** Answers each page read from the fixture's orders, two to a page, recording the cursor each read sent. */
+    private function pagesFake(array &$afters): callable
+    {
+        $orders = self::pagedOrders();
+        return function (string $method, string $url, array $headers, ?string $body) use ($orders, &$afters): array {
+            $sent = json_decode((string) $body, true);
+            $this->assertStringContainsString('orders(first: ' . SHOPIFY_PAGED_ORDERS, $sent['query']);
+            $this->assertSame('processed_at:>=2026-01-01', $sent['variables']['search']);
+            $after = $sent['variables']['after'] ?? null;
+            $afters[] = $after;
+            $start = $after === null ? 0 : (int) substr($after, 1);
+            $nodes = array_slice($orders, $start, 2);
+            $next = $start + 2;
+            return self::reply(['data' => ['orders' => [
+                'pageInfo' => ['hasNextPage' => $next < count($orders), 'endCursor' => 'c' . $next],
+                'nodes' => $nodes,
+            ]]]);
+        };
+    }
+
+    public function testDeniedBulkReadIsReadPageByPage(): void
+    {
+        shopify_http_fake(fn (): array => self::reply([
+            'errors' => [['message' => 'Access denied for bulkOperationRunQuery field.', 'extensions' => ['code' => 'ACCESS_DENIED']]],
+            'data' => ['bulkOperationRunQuery' => null],
+        ]));
+        shopify_backfill_start($this->pdo, $this->shopId, '2026-01-01');
+
+        $shop = $this->shopRow();
+        $this->assertSame('paging', $shop['bulk_status']);
+        $this->assertSame('2026-01-01', $shop['bulk_from']);
+        $this->assertNull($shop['bulk_operation_id']);
+        shopify_http_fake(self::noCalls());
+        $this->assertSame('running', shopify_backfill_catch_up($this->pdo, $shop, new \DateTimeImmutable('2026-06-01')));
+
+        $afters = [];
+        shopify_http_fake($this->pagesFake($afters));
+        $this->assertSame('done', shopify_backfill_page_through($this->pdo, $this->shopId, microtime(true) + 60));
+
+        $shop = $this->shopRow();
+        $this->assertSame('done', $shop['bulk_status']);
+        $this->assertSame('2026-01-01', $shop['indexed_from']);
+        $this->assertNull($shop['bulk_cursor']);
+        $this->assertSame(count(self::pagedOrders()), $this->orderCounts()[0]);
+        $this->assertSame(null, $afters[0]);
+        $this->assertSame('c2', $afters[1]);
+    }
+
+    public function testPagedReadCarriesOnWhereItStopped(): void
+    {
+        $this->setBackfill(null, 'paging', null, '2026-01-01');
+        $afters = [];
+        shopify_http_fake($this->pagesFake($afters));
+
+        $this->assertSame('running', shopify_backfill_page_through($this->pdo, $this->shopId, 0.0));
+        $this->assertSame('c2', $this->shopRow()['bulk_cursor']);
+        $this->assertNull($this->shopRow()['indexed_from']);
+
+        $this->assertSame('done', shopify_backfill_page_through($this->pdo, $this->shopId, microtime(true) + 60));
+        $this->assertSame([null, 'c2'], array_slice($afters, 0, 2));
+        $this->assertSame('2026-01-01', $this->shopRow()['indexed_from']);
+    }
+
+    public function testDeniedBulkOperationTurnsToPaging(): void
+    {
+        $this->setBackfill(self::OPERATION, 'running', null, '2026-01-01');
+        shopify_http_fake(fn (): array => self::reply(['data' => ['bulkOperation' => [
+            'id' => self::OPERATION, 'status' => 'FAILED', 'errorCode' => 'ACCESS_DENIED', 'objectCount' => '0', 'url' => null,
+        ]]]));
+
+        $this->assertSame('running', shopify_backfill_finish($this->pdo, $this->shopId));
+        $shop = $this->shopRow();
+        $this->assertSame('paging', $shop['bulk_status']);
+        $this->assertNull($shop['bulk_operation_id']);
+    }
+
+    public function testRefusedPagesGiveThePagedReadUp(): void
+    {
+        $this->setBackfill(null, 'paging', null, '2026-01-01');
+        shopify_http_fake(fn (): array => self::reply([
+            'errors' => [['message' => 'Access denied for orders field.', 'extensions' => ['code' => 'ACCESS_DENIED']]],
+        ]));
+
+        for ($i = 1; $i < SHOPIFY_BACKFILL_MAX_FAILURES; $i++) {
+            $this->assertSame('retry', shopify_backfill_page_through($this->pdo, $this->shopId, microtime(true) + 60));
+        }
+        $this->assertSame('failed', shopify_backfill_page_through($this->pdo, $this->shopId, microtime(true) + 60));
+        $this->assertSame('failed', $this->shopRow()['bulk_status']);
+    }
 }

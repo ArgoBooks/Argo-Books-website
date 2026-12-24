@@ -401,6 +401,7 @@ final class DesktopApiTest extends TestCase
         $this->assertSame([
             'success' => true,
             'counts' => ['orders' => 1, 'refunds' => 0, 'payouts' => 0, 'held_for_plan' => 0],
+            'reading' => false,
             'plan' => 'free',
             'license_key' => null,
             'last_import_at' => null,

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/pairing.php';
 require_once __DIR__ . '/orders.php';
+require_once __DIR__ . '/backfill.php';
 require_once __DIR__ . '/graphql.php';
 require_once __DIR__ . '/billing.php';
 require_once __DIR__ . '/session.php';
@@ -153,6 +154,14 @@ function shopify_desktop_import_from(array $shop): ?string
         }
     }
     return null;
+}
+
+/**
+ * Whether the store's orders are still being read from Shopify, so the desktop says so instead of that nothing is waiting.
+ */
+function shopify_desktop_reading(array $shop): bool
+{
+    return ($shop['indexed_from'] ?? null) === null || in_array($shop['bulk_status'] ?? null, SHOPIFY_BACKFILL_ACTIVE, true);
 }
 
 /**
