@@ -1,5 +1,5 @@
 <?php
-// POST /api/sync/pair/create (desktop owner): { company_uid, company_label } answers { success, pairing_token, short_code, expires_in_seconds }.
+// POST /api/sync/pair/create (desktop owner): { company_uid, company_label, receiver_key?, receiver_label? } answers { success, pairing_token, short_code, expires_in_seconds }; a v2 desktop's file becomes the receiver when the company has none.
 require_once __DIR__ . '/../_bootstrap.php';
 
 $data = sync_read_json_body();
@@ -16,6 +16,10 @@ if ($companyUid === '' || strlen($companyUid) > 64) {
 }
 if (strlen($companyLabel) > 255) {
     $companyLabel = substr($companyLabel, 0, 255);
+}
+
+if (isset($data['receiver_key']) && ($receiver = sync_receiver_from_request($data)) !== null) {
+    sync_receiver_if_none($companyUid, $owner, $receiver);
 }
 
 $pairing = create_pairing_token($owner, $companyUid, $companyLabel);

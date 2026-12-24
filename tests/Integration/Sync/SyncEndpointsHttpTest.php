@@ -16,7 +16,7 @@ final class SyncEndpointsHttpTest extends TestCase
 
     private const PUSH_LIMIT = 262144;
     private const TABLES = ['mobile_sync_devices', 'mobile_sync_pairings', 'mobile_sync_queue', 'mobile_sync_snapshots'];
-    private const RECEIVER_ENDPOINTS = ['queue/pull', 'queue/ack', 'snapshot/put', 'receiver/claim'];
+    private const RECEIVER_ENDPOINTS = ['queue/pull', 'queue/ack', 'snapshot/put', 'receiver/claim', 'pair/create'];
 
     private static string $baseUrl = '';
 
@@ -194,6 +194,8 @@ final class SyncEndpointsHttpTest extends TestCase
         $this->answer($this->post('snapshot/put', ['company_uid' => $b, 'ciphertext' => 'SNAPSHOT-B'], $legacy), 200);
         $this->answer($this->post('queue/push', ['ciphertext' => 'RECEIPT-A1'], $this->phone($phoneA['device_token'])), 200);
 
+        // Phones paired by 2.0.27 have no receiving file, so the user chooses one, and that first v2 request moves the rows.
+        $this->answer($this->post('receiver/claim', ['company_uid' => $a], $v2), 200);
         $pull = $this->answer($this->post('queue/pull', ['company_uid' => $a], $v2), 200);
         $this->assertSame(['RECEIPT-A1'], array_column($pull['items'], 'ciphertext'));
 
@@ -364,7 +366,7 @@ final class SyncEndpointsHttpTest extends TestCase
         $main = $this->file('main', $desktop);
         $copy = $this->file('copy', $desktop);
 
-        // The first file to sync claims receiving.
+        // The file that paired the phone receives.
         $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => 'SNAPSHOT'] + $main, $desktop), 200);
         $this->answer($this->post('queue/push', ['ciphertext' => 'RECEIPT', 'op_id' => 'op-1'], $this->phone($phone['device_token'])), 200);
 
@@ -459,7 +461,7 @@ final class SyncEndpointsHttpTest extends TestCase
         $this->assertSame(['RECEIPT'], array_column($this->answer($this->post('queue/pull', ['company_uid' => $company], $desktop), 200)['items'], 'ciphertext'));
     }
 
-    public function test_once_no_phone_or_item_is_left_any_file_can_receive(): void
+    public function test_once_no_phone_or_item_is_left_any_file_can_claim(): void
     {
         $desktop = $this->owner(random_bytes(32));
         $company = $this->company('a');
@@ -467,7 +469,55 @@ final class SyncEndpointsHttpTest extends TestCase
         $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => 'SNAPSHOT'], $desktop), 200);
         $this->answer($this->post('devices/revoke', ['company_uid' => $company, 'device_id' => $phone['device_id']], $desktop), 200);
 
-        $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => 'NEW'] + $this->file('new', $desktop), $desktop), 200);
+        $new = $this->file('new', $desktop);
+        $this->assertNull($this->refused($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => 'NEW'] + $new, $desktop), 409, 'NOT_RECEIVER')['receiver']);
+        $this->answer($this->post('receiver/claim', ['company_uid' => $company] + $new, $desktop), 200);
+        $this->answer($this->post('snapshot/put', ['company_uid' => $company, 'ciphertext' => 'NEW'] + $new, $desktop), 200);
+    }
+
+    public function test_no_file_receives_until_one_is_chosen(): void
+    {
+        $desktop = $this->owner(random_bytes(32));
+        $company = $this->company('a');
+        $phone = $this->phone($this->pairPhone($desktop, $company)['device_token']);
+        $this->answer($this->post('queue/push', ['ciphertext' => 'RECEIPT', 'op_id' => 'op-1'], $phone), 200);
+        $this->pdo->prepare('DELETE FROM mobile_sync_receivers WHERE company_uid = ?')->execute([$company]);
+
+        foreach (['main', 'copy'] as $name) {
+            $file = $this->file($name, $desktop);
+            $this->assertNull($this->answer($this->post('snapshot/peek', ['company_uid' => $company] + $file, $desktop), 200)['receiver'], $name);
+            $this->assertNull($this->refused($this->post('queue/pull', ['company_uid' => $company] + $file, $desktop), 409, 'NOT_RECEIVER')['receiver'], $name);
+        }
+
+        $this->answer($this->post('receiver/claim', ['company_uid' => $company] + $this->file('copy', $desktop), $desktop), 200);
+        $this->assertSame(['RECEIPT'], array_column($this->answer($this->post('queue/pull', ['company_uid' => $company] + $this->file('copy', $desktop), $desktop), 200)['items'], 'ciphertext'));
+    }
+
+    public function test_pairing_chooses_the_pairing_file_only_when_none_receives(): void
+    {
+        $desktop = $this->owner(random_bytes(32));
+        $company = $this->company('a');
+        $this->pairPhone($desktop, $company);
+        $this->answer($this->post('pair/create', ['company_uid' => $company, 'company_label' => 'Acme'] + $this->file('copy', $desktop), $desktop), 200);
+
+        $peek = $this->answer($this->post('snapshot/peek', ['company_uid' => $company] + $this->file('main', $desktop), $desktop), 200);
+        $this->assertTrue($peek['receiver']['you']);
+        $this->assertSame('LABEL-main', $peek['receiver']['label']);
+    }
+
+    public function test_pulling_an_item_again_keeps_when_it_was_first_taken(): void
+    {
+        $desktop = $this->owner(random_bytes(32));
+        $company = $this->company('a');
+        $phone = $this->phone($this->pairPhone($desktop, $company)['device_token']);
+        $this->answer($this->post('queue/push', ['ciphertext' => 'HELD', 'op_id' => 'op-1'], $phone), 200);
+        $this->answer($this->post('queue/pull', ['company_uid' => $company], $desktop), 200);
+        $this->pdo->prepare('UPDATE mobile_sync_queue SET taken_at = NOW() - INTERVAL 11 MINUTE WHERE company_uid = ?')->execute([$company]);
+
+        // An item the receiver holds is pulled on every run, and holding it doesn't keep another file from taking over.
+        $this->answer($this->post('queue/pull', ['company_uid' => $company], $desktop), 200);
+        $this->answer($this->post('receiver/claim', ['company_uid' => $company] + $this->file('copy', $desktop), $desktop), 200);
+        $this->assertSame(['HELD'], array_column($this->answer($this->post('queue/pull', ['company_uid' => $company] + $this->file('copy', $desktop), $desktop), 200)['items'], 'ciphertext'));
     }
 
     public function test_desktop_2_0_27_needs_no_receiver(): void
@@ -536,6 +586,7 @@ final class SyncEndpointsHttpTest extends TestCase
         for ($i = 1; $i <= 205; $i++) {
             $insert->execute([$company, sync_owner_v2_hash($secret, 'sandbox'), 'ITEM-' . $i]);
         }
+        $this->answer($this->post('receiver/claim', ['company_uid' => $company], $desktop), 200);
 
         $first = $this->answer($this->post('queue/pull', ['company_uid' => $company], $desktop), 200);
         $this->assertCount(200, $first['items']);
