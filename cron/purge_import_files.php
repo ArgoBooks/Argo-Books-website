@@ -17,7 +17,7 @@ declare(strict_types=1);
  *   0 * * * * /usr/bin/php /home/argorobots/public_html/cron/purge_import_files.php
  */
 
-if (php_sapi_name() !== 'cli') {
+if (php_sapi_name() !== 'cli' && !empty($_SERVER['REMOTE_ADDR'])) {
     http_response_code(403);
     exit('CLI only');
 }

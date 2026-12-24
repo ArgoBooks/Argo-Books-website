@@ -97,7 +97,7 @@ POST forms (bulk actions, saves) still reload as normal. If the background fetch
 
 What is available:
 
-- **cPanel > Cron Jobs** is the only way to execute a script server-side. Set a schedule a minute or two out, let it fire, then restore or delete the entry. It runs through the shell, so `php_sapi_name() === 'cli'` and CLI guards still pass.
+- **cPanel > Cron Jobs** is the only way to execute a script server-side. Set a schedule a minute or two out, let it fire, then restore or delete the entry. `/usr/bin/php` on the server is the CGI binary, so `php_sapi_name()` is not `'cli'` there; a cron guard that checks only that refuses every run.
 - **HeidiSQL** for all SQL. Schema changes and any one-off queries go to the user as a copy-pasteable block.
 - **Local Laragon** You can reproduce there first; the server is not a debugging environment.
 
@@ -114,7 +114,7 @@ Required for every cron:
 - **Report failures through `cron_runs` too**, including ones that happen before the main work starts. An early `exit` that skips `cron_run_start` leaves no trace on the admin page and looks identical to the cron never firing.
 - Add a `$cronConfig` entry in `admin/crons/index.php` with the metric labels, or the page has nothing to render.
 - Add a section to `read-me/Cron-jobs.md` with the crontab line.
-- CLI guard at the top (`php_sapi_name()`), so the script cannot be triggered over HTTP.
+- CLI guard at the top, `if (php_sapi_name() !== 'cli' && !empty($_SERVER['REMOTE_ADDR']))`, so the script cannot be triggered over HTTP but still runs from cPanel.
 - `error_log()` for anything worth diagnosing later.
 
 Situational, not required: a `flock` lock file (8 of 18, for scripts where overlapping runs would double-process), a `--dry-run` flag (5 of 18, worth it for anything that sends email or money), and a daily log in `cron/logs/` (9 of 18).
