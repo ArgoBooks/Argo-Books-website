@@ -7,10 +7,9 @@ require_once __DIR__ . '/../../config/pricing.php';
 require_once __DIR__ . '/../../premium_stripe.php';
 require_once __DIR__ . '/../../resources/icons.php';
 
-$pricing = get_pricing_config();
-$monthlyPrice = $pricing['premium_monthly_price'];
-$yearlyPrice = $pricing['premium_yearly_price'];
-$yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
+$payrollMonthlyPrice = premium_plan_price('premium_payroll', 'monthly');
+$payrollYearlyPrice = premium_plan_price('premium_payroll', 'yearly');
+$payrollYearlySavings = ($payrollMonthlyPrice * 12) - $payrollYearlyPrice;
 
 require_login();
 
@@ -214,20 +213,22 @@ $payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - prem
                 </div>
 
             <?php else: ?>
+                <?php // The app's Add payroll button brings Premium holders here, and a license key, lifetime deal or Shopify plan has no subscription on this account to change. ?>
                 <div class="no-subscription-card">
                     <div class="no-subscription-icon">
                         <?= svg_icon('subscription', 48, '', 1.5) ?>
                     </div>
-                    <h3>No Active Subscription</h3>
-                    <p>Get unlimited invoices & payments and AI-powered features like receipt scanning, and predictive analytics.</p>
+                    <h3>No Subscription on This Account</h3>
+                    <p>Premium with payroll includes everything in Premium and adds payroll for Canada and the US. It is a separate subscription from a license key or lifetime deal.</p>
+                    <p>If you pay for Argo Books through the Shopify app, change your plan in your Shopify admin.</p>
                     <div class="pricing-preview">
-                        <span class="price">$<?php echo number_format($monthlyPrice, 0); ?></span>
+                        <span class="price">$<?php echo number_format($payrollMonthlyPrice, 0); ?></span>
                         <span class="period">CAD/month</span>
                         <span class="divider">or</span>
-                        <span class="price">$<?php echo number_format($yearlyPrice, 0); ?></span>
-                        <span class="period">CAD/year (save $<?php echo number_format($yearlySavings, 0); ?>)</span>
+                        <span class="price">$<?php echo number_format($payrollYearlyPrice, 0); ?></span>
+                        <span class="period">CAD/year (save $<?php echo number_format($payrollYearlySavings, 0); ?>)</span>
                     </div>
-                    <a href="../../pricing/#plans" class="btn btn-premium btn-subscribe">Subscribe to Premium</a>
+                    <a href="../../pricing/?plan=premium_payroll#premium-payroll" class="btn btn-premium btn-subscribe">Get the payroll plan</a>
                 </div>
             <?php endif; ?>
         </div>

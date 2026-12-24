@@ -30,6 +30,13 @@ final class StripeTierTest extends TestCase
     {
         $this->assertSame('premium', premium_stripe_tier(['product' => 'argo_books_premium'], 'premium'));
         $this->assertSame('premium', premium_stripe_tier(['product' => 'argo_books_premium'], 'premium_payroll'));
+        $this->assertSame('premium', premium_stripe_tier(['product' => 'argo_books_premium'], 'premium_payroll', 'premium_payroll'));
+    }
+
+    public function test_premium_product_keeps_the_canadian_payroll_its_key_records(): void
+    {
+        $this->assertSame('premium_payroll_ca', premium_stripe_tier(['product' => 'argo_books_premium'], 'premium_payroll', 'premium_payroll_ca'));
+        $this->assertSame('premium_payroll', premium_stripe_tier(['product' => 'argo_books_premium_payroll'], 'premium_payroll_ca', 'premium_payroll_ca'));
     }
 
     public function test_checkout_plan_only_accepts_payroll(): void

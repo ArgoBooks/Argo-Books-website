@@ -181,10 +181,12 @@ function shopify_sync_apply_revoked(PDO $pdo, array $revoked, bool $tokenRenewed
 }
 
 /**
- * Read again the plan of each store whose billing cycle ends within the hour, so a renewal moves its Premium end date and a cancellation ends it.
+ * Read again the plan of each store whose billing cycle ends within the hour, so a renewal moves its Premium end date and a cancellation ends it; returns the plan checks tried and the ones that failed, leaving out those the time budget deferred.
  */
-function shopify_sync_plans(PDO $pdo, float $deadline): void
+function shopify_sync_plans(PDO $pdo, float $deadline): array
 {
+    $tried = 0;
+    $failed = 0;
     $stmt = $pdo->prepare(
         'SELECT id FROM shopify_shops
          WHERE environment = ? AND uninstalled_at IS NULL AND plan_cycle_end_at < DATE_ADD(NOW(), INTERVAL 1 HOUR)
@@ -197,14 +199,17 @@ function shopify_sync_plans(PDO $pdo, float $deadline): void
             cron_metric_incr('plans_deferred');
             continue;
         }
+        $tried++;
         try {
             shopify_plan_sync($pdo, $shopId);
             cron_metric_incr('plans_rechecked');
         } catch (Throwable $e) {
             error_log('shopify_sync: plan check for shop ' . $shopId . ' failed: ' . $e->getMessage());
             cron_metric_incr('shop_errors');
+            $failed++;
         }
     }
+    return [$tried, $failed];
 }
 
 /**
@@ -255,17 +260,23 @@ function shopify_sync_tidy(PDO $pdo): void
 
 global $pdo;
 
+// The dev host runs this cron too and cron_runs has no environment column, so each environment records its runs under its own name.
+$cronName = current_environment() === 'production' ? 'shopify_sync' : 'shopify_sync_sandbox';
+
 // A second run would read the same stores' queues and payouts again while the first is still reading them.
 $lockFile = __DIR__ . '/logs/shopify_sync.lock';
+if (!is_dir(__DIR__ . '/logs')) {
+    @mkdir(__DIR__ . '/logs', 0755, true);
+}
 $lockHandle = fopen($lockFile, 'c');
 if ($lockHandle === false || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
     // A run still going is not an error, but a lock that cannot be opened stops every run, so it is one.
     $skipNote = $lockHandle === false ? "cannot open $lockFile (check permissions)" : 'Skipped: a previous run still holds the lock.';
-    cron_run_finish($pdo, cron_run_start($pdo, 'shopify_sync'), $lockHandle === false ? 'error' : 'ok', $skipNote);
+    cron_run_finish($pdo, cron_run_start($pdo, $cronName), $lockHandle === false ? 'error' : 'ok', $skipNote);
     return;
 }
 
-$runId = cron_run_start($pdo, 'shopify_sync');
+$runId = cron_run_start($pdo, $cronName);
 $deadline = microtime(true) + SHOPIFY_SYNC_BUDGET_SECONDS;
 
 try {
@@ -274,7 +285,7 @@ try {
     }
 
     // Plans go first because a renewal read late lets a paying store's Premium lapse, and each takes one short call.
-    shopify_sync_plans($pdo, $deadline);
+    [$plansTried, $plansFailed] = shopify_sync_plans($pdo, $deadline);
 
     // Stores read longest ago go first, so the ones a run's time budget left out are read first by the next.
     $shops = $pdo->prepare('SELECT id FROM shopify_shops WHERE environment = ? AND uninstalled_at IS NULL ORDER BY payouts_checked_at IS NOT NULL, payouts_checked_at, id');
@@ -318,8 +329,12 @@ try {
     shopify_sync_tidy($pdo);
 
     $everyShopFailed = $checkedShops > 0 && $failedShops === $checkedShops;
-    $status = $everyShopFailed || $note !== null ? 'error' : 'ok';
-    cron_run_finish($pdo, $runId, $status, $note ?? ($everyShopFailed ? 'Every store failed; see the error log.' : null));
+    $note ??= $everyShopFailed ? 'Every store failed; see the error log.' : null;
+    // The store reads use each store's own token, so they keep working while a bad Partner API setting stops every plan renewal.
+    if ($plansTried > 0 && $plansFailed === $plansTried) {
+        $note = trim(($note ?? '') . ' Every plan check failed; check SHOPIFY_PARTNER_TOKEN and SHOPIFY_APP_GID.');
+    }
+    cron_run_finish($pdo, $runId, $note === null ? 'ok' : 'error', $note);
 } catch (Throwable $e) {
     error_log('shopify_sync failed: ' . $e->getMessage());
     cron_run_finish($pdo, $runId, 'error', substr($e->getMessage(), 0, 500));

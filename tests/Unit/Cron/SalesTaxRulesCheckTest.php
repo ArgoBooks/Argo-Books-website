@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-namespace Tests;
+namespace Tests\Unit\Cron;
 
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../cron/lib/sales_tax_rules_check.php';
+require_once __DIR__ . '/../../../cron/lib/sales_tax_rules_check.php';
 
 final class SalesTaxRulesCheckTest extends TestCase
 {
