@@ -50,7 +50,7 @@
     {
       "code": "AT",
       "name": "Austria",
-      "revision": 2,
+      "revision": 3,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -130,7 +130,7 @@
     {
       "code": "CA",
       "name": "Canada",
-      "revision": 2,
+      "revision": 3,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-04-01T00:00:00",
       "parts": [
@@ -291,7 +291,7 @@
     {
       "code": "CZ",
       "name": "Czechia",
-      "revision": 2,
+      "revision": 3,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-01-01T00:00:00",
       "parts": [
@@ -373,7 +373,7 @@
     {
       "code": "EE",
       "name": "Estonia",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-01-01T00:00:00",
       "parts": [
@@ -473,7 +473,7 @@
     {
       "code": "FI",
       "name": "Finland",
-      "revision": 2,
+      "revision": 3,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -605,7 +605,7 @@
     {
       "code": "GR",
       "name": "Greece",
-      "revision": 3,
+      "revision": 4,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -622,7 +622,7 @@
       ],
       "reverseCharge": true,
       "cashBasis": true,
-      "pricesIncludeTax": false,
+      "pricesIncludeTax": true,
       "frequencies": [
         "Monthly",
         "Quarterly"
@@ -696,7 +696,7 @@
     {
       "code": "IE",
       "name": "Ireland",
-      "revision": 2,
+      "revision": 3,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -704,7 +704,8 @@
         "VAT 13.5%",
         "VAT 9%",
         "VAT 4.8%",
-        "VAT 9%"
+        "VAT 9%",
+        "VAT 13.5%"
       ],
       "partlyClaimable": [
         "VAT 9% (food and drink, not claimable)",
@@ -1182,7 +1183,7 @@
     {
       "code": "NL",
       "name": "Netherlands",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1330,7 +1331,7 @@
     {
       "code": "PL",
       "name": "Poland",
-      "revision": 2,
+      "revision": 3,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1382,7 +1383,7 @@
     {
       "code": "PT",
       "name": "Portugal",
-      "revision": 2,
+      "revision": 3,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-01-01T00:00:00",
       "parts": [
@@ -1473,7 +1474,7 @@
     {
       "code": "SE",
       "name": "Sweden",
-      "revision": 1,
+      "revision": 2,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1531,7 +1532,7 @@
     {
       "code": "SI",
       "name": "Slovenia",
-      "revision": 2,
+      "revision": 3,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1560,7 +1561,7 @@
     {
       "code": "SK",
       "name": "Slovakia",
-      "revision": 2,
+      "revision": 3,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-12-21T00:00:00",
       "parts": [
@@ -1705,7 +1706,7 @@
     {
       "code": "US",
       "name": "United States",
-      "revision": 2,
+      "revision": 3,
       "checkedOn": "2026-12-21T00:00:00",
       "reviewBy": "2027-06-01T00:00:00",
       "parts": [
@@ -1718,6 +1719,8 @@
         "Colorado state sales tax 2.9%",
         "Connecticut sales tax 6.35%",
         "District of Columbia sales tax 6%",
+        "District of Columbia sales tax (restaurant meals) 10%",
+        "District of Columbia sales tax (alcohol to take away) 10.25%",
         "Florida sales tax 6%",
         "Georgia sales and use tax 4%",
         "Hawaii general excise tax 4%",
@@ -1767,6 +1770,8 @@
         "Colorado 2.9%",
         "Connecticut 6.35%",
         "District of Columbia 6%",
+        "District of Columbia 10% (restaurant meals)",
+        "District of Columbia 10.25% (alcohol to take away)",
         "Florida 6%",
         "Georgia 4%",
         "Hawaii 4%",
