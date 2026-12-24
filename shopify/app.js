@@ -302,7 +302,15 @@
 
     function taxSection(tax) {
         const lines = tax.rows.map(function (taxRow) {
-            return row(taxRow.name, money(taxRow.amount, taxRow.currency));
+            // A row names its own return and due date when they differ from the other agencies'.
+            const own = [];
+            if (!tax.period_label && taxRow.period_label) {
+                own.push(taxRow.period_label);
+            }
+            if (!tax.due_date && taxRow.due_date) {
+                own.push('due ' + dayLabel(taxRow.due_date, { month: 'long', day: 'numeric' }));
+            }
+            return row(taxRow.name + (own.length ? ' \u00b7 ' + own.join(', ') : ''), money(taxRow.amount, taxRow.currency));
         });
         if (tax.source === 'books') {
             if (tax.claim_back !== null && tax.claim_back !== 0) {

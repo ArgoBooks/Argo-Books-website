@@ -306,8 +306,9 @@ final class OverviewTest extends DatabaseTestCase
 
         $this->assertSame(['CAD', 'USD'], array_column($tax['rows'], 'currency'));
         $this->assertNull($tax['claim_back'], 'claim-backs in two currencies are not added together');
-        $this->assertSame('2027-01-25', $tax['due_date'], 'the period shown is the return due first');
+        $this->assertNull($tax['due_date'], 'agencies due on different days have no shared due date');
         $this->assertSame('December return', $tax['period_label']);
+        $this->assertSame(['2027-01-31', '2027-01-25'], array_column($tax['rows'], 'due_date'));
     }
 
     public function testUnregisteredEstimate(): void

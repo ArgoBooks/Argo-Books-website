@@ -258,7 +258,7 @@ function shopify_split_refund_tax(int $tax, array $lines): array
 }
 
 /**
- * The tax card from the desktop's books summary: one row per registration in its own currency, and its most urgent return.
+ * The tax card from the desktop's books summary: one row per registration in its own currency and with its own return, and the return they share when every row has the same one.
  */
 function shopify_overview_books_tax(array $summary): array
 {
@@ -266,28 +266,28 @@ function shopify_overview_books_tax(array $summary): array
     $fallbackCurrency = (string) ($summary['currency'] ?? '');
     $rows = [];
     $claimBack = [];
-    $next = null;
 
     foreach ($registrations as $registration) {
         $currency = (string) ($registration['currency'] ?? $fallbackCurrency);
+        $periodLabel = is_string($registration['period_start'] ?? null) && is_string($registration['period_end'] ?? null)
+            ? shopify_period_label($registration['period_start'], $registration['period_end'])
+            : null;
         $rows[] = [
             'name' => (string) ($registration['agency_name'] ?? ''),
             'amount' => (int) ($registration['collected'] ?? 0),
             'currency' => $currency,
             'claim_back' => (int) ($registration['claim_back'] ?? 0),
+            'period_label' => $periodLabel,
+            'due_date' => $registration['due_date'] ?? null,
         ];
         $claimBack[$currency] = ($claimBack[$currency] ?? 0) + (int) ($registration['claim_back'] ?? 0);
-
-        $due = $registration['due_date'] ?? null;
-        if ($next === null || ($due !== null && ($next['due_date'] === null || $due < $next['due_date']))) {
-            $next = $registration;
-        }
     }
 
-    $periodLabel = null;
-    if ($next !== null && is_string($next['period_start'] ?? null) && is_string($next['period_end'] ?? null)) {
-        $periodLabel = shopify_period_label($next['period_start'], $next['period_end']);
-    }
+    // Agencies can have different returns and due dates, so a heading speaks for all of them only when they agree.
+    $periods = array_unique(array_map(static fn (array $row): string => (string) $row['period_label'], $rows));
+    $dues = array_unique(array_map(static fn (array $row): string => (string) $row['due_date'], $rows));
+    $sharedPeriod = count($periods) === 1 && $rows[0]['period_label'] !== null ? $rows[0]['period_label'] : null;
+    $sharedDue = $sharedPeriod !== null && count($dues) === 1 ? $rows[0]['due_date'] : null;
 
     return [
         'source' => 'books',
@@ -295,8 +295,8 @@ function shopify_overview_books_tax(array $summary): array
         // Amounts in different currencies cannot be added, so the single claim-back line appears only when every registration shares one.
         'claim_back' => count($claimBack) === 1 ? (int) reset($claimBack) : null,
         'claim_back_currency' => count($claimBack) === 1 ? (string) key($claimBack) : null,
-        'period_label' => $periodLabel,
-        'due_date' => $next['due_date'] ?? null,
+        'period_label' => $sharedPeriod,
+        'due_date' => $sharedDue,
         'refunds_reading' => 0,
     ];
 }
