@@ -15,7 +15,7 @@ declare(strict_types=1);
 // Schedule: every 5 minutes.
 //   */5 * * * * /usr/bin/php /home/argorobots/public_html/cron/pixeltwin.php
 
-if (php_sapi_name() !== 'cli') {
+if (php_sapi_name() !== 'cli' && !empty($_SERVER['REMOTE_ADDR'])) {
     http_response_code(403);
     exit('CLI only');
 }
