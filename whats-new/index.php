@@ -116,6 +116,16 @@ $pricing = get_pricing_config();
                                 <li><strong>Four more currencies:</strong> Keep your books in the Trinidad and Tobago dollar, Jamaican dollar, Botswana pula or Zimbabwe gold.</li>
                             </ul>
                         </div>
+
+                        <div class="changelog-section">
+                            <h4 class="section-label enhancement">Enhancements</h4>
+                            <ul class="changelog-list">
+                                <li>More Excel workbooks import, including ones saved by other programs.</li>
+                                <li>A receipt you attach to an expense or revenue is read as soon as you pick it.</li>
+                                <li>If Windows Security holds back a file Argo Books is saving, such as an invoice PDF, Argo Books shows you how to allow it.</li>
+                                <li>More accurate payroll and sales tax figures across US states and other countries.</li>
+                            </ul>
+                        </div>
                     </div>
                 </div>
             </div>
