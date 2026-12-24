@@ -490,6 +490,7 @@ Deletes Argo Books public API objects that will never be used again, 30 days aft
 1. Objects a developer deleted, counted from when they were deleted
 2. Objects the merchant rejected in the app, counted from when they were rejected
 3. The line items of any expense or revenue deleted in steps 1 and 2
+4. Invoice email keys in `portal_email_sends` older than 30 days. Each key stops a phone's invoice or reminder being emailed twice when the desktop retries it, and after 30 days no retry is coming.
 
 ### Behaviour Worth Knowing
 

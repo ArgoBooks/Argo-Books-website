@@ -144,7 +144,12 @@ function handle_publish_invoice(): void
     $emailSent = false;
     $emailRepeat = false;
     $sendEmail = filter_var($data['sendEmail'] ?? false, FILTER_VALIDATE_BOOLEAN);
-    if ($sendEmail && !empty($customerEmail)) {
+    // A desktop out of free sends asks only whether this key already went, so a repeat isn't refused or counted again.
+    $emailRepeatOnly = filter_var($data['emailRepeatOnly'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    if ($sendEmail && $emailRepeatOnly) {
+        $emailRepeat = $emailKey !== null && portal_email_key_was_sent($pdo, (int) $companyId, $emailKey);
+        $emailSent = $emailRepeat;
+    } elseif ($sendEmail && !empty($customerEmail)) {
         $once = portal_send_invoice_email_once($pdo, (int) $companyId, (string) $invoiceId, $emailKey, fn (): bool => send_invoice_notification([
                 'customerEmail' => $customerEmail,
                 'customerName' => $customerName,
