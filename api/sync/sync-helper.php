@@ -527,9 +527,10 @@ function sync_pull_queue(string $companyUid, string $ownerHash, int $byteBudget 
 
     if ($receiverKey !== null) {
         $pdo->prepare(
-            "UPDATE mobile_sync_queue SET taken_by = ?, taken_at = NOW()
+            // An item held on the computer is pulled on every run, so it keeps the time this file first took it.
+            "UPDATE mobile_sync_queue SET taken_at = IF(taken_by <=> ?, taken_at, NOW()), taken_by = ?
              WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ? AND id IN ($in)"
-        )->execute(array_merge([$receiverKey, $env, $companyUid, $ownerHash], $ids));
+        )->execute(array_merge([$receiverKey, $receiverKey, $env, $companyUid, $ownerHash], $ids));
     }
     return $items;
 }
@@ -598,8 +599,8 @@ function sync_read_receiver(string $companyUid, string $ownerHash): ?array
 }
 
 /**
- * Runs $work in one transaction only when $receiver is the company's receiver, making it the receiver first when the company has none yet,
- * and answers 409 NOT_RECEIVER to any other file, so a copy can never take, acknowledge or overwrite anything. Desktop 2.0.27 passes null and is not checked.
+ * Runs $work in one transaction only when $receiver is the company's receiver, and answers 409 NOT_RECEIVER to any other file, and to every file
+ * while none is chosen, so a copy can never take, acknowledge or overwrite anything. Desktop 2.0.27 passes null and is not checked.
  */
 function sync_as_receiver(string $companyUid, string $ownerHash, ?array $receiver, callable $work, bool $pulling = false): mixed
 {
@@ -614,16 +615,13 @@ function sync_as_receiver(string $companyUid, string $ownerHash, ?array $receive
     }
     try {
         $env = sync_env();
-        $pdo->prepare(
-            'INSERT INTO mobile_sync_receivers (environment, owner_identity_hash, company_uid, receiver_key, receiver_label)
-             VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id'
-        )->execute([$env, $ownerHash, $companyUid, $receiver['key'], $receiver['label']]);
         $row = sync_lock_receiver($companyUid, $ownerHash);
         if ($row === null || !hash_equals($row['receiver_key'], $receiver['key'])) {
             if ($ownTransaction) {
                 $pdo->rollBack();
             }
-            sync_fail(409, 'NOT_RECEIVER', 'Phone items go to another copy of this company.', ['receiver' => sync_receiver_answer($row, $receiver['key'])]);
+            $message = $row === null ? 'No file receives phone items yet.' : 'Phone items go to another copy of this company.';
+            sync_fail(409, 'NOT_RECEIVER', $message, ['receiver' => sync_receiver_answer($row, $receiver['key'])]);
         }
 
         // The label follows the computer's name, and the license the receipt reads count against follows the desktop's.
@@ -667,6 +665,17 @@ function sync_desktop_plan_identity(): array
         }
     }
     return [$licenseEnc, $deviceId !== '' ? hash('sha256', $deviceId) : null];
+}
+
+/** Makes the file that pairs a phone the company's receiver when no file is yet, so a first phone needs no further step. */
+function sync_receiver_if_none(string $companyUid, string $ownerHash, array $receiver): void
+{
+    global $pdo;
+    [$licenseEnc, $deviceHash] = sync_desktop_plan_identity();
+    $pdo->prepare(
+        'INSERT INTO mobile_sync_receivers (environment, owner_identity_hash, company_uid, receiver_key, receiver_label, license_key_enc, desktop_device_hash)
+         VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id'
+    )->execute([sync_env(), $ownerHash, $companyUid, $receiver['key'], $receiver['label'], $licenseEnc, $deviceHash]);
 }
 
 /** Makes the calling file the company's receiver, unless the receiver it replaces pulled items it hasn't acknowledged in the last 10 minutes; answers the receiver it replaced. */

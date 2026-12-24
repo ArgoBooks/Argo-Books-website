@@ -49,6 +49,17 @@ function handle_publish_invoice(): void
     $companyId = $company['id'];
     $invoiceId = $data['invoiceId'];
 
+    $emailKey = $data['emailKey'] ?? null;
+    if ($emailKey !== null && (!is_string($emailKey) || !preg_match('/^[A-Za-z0-9-]{1,64}$/D', $emailKey))) {
+        send_error_response(400, 'emailKey must be 1 to 64 letters, digits or hyphens.', 'INVALID_EMAIL_KEY');
+    }
+
+    // A desktop out of free sends asks only whether this key's email already went, changing nothing, so a repeat is neither refused nor counted again.
+    if (filter_var($data['emailRepeatOnly'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+        $sent = $emailKey !== null && portal_email_key_was_sent($pdo, (int) $companyId, $emailKey);
+        send_json_response(200, ['success' => true, 'emailSent' => $sent, 'emailRepeat' => $sent, 'timestamp' => date('c')]);
+    }
+
     // Check if invoice already exists (update vs create)
     $stmt = $pdo->prepare(
         'SELECT id, invoice_token, customer_token, status FROM portal_invoices
@@ -130,11 +141,6 @@ function handle_publish_invoice(): void
     } catch (\PDOException $e) {
         error_log('Portal invoice DB error: ' . $e->getMessage());
         send_error_response(500, 'Failed to save invoice. Please try again.', 'DB_ERROR');
-    }
-
-    $emailKey = $data['emailKey'] ?? null;
-    if ($emailKey !== null && (!is_string($emailKey) || !preg_match('/^[A-Za-z0-9-]{1,64}$/D', $emailKey))) {
-        send_error_response(400, 'emailKey must be 1 to 64 letters, digits or hyphens.', 'INVALID_EMAIL_KEY');
     }
 
     $invoiceUrl = site_url('/invoice/' . $invoiceToken);

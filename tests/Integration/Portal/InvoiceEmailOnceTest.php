@@ -32,8 +32,9 @@ final class InvoiceEmailOnceTest extends DatabaseTestCase
         $this->assertSame(1, $this->sends);
 
         $this->assertSame(['emailSent' => false, 'repeat' => false], $this->send('op-2', false));
-        $this->assertSame(['emailSent' => false, 'repeat' => true], $this->send('op-2', true));
-        $this->assertSame(2, $this->sends);
+        $this->assertSame(['emailSent' => true, 'repeat' => false], $this->send('op-2', true));
+        $this->assertSame(['emailSent' => true, 'repeat' => true], $this->send('op-2', true));
+        $this->assertSame(3, $this->sends);
     }
 
     public function test_a_send_that_throws_is_recorded_as_not_sent(): void
@@ -42,8 +43,31 @@ final class InvoiceEmailOnceTest extends DatabaseTestCase
             throw new \RuntimeException('smtp down');
         });
         $this->assertSame(['emailSent' => false, 'repeat' => false], $result);
-        $this->assertSame(['emailSent' => false, 'repeat' => true], $this->send('op-1'));
-        $this->assertSame(0, $this->sends);
+        $this->assertSame(['emailSent' => true, 'repeat' => false], $this->send('op-1'));
+        $this->assertSame(1, $this->sends);
+    }
+
+    public function test_asking_about_a_key_sends_nothing_and_says_whether_it_was_sent(): void
+    {
+        $this->assertFalse(portal_email_key_was_sent($this->pdo, $this->companyId, 'op-1'));
+        $this->send('op-1');
+        $this->assertTrue(portal_email_key_was_sent($this->pdo, $this->companyId, 'op-1'));
+        $this->send('op-2', false);
+        $this->assertFalse(portal_email_key_was_sent($this->pdo, $this->companyId, 'op-2'));
+        $this->seedSend('op-3', null, 'NOW() - INTERVAL 11 MINUTE');
+        $this->assertTrue(portal_email_key_was_sent($this->pdo, $this->companyId, 'op-3'));
+        $this->assertSame(2, $this->sends);
+    }
+
+    public function test_the_daily_cleanup_deletes_keys_older_than_30_days(): void
+    {
+        $this->seedSend('old', 1, 'NOW() - INTERVAL 31 DAY');
+        $this->seedSend('new', 1, 'NOW() - INTERVAL 29 DAY');
+
+        $this->assertSame(1, portal_email_sends_purge($this->pdo));
+
+        $keys = $this->pdo->query('SELECT send_key FROM portal_email_sends')->fetchAll(\PDO::FETCH_COLUMN);
+        $this->assertSame(['new'], $keys);
     }
 
     public function test_a_send_still_in_progress_asks_for_a_retry(): void
