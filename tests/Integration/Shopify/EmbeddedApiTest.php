@@ -181,6 +181,69 @@ final class EmbeddedApiTest extends TestCase
         $this->assertSame('running', $shop['bulk_status']);
     }
 
+    public function testSessionFromBeforeTheUninstallLeavesTheStoreUninstalled(): void
+    {
+        $this->pdo->prepare('UPDATE shopify_shops SET uninstalled_at = NOW() WHERE id = ? AND environment = ?')
+            ->execute([$this->shopId, current_environment()]);
+
+        $response = $this->embedded('GET', '/shopify/api/overview.php');
+
+        $this->assertSame(401, $response['status'], $response['body']);
+        $this->assertSame(['error' => 'INVALID_SESSION'], $response['json']);
+        $this->assertNotNull($this->shop()['uninstalled_at']);
+        $this->assertSame('2026-01-01', $this->shop()['indexed_from']);
+    }
+
+    public function testSessionAfterTheUninstallReinstallsAndForgetsTheIndexStart(): void
+    {
+        $this->setShop('bulk_status', 'done');
+        $this->pdo->prepare('UPDATE shopify_shops SET uninstalled_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE id = ? AND environment = ?')
+            ->execute([$this->shopId, current_environment()]);
+
+        $response = $this->embedded('GET', '/shopify/api/overview.php');
+
+        $this->assertSame(200, $response['status'], $response['body']);
+        $shop = $this->shop();
+        $this->assertNull($shop['uninstalled_at']);
+        $this->assertNull($shop['indexed_from']);
+        $this->assertNull($shop['bulk_status']);
+    }
+
+    public function testReinstallReadsEveryOrderAgain(): void
+    {
+        $bulkQueries = [];
+        shopify_http_fake(function (string $method, string $url, array $headers, ?string $body) use (&$bulkQueries): array {
+            if (str_starts_with($url, 'https://partners.shopify.com/')) {
+                return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => ['activeSubscription' => null]])];
+            }
+            $sent = json_decode((string) $body, true);
+            if (str_contains((string) $sent['query'], 'bulkOperationRunQuery')) {
+                $bulkQueries[] = (string) $sent['variables']['query'];
+                return self::graphql(['bulkOperationRunQuery' => ['bulkOperation' => ['id' => 'gid://shopify/BulkOperation/14', 'status' => 'CREATED'], 'userErrors' => []]]);
+            }
+            return self::graphql(['shop' => ['id' => 'gid://shopify/Shop/912', 'name' => 'Maple Goods', 'currencyCode' => 'CAD',
+                'ianaTimezone' => 'America/Toronto', 'billingAddress' => ['countryCodeV2' => 'CA']]]);
+        });
+        $now = new DateTimeImmutable('now');
+        $yearStart = $now->setTimezone(new \DateTimeZone('America/Toronto'))->format('Y-01-01');
+        $this->setShop('indexed_from', $yearStart);
+        $this->setShop('bulk_status', 'done');
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $this->sessionToken();
+
+        shopify_session_open($this->pdo, shopify_require_session($this->pdo), $now);
+        $this->assertSame([], $bulkQueries, 'an installed store whose index reaches its start is covered');
+
+        $this->pdo->prepare('UPDATE shopify_shops SET uninstalled_at = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE id = ? AND environment = ?')
+            ->execute([$this->shopId, current_environment()]);
+        $session = shopify_require_session($this->pdo);
+        shopify_session_open($this->pdo, $session, $now);
+
+        $this->assertFalse($session['created']);
+        $this->assertCount(1, $bulkQueries);
+        $this->assertStringContainsString('processed_at:>=' . $yearStart, $bulkQueries[0]);
+        $this->assertSame('running', $this->shop()['bulk_status']);
+    }
+
     public function testSessionRetriesAMissingShopFactsRead(): void
     {
         $factReads = 0;

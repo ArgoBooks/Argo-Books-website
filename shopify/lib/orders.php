@@ -9,6 +9,15 @@ const SHOPIFY_QUEUE_CLAIM_MINUTES = 10;
 const SHOPIFY_QUEUE_MAX_ATTEMPTS = 5;
 // A row is still a drain's while it holds the drain's token, or no token but the drain's claim time after the order was queued again.
 const SHOPIFY_QUEUE_STILL_CLAIMED = '(claim_token = ? OR (claim_token IS NULL AND claimed_at = ?))';
+// The order read is close to Shopify's 1,000-point limit for one query, so its line items are read in pages of their own this size.
+const SHOPIFY_INDEX_LINES = 50;
+const SHOPIFY_INDEX_LINE_PAGES = 40;
+// MySQL's lock wait timeout and deadlock, which clear once the other transaction ends.
+const SHOPIFY_TRANSIENT_DB_ERRORS = [1205, 1213];
+// Shopify's GraphQL codes for a busy or failing Shopify, which pass on their own.
+const SHOPIFY_TRANSIENT_GRAPHQL_CODES = ['THROTTLED', 'INTERNAL_SERVER_ERROR'];
+// One order Shopify cannot answer for is passed over, but two in a row mean Shopify is out of reach, so the drain stops.
+const SHOPIFY_QUEUE_PASSING_FAILURES_IN_A_ROW = 2;
 
 /**
  * A Shopify decimal amount, such as "124.3", in minor units of the currency (12430), rounding half away from zero.
@@ -46,7 +55,6 @@ function shopify_order_index_fields(bool $refundTax = true): string
         . ' totalDiscountsSet ' . $money
         . ' totalShippingPriceSet ' . $money
         . ' totalTaxSet ' . $money
-        . ' currentTotalTaxSet ' . $money
         . ' totalPriceSet ' . $money
         . ' totalRefundedSet ' . $money
         . ' shippingAddress { countryCodeV2 provinceCode }'
@@ -54,6 +62,15 @@ function shopify_order_index_fields(bool $refundTax = true): string
         . ' taxLines { title ratePercentage priceSet { shopMoney { amount } } }'
         . ' transactions { kind status fees { amount { amount currencyCode } taxAmount { amount currencyCode } } }'
         . ' refunds { id processedAt totalRefundedSet { shopMoney { amount } }' . $refundTaxFields . ' }';
+}
+
+/**
+ * The GraphQL selection for one line item of an order in the index: whether it sells a gift card, and what it sold for after discounts.
+ */
+function shopify_order_line_fields(): string
+{
+    return 'id isGiftCard originalTotalSet { shopMoney { amount } }'
+        . ' discountAllocations { allocatedAmountSet { shopMoney { amount } } }';
 }
 
 /**
@@ -102,7 +119,7 @@ function shopify_order_place(?array $shippingAddress, ?array $billingAddress): a
 }
 
 /**
- * One order from Shopify as index rows in minor units of the shop's currency; a fee or refund tax that cannot be known is null.
+ * One order from Shopify as index rows in minor units of the shop's currency, with its gift card lines left out of the sale; a fee or refund tax that cannot be known is null.
  *
  * @return array{order: array, taxes: list<array{title: string, rate_percent: float, amount: int}>, refunds: list<array{refund_gid: string, created_on: string, amount: int, tax: ?int}>}
  */
@@ -115,6 +132,7 @@ function shopify_order_row(array $order, string $timezone, bool $sandbox): array
     $money = static fn (mixed $set): int => shopify_minor((string) ($set['shopMoney']['amount'] ?? '0'), $currency);
 
     [$fees, $feeTax] = shopify_order_fees($order, $currency);
+    [$giftCards, $onlyGiftCards] = shopify_order_gift_cards($order, $money);
     $status = strtoupper((string) ($order['displayFinancialStatus'] ?? ''));
     $test = !empty($order['test']);
     $tax = $money($order['totalTaxSet'] ?? null);
@@ -146,12 +164,6 @@ function shopify_order_row(array $order, string $timezone, bool $sandbox): array
             foreach ($refund['orderAdjustments']['nodes'] ?? [] as $adjustment) {
                 $refundTax += $money($adjustment['taxAmountSet'] ?? null);
             }
-        } elseif (count($orderRefunds) === 1 && isset($order['currentTotalTaxSet'])) {
-            // A provisional figure until the order is read on its own, since an order edit also moves the current tax.
-            $refundTax = $tax - $money($order['currentTotalTaxSet']);
-            if ($refundTax < 0 || $refundTax > $money($refund['totalRefundedSet'] ?? null)) {
-                $refundTax = null;
-            }
         }
         $refunds[] = [
             'refund_gid' => (string) ($refund['id'] ?? ''),
@@ -168,15 +180,15 @@ function shopify_order_row(array $order, string $timezone, bool $sandbox): array
             'processed_at' => shopify_utc_datetime((string) ($order['processedAt'] ?? '')),
             'processed_on' => shopify_shop_date((string) ($order['processedAt'] ?? ''), $timezone),
             'financial_status' => substr($status, 0, 30),
-            'counts' => in_array($status, SHOPIFY_COUNTED_STATUSES, true) && (!$test || $sandbox) ? 1 : 0,
+            'counts' => in_array($status, SHOPIFY_COUNTED_STATUSES, true) && (!$test || $sandbox) && !$onlyGiftCards ? 1 : 0,
             'test' => $test ? 1 : 0,
             'cancelled_at' => is_string($cancelledAt) && $cancelledAt !== '' ? shopify_utc_datetime($cancelledAt) : null,
             'currency' => $currency,
-            'subtotal' => $money($order['subtotalPriceSet'] ?? null),
+            'subtotal' => $money($order['subtotalPriceSet'] ?? null) - $giftCards,
             'discounts' => $money($order['totalDiscountsSet'] ?? null),
             'shipping' => $money($order['totalShippingPriceSet'] ?? null),
             'tax' => $tax,
-            'total' => $money($order['totalPriceSet'] ?? null),
+            'total' => $money($order['totalPriceSet'] ?? null) - $giftCards,
             'refunded' => $money($order['totalRefundedSet'] ?? null),
             'fees' => $fees,
             'fee_tax' => $feeTax,
@@ -188,6 +200,34 @@ function shopify_order_row(array $order, string $timezone, bool $sandbox): array
         'taxes' => $taxes,
         'refunds' => $refunds,
     ];
+}
+
+/**
+ * What the order's gift card lines sold for after discounts, and whether its whole line list is gift cards; Shopify books a gift card as a sale only when it is spent.
+ *
+ * @param callable(mixed): int $money
+ * @return array{0: int, 1: bool}
+ */
+function shopify_order_gift_cards(array $order, callable $money): array
+{
+    $lineItems = is_array($order['lineItems'] ?? null) ? $order['lineItems'] : [];
+    $lines = 0;
+    $giftCardLines = 0;
+    $amount = 0;
+    foreach (is_array($lineItems['nodes'] ?? null) ? $lineItems['nodes'] : [] as $item) {
+        $lines++;
+        if (!is_array($item) || empty($item['isGiftCard'])) {
+            continue;
+        }
+        $giftCardLines++;
+        $amount += $money($item['originalTotalSet'] ?? null);
+        foreach (is_array($item['discountAllocations'] ?? null) ? $item['discountAllocations'] : [] as $allocation) {
+            $amount -= $money($allocation['allocatedAmountSet'] ?? null);
+        }
+    }
+    // Only a list read to its end can show that an order sold nothing but gift cards.
+    $complete = isset($lineItems['pageInfo']) && empty($lineItems['pageInfo']['hasNextPage']);
+    return [$amount, $complete && $lines > 0 && $giftCardLines === $lines];
 }
 
 /**
@@ -374,14 +414,58 @@ function shopify_order_refresh(PDO $pdo, int $shopId, string $orderGid): void
         error_log('shopify_order_refresh: Shopify has no order ' . $orderGid . ' for shop ' . $shopId);
         return;
     }
+    $order['lineItems'] = shopify_order_lines($pdo, $shopId, $orderGid);
     shopify_order_store($pdo, $shopId, shopify_order_row($order, $timezone, current_environment() === 'sandbox'));
 }
 
 /**
- * Claim up to $max queued orders, webhook changes before backfill ones, read each again and return how many were read.
+ * An order's line items with the index's fields, as a connection whose hasNextPage stays true when the lines could not all be read.
+ *
+ * @return array{pageInfo: array{hasNextPage: bool}, nodes: list<array>}
  */
-function shopify_queue_drain(PDO $pdo, int $shopId, int $max = 50): int
+function shopify_order_lines(PDO $pdo, int $shopId, string $orderGid): array
 {
+    $lines = ['pageInfo' => ['hasNextPage' => true], 'nodes' => []];
+    $variables = ['id' => $orderGid];
+    for ($page = 0; $page < SHOPIFY_INDEX_LINE_PAGES; $page++) {
+        $data = shopify_graphql(
+            $pdo,
+            $shopId,
+            'query ($id: ID!, $after: String) { order(id: $id) { lineItems(first: ' . SHOPIFY_INDEX_LINES . ', after: $after) {'
+                . ' pageInfo { hasNextPage endCursor } nodes { ' . shopify_order_line_fields() . ' } } } }',
+            $variables
+        );
+        $connection = $data['order']['lineItems'] ?? null;
+        if (!is_array($connection)) {
+            break;
+        }
+        foreach (is_array($connection['nodes'] ?? null) ? $connection['nodes'] : [] as $node) {
+            $lines['nodes'][] = $node;
+        }
+        $cursor = (string) ($connection['pageInfo']['endCursor'] ?? '');
+        if (empty($connection['pageInfo']['hasNextPage'])) {
+            $lines['pageInfo']['hasNextPage'] = false;
+            break;
+        }
+        if ($cursor === '') {
+            break;
+        }
+        $variables['after'] = $cursor;
+    }
+    if ($lines['pageInfo']['hasNextPage']) {
+        error_log('shopify_order_lines: could not read every line of ' . $orderGid . ' for shop ' . $shopId);
+    }
+    return $lines;
+}
+
+/**
+ * Claim up to $max queued orders, webhook changes before backfill ones, read each again and return how many were read; $failures counts the reads that failed and the rows dropped.
+ *
+ * @param array{failed: int, dropped: int}|null $failures
+ */
+function shopify_queue_drain(PDO $pdo, int $shopId, int $max = 50, ?array &$failures = null): int
+{
+    $failures = ['failed' => 0, 'dropped' => 0];
     $env = current_environment();
     $token = bin2hex(random_bytes(16));
 
@@ -399,6 +483,7 @@ function shopify_queue_drain(PDO $pdo, int $shopId, int $max = 50): int
     $rows = $stmt->fetchAll();
 
     $read = 0;
+    $passingInARow = 0;
     foreach ($rows as $index => $row) {
         $id = (int) $row['id'];
         try {
@@ -411,10 +496,26 @@ function shopify_queue_drain(PDO $pdo, int $shopId, int $max = 50): int
             throw $e;
         } catch (Throwable $e) {
             error_log('shopify_queue_drain: ' . $row['gid'] . ' for shop ' . $shopId . ' failed: ' . $e->getMessage());
-            shopify_queue_failed($pdo, $id, $token, (string) $row['claimed_at']);
+            $failures['failed']++;
+            if (!shopify_queue_failure_passes($e)) {
+                $passingInARow = 0;
+                if (shopify_queue_failed($pdo, $id, $token, (string) $row['claimed_at'])) {
+                    $failures['dropped']++;
+                }
+                continue;
+            }
+            // A busy or unreachable Shopify, or a database lock, clears by itself, so the row rests out a claim's length without using up an attempt.
+            shopify_queue_rest($pdo, $id, $token, (string) $row['claimed_at']);
+            if (++$passingInARow >= SHOPIFY_QUEUE_PASSING_FAILURES_IN_A_ROW) {
+                foreach (array_slice($rows, $index + 1) as $waiting) {
+                    shopify_queue_release($pdo, (int) $waiting['id'], $token, (string) $waiting['claimed_at']);
+                }
+                return $read;
+            }
             continue;
         }
 
+        $passingInARow = 0;
         $read++;
         $delete = $pdo->prepare('DELETE FROM shopify_refresh_queue WHERE id = ? AND claim_token = ? AND environment = ?');
         $delete->execute([$id, $token, $env]);
@@ -439,9 +540,41 @@ function shopify_queue_release(PDO $pdo, int $id, string $token, string $claimed
 }
 
 /**
- * Count a failed read of a queued order this drain still holds, dropping the row after SHOPIFY_QUEUE_MAX_ATTEMPTS failures.
+ * Hand a claimed queue row back without its token but with its claim time, so no drain takes it until the claim has run out, unless another drain has taken it over since.
  */
-function shopify_queue_failed(PDO $pdo, int $id, string $token, string $claimedAt): void
+function shopify_queue_rest(PDO $pdo, int $id, string $token, string $claimedAt): void
+{
+    $pdo->prepare(
+        'UPDATE shopify_refresh_queue SET claim_token = NULL
+         WHERE id = ? AND environment = ? AND ' . SHOPIFY_QUEUE_STILL_CLAIMED
+    )->execute([$id, current_environment(), $token, $claimedAt]);
+}
+
+/**
+ * Whether a failed read can be expected to work later without any change: Shopify busy, failing or out of reach, or a database lock.
+ */
+function shopify_queue_failure_passes(Throwable $e): bool
+{
+    if ($e instanceof PDOException) {
+        return in_array((int) ($e->errorInfo[1] ?? 0), SHOPIFY_TRANSIENT_DB_ERRORS, true);
+    }
+    if (!$e instanceof ShopifyApiError) {
+        return false;
+    }
+    foreach ($e->errors as $error) {
+        if (is_array($error) && in_array($error['extensions']['code'] ?? null, SHOPIFY_TRANSIENT_GRAPHQL_CODES, true)) {
+            return true;
+        }
+    }
+    // The HTTP status is the exception's code; with no errors, 0 means the call never got an answer.
+    $status = $e->getCode();
+    return ($e->errors === [] && $status === 0) || $status === 429 || $status >= 500;
+}
+
+/**
+ * Count a failed read of a queued order this drain still holds, dropping the row after SHOPIFY_QUEUE_MAX_ATTEMPTS failures; returns whether it was dropped.
+ */
+function shopify_queue_failed(PDO $pdo, int $id, string $token, string $claimedAt): bool
 {
     $env = current_environment();
     $failed = $pdo->prepare(
@@ -450,14 +583,16 @@ function shopify_queue_failed(PDO $pdo, int $id, string $token, string $claimedA
     );
     $failed->execute([$id, $env, $token, $claimedAt]);
     if ($failed->rowCount() === 0) {
-        return;
+        return false;
     }
 
     $drop = $pdo->prepare(
         'DELETE FROM shopify_refresh_queue WHERE id = ? AND environment = ? AND attempts >= ? AND claim_token IS NULL AND claimed_at IS NULL'
     );
     $drop->execute([$id, $env, SHOPIFY_QUEUE_MAX_ATTEMPTS]);
-    if ($drop->rowCount() > 0) {
-        error_log('shopify_queue_drain: dropped queue row ' . $id . ' after ' . SHOPIFY_QUEUE_MAX_ATTEMPTS . ' failed reads');
+    if ($drop->rowCount() === 0) {
+        return false;
     }
+    error_log('shopify_queue_drain: dropped queue row ' . $id . ' after ' . SHOPIFY_QUEUE_MAX_ATTEMPTS . ' failed reads');
+    return true;
 }

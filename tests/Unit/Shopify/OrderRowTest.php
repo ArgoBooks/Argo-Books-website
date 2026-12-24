@@ -117,27 +117,53 @@ final class OrderRowTest extends TestCase
         ], $row['refunds']);
     }
 
-    public function testSingleRefundTaxComesFromCurrentTotalTax(): void
+    public function testSingleRefundWithoutTaxDetailHasUnknownTax(): void
     {
         $order = self::fixture('order_ontario.json');
         $order['currentTotalTaxSet'] = ['shopMoney' => ['amount' => '7.8', 'currencyCode' => 'CAD']];
         $order['refunds'] = [['id' => 'gid://shopify/Refund/9002', 'processedAt' => '2026-12-11T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '56.5']]]];
 
-        $this->assertSame(650, shopify_order_row($order, 'America/Toronto', false)['refunds'][0]['tax']);
+        $this->assertNull(shopify_order_row($order, 'America/Toronto', false)['refunds'][0]['tax']);
     }
 
-    public function testSingleRefundEstimateOutsideTheRefundIsUnknown(): void
+    public function testGiftCardLinesAreLeftOutOfTheSale(): void
     {
         $order = self::fixture('order_ontario.json');
-        $order['refunds'] = [['id' => 'gid://shopify/Refund/9005', 'processedAt' => '2026-12-11T15:00:00Z', 'totalRefundedSet' => ['shopMoney' => ['amount' => '5']]]];
+        $order['subtotalPriceSet'] = ['shopMoney' => ['amount' => '150.0', 'currencyCode' => 'CAD']];
+        $order['totalPriceSet'] = ['shopMoney' => ['amount' => '174.3', 'currencyCode' => 'CAD']];
+        $order['lineItems'] = ['pageInfo' => ['hasNextPage' => false], 'nodes' => [
+            ['id' => 'gid://shopify/LineItem/1', 'isGiftCard' => false, 'originalTotalSet' => ['shopMoney' => ['amount' => '100.0']], 'discountAllocations' => []],
+            ['id' => 'gid://shopify/LineItem/2', 'isGiftCard' => true, 'originalTotalSet' => ['shopMoney' => ['amount' => '50.0']], 'discountAllocations' => []],
+        ]];
 
-        // An edit that added a taxed item leaves more tax on the order than it started with.
-        $order['currentTotalTaxSet'] = ['shopMoney' => ['amount' => '16.9', 'currencyCode' => 'CAD']];
-        $this->assertNull(shopify_order_row($order, 'America/Toronto', false)['refunds'][0]['tax']);
+        $row = shopify_order_row($order, 'America/Toronto', false)['order'];
 
-        // An edit that removed a taxed item leaves a fall in tax larger than the 5.00 refunded.
-        $order['currentTotalTaxSet'] = ['shopMoney' => ['amount' => '1.3', 'currencyCode' => 'CAD']];
-        $this->assertNull(shopify_order_row($order, 'America/Toronto', false)['refunds'][0]['tax']);
+        $this->assertSame(10000, $row['subtotal']);
+        $this->assertSame(12430, $row['total']);
+        $this->assertSame(1430, $row['tax']);
+        $this->assertSame(1, $row['counts']);
+    }
+
+    public function testOrderOfOnlyGiftCardsDoesNotCount(): void
+    {
+        $order = self::fixture('order_ontario.json');
+        $order['subtotalPriceSet'] = ['shopMoney' => ['amount' => '50.0', 'currencyCode' => 'CAD']];
+        $order['totalShippingPriceSet'] = ['shopMoney' => ['amount' => '0.0', 'currencyCode' => 'CAD']];
+        $order['totalTaxSet'] = ['shopMoney' => ['amount' => '0.0', 'currencyCode' => 'CAD']];
+        $order['totalPriceSet'] = ['shopMoney' => ['amount' => '50.0', 'currencyCode' => 'CAD']];
+        $order['taxLines'] = [];
+        $order['lineItems'] = ['pageInfo' => ['hasNextPage' => false], 'nodes' => [
+            ['id' => 'gid://shopify/LineItem/2', 'isGiftCard' => true, 'originalTotalSet' => ['shopMoney' => ['amount' => '50.0']], 'discountAllocations' => []],
+        ]];
+
+        $row = shopify_order_row($order, 'America/Toronto', false)['order'];
+        $this->assertSame(0, $row['counts']);
+        $this->assertSame(0, $row['subtotal']);
+        $this->assertSame(0, $row['total']);
+
+        // A line list cut short cannot show that nothing but gift cards was sold.
+        $order['lineItems']['pageInfo']['hasNextPage'] = true;
+        $this->assertSame(1, shopify_order_row($order, 'America/Toronto', false)['order']['counts']);
     }
 
     public function testSeveralRefundsWithoutTaxDetailHaveUnknownTax(): void

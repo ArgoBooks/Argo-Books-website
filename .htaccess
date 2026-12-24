@@ -96,7 +96,7 @@ AddDefaultCharset UTF-8
         Header always set X-Robots-Tag "noindex, nofollow" env=ARGO_STAGING_HOST
     </IfModule>
 
-    # Every page but the Shopify app's, which send their own policy so the admin can frame them; the server ignores env=!, so the test is positive.
+    # Every page but the embedded Shopify app's, which send their own policy so the Shopify admin can frame them; the server ignores env=!, so the test is positive.
     SetEnvIf Request_URI "." ARGO_SITE_CSP
     SetEnvIf Request_URI "^/(argo-books-website/)?shopify/" !ARGO_SITE_CSP
     Header set Content-Security-Policy "default-src 'self'; \

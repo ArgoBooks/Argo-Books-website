@@ -18,7 +18,7 @@ if ($ownerIdentityHash === null || strlen($deviceId) > 255) {
     send_error_response(400, 'Missing X-Device-Id header.', 'MISSING_DEVICE_ID');
 }
 
-$body = shopify_desktop_body(SHOPIFY_SUMMARY_MAX_BYTES);
+$body = shopify_desktop_body(SHOPIFY_DESKTOP_BODY_MAX_BYTES);
 $companyUid = is_string($body['company_uid'] ?? null) ? trim($body['company_uid']) : '';
 if ($companyUid === '' || strlen($companyUid) > 64) {
     send_error_response(400, 'Missing required field: company_uid', 'MISSING_FIELDS');

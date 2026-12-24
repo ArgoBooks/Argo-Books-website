@@ -20,9 +20,9 @@ function shopify_b64url_decode(string $segment): ?string
 }
 
 /**
- * The store and user a Shopify session token was issued for, or null unless every check passes.
+ * The store and user a Shopify session token was issued for, and when it was issued, or null unless every check passes.
  *
- * @return array{shop: string, sub: string, sid: string}|null
+ * @return array{shop: string, sub: string, sid: string, iat: int}|null
  */
 function shopify_verify_session_token(string $jwt, string $secret, string $clientId, int $now): ?array
 {
@@ -84,6 +84,7 @@ function shopify_verify_session_token(string $jwt, string $secret, string $clien
         'shop' => $shop,
         'sub' => is_scalar($claims['sub'] ?? null) ? (string) $claims['sub'] : '',
         'sid' => is_scalar($claims['sid'] ?? null) ? (string) $claims['sid'] : '',
+        'iat' => is_int($claims['iat'] ?? null) ? $claims['iat'] : $claims['nbf'],
     ];
 }
 
@@ -147,8 +148,26 @@ function shopify_require_session(PDO $pdo): array
         shopify_session_reject(401, 'INVALID_SESSION');
     }
 
+    // A token issued before the uninstall comes from an app page left open, which must not mark the store installed again and so keep its data past shop/redact.
+    if (shopify_session_predates_uninstall($pdo, $claims['shop'], $claims['iat'])) {
+        shopify_session_reject(401, 'INVALID_SESSION');
+    }
+
     $shop = shopify_shop_upsert($pdo, $claims['shop'], $created);
     shopify_plan_refresh($pdo, (int) $shop['id']);
 
     return ['shop' => shopify_shop($pdo, (int) $shop['id']) ?? $shop, 'id_token' => $idToken, 'created' => $created];
+}
+
+/**
+ * Whether the store is marked uninstalled and the session token was issued no later than the uninstall.
+ */
+function shopify_session_predates_uninstall(PDO $pdo, string $domain, int $issuedAt): bool
+{
+    $stmt = $pdo->prepare(
+        'SELECT UNIX_TIMESTAMP(uninstalled_at) FROM shopify_shops WHERE shop_domain = ? AND environment = ? AND uninstalled_at IS NOT NULL'
+    );
+    $stmt->execute([$domain, current_environment()]);
+    $uninstalledAt = $stmt->fetchColumn();
+    return $uninstalledAt !== false && $uninstalledAt !== null && $issuedAt <= (int) $uninstalledAt;
 }

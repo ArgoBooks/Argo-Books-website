@@ -39,10 +39,12 @@ function shopify_shop_upsert(PDO $pdo, string $domain, ?bool &$created = null): 
         return $shop;
     }
 
-    // The update runs only when two requests race to create the row, or on a reinstall.
+    // The update runs only when two requests race to create the row, or on a reinstall, which reads every order again since Shopify sent no webhooks while the app was gone.
     $stmt = $pdo->prepare(
         'INSERT INTO shopify_shops (environment, shop_domain, installed_at) VALUES (?, ?, NOW())
-         ON DUPLICATE KEY UPDATE installed_at = IF(uninstalled_at IS NULL, installed_at, NOW()), uninstalled_at = NULL'
+         ON DUPLICATE KEY UPDATE installed_at = IF(uninstalled_at IS NULL, installed_at, NOW()),
+             indexed_from = IF(uninstalled_at IS NULL, indexed_from, NULL), bulk_status = IF(uninstalled_at IS NULL, bulk_status, NULL),
+             uninstalled_at = NULL'
     );
     $stmt->execute([current_environment(), $domain]);
     // MySQL counts 1 for a new row and 2 or 0 when the duplicate key took the update.

@@ -39,7 +39,8 @@ function shopify_backfill_start(PDO $pdo, int $shopId, string $fromDate, ?DateTi
         }
 
         $query = '{ orders(query: "processed_at:>=' . $fromDate . '", sortKey: PROCESSED_AT) { edges { node { '
-            . shopify_order_index_fields(false) . ' } } } }';
+            . shopify_order_index_fields(false)
+            . ' lineItems { edges { node { ' . shopify_order_line_fields() . ' } } } } } } }';
         $data = shopify_graphql(
             $pdo,
             $shopId,
@@ -163,7 +164,7 @@ function shopify_backfill_failed_attempt(PDO $pdo, int $shopId, string $operatio
 }
 
 /**
- * Store every order in a bulk result file, one JSON object a line, and return how many were stored.
+ * Store every order in a bulk result file, one JSON object a line with each order's line items on the lines after it, and return how many were stored.
  */
 function shopify_backfill_ingest(PDO $pdo, int $shopId, string $jsonlPath): int
 {
@@ -174,6 +175,8 @@ function shopify_backfill_ingest(PDO $pdo, int $shopId, string $jsonlPath): int
     $timezone = shopify_shop_timezone($pdo, $shopId);
     $sandbox = current_environment() === 'sandbox';
     $stored = 0;
+    $order = null;
+    $strayParent = null;
 
     try {
         $lineNumber = 0;
@@ -183,30 +186,59 @@ function shopify_backfill_ingest(PDO $pdo, int $shopId, string $jsonlPath): int
             if ($line === '') {
                 continue;
             }
-            $order = json_decode($line, true);
-            if (!is_array($order) || isset($order['__parentId']) || !str_starts_with((string) ($order['id'] ?? ''), SHOPIFY_ORDER_GID_PREFIX)) {
-                error_log('shopify_backfill_ingest: skipped line ' . $lineNumber . ' for shop ' . $shopId);
-                continue;
-            }
-            try {
-                $row = shopify_order_row($order, $timezone, $sandbox);
-            } catch (InvalidArgumentException $e) {
-                error_log('shopify_backfill_ingest: ' . $order['id'] . ' for shop ' . $shopId . ' skipped: ' . $e->getMessage());
+            $object = json_decode($line, true);
+            if (is_array($object) && isset($object['__parentId'])) {
+                $parent = (string) $object['__parentId'];
+                if ($order !== null && $parent === $order['id']) {
+                    $order['lineItems']['nodes'][] = $object;
+                } elseif ($parent !== $strayParent && str_starts_with($parent, SHOPIFY_ORDER_GID_PREFIX)) {
+                    // A line item away from its order means the order was stored without all its lines, so it is read again on its own.
+                    error_log('shopify_backfill_ingest: line ' . $lineNumber . ' for shop ' . $shopId . ' is apart from its order ' . $parent);
+                    shopify_queue_order($pdo, $shopId, $parent, true);
+                    $strayParent = $parent;
+                }
                 continue;
             }
 
-            shopify_order_store($pdo, $shopId, $row);
-            $stored++;
-            // The bulk read has no tax detail per refund, so an order with refunds is read again on its own, behind webhook changes.
-            if ($row['refunds'] !== []) {
-                shopify_queue_order($pdo, $shopId, $row['order']['order_gid'], true);
+            if ($order !== null && shopify_backfill_store_order($pdo, $shopId, $order, $timezone, $sandbox)) {
+                $stored++;
             }
+            $order = null;
+            if (!is_array($object) || !str_starts_with((string) ($object['id'] ?? ''), SHOPIFY_ORDER_GID_PREFIX)) {
+                error_log('shopify_backfill_ingest: skipped line ' . $lineNumber . ' for shop ' . $shopId);
+                continue;
+            }
+            $object['lineItems'] = ['pageInfo' => ['hasNextPage' => false], 'nodes' => []];
+            $order = $object;
+        }
+        if ($order !== null && shopify_backfill_store_order($pdo, $shopId, $order, $timezone, $sandbox)) {
+            $stored++;
         }
     } finally {
         fclose($handle);
     }
 
     return $stored;
+}
+
+/**
+ * Store one order from a bulk result file with the line items that followed it, returning false when the order cannot be read.
+ */
+function shopify_backfill_store_order(PDO $pdo, int $shopId, array $order, string $timezone, bool $sandbox): bool
+{
+    try {
+        $row = shopify_order_row($order, $timezone, $sandbox);
+    } catch (InvalidArgumentException $e) {
+        error_log('shopify_backfill_ingest: ' . $order['id'] . ' for shop ' . $shopId . ' skipped: ' . $e->getMessage());
+        return false;
+    }
+
+    shopify_order_store($pdo, $shopId, $row);
+    // The bulk read has no tax detail per refund, so an order with refunds is read again on its own, behind webhook changes.
+    if ($row['refunds'] !== []) {
+        shopify_queue_order($pdo, $shopId, $row['order']['order_gid'], true);
+    }
+    return true;
 }
 
 /**

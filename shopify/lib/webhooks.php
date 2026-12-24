@@ -4,8 +4,11 @@ require_once __DIR__ . '/shops.php';
 require_once __DIR__ . '/orders.php';
 require_once __DIR__ . '/backfill.php';
 require_once __DIR__ . '/billing.php';
+require_once __DIR__ . '/../../smtp_mailer.php';
 
 const SHOPIFY_ORDER_GID_PREFIX = 'gid://shopify/Order/';
+// The app has no address for the merchant, so support receives a customer's data and sends it on to the store.
+const SHOPIFY_DATA_REQUEST_EMAIL = 'support@argorobots.com';
 // Shopify sends shop/redact 48 hours after an uninstall; the extra hour allows for its delivery time.
 const SHOPIFY_REDACT_UNINSTALL_GAP_SECONDS = 49 * 3600;
 
@@ -84,8 +87,8 @@ function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, a
 {
     switch ($topic) {
         case 'customers/data_request':
-            // The app keeps no customer name, email or phone, so there is nothing to send the merchant.
-            error_log('shopify webhook: customers/data_request for ' . $shopDomain . ', no customer data held');
+            $orderIds = is_array($payload['orders_requested'] ?? null) ? $payload['orders_requested'] : [];
+            shopify_customers_data_request($pdo, $shopDomain, $orderIds, $payload['data_request']['id'] ?? null);
             return;
         case 'customers/redact':
             $orderIds = is_array($payload['orders_to_redact'] ?? null) ? $payload['orders_to_redact'] : [];
@@ -287,13 +290,7 @@ function shopify_customers_redact(PDO $pdo, string $shopDomain, array $orderIds)
         return;
     }
 
-    $gids = [];
-    foreach ($orderIds as $orderId) {
-        $id = shopify_webhook_positive_id($orderId);
-        if ($id !== null) {
-            $gids[] = SHOPIFY_ORDER_GID_PREFIX . $id;
-        }
-    }
+    $gids = shopify_webhook_order_gids($orderIds);
     if ($gids === []) {
         return;
     }
@@ -316,6 +313,89 @@ function shopify_customers_redact(PDO $pdo, string $shopDomain, array $orderIds)
              WHERE shop_id = ? AND environment = ? AND order_gid IN (' . $placeholders . ')'
         )->execute(array_merge([$shopId, $env], $gids));
     });
+}
+
+/**
+ * Email support the destination country and region the index holds for the listed orders, given as Shopify's numeric order ids, to send on to the merchant; the app keeps no customer name, email or phone.
+ *
+ * @throws RuntimeException when the email cannot be sent, so Shopify sends the request again
+ */
+function shopify_customers_data_request(PDO $pdo, string $shopDomain, array $orderIds, mixed $requestId = null): void
+{
+    $shop = shopify_shop_by_domain($pdo, $shopDomain);
+    $gids = shopify_webhook_order_gids($orderIds);
+    $orders = [];
+    if ($shop !== null && $gids !== []) {
+        $placeholders = implode(', ', array_fill(0, count($gids), '?'));
+        $stmt = $pdo->prepare(
+            'SELECT name, order_gid, country, region FROM shopify_orders
+             WHERE shop_id = ? AND environment = ? AND order_gid IN (' . $placeholders . ') AND (country IS NOT NULL OR region IS NOT NULL)
+             ORDER BY processed_at, id'
+        );
+        $stmt->execute(array_merge([(int) $shop['id'], current_environment()], $gids));
+        $orders = $stmt->fetchAll();
+    }
+    if ($orders === []) {
+        error_log('shopify webhook: customers/data_request for ' . $shopDomain . ', no customer data held');
+        return;
+    }
+
+    $h = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    $request = is_scalar($requestId) && (string) $requestId !== '' ? ' (request ' . $h($requestId) . ')' : '';
+    $rows = '';
+    foreach ($orders as $order) {
+        $name = (string) ($order['name'] ?? '') !== '' ? $order['name'] : substr((string) $order['order_gid'], strlen(SHOPIFY_ORDER_GID_PREFIX));
+        $rows .= '<tr><td>' . $h($name) . '</td><td>' . $h($order['country'] ?? '') . '</td><td>' . $h($order['region'] ?? '') . '</td></tr>';
+    }
+    $html = '<p>Shopify sent a customer data request for ' . $h($shopDomain) . $request . '. Send the store owner the details below within 30 days of the request.'
+        . ' The app holds nothing else about this customer: no name, email, phone or street address.</p>'
+        . '<table cellpadding="6" border="1" style="border-collapse:collapse;"><tr><th>Order</th><th>Country</th><th>Region</th></tr>' . $rows . '</table>';
+
+    if (!shopify_send_mail(SHOPIFY_DATA_REQUEST_EMAIL, 'Shopify customer data request for ' . $shopDomain, $html)) {
+        throw new RuntimeException('The customers/data_request email for ' . $shopDomain . ' could not be sent');
+    }
+}
+
+/**
+ * Install (or with null remove) a stand-in for sending, called as fn(string $to, string $subject, string $html) and returning whether it sent.
+ */
+function shopify_mail_fake(?callable $fn = null): void
+{
+    $GLOBALS['shopify_mail_fake'] = $fn;
+}
+
+/**
+ * Send an email through the site's mail relay, falling back to mail() only when no relay is set up, and return whether it went.
+ */
+function shopify_send_mail(string $to, string $subject, string $html): bool
+{
+    $fake = $GLOBALS['shopify_mail_fake'] ?? null;
+    if ($fake !== null) {
+        return (bool) $fake($to, $subject, $html);
+    }
+
+    $result = argo_send_html_email($to, $subject, $html);
+    if (!$result['success']) {
+        error_log('shopify: email "' . $subject . '" failed: ' . ($result['error'] ?? 'unknown'));
+    }
+    return $result['success'];
+}
+
+/**
+ * The order gids of a payload's list of Shopify numeric order ids, leaving out anything that is not one.
+ *
+ * @return list<string>
+ */
+function shopify_webhook_order_gids(array $orderIds): array
+{
+    $gids = [];
+    foreach ($orderIds as $orderId) {
+        $id = shopify_webhook_positive_id($orderId);
+        if ($id !== null) {
+            $gids[] = SHOPIFY_ORDER_GID_PREFIX . $id;
+        }
+    }
+    return $gids;
 }
 
 /**
