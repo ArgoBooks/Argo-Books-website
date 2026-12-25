@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 500" fill="none">
+  <defs>
+    <linearGradient id="stmBg" x1="0" y1="0" x2="600" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#eff6ff"/>
+      <stop offset="100%" stop-color="#f0fdf4"/>
+    </linearGradient>
+    <filter id="stmShadow" x="-10%" y="-5%" width="120%" height="115%">
+      <feDropShadow dx="0" dy="4" stdDeviation="12" flood-color="#000" flood-opacity="0.08"/>
+    </filter>
+    <filter id="stmDialogShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="600" height="500" rx="24" fill="url(#stmBg)"/>
+  <circle cx="540" cy="70" r="45" fill="#3f63e8" opacity="0.05"/>
+  <circle cx="60" cy="430" r="35" fill="#16a34a" opacity="0.04"/>
+
+  <!-- App panel -->
+  <g filter="url(#stmShadow)">
+    <rect x="32" y="24" width="536" height="452" rx="16" fill="white"/>
+  </g>
+
+  <!-- Header -->
+  <circle cx="66" cy="56" r="18" fill="#eff6ff"/>
+  <g stroke="#3b82f6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <line x1="59" y1="62" x2="59" y2="55"/>
+    <line x1="66" y1="62" x2="66" y2="50"/>
+    <line x1="73" y1="62" x2="73" y2="53"/>
+  </g>
+  <text x="96" y="61" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#1e293b">Revenue</text>
+
+  <line x1="32" y1="88" x2="568" y2="88" stroke="#f1f5f9" stroke-width="1"/>
+
+  <!-- Steam ready-to-sync banner (as it appears on the Revenue page) -->
+  <rect x="56" y="102" width="488" height="44" rx="8" fill="#f8fafc" stroke="#3f63e8" stroke-width="1"/>
+  <g stroke="#3f63e8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M79 116v9"/>
+    <polyline points="75,121 79,125 83,121"/>
+    <path d="M72 130h14"/>
+  </g>
+  <text x="96" y="124" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1e293b" dominant-baseline="central">Steam: new sales are ready to sync.</text>
+  <rect x="398" y="112" width="68" height="24" rx="6" fill="#3f63e8"/>
+  <text x="432" y="124" font-family="system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="white" text-anchor="middle" dominant-baseline="central">Sync now</text>
+  <rect x="474" y="112" width="58" height="24" rx="6" fill="white" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="503" y="124" font-family="system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="#475569" text-anchor="middle" dominant-baseline="central">Dismiss</text>
+
+  <!-- Rows behind the dialog -->
+  <g font-family="system-ui, -apple-system, sans-serif">
+    <rect x="56" y="160" width="488" height="28" rx="6" fill="#f8fafc"/>
+    <text x="72" y="174" font-size="11.5" font-weight="500" fill="#1e293b" dominant-baseline="central">Maple Quest, 1 Dec</text>
+    <text x="430" y="174" font-size="11.5" font-weight="600" fill="#10b981" text-anchor="end" dominant-baseline="central">$285.00</text>
+    <rect x="478" y="166" width="54" height="16" rx="8" fill="#eef2fe"/>
+    <text x="505" y="174" font-size="8.5" font-weight="600" fill="#3f63e8" text-anchor="middle" dominant-baseline="central">via Steam</text>
+    <text x="72" y="208" font-size="11.5" font-weight="500" fill="#1e293b" dominant-baseline="central">Maple Quest in-game purchases, 1 Dec</text>
+    <text x="430" y="208" font-size="11.5" font-weight="600" fill="#10b981" text-anchor="end" dominant-baseline="central">$7.20</text>
+    <rect x="478" y="200" width="54" height="16" rx="8" fill="#eef2fe"/>
+    <text x="505" y="208" font-size="8.5" font-weight="600" fill="#3f63e8" text-anchor="middle" dominant-baseline="central">via Steam</text>
+  </g>
+
+  <!-- Confirmation dialog: nothing imports until this is accepted -->
+  <g filter="url(#stmDialogShadow)">
+    <rect x="84" y="236" width="432" height="224" rx="14" fill="white"/>
+  </g>
+  <rect x="84" y="236" width="432" height="224" rx="14" fill="white" stroke="#e8edf5" stroke-width="1"/>
+  <g font-family="system-ui, -apple-system, sans-serif" dominant-baseline="central">
+    <text x="108" y="262" font-size="13.5" font-weight="700" fill="#1e293b">Import from Steam</text>
+    <text x="108" y="288" font-size="11" fill="#475569">Import your Steam sales: $292.20 in revenue and $83.61</text>
+    <text x="108" y="304" font-size="11" fill="#475569">in fees?</text>
+    <text x="108" y="330" font-size="11" fill="#475569">Refunds to record: $13.50</text>
+    <text x="108" y="356" font-size="11" fill="#475569">Steam collected $23.80 in sales tax and VAT and pays it to</text>
+    <text x="108" y="372" font-size="11" fill="#475569">the tax offices itself, so it is not added to your sales.</text>
+  </g>
+  <rect x="332" y="410" width="68" height="28" rx="7" fill="white" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="366" y="424" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#475569" text-anchor="middle" dominant-baseline="central">Cancel</text>
+  <rect x="410" y="410" width="78" height="28" rx="7" fill="#3f63e8"/>
+  <text x="449" y="424" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="600" fill="white" text-anchor="middle" dominant-baseline="central">Import</text>
+</svg>

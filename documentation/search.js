@@ -53,6 +53,7 @@
             // Integrations
             { id: 'stripe-integration', title: 'Stripe Integration', category: 'Integrations', folder: 'integrations', keywords: 'stripe integration connect restricted key read only sync charges payouts fees refunds customers import revenue' },
             { id: 'shopify-integration', title: 'Shopify Integration', category: 'Integrations', folder: 'integrations', keywords: 'shopify integration app store orders refunds payouts fees sales tax gst hst pst qst vat sync connect code plan' },
+            { id: 'steam-integration', title: 'Steam Integration', category: 'Integrations', folder: 'integrations', keywords: 'steam steamworks integration financial api key game sales in-game purchases microtransactions refunds revenue share vat sync import' },
 
             // Developer API
             { id: 'overview', title: 'API Overview', category: 'Developer API', folder: 'api', keywords: 'api developer v1 rest inbound queue pending imported idempotency pagination expansion versioning rate limit request id' },
