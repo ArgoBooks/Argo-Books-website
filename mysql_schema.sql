@@ -2567,3 +2567,47 @@ CREATE TABLE IF NOT EXISTS appsumo_license_events (
     UNIQUE KEY uq_appsumo_event (license_key, event, event_created_at),
     INDEX idx_appsumo_event_license (license_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Catch-up bookkeeping (/catch-up-bookkeeping/). One job is one visitor's upload: the transactions read from their files and whether the finished books were paid for.
+CREATE TABLE IF NOT EXISTS catchup_jobs (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    token_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the secret in the link the visitor keeps. The secret itself is never stored.',
+    audience ENUM('owner','accountant') NOT NULL DEFAULT 'owner' COMMENT 'Which page the job started on, which sets the price.',
+    status ENUM('uploading','building','ready') NOT NULL DEFAULT 'uploading',
+    business TEXT DEFAULT NULL COMMENT 'What the visitor said the business does, encrypted with portal_encrypt().',
+    books MEDIUMTEXT DEFAULT NULL COMMENT 'The finished books as compressed JSON, encrypted with portal_encrypt().',
+    line_count INT NOT NULL DEFAULT 0,
+    currency CHAR(3) DEFAULT NULL,
+    email VARCHAR(255) DEFAULT NULL COMMENT 'Where the link to the books was sent, from the visitor or from Stripe.',
+    ip_hash CHAR(64) NOT NULL,
+    source_code VARCHAR(64) DEFAULT NULL COMMENT 'Referral code the visitor arrived with.',
+    stripe_session_id VARCHAR(255) DEFAULT NULL,
+    amount_cents INT DEFAULT NULL,
+    paid_currency CHAR(3) DEFAULT NULL,
+    paid_at DATETIME DEFAULT NULL,
+    refunded_at DATETIME DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NOT NULL COMMENT 'When the job and everything read from its files is deleted.',
+    UNIQUE KEY uq_cuj_token (token_hash),
+    INDEX idx_cuj_env_created (environment, created_at),
+    INDEX idx_cuj_env_expires (environment, expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One row per file of a catch-up bookkeeping job. The uploaded file itself is deleted as soon as it is read.
+CREATE TABLE IF NOT EXISTS catchup_files (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    job_id BIGINT NOT NULL,
+    name VARCHAR(200) NOT NULL,
+    bytes INT NOT NULL,
+    content_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the file, so the same file is not read twice in one job.',
+    kind ENUM('statement','receipt','sheet','other') NOT NULL,
+    status ENUM('done','failed','skipped') NOT NULL,
+    line_count INT NOT NULL DEFAULT 0,
+    check_status VARCHAR(20) DEFAULT NULL COMMENT 'balanced, off or unchecked: whether a statement adds up to the balances it prints.',
+    message VARCHAR(255) DEFAULT NULL,
+    detail MEDIUMTEXT DEFAULT NULL COMMENT 'What was read from the file as compressed JSON, encrypted with portal_encrypt().',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_cuf_job_hash (job_id, content_hash),
+    CONSTRAINT fk_cuf_job FOREIGN KEY (job_id) REFERENCES catchup_jobs(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

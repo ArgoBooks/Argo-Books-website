@@ -1,0 +1,184 @@
+<?php
+// A catch-up bookkeeping job is one visitor's upload: its files, the transactions read from them, and whether the finished books were paid for.
+
+require_once __DIR__ . '/../../db_connect.php';
+require_once __DIR__ . '/../../rate_limit_helper.php';
+require_once __DIR__ . '/../../config/pricing.php';
+
+const CU_MAX_FILES = 60;
+const CU_MAX_FILE_BYTES = 15 * 1024 * 1024;
+const CU_MAX_LINES = 6000;
+const CU_PREVIEW_ROWS = 12;
+const CU_PREVIEW_DAYS = 7;
+const CU_PAID_DAYS = 60;
+const CU_REFUND_DAYS = 30;
+
+/** The link a visitor keeps is the only way back to their books, so it is long and random. */
+function cu_new_token(): string
+{
+    return bin2hex(random_bytes(24));
+}
+
+function cu_token_hash(string $token): string
+{
+    return hash('sha256', $token);
+}
+
+function cu_valid_token(mixed $token): bool
+{
+    return is_string($token) && preg_match('/^[a-f0-9]{48}\z/', $token) === 1;
+}
+
+/** Bank lines are private, so everything read from a file is compressed and encrypted before it is stored. */
+function cu_pack(array $data): string
+{
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+    return portal_encrypt(gzcompress($json, 6));
+}
+
+function cu_unpack(?string $blob): array
+{
+    if ($blob === null || $blob === '') {
+        return [];
+    }
+    $json = @gzuncompress(portal_decrypt($blob));
+    $data = $json === false ? null : json_decode($json, true);
+    return is_array($data) ? $data : [];
+}
+
+/** @return array{id: int, token: string} */
+function cu_create_job(PDO $pdo, string $audience, string $business, string $ip, string $source): array
+{
+    cu_purge_expired($pdo);
+    $token = cu_new_token();
+    $stmt = $pdo->prepare(
+        'INSERT INTO catchup_jobs (environment, token_hash, audience, business, ip_hash, source_code, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? DAY))'
+    );
+    $stmt->execute([
+        current_environment(),
+        cu_token_hash($token),
+        $audience === 'accountant' ? 'accountant' : 'owner',
+        $business === '' ? null : portal_encrypt($business),
+        hash('sha256', $ip),
+        $source === '' ? null : $source,
+        CU_PREVIEW_DAYS,
+    ]);
+    return ['id' => (int) $pdo->lastInsertId(), 'token' => $token];
+}
+
+function cu_job_by_token(PDO $pdo, mixed $token): ?array
+{
+    if (!cu_valid_token($token)) {
+        return null;
+    }
+    $stmt = $pdo->prepare('SELECT * FROM catchup_jobs WHERE token_hash = ? AND environment = ? AND expires_at > NOW()');
+    $stmt->execute([cu_token_hash($token), current_environment()]);
+    $job = $stmt->fetch();
+    return $job === false ? null : $job;
+}
+
+function cu_job_business(array $job): string
+{
+    try {
+        return $job['business'] === null ? '' : portal_decrypt($job['business']);
+    } catch (Throwable $e) {
+        return '';
+    }
+}
+
+function cu_is_paid(array $job): bool
+{
+    return $job['paid_at'] !== null && $job['refunded_at'] === null;
+}
+
+/** @return list<array> the job's files in upload order, each with its unpacked detail */
+function cu_job_files(PDO $pdo, int $jobId, bool $withDetail = true): array
+{
+    $stmt = $pdo->prepare('SELECT * FROM catchup_files WHERE job_id = ? ORDER BY id');
+    $stmt->execute([$jobId]);
+    $files = $stmt->fetchAll();
+    foreach ($files as &$file) {
+        $file['detail'] = $withDetail ? cu_unpack($file['detail']) : [];
+    }
+    return $files;
+}
+
+function cu_save_file(PDO $pdo, int $jobId, string $name, int $bytes, string $hash, array $result): int
+{
+    $stmt = $pdo->prepare(
+        'INSERT INTO catchup_files (job_id, name, bytes, content_hash, kind, status, line_count, check_status, message, detail)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    $stmt->execute([
+        $jobId,
+        mb_substr($name, 0, 200),
+        $bytes,
+        $hash,
+        $result['kind'],
+        $result['status'],
+        count($result['lines'] ?? []),
+        $result['check']['status'] ?? null,
+        mb_substr((string) ($result['message'] ?? ''), 0, 250) ?: null,
+        cu_pack($result),
+    ]);
+    return (int) $pdo->lastInsertId();
+}
+
+function cu_save_books(PDO $pdo, int $jobId, array $books, string $status): void
+{
+    $stmt = $pdo->prepare('UPDATE catchup_jobs SET books = ?, status = ?, line_count = ?, currency = ? WHERE id = ?');
+    $stmt->execute([cu_pack($books), $status, count($books['lines'] ?? []), $books['currency'] ?? null, $jobId]);
+}
+
+function cu_load_books(array $job): array
+{
+    try {
+        return cu_unpack($job['books']);
+    } catch (Throwable $e) {
+        error_log('catchup: could not read books for job ' . $job['id'] . ': ' . $e->getMessage());
+        return [];
+    }
+}
+
+/** Runs whenever a job starts, so expired books are removed without a cron entry of their own. */
+function cu_purge_expired(PDO $pdo): int
+{
+    $stmt = $pdo->prepare('DELETE FROM catchup_jobs WHERE environment = ? AND expires_at <= NOW() LIMIT 200');
+    $stmt->execute([current_environment()]);
+    return $stmt->rowCount();
+}
+
+/** The price of one job in cents and its currency, from config/pricing.php. */
+function cu_price(): array
+{
+    $pricing = get_pricing_config();
+    return ['cents' => (int) round($pricing['catchup_price'] * 100), 'amount' => (float) $pricing['catchup_price'], 'currency' => $pricing['currency']];
+}
+
+function cu_price_label(): string
+{
+    $price = cu_price();
+    $amount = $price['amount'] == floor($price['amount']) ? number_format($price['amount'], 0) : number_format($price['amount'], 2);
+    return '$' . $amount . ' ' . $price['currency'];
+}
+
+/** Local requests skip the limits so the page can be worked on without waiting a day. */
+function cu_is_local(string $ip): bool
+{
+    return in_array($ip, ['127.0.0.1', '::1'], true) && current_environment() === 'sandbox';
+}
+
+function cu_json(int $code, array $body): never
+{
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function cu_fail(int $code, string $error, string $message, array $extra = []): never
+{
+    cu_json($code, ['ok' => false, 'error' => $error, 'message' => $message] + $extra);
+}

@@ -13,6 +13,7 @@
       <li><a href="<?= $base ?>features/inventory-management/">Inventory Management</a></li>
       <li><a href="<?= $base ?>features/invoicing/">Invoicing</a></li>
       <li><a href="<?= $base ?>payroll/">Canadian Payroll</a></li>
+      <li><a href="<?= $base ?>catch-up-bookkeeping/">Catch-Up Bookkeeping</a></li>
       <li><a href="<?= $base ?>features/">View All Features</a></li>
     </ul>
   </div>

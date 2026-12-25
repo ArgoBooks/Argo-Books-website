@@ -1,0 +1,612 @@
+<?php
+// Builds one set of books from every file: removes overlaps, attaches receipts, pairs transfers, sorts each line into a category and totals it.
+
+require_once __DIR__ . '/ai.php';
+require_once __DIR__ . '/../../profit-analyzer/lib/import/categorize.php';
+
+const CU_SORT_BATCH = 50;
+const CU_SORT_BATCHES_PER_STEP = 4;
+const CU_TYPES = ['income', 'expense', 'transfer', 'owner', 'tax', 'loan', 'review'];
+const CU_INCOME_CATEGORIES = ['Sales', 'Interest', 'Other income'];
+
+/** What each kind of line is called on the page and in the workbook. */
+function cu_type_labels(): array
+{
+    return [
+        'income' => 'Income',
+        'expense' => 'Expense',
+        'transfer' => 'Transfer',
+        'owner' => 'Owner money',
+        'tax' => 'Tax payment',
+        'loan' => 'Loan',
+        'review' => 'Needs a look',
+    ];
+}
+
+/** The category a line of a type falls under when it has none of its own, which is every type but income and expense. */
+function cu_default_category(string $type): string
+{
+    return match ($type) {
+        'income' => 'Sales',
+        'expense' => 'Other',
+        'transfer' => 'Between your accounts',
+        'owner' => 'Owner money',
+        'tax' => 'Tax payments',
+        'loan' => 'Loans',
+        default => 'Needs a look',
+    };
+}
+
+/**
+ * Puts every file's transactions into one list and does the checks that need no model.
+ *
+ * @param list<array> $files rows of catchup_files with their detail unpacked
+ */
+function cu_merge_files(array $files, string $business, array $earlier = []): array
+{
+    $lines = [];
+    $receipts = [];
+    $summaries = [];
+    $currencies = [];
+    foreach ($files as $index => $file) {
+        $detail = $file['detail'];
+        $summaries[$index] = [
+            'name' => $file['name'],
+            'kind' => $file['kind'],
+            'status' => $file['status'],
+            'account' => $detail['account'] ?? '',
+            'check' => $detail['check']['status'] ?? 'unchecked',
+            'gap' => $detail['check']['gap'] ?? null,
+            'message' => $detail['message'] ?? '',
+            'lines' => 0,
+            'duplicates' => 0,
+        ];
+        if ($file['status'] !== 'done') {
+            continue;
+        }
+        if (!empty($detail['currency'])) {
+            $currencies[] = $detail['currency'];
+        }
+        if ($file['kind'] === 'receipt' && is_array($detail['receipt'] ?? null)) {
+            $receipts[] = $detail['receipt'] + ['file' => $index];
+            continue;
+        }
+        foreach ($detail['lines'] ?? [] as $line) {
+            $preset = $file['kind'] === 'sheet' && ($line['amount'] > 0 || ($line['category'] ?? '') !== '');
+            $lines[] = [
+                'date' => $line['date'],
+                'desc' => $line['desc'],
+                'amount' => (float) $line['amount'],
+                'file' => $index,
+                'account' => $detail['account'] ?? '',
+                'kind' => $file['kind'] === 'sheet' ? 'sheet' : 'bank',
+                'card' => (bool) ($detail['credit_card'] ?? false),
+                'type' => $preset ? ($line['amount'] > 0 ? 'income' : 'expense') : '',
+                'category' => $preset ? ($line['amount'] > 0 ? 'Sales' : ($line['category'] ?? 'Other')) : '',
+                'payee' => (string) ($line['payee'] ?? ''),
+                'sure' => $preset,
+                'flags' => [],
+            ];
+        }
+    }
+
+    $lines = cu_drop_overlaps($lines, $summaries);
+    $lines = cu_match_receipts($lines, $receipts);
+    $lines = cu_pair_transfers($lines);
+    $lines = cu_keep_earlier_sorting($lines, $earlier);
+    usort($lines, fn($a, $b) => [$a['date'], $a['file']] <=> [$b['date'], $b['file']]);
+    foreach ($lines as $id => &$line) {
+        $line['id'] = $id + 1;
+        $summaries[$line['file']]['lines']++;
+    }
+    unset($line);
+
+    $counts = array_count_values($currencies);
+    arsort($counts);
+    $books = [
+        'version' => 1,
+        'currency' => $counts === [] ? 'USD' : (string) array_key_first($counts),
+        'business' => $business,
+        'files' => array_values($summaries),
+        'lines' => array_slice($lines, 0, CU_MAX_LINES),
+        'rules' => [],
+        'todo' => [],
+        'sorted' => false,
+    ];
+    $books['todo'] = cu_unsorted_groups($books['lines']);
+    return $books;
+}
+
+/** When files are added to finished books, lines that were already sorted keep their sorting, including any the visitor changed by hand. */
+function cu_keep_earlier_sorting(array $lines, array $earlier): array
+{
+    $known = [];
+    foreach ($earlier as $line) {
+        if ($line['type'] !== '') {
+            $known[$line['date'] . '|' . $line['amount'] . '|' . $line['account'] . '|' . $line['desc']] = $line;
+        }
+    }
+    foreach ($lines as &$line) {
+        $old = $known[$line['date'] . '|' . $line['amount'] . '|' . $line['account'] . '|' . $line['desc']] ?? null;
+        if ($line['type'] === '' && $old !== null) {
+            $line['type'] = $old['type'];
+            $line['category'] = $old['category'];
+            $line['payee'] = $line['payee'] !== '' ? $line['payee'] : $old['payee'];
+            $line['sure'] = $old['sure'];
+        }
+    }
+    return $lines;
+}
+
+/** Two files that list the same account over the same days share almost every date and amount, so the later file's copies are dropped. */
+function cu_drop_overlaps(array $lines, array &$summaries): array
+{
+    $byFile = [];
+    foreach ($lines as $i => $line) {
+        $byFile[$line['file']][] = $i;
+    }
+    $drop = [];
+    $files = array_keys($byFile);
+    foreach ($files as $a) {
+        foreach ($files as $b) {
+            if ($b <= $a) {
+                continue;
+            }
+            $datesA = array_map(fn($i) => $lines[$i]['date'], $byFile[$a]);
+            $datesB = array_map(fn($i) => $lines[$i]['date'], $byFile[$b]);
+            $from = max(min($datesA), min($datesB));
+            $to = min(max($datesA), max($datesB));
+            if ($from > $to) {
+                continue;
+            }
+            $pool = [];
+            $inA = 0;
+            foreach ($byFile[$a] as $i) {
+                if (!isset($drop[$i]) && $lines[$i]['date'] >= $from && $lines[$i]['date'] <= $to) {
+                    $pool[$lines[$i]['date'] . '|' . number_format($lines[$i]['amount'], 2, '.', '')][] = $i;
+                    $inA++;
+                }
+            }
+            $matched = [];
+            $inB = 0;
+            foreach ($byFile[$b] as $i) {
+                if ($lines[$i]['date'] < $from || $lines[$i]['date'] > $to) {
+                    continue;
+                }
+                $inB++;
+                $key = $lines[$i]['date'] . '|' . number_format($lines[$i]['amount'], 2, '.', '');
+                if (!empty($pool[$key])) {
+                    array_pop($pool[$key]);
+                    $matched[] = $i;
+                }
+            }
+            // A handful of shared amounts is coincidence, while nearly all of them means one account listed twice.
+            if (count($matched) >= 3 && count($matched) >= 0.8 * min($inA, $inB)) {
+                foreach ($matched as $i) {
+                    $drop[$i] = true;
+                }
+                $summaries[$b]['duplicates'] += count($matched);
+            }
+        }
+    }
+    return array_values(array_filter($lines, fn($i) => !isset($drop[$i]), ARRAY_FILTER_USE_KEY));
+}
+
+/** Whether a bank description names the supplier on a receipt, going by any longer word they share. */
+function cu_names_supplier(string $desc, string $supplier): bool
+{
+    foreach (preg_split('/[^a-z0-9]+/', strtolower($supplier)) as $word) {
+        if (strlen($word) >= 4 && str_contains(strtolower($desc), $word)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Attaches each receipt to the bank line that paid it, and keeps a receipt with no bank line as a purchase of its own. */
+function cu_match_receipts(array $lines, array $receipts): array
+{
+    foreach ($receipts as $receipt) {
+        $best = null;
+        $bestScore = PHP_INT_MAX;
+        // Cash leaves no line on a statement, so a cash receipt is never paired with one that happens to be for the same amount.
+        $candidates = ($receipt['method'] ?? '') === 'Cash' ? [] : $lines;
+        foreach ($candidates as $i => $line) {
+            if (isset($line['receipt']) || abs($line['amount'] + $receipt['total']) > 0.011) {
+                continue;
+            }
+            $days = (int) round((strtotime($line['date']) - strtotime($receipt['date'])) / 86400);
+            // A card charge posts on the day of the purchase or within the few days after it, and a line naming the supplier beats a nearer one that does not.
+            $score = abs($days) + (cu_names_supplier($line['desc'], $receipt['supplier']) ? 0 : 10);
+            if ($days >= -1 && $days <= 5 && $score < $bestScore) {
+                $best = $i;
+                $bestScore = $score;
+            }
+        }
+        $info = ['supplier' => $receipt['supplier'], 'tax' => $receipt['tax'], 'summary' => $receipt['summary'], 'method' => $receipt['method'] ?? ''];
+        if ($best !== null) {
+            $lines[$best]['receipt'] = $info;
+            $lines[$best]['payee'] = $lines[$best]['payee'] !== '' ? $lines[$best]['payee'] : $receipt['supplier'];
+            continue;
+        }
+        $lines[] = [
+            'date' => $receipt['date'],
+            'desc' => trim($receipt['supplier'] . ($receipt['summary'] !== '' ? ': ' . $receipt['summary'] : '')),
+            'amount' => -$receipt['total'],
+            'file' => $receipt['file'],
+            'account' => 'Receipts',
+            'kind' => 'receipt',
+            'card' => false,
+            'type' => '',
+            'category' => '',
+            'payee' => $receipt['supplier'],
+            'sure' => false,
+            'flags' => ['no_bank_line'],
+            'receipt' => $info,
+        ];
+    }
+    return $lines;
+}
+
+/** Money that leaves one uploaded account and lands in another within a few days is a transfer, not income or a cost. */
+function cu_pair_transfers(array $lines): array
+{
+    $ins = [];
+    foreach ($lines as $i => $line) {
+        if ($line['kind'] === 'bank' && $line['amount'] >= 10) {
+            $ins[number_format($line['amount'], 2, '.', '')][] = $i;
+        }
+    }
+    foreach ($lines as $i => $line) {
+        if ($line['kind'] !== 'bank' || $line['amount'] > -10 || $line['type'] !== '') {
+            continue;
+        }
+        $key = number_format(-$line['amount'], 2, '.', '');
+        $best = null;
+        $bestGap = PHP_INT_MAX;
+        foreach ($ins[$key] ?? [] as $j) {
+            $other = $lines[$j];
+            if ($other['type'] !== '' || $other['file'] === $line['file'] || $other['account'] === $line['account']) {
+                continue;
+            }
+            $days = abs((int) round((strtotime($other['date']) - strtotime($line['date'])) / 86400));
+            if ($days <= 3 && $days < $bestGap) {
+                $best = $j;
+                $bestGap = $days;
+            }
+        }
+        if ($best !== null) {
+            foreach ([$i, $best] as $k) {
+                $lines[$k]['type'] = 'transfer';
+                $lines[$k]['category'] = cu_default_category('transfer');
+                $lines[$k]['sure'] = true;
+                $lines[$k]['flags'][] = 'paired';
+            }
+        }
+    }
+    return $lines;
+}
+
+/** Bank descriptions repeat with different store numbers and dates, so lines are sorted once per distinct wording. */
+function cu_group_key(array $line): string
+{
+    $text = isset($line['receipt']) && $line['kind'] === 'receipt' ? 'RECEIPT ' . $line['desc'] : $line['desc'];
+    $text = strtoupper($text);
+    $text = preg_replace('/\b\d{4}[\/-]\d{2}[\/-]\d{2}\b|\d{2}[\/-]\d{2}([\/-]\d{2,4})?/', ' ', $text);
+    // Letters and digits that keep swapping are an order code, as in AMZN MKTP US*2K4RT1AB0, and differ on every line.
+    $text = preg_replace_callback('/[#*]?\b[A-Z0-9]{6,}\b/', fn(array $m): string => preg_match_all('/(?<=\d)(?=[A-Z])|(?<=[A-Z])(?=\d)/', $m[0]) >= 3 ? ' ' : $m[0], $text);
+    $text = preg_replace('/[#*]?\d{3,}/', ' ', $text);
+    $text = trim(preg_replace('/\s+/', ' ', $text));
+    return ($line['amount'] > 0 ? 'in' : 'out') . '|' . ($text === '' ? '(NO DESCRIPTION)' : $text);
+}
+
+/** @return list<array{key: string, desc: string, dir: string, amount: float, count: int}> one entry per wording still to be sorted */
+function cu_unsorted_groups(array $lines): array
+{
+    $groups = [];
+    foreach ($lines as $line) {
+        if ($line['type'] !== '') {
+            continue;
+        }
+        $key = cu_group_key($line);
+        $groups[$key] ??= ['key' => $key, 'desc' => $line['desc'], 'dir' => $line['amount'] > 0 ? 'in' : 'out', 'amounts' => [], 'count' => 0,
+            'receipt' => $line['receipt']['summary'] ?? ''];
+        $groups[$key]['amounts'][] = abs($line['amount']);
+        $groups[$key]['count']++;
+    }
+    $out = [];
+    foreach ($groups as $group) {
+        sort($group['amounts']);
+        $group['amount'] = $group['amounts'][intdiv(count($group['amounts']), 2)];
+        unset($group['amounts']);
+        $out[] = $group;
+    }
+    // The wordings seen most often are sorted first, so a job cut short still has most of its lines done.
+    usort($out, fn($a, $b) => $b['count'] <=> $a['count']);
+    return $out;
+}
+
+function cu_sort_prompt(array $groups, string $business, string $currency): array
+{
+    $expense = '"' . implode('", "', pa_expense_categories()) . '"';
+    $income = '"' . implode('", "', CU_INCOME_CATEGORIES) . '"';
+    $about = $business === '' ? 'not described' : str_replace(["\n", "\r"], ' ', $business);
+    $rows = '';
+    foreach ($groups as $n => $group) {
+        $note = $group['receipt'] !== '' ? ' (receipt: ' . $group['receipt'] . ')' : '';
+        $rows .= ($n + 1) . ' | ' . $group['dir'] . ' | ' . number_format($group['amount'], 2, '.', '') . ' | ' . $group['count'] . ' | '
+            . str_replace(["\n", "\r", '|'], ' ', $group['desc']) . $note . "\n";
+    }
+
+    $system = 'You are a careful bookkeeper sorting the bank and card transactions of a small business into its books. Respond with JSON only.';
+    $user = <<<PROMPT
+The business: {$about}.
+Currency: {$currency}.
+
+Sort each transaction below. For each one decide:
+
+"type", one of:
+- "income": money the business earned, such as customer payments, sales deposits, interest, and payouts from Stripe, Square, PayPal, Shopify, Etsy or Amazon.
+- "expense": something the business paid for.
+- "transfer": money moved between the owner's own accounts, and payments made to a credit card. Not a cost.
+- "owner": money the owner put in or took out, and spending that is clearly personal.
+- "tax": payments to or refunds from a tax authority, such as income tax, sales tax and payroll remittances.
+- "loan": loan money received and loan repayments.
+- "review": the description does not say enough to tell.
+
+"category":
+- for "expense", exactly one of: {$expense}
+- for "income", one of: {$income}
+- for every other type, an empty string
+
+"payee": the plain name of the other party, with bank codes, store numbers and cities removed, such as "Amazon" for "AMZN Mktp CA*2K4RT1". Empty when the description names nobody.
+
+"sure": false when this is your best guess and a person should check it, otherwise true.
+
+Rules:
+- "dir" says which way the money moved: "out" left the account and "in" came into it.
+- Money in that reverses a purchase, such as a refund, is type "expense" with the category of the purchase.
+- An "out" is an expense unless it is clearly one of the other types. Prefer a real category over "Other".
+- Cheques, e-transfers and cash withdrawals that name nobody are "review".
+
+Transactions, as: number | dir | typical amount | times it appears | description
+{$rows}
+Return: { "items": [ { "n": 1, "type": "expense", "category": "Supplies", "payee": "Staples", "sure": true } ] }
+PROMPT;
+    return ['system' => $system, 'user' => $user];
+}
+
+/** Sorts the next few batches of wordings and returns the books, with "sorted" true once none are left. */
+function cu_sort_step(array $books): array
+{
+    $batches = array_chunk(array_splice($books['todo'], 0, CU_SORT_BATCH * CU_SORT_BATCHES_PER_STEP), CU_SORT_BATCH);
+    if ($batches !== []) {
+        $chats = array_map(fn($batch) => cu_sort_prompt($batch, $books['business'], $books['currency']), $batches);
+        $answers = cu_ai_chat_many($chats);
+        foreach ($batches as $b => $batch) {
+            $items = [];
+            foreach (cu_ai_json($answers[$b] ?? null)['items'] ?? [] as $item) {
+                if (is_array($item) && isset($item['n'])) {
+                    $items[(int) $item['n']] = $item;
+                }
+            }
+            foreach ($batch as $n => $group) {
+                $books['rules'][$group['key']] = cu_clean_rule($items[$n + 1] ?? null, $group);
+            }
+        }
+    }
+    if ($books['todo'] === []) {
+        $books = cu_apply_rules($books);
+        $books['sorted'] = true;
+    }
+    return $books;
+}
+
+/** Checks one answer from the model, falling back to keywords when it gave none or gave something outside the lists. */
+function cu_clean_rule(?array $item, array $group): array
+{
+    $type = (string) ($item['type'] ?? '');
+    if ($item === null || !in_array($type, CU_TYPES, true)) {
+        return cu_keyword_rule($group['desc'], $group['dir']);
+    }
+    $category = trim((string) ($item['category'] ?? ''));
+    $sure = ($item['sure'] ?? true) !== false;
+    if ($type === 'expense' && !in_array($category, pa_expense_categories(), true)) {
+        $category = pa_categorize_heuristic($group['desc']);
+        $sure = false;
+    } elseif ($type === 'income' && !in_array($category, CU_INCOME_CATEGORIES, true)) {
+        $category = 'Sales';
+    } elseif ($type !== 'expense' && $type !== 'income') {
+        $category = cu_default_category($type);
+    }
+    return ['type' => $type, 'category' => $category, 'payee' => mb_substr(trim((string) ($item['payee'] ?? '')), 0, 80), 'sure' => $sure && $type !== 'review'];
+}
+
+/** A rule from the words of a description alone, for when the model cannot be reached. */
+function cu_keyword_rule(string $desc, string $dir): array
+{
+    $text = strtolower($desc);
+    $rule = fn(string $type, string $category = '', bool $sure = false) => ['type' => $type, 'category' => $category ?: cu_default_category($type), 'payee' => '', 'sure' => $sure];
+    if (preg_match('/\b(transfer|tfr|xfer|trf)\b|payment.{0,14}thank|credit card payment|to savings|from savings/', $text)) {
+        return $rule('transfer');
+    }
+    if (preg_match('/revenue agency|receiver general|\bcra\b|\birs\b|hmrc|\bato\b|tax (payment|refund|remit)/', $text)) {
+        return $rule('tax');
+    }
+    if (preg_match('/\bloan\b|mortgage|line of credit/', $text)) {
+        return $rule('loan');
+    }
+    if (preg_match('/\batm\b|cash withdraw|e-?transfer|interac etrf|\bcheque\b|\bcheck #?\d/', $text)) {
+        return $rule('review');
+    }
+    if ($dir === 'in') {
+        if (preg_match('/interest/', $text)) {
+            return $rule('income', 'Interest', true);
+        }
+        return preg_match('/stripe|square|paypal|shopify|etsy|amazon|payout|sales/', $text) ? $rule('income', 'Sales') : $rule('review');
+    }
+    // Keywords are a loose guide, so every category chosen this way is marked for a person to check.
+    return $rule('expense', pa_categorize_heuristic($desc));
+}
+
+/** Gives every unsorted line the rule made for its wording. */
+function cu_apply_rules(array $books): array
+{
+    foreach ($books['lines'] as &$line) {
+        if ($line['type'] !== '') {
+            continue;
+        }
+        $rule = $books['rules'][cu_group_key($line)] ?? cu_keyword_rule($line['desc'], $line['amount'] > 0 ? 'in' : 'out');
+        $line['type'] = $rule['type'];
+        $line['category'] = $rule['category'];
+        $line['payee'] = $line['payee'] !== '' ? $line['payee'] : $rule['payee'];
+        $line['sure'] = $rule['sure'];
+    }
+    unset($line);
+    $books['rules'] = [];
+    return $books;
+}
+
+/**
+ * Changes how one line is sorted, or every line with the same wording.
+ *
+ * @return list<int> the ids of the lines that changed, empty when the change is not allowed
+ */
+function cu_edit_line(array &$books, int $id, string $type, string $category, bool $all): array
+{
+    if (!in_array($type, CU_TYPES, true) || ($type === 'expense' && !in_array($category, pa_expense_categories(), true))) {
+        return [];
+    }
+    if ($type === 'income' && !in_array($category, CU_INCOME_CATEGORIES, true)) {
+        $category = 'Sales';
+    }
+    if ($type !== 'expense' && $type !== 'income') {
+        $category = cu_default_category($type);
+    }
+    $target = null;
+    foreach ($books['lines'] as $line) {
+        if ($line['id'] === $id) {
+            $target = cu_group_key($line);
+        }
+    }
+    if ($target === null) {
+        return [];
+    }
+    $changed = [];
+    foreach ($books['lines'] as &$line) {
+        if ($line['id'] === $id || ($all && cu_group_key($line) === $target)) {
+            $line['type'] = $type;
+            $line['category'] = $category;
+            $line['sure'] = $type !== 'review';
+            $changed[] = $line['id'];
+        }
+    }
+    return $changed;
+}
+
+/** The totals shown on the page and written to the workbook's first sheet. */
+function cu_summary(array $books): array
+{
+    $lines = $books['lines'] ?? [];
+    $income = $expenses = 0.0;
+    $other = ['transfer' => 0.0, 'owner' => 0.0, 'tax' => 0.0, 'loan' => 0.0, 'review' => 0.0];
+    $otherCount = ['transfer' => 0, 'owner' => 0, 'tax' => 0, 'loan' => 0, 'review' => 0];
+    $months = [];
+    $categories = [];
+    $incomeCategories = [];
+    $payees = [];
+    $unsure = 0;
+    $receipts = 0;
+    $cashReceipts = 0;
+    foreach ($lines as $line) {
+        $month = substr($line['date'], 0, 7);
+        $months[$month] ??= ['month' => $month, 'income' => 0.0, 'expenses' => 0.0];
+        $receipts += isset($line['receipt']) && $line['kind'] !== 'receipt' ? 1 : 0;
+        $cashReceipts += $line['kind'] === 'receipt' ? 1 : 0;
+        if ($line['type'] === 'income') {
+            $income += $line['amount'];
+            $months[$month]['income'] += $line['amount'];
+            $incomeCategories[$line['category']] = ($incomeCategories[$line['category']] ?? 0) + $line['amount'];
+        } elseif ($line['type'] === 'expense') {
+            $expenses -= $line['amount'];
+            $months[$month]['expenses'] -= $line['amount'];
+            $categories[$line['category']] ??= ['name' => $line['category'], 'total' => 0.0, 'count' => 0];
+            $categories[$line['category']]['total'] -= $line['amount'];
+            $categories[$line['category']]['count']++;
+            if ($line['payee'] !== '') {
+                $payees[$line['payee']] = ($payees[$line['payee']] ?? 0) - $line['amount'];
+            }
+        } elseif (isset($other[$line['type']])) {
+            $other[$line['type']] += abs($line['amount']);
+            $otherCount[$line['type']]++;
+        }
+        $unsure += $line['type'] !== 'review' && !$line['sure'] ? 1 : 0;
+    }
+    ksort($months);
+    usort($categories, fn($a, $b) => $b['total'] <=> $a['total']);
+    foreach ($categories as &$category) {
+        $category['total'] = round($category['total'], 2);
+        $category['share'] = $expenses > 0 ? round($category['total'] / $expenses, 4) : 0.0;
+    }
+    unset($category);
+    arsort($payees);
+    arsort($incomeCategories);
+
+    $statements = $balanced = $off = $duplicates = $receiptFiles = $failed = 0;
+    foreach ($books['files'] ?? [] as $file) {
+        $duplicates += $file['duplicates'];
+        $failed += $file['status'] !== 'done' ? 1 : 0;
+        $receiptFiles += $file['kind'] === 'receipt' && $file['status'] === 'done' ? 1 : 0;
+        if ($file['kind'] === 'statement' && $file['status'] === 'done') {
+            $statements++;
+            $balanced += $file['check'] === 'balanced' ? 1 : 0;
+            $off += $file['check'] === 'off' ? 1 : 0;
+        }
+    }
+
+    return [
+        'currency' => $books['currency'] ?? 'USD',
+        'period' => $lines === [] ? null : ['start' => $lines[0]['date'], 'end' => $lines[count($lines) - 1]['date']],
+        'income' => round($income, 2),
+        'expenses' => round($expenses, 2),
+        'profit' => round($income - $expenses, 2),
+        'months' => array_map(fn($m) => ['month' => $m['month'], 'income' => round($m['income'], 2), 'expenses' => round($m['expenses'], 2)], array_values($months)),
+        'categories' => array_values($categories),
+        'income_categories' => array_map(fn($name, $total) => ['name' => $name, 'total' => round($total, 2)], array_keys($incomeCategories), $incomeCategories),
+        'payees' => array_map(fn($name, $total) => ['name' => $name, 'total' => round($total, 2)], array_keys(array_slice($payees, 0, 8, true)), array_slice($payees, 0, 8, true)),
+        'other' => array_map(fn($total) => round($total, 2), $other),
+        'other_count' => $otherCount,
+        'counts' => [
+            'lines' => count($lines),
+            'files' => count($books['files'] ?? []),
+            'failed_files' => $failed,
+            'statements' => $statements,
+            'balanced' => $balanced,
+            'off' => $off,
+            'receipt_files' => $receiptFiles,
+            'receipts_matched' => $receipts,
+            'receipts_unmatched' => $cashReceipts,
+            'duplicates' => $duplicates,
+            'review' => $otherCount['review'],
+            'unsure' => $unsure,
+        ],
+    ];
+}
+
+/** A line as the page shows it. */
+function cu_public_line(array $line): array
+{
+    return [
+        'id' => $line['id'],
+        'date' => $line['date'],
+        'desc' => $line['desc'],
+        'payee' => $line['payee'],
+        'amount' => $line['amount'],
+        'account' => $line['account'],
+        'type' => $line['type'],
+        'category' => $line['category'],
+        'sure' => $line['sure'],
+        'receipt' => isset($line['receipt']),
+        'paired' => in_array('paired', $line['flags'], true),
+    ];
+}

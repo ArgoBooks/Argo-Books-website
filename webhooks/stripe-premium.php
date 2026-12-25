@@ -1,7 +1,8 @@
 <?php
-// Stripe webhook for Argo Books Premium on the Argo Books Stripe account: paid checkouts, renewals, plan changes, cancellations and refunds.
+// Stripe webhook for the Argo Books Stripe account: Premium checkouts, renewals, plan changes, cancellations and refunds, and catch-up bookkeeping payments.
 
 require_once __DIR__ . '/../premium_stripe.php';
+require_once __DIR__ . '/../catch-up-bookkeeping/lib/pay.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     http_response_code(405);
@@ -38,6 +39,11 @@ try {
     switch ($event->type) {
         case 'checkout.session.completed':
         case 'checkout.session.async_payment_succeeded':
+            // Catch-up bookkeeping is a one-time payment on the same Stripe account, told apart by the product named in its metadata.
+            if (($object['metadata']['argo_product'] ?? '') === 'catchup') {
+                cu_fulfil_checkout($pdo, $object);
+                break;
+            }
             premium_fulfil_checkout($pdo, $object);
             break;
         case 'invoice.paid':
@@ -48,6 +54,10 @@ try {
             premium_sync_latest_subscription($pdo, $object);
             break;
         case 'charge.refunded':
+            if (($object['metadata']['argo_product'] ?? '') === 'catchup') {
+                cu_record_refund($pdo, $object);
+                break;
+            }
             premium_record_refund($pdo, $object);
             break;
     }

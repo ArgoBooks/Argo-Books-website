@@ -173,6 +173,14 @@ function rate_limits(): array
         'profit_analyzer' => [_rl_env('RL_PROFIT_ANALYZER_MAX', 5), _rl_env('RL_PROFIT_ANALYZER_WINDOW', 86400)],
         'profit_analyzer_email' => [_rl_env('RL_PROFIT_ANALYZER_EMAIL_MAX', 5), _rl_env('RL_PROFIT_ANALYZER_EMAIL_WINDOW', 3600)],
 
+        // Catch-up bookkeeping reads files with the model before anyone pays, so jobs and files are capped per visitor and files site-wide.
+        'catchup_jobs' => [_rl_env('RL_CATCHUP_JOBS_MAX', 4), _rl_env('RL_CATCHUP_JOBS_WINDOW', 86400)],
+        'catchup_files' => [_rl_env('RL_CATCHUP_FILES_MAX', 80), _rl_env('RL_CATCHUP_FILES_WINDOW', 86400)],
+        'catchup_files_site' => [_rl_env('RL_CATCHUP_FILES_SITE_MAX', 600), _rl_env('RL_CATCHUP_FILES_SITE_WINDOW', 86400)],
+        'catchup_requests' => [_rl_env('RL_CATCHUP_REQUESTS_MAX', 600), _rl_env('RL_CATCHUP_REQUESTS_WINDOW', 3600)],
+        'catchup_checkout' => [_rl_env('RL_CATCHUP_CHECKOUT_MAX', 12), _rl_env('RL_CATCHUP_CHECKOUT_WINDOW', 3600)],
+        'catchup_email' => [_rl_env('RL_CATCHUP_EMAIL_MAX', 5), _rl_env('RL_CATCHUP_EMAIL_WINDOW', 3600)],
+
         // Shared by every free tool's "email me these results" box (api/tool-email.php).
         'tool_email' => [_rl_env('RL_TOOL_EMAIL_MAX', 5), _rl_env('RL_TOOL_EMAIL_WINDOW', 3600)],
 

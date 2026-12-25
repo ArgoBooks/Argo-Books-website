@@ -89,6 +89,9 @@
             <p>When a refund is issued, your subscription is cancelled, Premium features end immediately, and the associated licence key is deactivated.</p>
             <p>Purchases made through a third-party marketplace are covered by that marketplace's refund policy, not this one. Please contact them directly.</p>
 
+            <h2>Catch-Up Bookkeeping</h2>
+            <p>Catch-up bookkeeping is a one-time purchase, not a subscription. You may request a full refund for any reason within 30 days of paying. When a refund is issued, the books are locked again and can no longer be downloaded.</p>
+
             <h2>How to Request a Refund</h2>
             <p>To request a refund, please contact our support team with the following information:</p>
             <ol>
@@ -136,7 +139,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: December 13, 2026</p>
+            <p class="last-updated">Last updated: December 23, 2026</p>
         </div>
     </div>
 

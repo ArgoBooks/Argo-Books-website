@@ -93,7 +93,7 @@ function pa_xlsx_sheet(array $headers, array $rows): string
  * Build an .xlsx and return its raw bytes.
  * $sheets = [ 'Sheet name' => ['headers' => [...], 'rows' => [[...], ...]], ... ]
  */
-function pa_write_xlsx(array $sheets): string
+function pa_write_xlsx(array $sheets, string $numberFormat = '#,##0.##'): string
 {
     $names = array_keys($sheets);
     $count = count($names);
@@ -102,7 +102,7 @@ function pa_write_xlsx(array $sheets): string
     // a thousands number format (s=2) for numeric cells; header xf (s=1).
     $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        . '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.##"/></numFmts>'
+        . '<numFmts count="1"><numFmt numFmtId="164" formatCode="' . pa_xlsx_esc($numberFormat) . '"/></numFmts>'
         . '<fonts count="2">'
         . '<font><sz val="11"/><name val="Calibri"/></font>'
         . '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
