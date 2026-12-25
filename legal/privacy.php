@@ -113,7 +113,7 @@
 
             <h4>Free Receipt Scanner</h4>
             <p>The free receipt scanner on our Website sends the image you upload to Google Gemini to be read
-                and returns the result to your browser. The image is deleted from our server as soon as it has
+                and returns the result to your browser. We use Gemini's paid service, so under the Gemini API terms Google does not use what we send to improve its products. The image is deleted from our server as soon as it has
                 been sent onward, and neither the image nor what was read from it is kept. Submissions are
                 checked by Cloudflare Turnstile so that the scanner cannot be used by automated traffic.</p>
 
@@ -257,7 +257,7 @@
             <p>This means the contents of a receipt you scan, of a bank statement read this way, and of a
                 spreadsheet imported this way, are processed by Google. Their handling of it is governed by the
                 <a class="link" href="https://ai.google.dev/gemini-api/terms" target="_blank">Gemini API
-                terms</a>. All three are optional, and anything they produce can be typed in by hand
+                terms</a>. We use Gemini's paid service, so under those terms Google does not use what we send to improve its products. All three are optional, and anything they produce can be typed in by hand
                 instead.</p>
 
             <h3>What Stays On Your Computer</h3>
@@ -371,7 +371,7 @@
                 plan's monthly allowance, along with how long the read took and how large the file was, but not
                 the picture or what was read from it. Google's handling of the receipt is governed by the
                 <a class="link" href="https://ai.google.dev/gemini-api/terms" target="_blank">Gemini API
-                terms</a>. Reading is optional, and the details can be typed in by hand instead. A receipt picture
+                terms</a>. We use Gemini's paid service, so under those terms Google does not use what we send to improve its products. Reading is optional, and the details can be typed in by hand instead. A receipt picture
                 you keep with an expense reaches your computer end-to-end encrypted, as described above.</p>
 
             <h3>Google's Scanners</h3>
