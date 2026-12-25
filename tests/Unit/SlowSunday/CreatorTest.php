@@ -161,6 +161,30 @@ final class CreatorTest extends StoreTestCase
         }
     }
 
+    public function test_legionus_gaming_emails_lead_with_chat_and_say_the_music_is_free_to_stream(): void
+    {
+        $templates = slowsunday_creator_templates('legionus')['games'];
+        $this->assertGreaterThanOrEqual(3, count($templates));
+        foreach ($templates as [$subject, $body]) {
+            $this->assertStringStartsWith("Hi {name},\n\n", str_replace("\r\n", "\n", $body));
+            foreach (['{game}', '{pitch}', '{link}', '{press}', '{codes} codes', 'free', 'monetise', '!join', 'vote', 'CC0', 'free to stream and monetise'] as $part) {
+                $this->assertStringContainsString($part, $subject . $body, $part);
+            }
+            // The chat feature comes before the offer of the copy.
+            $this->assertLessThan(strpos($body, '{link}'), strpos($body, '!join'));
+            $this->assertDoesNotMatchRegularExpression('/\bEvan\.?\s*$/', $body);
+        }
+        $this->assertSame(slowsunday_creator_templates()['games'], slowsunday_creator_templates('fishus')['games']);
+
+        $added = slowsunday_add_creator($this->pdo, ['name' => 'Streamer', 'email' => 'streamer@example.com', 'game' => 'legionus']);
+        $draft = slowsunday_draft_creator($this->pdo, $added['id'])['body'];
+        $this->assertStringNotContainsString('{', $draft);
+        $this->assertStringContainsString('!join', $draft);
+        $this->assertStringContainsString('free to stream and monetise', $draft);
+        $this->assertStringContainsString('5 codes', $draft);
+        $this->assertStringContainsString('/press/#legionus-maximus', $draft);
+    }
+
     public function test_the_draft_fills_in_the_creator_and_game_and_changes_on_each_press(): void
     {
         $id = $this->addCreator();

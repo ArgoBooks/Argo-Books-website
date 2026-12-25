@@ -53,6 +53,7 @@ This is the main outreach job. One bookkeeper who recommends Argo Books to their
 - **Bookkeepers, accountants and tax preparers** whose clients are small businesses and self-employed people who keep their own books and hand them over at year end. Solo practitioners and small firms are the best fit, especially ones whose site says they do year-end work or tax returns for sole proprietors and small businesses. Leave out large firms, and firms whose service is doing the bookkeeping inside their clients' cloud accounts: Argo Books has no shared access to a client's books, so it does not suit them.
 - **Small business YouTubers and bloggers**: software reviews, Etsy and handmade sellers, freelancing, and self-employment and tax in Canada. The channel or blog must be active, with something published in the last few months.
 - **Small business coaches and newsletters** whose readers run small businesses or work for themselves.
+- **Groups whose members are small businesses**, such as a trade association or a local chamber. One yes from a group reaches more owners than a hundred single emails. They have their own rules, under "Groups" below.
 
 ### Writing the invitation
 
@@ -77,9 +78,45 @@ This is the main outreach job. One bookkeeper who recommends Argo Books to their
 - Do not ask a roundup's author to change their list. Say Argo Books might fit it and offer to send whatever they would need.
 - Give these emails the `experiment_key` `audience-outreach`. Their measure is replies, in `numbers`, and later installs through an affiliate's link.
 
+### Groups
+
+A group is an organisation whose members run small businesses or work for themselves. It joins the affiliate program like anyone else: it gets its own link, its members get what the program page gives referred customers, and the commission goes to the group. So a group can offer its members a perk at no cost and earn from it. You are inviting it to do that. This is the same program on the same terms, never a special deal.
+
+Who to look for:
+
+- **Trade and craft associations** whose members are mostly one-person and small businesses: landscapers, cleaners, photographers, home inspectors, massage therapists, market vendors, artists and makers, translators, freelancers.
+- **Local business groups**: chambers of commerce, boards of trade, business improvement areas and downtown associations in small and mid-sized towns.
+- **Organisations that help people start a business**: self-employment programs, Community Futures offices, women's and newcomers' enterprise centres, incubators, maker spaces, coworking spaces, and library business centres.
+
+Who to leave out:
+
+- A group whose member benefits page already lists an accounting program. They have a deal, and asking them to add a rival wastes the email.
+- National bodies that sell sponsorships or run a formal partner program with a fee. You cannot spend money, and an email will not get there.
+- Franchise systems. Their owners are told which software to use.
+- Groups whose members are larger companies, or professions whose books need features in the "Never say" list in `facts`.
+
+Before writing, read three pages of the group's own site: who its members are, its member benefits or resources page, and its contact or staff page. If you cannot tell from the site that the members are small, leave it.
+
+Writing to a group:
+
+- Write to the person who looks after membership, member benefits or partnerships when the site names one with an address. Otherwise the executive director or the general office address. The address rules are the same as always: read it from their page and give that page as `found_on`.
+- Write as Evan, under 150 words. Who you are. One specific thing about their members, taken from their site, that shows you read it, such as the trades in their directory or a workshop they ran on record keeping. What their members would get and what the group would get, both read from the live program page in this run. One ask and one link.
+- The ask is one small thing they can say yes to without a board meeting: listing Argo Books on their member benefits page, or one mention in their newsletter. Never ask for both, and never ask for a call.
+- Say nothing that suggests they already work with Argo Books or recommend it. Do not use their name anywhere except in the email to them. Do not use their logo at all.
+- Never ask for their member list. Never write to their members and mention the group, whether they answered or not. A member found in their public directory is an ordinary business lead and is written to as one, with no reference to the group.
+- Promise nothing the program page does not say: no member discount of your own, no custom page, no payment for a listing, no talk or webinar.
+- If the program page read that day would not cover a group, write to no groups and say so once in your summary.
+
+Counting and recording:
+
+- Groups come out of the affiliate share of the day's emails. Write two a day at most. Each needs more reading than a bookkeeper's site, and a generic one is worse than none.
+- Set `category` to `group: association`, `group: local` or `group: support`. In `why`, say who the members are, roughly how many if the site says, and which page told you.
+- Make one tracked link to `/affiliates/` for groups, separate from the one for creators, so the two can be compared. Keep its code in the `affiliate-links` note.
+- Groups answer slowly, because a volunteer or a board decides. Leave a group experiment open for eight weeks before calling it a failure, and judge it on replies and applications, since one group can take months to send its first customer.
+
 ### Judging it
 
-The owner sees applications; you see the clicks on your affiliate links and the replies. A click on the program page is an early hint, like any click. Say in the journal which kind of affiliate replied or clicked, so the mix can shift towards what works.
+The owner sees applications; you see the clicks on your affiliate links and the replies. A click on the program page is an early hint, like any click. Say in the journal which kind of affiliate or group replied or clicked, so the mix can shift towards what works.
 
 ## Outreach email
 

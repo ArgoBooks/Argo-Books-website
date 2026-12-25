@@ -2208,6 +2208,27 @@ CREATE TABLE IF NOT EXISTS slowsunday_play_milestones (
     INDEX idx_sspm_env_game_milestone (environment, game, milestone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS slowsunday_scores (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    game VARCHAR(20) NOT NULL,
+    board VARCHAR(64) NOT NULL COMMENT '<province>:<endless|decimatio>:<easy|medium|hard> or daily:<YYYY-MM-DD>.',
+    player CHAR(64) NOT NULL COMMENT 'SHA-256 of a random key the copy keeps for leaderboards alone.',
+    name VARCHAR(16) NOT NULL COMMENT 'The name shown on the board, as the player last sent it.',
+    score INT UNSIGNED NOT NULL COMMENT 'The player''s best score on the board.',
+    kills INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Of the run that made the best score.',
+    seconds INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Of the run that made the best score.',
+    vows VARCHAR(255) NOT NULL DEFAULT '' COMMENT 'Comma separated vow ids of the run that made the best score.',
+    channel VARCHAR(20) NOT NULL DEFAULT '' COMMENT 'website, itch, steam or steam_demo, as the best run gave it.',
+    version VARCHAR(20) NOT NULL DEFAULT '' COMMENT 'The game version of the best run.',
+    hidden TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Set from the admin page to leave a row off the board and out of ranks.',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_ssscore_player (environment, game, board, player),
+    INDEX idx_ssscore_board (environment, game, board, hidden, score)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS slowsunday_creators (
     id INT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',

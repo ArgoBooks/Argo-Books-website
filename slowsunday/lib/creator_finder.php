@@ -14,7 +14,7 @@ const SLOWSUNDAY_FINDER_QUERIES = [
     'farmus' => ['cozy farming game', 'new cozy games', 'farming sim indie', 'relaxing farm game'],
     'fishus' => ['cozy fishing game', 'fishing game indie', 'relaxing fishing game', 'new cozy games'],
     'mosaicus' => ['cozy puzzle game', 'relaxing puzzle game indie', 'cozy crafting game', 'new cozy games'],
-    'legionus' => ['survivors like game', 'bullet heaven game', 'vampire survivors like', 'roguelite indie game'],
+    'legionus' => ['megabonk', 'bullet heaven game', 'vampire survivors like', 'survivors like roguelite'],
 ];
 
 // The games are Roman, so Roman history and classics channels are asked too, and the drafts pitch them the real history in the game.
