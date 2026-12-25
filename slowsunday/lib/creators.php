@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/affiliates.php';
 require_once __DIR__ . '/creator_emails.php';
 require_once __DIR__ . '/free_copies.php';
 require_once __DIR__ . '/giveaway_codes.php';
@@ -286,19 +287,97 @@ function slowsunday_giveaway_copies_given(PDO $pdo, int $id): int
 }
 
 /**
- * The draft with the steps that unlock the game and the unsubscribe line.
+ * The creator's affiliate account, made as an active one when their email has none.
+ */
+function slowsunday_enroll_creator(PDO $pdo, array $creator): array
+{
+    return slowsunday_add_affiliate($pdo, [
+        'name' => $creator['name'],
+        'email' => $creator['email'],
+        'channel_url' => mb_substr((string) ($creator['channel_url'] ?? ''), 0, 255) ?: null,
+        'creator_id' => (int) $creator['id'],
+    ], 'active');
+}
+
+/**
+ * Enrols every creator who has been emailed and has no affiliate account, returning how many.
+ */
+function slowsunday_enroll_sent_creators(PDO $pdo): int
+{
+    $stmt = $pdo->prepare(
+        'SELECT * FROM slowsunday_creators c WHERE c.environment = ? AND c.sent_at IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM slowsunday_affiliates a WHERE a.environment = ? AND (a.creator_id = c.id OR a.email = c.email))'
+    );
+    $stmt->execute([current_environment(), current_environment()]);
+    $enrolled = 0;
+    foreach ($stmt->fetchAll() as $creator) {
+        try {
+            slowsunday_enroll_creator($pdo, $creator);
+            $enrolled++;
+        } catch (Throwable $e) {
+            error_log('slowsunday: creator ' . $creator['id'] . ' could not be enrolled as an affiliate: ' . $e->getMessage());
+        }
+    }
+    return $enrolled;
+}
+
+/**
+ * The affiliate account of a creator, matched by their id or, for one who signed up on the website, by their email.
+ */
+function slowsunday_affiliate_for_creator(PDO $pdo, int $creatorId): ?array
+{
+    $stmt = $pdo->prepare(
+        'SELECT a.* FROM slowsunday_affiliates a
+         JOIN slowsunday_creators c ON c.id = ? AND c.environment = ? AND (a.creator_id = c.id OR a.email = c.email)
+         WHERE a.environment = ? ORDER BY a.email = c.email DESC LIMIT 1'
+    );
+    $stmt->execute([$creatorId, current_environment(), current_environment()]);
+    return $stmt->fetch() ?: null;
+}
+
+/**
+ * The link to the creator's game that earns them a share of what it sells.
+ */
+function slowsunday_creator_link(array $affiliate, array $game): string
+{
+    return slowsunday_affiliate_link($affiliate, substr($game['page_url'], strlen(slowsunday_site_url())));
+}
+
+/**
+ * The paragraph that tells a creator about their link, or null for a classroom creator and for one whose link earns nothing.
+ *
+ * @return array{html:string, text:string}|null
+ */
+function slowsunday_affiliate_paragraph(array $creator, array $game, ?array $affiliate): ?array
+{
+    if (($affiliate['status'] ?? '') !== 'active' || slowsunday_creator_audience($creator['audience'] ?? '') === 'classroom') {
+        return null;
+    }
+    $link = slowsunday_creator_link($affiliate, $game);
+    $dashboard = slowsunday_site_url() . '/creators/dashboard/';
+    $sentence = 'Your own link: %s. You get half of what anyone pays through it, for 30 days after they click. Your sales and earnings: %s';
+    $anchor = fn (string $url): string => '<a href="' . slowsunday_h($url) . '" style="color:#8a5a2b;">' . slowsunday_h($url) . '</a>';
+    return [
+        'html' => '<p>' . sprintf($sentence, $anchor($link), $anchor($dashboard)) . '</p>',
+        'text' => sprintf($sentence, $link, $dashboard),
+    ];
+}
+
+/**
+ * The draft with the creator's link, the steps that unlock the game and the unsubscribe line.
  *
  * @return array{html:string, text:string}
  */
-function slowsunday_creator_mail_body(array $creator, array $game, string $body, ?string $classCode = null): array
+function slowsunday_creator_mail_body(array $creator, array $game, string $body, ?string $classCode = null, ?array $affiliate = null): array
 {
     $unsubscribe = slowsunday_unsubscribe_url($creator);
     $pageUrl = $game['page_url'] . '?from=creator-' . $creator['id'];
 
     $body = slowsunday_joined_greeting(slowsunday_without_signoff($body));
     $steps = slowsunday_unlock_steps($pageUrl, $creator['email'], 'To unlock your free copy:');
-    $html = '<p>' . nl2br(slowsunday_h($body)) . '</p>' . $steps['html'];
-    $text = $body . "\n" . $steps['text'];
+    $own = slowsunday_affiliate_paragraph($creator, $game, $affiliate);
+    $html = '<p>' . nl2br(slowsunday_h($body)) . '</p>' . ($own['html'] ?? '') . $steps['html'];
+    $text = $body . "\n" . ($own !== null ? "\n" . $own['text'] . "\n" : '') . $steps['text'];
     if ($classCode !== null) {
         $shown = slowsunday_format_giveaway_code($classCode);
         $installs = SLOWSUNDAY_CLASSROOM_CODE_INSTALLS;
@@ -379,7 +458,13 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
         if (slowsunday_creator_audience($creator['audience'] ?? '') === 'classroom' && $given !== 'bad_email') {
             $classCode = slowsunday_add_giveaway_code($pdo, $id, $creator['game'], SLOWSUNDAY_CLASSROOM_CODE_INSTALLS);
         }
-        $mail = slowsunday_creator_mail_body($creator, $game, $creator['draft_body'], $classCode);
+        $affiliate = null;
+        try {
+            $affiliate = $given !== 'bad_email' ? slowsunday_enroll_creator($pdo, $creator) : null;
+        } catch (Throwable $e) {
+            error_log('slowsunday: creator ' . $id . ' could not be enrolled as an affiliate: ' . $e->getMessage());
+        }
+        $mail = slowsunday_creator_mail_body($creator, $game, $creator['draft_body'], $classCode, $affiliate);
         $sent = $given !== 'bad_email' && slowsunday_send_mail($creator['email'], $creator['draft_subject'], $mail['html'], $mail['text'], [
             'fromEmail' => SLOWSUNDAY_REPLY_TO,
             'fromName' => 'Evan',
@@ -423,7 +508,7 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
  *
  * @return array{subject:string, body:string}
  */
-function slowsunday_followup_text(array $creator): array
+function slowsunday_followup_text(array $creator, ?array $affiliate = null): array
 {
     $game = slowsunday_game($creator['game']);
     $first = trim((string) strtok((string) $creator['name'], ' '));
@@ -432,9 +517,11 @@ function slowsunday_followup_text(array $creator): array
         'classroom' => 'and the classroom code for up to ' . SLOWSUNDAY_CLASSROOM_CODE_INSTALLS . ' computers in my last email works whenever you want to use it.',
         default => 'and I can send a few codes for your viewers too.',
     };
+    $own = $game !== null ? slowsunday_affiliate_paragraph($creator, $game, $affiliate) : null;
     $body = 'Hi ' . ($first !== '' ? $first : 'there') . ",\n\n"
         . 'Just following up on my email from last week about ' . ($game['name'] ?? 'the game') . '. '
         . "Your free copy is still unlocked whenever you want to try it, $offer\n\n"
+        . ($own !== null ? $own['text'] . "\n\n" : '')
         . 'No worries at all if it is not a fit.';
     $subject = (string) $creator['draft_subject'];
     return ['subject' => preg_match('/^re:/i', $subject) ? $subject : 'Re: ' . $subject, 'body' => $body];

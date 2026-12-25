@@ -274,6 +274,96 @@ final class CreatorTest extends StoreTestCase
         $this->assertSame('Re: Hello', $classroom['subject']);
     }
 
+    private function affiliate(string $email): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM slowsunday_affiliates WHERE environment = ? AND email = ?');
+        $stmt->execute([current_environment(), $email]);
+        return $stmt->fetch() ?: null;
+    }
+
+    public function test_sending_makes_the_creator_an_affiliate_with_their_link_in_the_email(): void
+    {
+        $id = $this->sentCreator();
+
+        $affiliate = $this->affiliate('maker@example.com');
+        $this->assertSame('maker', $affiliate['code']);
+        $this->assertSame('active', $affiliate['status']);
+        $this->assertSame($id, (int) $affiliate['creator_id']);
+        $this->assertSame('https://youtube.com/@maker', $affiliate['channel_url']);
+
+        $link = slowsunday_site_url() . '/fishus-maximus/?ref=maker';
+        $dashboard = slowsunday_site_url() . '/creators/dashboard/';
+        $text = $this->mails[0]['text'];
+        $this->assertStringContainsString("Your own link: $link. You get half of what anyone pays through it, for 30 days after they click. Your sales and earnings: $dashboard", $text);
+        $this->assertLessThan(strpos($text, 'To unlock your free copy:'), strpos($text, 'Your own link:'));
+        $this->assertStringContainsString('half of', $this->mails[0]['html']);
+        $this->assertStringContainsString('<a href="' . $link . '"', $this->mails[0]['html']);
+        $this->assertStringContainsString('<a href="' . $dashboard . '"', $this->mails[0]['html']);
+    }
+
+    public function test_a_classroom_creator_is_enrolled_but_told_nothing_about_a_link(): void
+    {
+        $added = slowsunday_add_creator($this->pdo, ['name' => 'Teacher', 'email' => 'teacher@example.com', 'game' => 'mosaicus', 'audience' => 'classroom']);
+        slowsunday_draft_creator($this->pdo, $added['id']);
+        $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $added['id']));
+
+        $affiliate = slowsunday_affiliate_for_creator($this->pdo, $added['id']);
+        $this->assertSame('teacher', $affiliate['code']);
+        $this->assertStringNotContainsString('Your own link', $this->mails[0]['text'] . $this->mails[0]['html']);
+        $this->assertStringNotContainsString('Your own link', slowsunday_followup_text(slowsunday_creator($this->pdo, $added['id']), $affiliate)['body']);
+    }
+
+    public function test_an_affiliate_who_is_not_active_gets_no_link(): void
+    {
+        slowsunday_add_affiliate($this->pdo, ['name' => 'Applied', 'email' => 'maker@example.com'], 'pending');
+        $id = $this->sentCreator();
+
+        $this->assertSame('pending', slowsunday_affiliate_for_creator($this->pdo, $id)['status']);
+        $this->assertStringNotContainsString('Your own link', $this->mails[0]['text']);
+    }
+
+    public function test_a_failed_enrolment_does_not_stop_the_email(): void
+    {
+        $id = $this->addCreator();
+        slowsunday_draft_creator($this->pdo, $id);
+        $this->pdo->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [FailingAffiliateStatement::class]);
+        try {
+            $this->assertSame(['ok' => true], slowsunday_send_creator($this->pdo, $id));
+        } finally {
+            $this->pdo->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [\PDOStatement::class]);
+        }
+
+        $this->assertNull($this->affiliate('maker@example.com'));
+        $this->assertStringContainsString('To unlock your free copy:', $this->mails[0]['text']);
+        $this->assertStringNotContainsString('Your own link', $this->mails[0]['text']);
+    }
+
+    public function test_every_sent_creator_is_enrolled_once(): void
+    {
+        $sent = $this->pdo->prepare('UPDATE slowsunday_creators SET sent_at = NOW() WHERE id = ?');
+        $first = $this->addCreator('one@example.com');
+        $second = $this->addCreator('two@example.com');
+        $this->addCreator('new@example.com');
+        $sent->execute([$first]);
+        $sent->execute([$second]);
+
+        $this->assertSame(2, slowsunday_enroll_sent_creators($this->pdo));
+        $this->assertSame(0, slowsunday_enroll_sent_creators($this->pdo));
+        $this->assertSame('maker', slowsunday_affiliate_for_creator($this->pdo, $first)['code']);
+        $this->assertSame('maker2', slowsunday_affiliate_for_creator($this->pdo, $second)['code']);
+        $this->assertNull($this->affiliate('new@example.com'));
+    }
+
+    public function test_the_follow_up_carries_the_creators_link(): void
+    {
+        $id = $this->sentCreator();
+        $body = slowsunday_followup_text(slowsunday_creator($this->pdo, $id), slowsunday_affiliate_for_creator($this->pdo, $id))['body'];
+
+        $link = slowsunday_site_url() . '/fishus-maximus/?ref=maker';
+        $this->assertStringContainsString("Your own link: $link.", $body);
+        $this->assertLessThan(strpos($body, 'No worries at all'), strpos($body, $link));
+    }
+
     public function test_a_suppressed_address_gets_nothing(): void
     {
         $id = $this->addCreator();
@@ -452,6 +542,21 @@ final class CreatorTest extends StoreTestCase
         $this->assertFalse(slowsunday_delete_creator($this->pdo, $id));
         $this->assertFalse(slowsunday_delete_creator($this->pdo, $liveId));
         $this->assertSame(1, $this->countRows('SELECT COUNT(*) FROM slowsunday_creators WHERE id = ?', [$liveId]));
+    }
+}
+
+final class FailingAffiliateStatement extends \PDOStatement
+{
+    protected function __construct()
+    {
+    }
+
+    public function execute(?array $params = null): bool
+    {
+        if (str_contains($this->queryString, 'slowsunday_affiliates')) {
+            throw new \PDOException('affiliates table missing');
+        }
+        return parent::execute($params);
     }
 }
 

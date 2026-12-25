@@ -37,6 +37,18 @@ try {
     error_log('admin slowsunday-outreach: ' . $e->getMessage());
 }
 
+$affiliates = [];
+try {
+    slowsunday_enroll_sent_creators($pdo);
+    foreach ($creators as $c) {
+        if ($c['sent_at'] !== null) {
+            $affiliates[$c['id']] = slowsunday_affiliate_for_creator($pdo, (int) $c['id']);
+        }
+    }
+} catch (PDOException $e) {
+    error_log('admin slowsunday-outreach: ' . $e->getMessage());
+}
+
 $unsent = array_values(array_filter($creators, fn (array $c): bool => $c['sent_at'] === null));
 $sent = array_values(array_filter($creators, fn (array $c): bool => $c['sent_at'] !== null));
 $canDraft = count(array_filter($unsent, fn (array $c): bool => in_array($c['status'], ['new', 'drafted'], true)));
@@ -153,8 +165,22 @@ include __DIR__ . '/../admin_header.php';
                             </div>
                             <?php endif; ?>
 
+                            <?php $affiliate = $affiliates[$c['id']] ?? null; $game = slowsunday_game($c['game']); ?>
+                            <?php if ($affiliate && $game): ?>
+                            <h3>Affiliate link</h3>
+                            <?php if ($affiliate['status'] === 'active'): ?>
+                            <p class="sso-hint">They earn <?= slowsunday_affiliate_percent() ?>% of what anyone pays through it.</p>
+                            <div class="sso-actions">
+                                <span class="sso-link"><?= sso_h(slowsunday_creator_link($affiliate, $game)) ?></span>
+                                <button type="button" class="btn sso-btn" data-do="copy_link">Copy</button>
+                            </div>
+                            <?php else: ?>
+                            <p class="sso-hint">Their affiliate account is <?= sso_h($affiliate['status']) ?>, so they have no link yet.</p>
+                            <?php endif; ?>
+                            <?php endif; ?>
+
                             <?php if ($c['followed_up_at'] !== null || $c['status'] === 'sent'): ?>
-                            <?php $fu = $c['followed_up_at'] !== null ? ['subject' => $c['followup_subject'], 'body' => $c['followup_body']] : slowsunday_followup_text($c); ?>
+                            <?php $fu = $c['followed_up_at'] !== null ? ['subject' => $c['followup_subject'], 'body' => $c['followup_body']] : slowsunday_followup_text($c, $affiliate); ?>
                             <h3>Follow-up</h3>
                             <p class="sso-hint"><?= $c['followed_up_at'] !== null ? sso_h('Sent on ' . date('M j, Y', strtotime($c['followed_up_at'])) . '.') : sso_h('First email sent ' . date('M j', strtotime($c['sent_at'])) . '. It goes as a reply in the same thread.') ?></p>
                             <div class="form-group"><label>Subject</label><input type="text" class="sso-fu-subject" value="<?= sso_h($fu['subject']) ?>" maxlength="255" <?= $c['followed_up_at'] !== null ? 'disabled' : '' ?>></div>

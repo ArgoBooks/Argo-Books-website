@@ -161,6 +161,14 @@
             }, function () {
                 notify({ success: false, message: 'The codes could not be copied. Select them and copy them by hand.' });
             }).then(done);
+        } else if (what === 'copy_link') {
+            var link = panel.querySelector('.sso-link').textContent;
+            var written = navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject(new Error('no clipboard'));
+            written.then(function () {
+                notify({ success: true, message: 'Copied the link.' });
+            }, function () {
+                notify({ success: false, message: 'The link could not be copied. Select it and copy it by hand.' });
+            }).then(done);
         } else {
             call('set_status', { id: id, status: what }).then(function (r) {
                 notify(r);
