@@ -31,6 +31,7 @@ $comparisons = [
     ['slug' => 'argo-books-vs-wagepoint',         'title' => 'Argo Books vs Wagepoint',          'hook' => 'Canadian payroll without the per-employee fee. Same deductions, flat price.'],
     ['slug' => 'quickbooks-payroll-alternatives', 'title' => 'QuickBooks Payroll alternatives',  'hook' => 'Payroll billed on top of a subscription, then per head, against one price.'],
     ['slug' => 'payworks-alternatives',           'title' => 'Payworks alternatives',            'hook' => 'A fee on every pay run, against software you download and run yourself.'],
+    ['slug' => 'gusto-alternatives',              'title' => 'Gusto alternatives',               'hook' => 'US payroll in every state for one flat price, with no per-person fee.'],
 ];
 ?>
 <!DOCTYPE html>

@@ -102,7 +102,7 @@ return [
     'key_cards' => [
         ['icon' => 'credit-card', 'h3' => 'Getting paid', 'p' => 'ZipBooks takes card payments through Square or PayPal on every plan, and Stripe on paid plans. Argo Books connects to your own Stripe or Square account on the free plan.'],
         ['icon' => 'bank', 'h3' => 'Bank transactions', 'p' => 'ZipBooks pulls transactions daily from most US and Canadian banks. Argo Books has no live bank feed: you import statement files instead, ' . $argo_bank_imports . ' a month on the free plan.'],
-        ['icon' => 'users', 'h3' => 'Payroll', 'p' => 'ZipBooks connects to Gusto, a separate payroll service for US businesses that pays staff by direct deposit and files the payroll taxes for you, so a Canadian employer needs a different provider. Argo Books has payroll built in for Canada and the US on Premium with payroll, with T4s and Quebec or W-2s and state and local taxes, and you file and pay the taxes yourself.'],
+        ['icon' => 'users', 'h3' => 'Payroll', 'p' => 'ZipBooks connects to <a href="../gusto-alternatives/">Gusto</a>, a separate payroll service for US businesses that pays staff by direct deposit and files the payroll taxes for you, so a Canadian employer needs a different provider. Argo Books has payroll built in for Canada and the US on Premium with payroll, with T4s and Quebec or W-2s and state and local taxes, and you file and pay the taxes yourself.'],
     ],
 
     'honest' => [

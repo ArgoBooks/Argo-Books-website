@@ -173,12 +173,24 @@ include __DIR__ . '/../../docs-header.php';
             employee's pay stays the same and their balance goes down. The pay stub shows the hours earned,
             the hours taken and the hours available.</p>
 
+            <h2>Tips</h2>
+            <p>For a US employee who gets tips, tick "Gets tips" under "Other tax settings" on the "Tax forms"
+            tab and choose their tipped job. Each pay run then has boxes for their card tips and their cash
+            tips.</p>
+            <ul>
+                <li><strong>Card tips:</strong> Paid out to them with their wages</li>
+                <li><strong>Cash tips:</strong> Tips they already received in cash. They are taxed, but not paid to them again</li>
+                <li><strong>The $20 rule:</strong> Tips count as wages once an employee's tips for the calendar month reach $20</li>
+                <li><strong>Tax a pay cannot cover:</strong> If a pay is too small to take all the Social Security and Medicare due on tips, a later pay can collect it until the 10th of the next month, or December 31 for tips paid in December. Anything still owed after that goes on their W-2</li>
+            </ul>
+            <p>Tips appear on the pay stub, the W-2 and the Form 941 worksheet.</p>
+
             <h2>What Payroll Does Not Cover</h2>
             <p>Argo Books handles the common case for small employers. It does not currently support:</p>
             <ul>
                 <li>Registered pension plan contributions or union dues</li>
                 <li>The Quebec health services fund or labour standards contributions</li>
-                <li>After-tax deductions such as a Roth 401(k), wage garnishments, or tips</li>
+                <li>After-tax deductions such as a Roth 401(k) or wage garnishments</li>
                 <li>A US employee working in more than one state in the same pay</li>
                 <li>US territories, household employees, or farm workers filed on Form 943</li>
                 <li>Direct deposit or paying employees from within the app</li>

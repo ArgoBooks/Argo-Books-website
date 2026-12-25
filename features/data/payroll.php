@@ -44,6 +44,7 @@ return [
                 'Every province and territory, and Quebec\'s separate QPP and QPIP',
                 'All 50 states and DC, with local taxes such as New York City, Pennsylvania and Ohio found from the ZIP code',
                 '401(k), SIMPLE IRA, HSA and Section 125 health deductions taken before tax, plus paid sick leave',
+                'Cash and card tips for US staff, with the taxes on them worked out',
                 'Annual maximums tracked, so a ceiling reached mid-period is handled',
                 'Salaried or hourly, weekly through to monthly, mixed in one run',
                 'Bonuses taxed as one-off pay rather than as a raise',
@@ -129,7 +130,7 @@ return [
     ],
     [
         'q' => 'Is payroll included in the Free plan?',
-        'a' => "No, payroll is on Premium with payroll. It is \${$argo_payroll_monthly} CAD a month, or \${$argo_payroll_yearly} a year, with everything in Premium included, and it is not priced per employee or per pay run. Most payroll services charge a monthly base fee plus a few dollars per person on top, so the comparison is worth doing with your own headcount.",
+        'a_html' => '<p>No, payroll is on Premium with payroll. It is $' . $argo_payroll_monthly . ' CAD a month, or $' . $argo_payroll_yearly . ' a year, with everything in Premium included, and it is not priced per employee or per pay run. Most payroll services charge a monthly base fee plus a few dollars per person on top, so the comparison is worth doing with your own headcount.</p><p>In the US, <a href="../../compare/gusto-alternatives/">Gusto alternatives</a> compares it with Gusto, QuickBooks Payroll, OnPay and Patriot.</p>',
     ],
     [
         'q' => 'Where do the tax figures come from?',
@@ -149,7 +150,7 @@ return [
     ],
     [
         'q' => 'Can I pay hourly staff, or people on different schedules?',
-        'a' => 'Yes. Each employee is salaried or hourly, on a weekly, biweekly, semi-monthly or monthly schedule, and one pay run can include people in different provinces or states and on different rates. Bonuses are entered on the run itself, along with vacation pay in Canada, or overtime and sick hours in the US.',
+        'a' => 'Yes. Each employee is salaried or hourly, on a weekly, biweekly, semi-monthly or monthly schedule, and one pay run can include people in different provinces or states and on different rates. Bonuses are entered on the run itself, along with vacation pay in Canada, or overtime, sick hours and tips in the US.',
     ],
     ],
 

@@ -52,7 +52,7 @@ HTML,
 <tr><td><strong>Sage 50</strong></td><td>No</td><td>${sage_pro} Pro (billed ${sage_pro_yearly} a year)</td><td>Desktop books that accountants know</td><td>On pricier plans that include payroll</td></tr>
 <tr><td><strong>Odoo</strong></td><td>Yes, one app</td><td>${odoo_standard} per user, Standard (billed yearly)</td><td>Accounting, inventory and sales in one system</td><td>Not confirmed for Canada, ask Odoo first</td></tr>
 <tr><td><strong>GnuCash</strong></td><td>Free, open source</td><td>Free</td><td>Double-entry books on your own computer</td><td>No</td></tr>
-<tr><td><strong>Argo Books</strong></td><td>Yes, no time limit</td><td>${argo_premium_monthly} Premium</td><td>Simple books that stay on your computer</td><td>Built in on Premium, including Quebec</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>Yes, no time limit</td><td>${argo_premium_monthly} Premium</td><td>Simple books that stay on your computer</td><td>Built in on Premium with payroll, including Quebec</td></tr>
 </tbody>
 </table>
 <h3>Who are QuickBooks' main competitors?</h3>

@@ -474,6 +474,10 @@ $faqs = [
                         <h3>Payworks alternatives <?= svg_icon('arrow-top-right', 15) ?></h3>
                         <p>A fee on every pay run, against software you download and run yourself.</p>
                     </a>
+                    <a class="pr-compare-card" href="../compare/gusto-alternatives/">
+                        <h3>Gusto alternatives <?= svg_icon('arrow-top-right', 15) ?></h3>
+                        <p>US payroll in every state, against a base fee plus a fee per person.</p>
+                    </a>
                     <a class="pr-compare-card" href="../features/payroll/">
                         <h3>How payroll works <?= svg_icon('arrow-right-sm', 15) ?></h3>
                         <p>The full feature walkthrough: pay runs, deductions, stubs and year end.</p>

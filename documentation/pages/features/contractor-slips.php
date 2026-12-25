@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../resources/icons.php';
 $pageTitle = 'Contractor Slips';
-$pageDescription = 'Make T4A slips in Canada and 1099-NEC forms in the US for the contractors you pay, and file them from Argo Books.';
+$pageDescription = 'Make T4A slips in Canada and 1099-NEC forms in the US for the contractors you pay, with the files and figures you need to file them yourself.';
 $currentPage = 'contractor-slips';
 $pageCategory = 'features';
 

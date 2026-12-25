@@ -1,5 +1,5 @@
 {
-  "_comment": "Single source of truth for competitor plan pricing shown on comparison pages and in articles. Everything is CAD per month. Where a vendor publishes in USD the entry carries converted_from, exchange_rate and rate_checked, plus usd_ fields holding the vendor's own figures; the CAD number is those converted and rounded. Re-derive the CAD values if the rate moves materially. Update a price and every page referencing it via competitor_price() or {placeholder} updates on the next page load. Entries with \"category\": \"payroll\" are payroll providers rather than accounting tools: they carry a per_employee fee alongside the monthly base, and /payroll/ multiplies the two out by headcount. Their prices are not published as cleanly as the accounting vendors', so each one carries a VERIFY note naming the page to check. Currency: all four payroll vendors are Canada-only products selling Canadian payroll, so their published figures are CAD. None of the four pages says so explicitly, which is worth knowing before anyone re-checks and worries. Treating them as CAD is also the conservative reading: if any turned out to be USD we would be understating a competitor, not overstating one.",
+  "_comment": "Single source of truth for competitor plan pricing shown on comparison pages and in articles. Everything is CAD per month. Where a vendor publishes in USD the entry carries converted_from, exchange_rate and rate_checked, plus usd_ fields holding the vendor's own figures; the CAD number is those converted and rounded. Re-derive the CAD values if the rate moves materially. Update a price and every page referencing it via competitor_price() or {placeholder} updates on the next page load. Entries with \"category\": \"payroll\" are payroll providers rather than accounting tools: they carry a per_employee fee alongside the monthly base, and /payroll/ multiplies the two out by headcount. Entries with \"category\": \"payroll-us\" are US payroll providers on the same base-plus-per-employee model, published in USD and converted, and they stay out of the Canadian /payroll/ calculator. Their prices are not published as cleanly as the accounting vendors', so each one carries a VERIFY note naming the page to check. Currency: all four payroll vendors are Canada-only products selling Canadian payroll, so their published figures are CAD. None of the four pages says so explicitly, which is worth knowing before anyone re-checks and worries. Treating them as CAD is also the conservative reading: if any turned out to be USD we would be understating a competitor, not overstating one.",
   "quickbooks": {
     "name": "QuickBooks",
     "currency": "CAD",
@@ -414,6 +414,129 @@
         "per_employee": 6
       }
     }
+  },
+  "gusto": {
+    "name": "Gusto",
+    "currency": "CAD",
+    "category": "payroll-us",
+    "_note": "Checked against gusto.com/product/pricing on 2026-12-25. US payroll, prices in USD a month: Simple US$49 plus US$6 per person, Plus US$80 plus US$12, Premium US$180 plus US$22. Full service: Gusto files and pays federal, state and local payroll taxes, W-2s, 1099s and Forms 940 and 941. Simple is one state; multi-state payroll, time tracking and next-day pay start at Plus. Contractors are billed at the plan's per-person fee. The payroll-us category keeps US providers out of the Canadian /payroll/ calculator. Converted at the Bank of Canada rate of 1 USD = 1.4339 CAD (2026-12-24); base fees rounded to the dollar, per-person fees to the cent.",
+    "plans": {
+      "simple": {
+        "label": "Simple",
+        "monthly": 70,
+        "per_employee": 8.6,
+        "usd_monthly": 49,
+        "usd_per_employee": 6
+      },
+      "plus": {
+        "label": "Plus",
+        "monthly": 115,
+        "per_employee": 17.21,
+        "usd_monthly": 80,
+        "usd_per_employee": 12
+      },
+      "premium": {
+        "label": "Premium",
+        "monthly": 258,
+        "per_employee": 31.55,
+        "usd_monthly": 180,
+        "usd_per_employee": 22
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.4339,
+    "rate_checked": "2026-12-24",
+    "rate_source": "Bank of Canada"
+  },
+  "quickbooks-payroll-us": {
+    "name": "QuickBooks Payroll",
+    "currency": "CAD",
+    "category": "payroll-us",
+    "_note": "Checked against quickbooks.intuit.com/payroll/pricing/ on 2026-12-25. US edition, now sold as QuickBooks Workforce. Regular prices in USD a month, NOT the limited-time offer of a US$1 base for three months: Workforce Payroll US$50 plus US$7 per employee, Workforce Premium US$88 plus US$13, Workforce Elite US$134 plus US$17. Every plan is full service (calculates, files and pays payroll taxes) with direct deposit: next-day on Payroll, same-day on Premium and Elite. QuickBooks Online is a separate subscription. Converted at the Bank of Canada rate of 1 USD = 1.4339 CAD (2026-12-24); base fees rounded to the dollar, per-employee fees to the cent.",
+    "plans": {
+      "payroll": {
+        "label": "Workforce Payroll",
+        "monthly": 72,
+        "per_employee": 10.04,
+        "usd_monthly": 50,
+        "usd_per_employee": 7
+      },
+      "premium": {
+        "label": "Workforce Premium",
+        "monthly": 126,
+        "per_employee": 18.64,
+        "usd_monthly": 88,
+        "usd_per_employee": 13
+      },
+      "elite": {
+        "label": "Workforce Elite",
+        "monthly": 192,
+        "per_employee": 24.38,
+        "usd_monthly": 134,
+        "usd_per_employee": 17
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.4339,
+    "rate_checked": "2026-12-24",
+    "rate_source": "Bank of Canada"
+  },
+  "onpay": {
+    "name": "OnPay",
+    "currency": "CAD",
+    "category": "payroll-us",
+    "_note": "Checked against onpay.com/pricing on 2026-12-25. US payroll, one plan: Payroll Essentials at US$49 a month plus US$6 per person. Full service on every plan: federal, state and local tax filings, W-2s, 1099s and year-end filings. The page advertises one month free. Converted at the Bank of Canada rate of 1 USD = 1.4339 CAD (2026-12-24); base fee rounded to the dollar, per-person fee to the cent.",
+    "plans": {
+      "payroll": {
+        "label": "Payroll Essentials",
+        "monthly": 70,
+        "per_employee": 8.6,
+        "usd_monthly": 49,
+        "usd_per_employee": 6
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.4339,
+    "rate_checked": "2026-12-24",
+    "rate_source": "Bank of Canada"
+  },
+  "patriot": {
+    "name": "Patriot Payroll",
+    "currency": "CAD",
+    "category": "payroll-us",
+    "_note": "Checked against help.patriotsoftware.com/en/articles/15414151-what-is-the-price-of-the-software on 2026-12-25 (patriotsoftware.com/payroll/pricing/ refuses automated requests). US payroll, regular prices in USD a month, not the 30-days-free and 50%-off-for-three-months offer: Basic Payroll US$17 plus US$4 per worker paid, Full Service Payroll US$37 plus US$5. The per-worker fee is charged once a month however many runs. Basic calculates the taxes and includes direct deposit, but you deposit and file the taxes yourself. Full Service files and deposits federal, state and local taxes for one state; each extra state is US$12 a month. Converted at the Bank of Canada rate of 1 USD = 1.4339 CAD (2026-12-24); base fees rounded to the dollar, per-worker fees to the cent.",
+    "plans": {
+      "basic": {
+        "label": "Basic Payroll",
+        "monthly": 24,
+        "per_employee": 5.74,
+        "usd_monthly": 17,
+        "usd_per_employee": 4
+      },
+      "full": {
+        "label": "Full Service Payroll",
+        "monthly": 53,
+        "per_employee": 7.17,
+        "usd_monthly": 37,
+        "usd_per_employee": 5
+      },
+      "extra_state": {
+        "label": "Each extra state on Full Service",
+        "monthly": 17,
+        "usd_monthly": 12
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.4339,
+    "rate_checked": "2026-12-24",
+    "rate_source": "Bank of Canada"
+  },
+  "adp-run": {
+    "name": "ADP RUN",
+    "currency": "CAD",
+    "category": "payroll-us",
+    "_note": "RUN Powered by ADP, US small-business payroll. Checked 2026-12-25: ADP publishes no prices for the Essential, Enhanced, Complete or HR Pro packages; every package page leads to a quote request. Full service. No price is recorded, so pages must not quote a figure for it.",
+    "plans": {}
   },
   "gnucash": {
     "name": "GnuCash",
