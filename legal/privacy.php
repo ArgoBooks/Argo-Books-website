@@ -266,7 +266,8 @@
                 there and are never uploaded to us. Backups are written to a folder you choose on your own
                 machine. When you set a password on a company file, that file is encrypted with AES-256. The
                 only exception is the one described above: files you hand to receipt scanning, bank statement
-                import or spreadsheet import.</p>
+                import or spreadsheet import. If you connect a phone, a copy of your books also passes through our
+                server, end-to-end encrypted so that we cannot read it, as described under "Argo Books Mobile App".</p>
 
             <h3>What We Never Collect</h3>
             <p>In the usage data described above we never collect financial data, transaction data, customer
@@ -314,6 +315,103 @@
                     may have a legal right to this, and we will honour it regardless of where you live.</li>
             </ul>
 
+            <h2>Argo Books Mobile App</h2>
+            <p>The Argo Books app for Android works alongside Argo Books on your computer. It shows your books,
+                scans receipts, and records expenses, income, trips, invoices and payments that are then added to
+                the company file on your computer. It works only once it is paired with a company in Argo Books
+                on your computer, and it has no account of its own.</p>
+
+            <h3>Pairing a Phone</h3>
+            <p>You pair the phone by scanning the QR code Argo Books shows on your computer, or by typing the
+                short code shown beside it. A pairing code lasts 10 minutes and works once. When you pair:</p>
+            <ul>
+                <li>Your computer sends our server the company's name, so the phone can show which company it
+                    joined.</li>
+                <li>The phone sends our server its device name, the name Android gives the phone such as
+                    "Pixel 9a", so that your computer can list the phones that are connected.</li>
+                <li>The key that encrypts your books reaches the phone either inside the QR code or encrypted for
+                    that phone alone, so our server never holds it in a form it can use.</li>
+            </ul>
+            <p>For each paired phone, our server keeps its device name, a hashed copy of the token the phone
+                signs in with, an identifier for the company, a one-way hash of your license key (or of your
+                computer's identifier on the free plan) that ties the phone to your copy of Argo Books, and when
+                the phone last synced. The pairing code and the company name sent with it are deleted after the
+                code expires.</p>
+
+            <h3>Syncing Your Books</h3>
+            <p>Your books travel between your computer and your phone through our server, end-to-end encrypted.
+                They are encrypted on the device that sends them, with a key that only your computer and your
+                paired phones hold, so our server stores them but cannot read them. This covers the copy of your
+                books your computer sends for the phone to show, and everything the phone sends back, such as
+                expenses, income, trips, invoices and payments, the customer and supplier details on them, and
+                the receipt pictures attached to them. The copy sent to the phone leaves out employees' identity
+                numbers, addresses, tax claims and pay rates, which stay on your computer.</p>
+            <p>Our server keeps one current copy of the books for each company, replacing it each time your
+                computer sends a new one. What the phone sends waits on our server until your computer has added
+                it to the company file, and is deleted then. When no phone is paired with the company any more and
+                nothing is waiting to be added, the copy of the books is deleted too. There is no other time
+                limit, so while a phone stays paired the latest copy stays on our server. Anything you make while
+                the phone is offline waits on the phone and is sent in the background once it has a connection
+                again.</p>
+
+            <h3>Reading Receipts</h3>
+            <p>When you choose to have the phone read a receipt, the photo or PDF is sent from the phone to our
+                server, which passes it to Google Gemini and returns the vendor, date, totals and line items that
+                were read from it. This step is not end-to-end encrypted, because Google has to see the receipt to
+                read it, and it is the same service that reads receipts on the computer. Our server passes the
+                file through without storing it. It records that a read took place, to count it against your
+                plan's monthly allowance, along with how long the read took and how large the file was, but not
+                the picture or what was read from it. Google's handling of the receipt is governed by the
+                <a class="link" href="https://ai.google.dev/gemini-api/terms" target="_blank">Gemini API
+                terms</a>. Reading is optional, and the details can be typed in by hand instead. A receipt picture
+                you keep with an expense reaches your computer end-to-end encrypted, as described above.</p>
+
+            <h3>Google's Scanners</h3>
+            <p>The receipt scanner, and the QR code scanner used for pairing, are Google's ML Kit scanners,
+                provided through Google Play services. The scanning runs on the phone. Google says ML Kit may send
+                Google diagnostic and usage information, such as the phone's model and Android version, the app's
+                name and version, an identifier for the installation that is not meant to identify you, and
+                performance and error figures. This is covered by Google's
+                <a class="link" href="https://developers.google.com/ml-kit/terms" target="_blank">ML Kit terms
+                and privacy</a> and described in its
+                <a class="link" href="https://developers.google.com/ml-kit/android-data-disclosure" target="_blank">ML
+                Kit data disclosure</a>.</p>
+
+            <h3>Permissions</h3>
+            <ul>
+                <li><strong>Camera</strong>: used only to take a plain photo of a receipt on phones where Google's
+                    scanner cannot run.</li>
+                <li><strong>Photos and files</strong>: the app uses Android's own photo and file pickers, so it
+                    sees only the pictures and files you pick, or the ones you share to it from another app. It
+                    does not ask for access to your photo library or storage.</li>
+                <li><strong>Fingerprint and screen lock</strong>: used only for the app lock described below.</li>
+                <li><strong>Network and background work</strong>: used to sync, and to send what you made offline
+                    once the phone is connected again.</li>
+            </ul>
+            <p>The app does not ask for your location, your contacts or your advertising ID.</p>
+
+            <h3>What Stays On Your Phone</h3>
+            <p>The books on your phone are stored encrypted, with a key kept in the phone's secure storage. The
+                app lock uses Android's own lock prompt, which checks your fingerprint or screen lock on the phone
+                and tells the app only whether it matched. Android backups carry only the app's display settings:
+                the books, unsent items, files and pairing keys stay on the phone. The home screen widgets show a
+                short summary that the app saves for them on the phone. The app also keeps its screens out of
+                screenshots and the recent apps view.</p>
+
+            <h3>No Analytics or Ads</h3>
+            <p>The phone app has no analytics, no crash reporting and no ads, and it does not collect the usage
+                data described above for the desktop application. Apart from Google's ML Kit information described
+                above, the app connects only to our server.</p>
+
+            <h3>Removing a Phone and Deleting Data</h3>
+            <p>Removing a company from the phone deletes its books, and anything not yet sent, from the phone,
+                and tells our server to forget that phone, so its sign in stops working. You can also disconnect
+                a phone from Argo Books on your computer. Items the phone has already sent stay on our server until
+                your computer adds them to the company file, and the copy of the books is deleted once no phone is
+                paired and nothing is waiting. Uninstalling the app removes everything it keeps on the phone. To
+                ask what our server holds for your phones, or to have it deleted sooner, email
+                <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a>.</p>
+
             <h2>Google API Services</h2>
             <p>When you use the 'Export to Google Sheets' feature in our desktop application, we request access to your Google account to:</p>
             <ul>
@@ -329,7 +427,8 @@
                 named beside it, and none of them receives your company file.</p>
             <ul>
                 <li><strong>Google</strong>: receipt images and imported spreadsheets, so that they can be read,
-                    and your Google Drive only when you use Export to Google Sheets.</li>
+                    your Google Drive only when you use Export to Google Sheets, and, on the phone, the
+                    diagnostic information Google's ML Kit scanners send.</li>
                 <li><strong>Stripe</strong>: paying for Premium, collecting sales tax on it, and running the
                     subscription afterwards.</li>
                 <li><strong>Stripe and Square</strong>: invoice payments your own customers make through the
@@ -375,7 +474,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: December 13, 2026</p>
+            <p class="last-updated">Last updated: December 25, 2026</p>
         </div>
     </div>
 
