@@ -8,15 +8,18 @@ require_once PROJECT_ROOT . '/slowsunday/lib/bundle.php';
 
 final class AffiliateSaleTest extends StoreTestCase
 {
-    private const BUY_PAGE = 'https://slowsundaygames.com/buy/?c=';
+    private const BUY_PAGE = 'https://slowsundaygames.com/api/slowsunday/buy.php?c=';
 
     private mixed $savedSiteUrl;
+    private array $savedServer;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->savedSiteUrl = $_ENV['SLOWSUNDAY_SITE_URL'] ?? null;
         unset($_ENV['SLOWSUNDAY_SITE_URL']);
+        $this->savedServer = $_SERVER;
+        unset($_SERVER['HTTP_HOST'], $_SERVER['HTTPS'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
     }
 
     protected function tearDown(): void
@@ -24,6 +27,7 @@ final class AffiliateSaleTest extends StoreTestCase
         if ($this->savedSiteUrl !== null) {
             $_ENV['SLOWSUNDAY_SITE_URL'] = $this->savedSiteUrl;
         }
+        $_SERVER = $this->savedServer;
         parent::tearDown();
     }
 
@@ -66,7 +70,7 @@ final class AffiliateSaleTest extends StoreTestCase
         return $this->sessions[$id];
     }
 
-    public function test_checkout_answers_the_buy_page_and_buy_forwards_to_stripe(): void
+    public function test_checkout_answers_the_buy_link_and_buy_forwards_to_stripe(): void
     {
         $bob = $this->affiliate();
         slowsunday_stripe_fake(fn (string $op, mixed $arg): array => ['id' => 'cs_test_buy', 'url' => 'https://checkout.stripe.test/x']);
@@ -115,6 +119,30 @@ final class AffiliateSaleTest extends StoreTestCase
         $this->pdo->prepare("UPDATE slowsunday_checkouts SET status = 'paid' WHERE buy_token = ?")->execute([$token]);
         $this->assertNull(slowsunday_open_buy($this->pdo, $token, 'bob'));
         $this->assertNull($this->row($token)['affiliate_id']);
+    }
+
+    public function test_an_old_buy_link_is_refused(): void
+    {
+        $this->affiliate();
+        $token = $this->checkout();
+        $this->pdo->prepare('UPDATE slowsunday_checkouts SET created_at = NOW() - INTERVAL 25 HOUR WHERE buy_token = ?')->execute([$token]);
+
+        $this->assertNull(slowsunday_open_buy($this->pdo, $token, 'bob'));
+        $this->assertNull($this->row($token)['affiliate_id']);
+    }
+
+    public function test_the_buy_link_follows_the_request_host_and_scheme(): void
+    {
+        $path = '/api/slowsunday/buy.php?c=abc';
+        $this->assertSame('https://slowsundaygames.com' . $path, slowsunday_buy_link('abc'));
+
+        $_SERVER['HTTP_HOST'] = 'argo-books-website.test';
+        $this->assertSame('http://argo-books-website.test' . $path, slowsunday_buy_link('abc'));
+        $_SERVER['HTTPS'] = 'on';
+        $this->assertSame('https://argo-books-website.test' . $path, slowsunday_buy_link('abc'));
+        $_SERVER['HTTPS'] = 'off';
+        $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+        $this->assertSame('https://argo-books-website.test' . $path, slowsunday_buy_link('abc'));
     }
 
     public function test_paid_session_with_a_creator_makes_one_commission(): void

@@ -12,7 +12,7 @@ final class PurchaseTest extends StoreTestCase
         $install = $this->install();
         $url = slowsunday_create_checkout($this->pdo, slowsunday_game('fishus'), $install);
 
-        $this->assertStringStartsWith(slowsunday_site_url() . '/buy/?c=', $url);
+        $this->assertStringStartsWith(slowsunday_site_url() . '/api/slowsunday/buy.php?c=', $url);
         $stmt = $this->pdo->prepare('SELECT * FROM slowsunday_checkouts WHERE session_id = ?');
         $stmt->execute([$this->sessionBehind($url)]);
         $row = $stmt->fetch();

@@ -65,7 +65,7 @@ function slowsunday_checkout_params(array $game): array
 }
 
 /**
- * Opens a Stripe Checkout page for this copy of the game, remembers which copy it belongs to, and answers the site's buy page that leads there.
+ * Opens a Stripe Checkout page for this copy of the game, remembers which copy it belongs to, and answers the buy link that leads there.
  */
 function slowsunday_create_checkout(PDO $pdo, array $game, string $install): string
 {
@@ -81,7 +81,21 @@ function slowsunday_create_checkout(PDO $pdo, array $game, string $install): str
     $pdo->prepare('INSERT INTO slowsunday_checkouts (environment, session_id, game, install_hash, buy_token, stripe_url) VALUES (?, ?, ?, ?, ?, ?)')
         ->execute([current_environment(), $id, $game['id'], slowsunday_install_hash($install), $token, $url]);
 
-    return slowsunday_site_url() . '/buy/?c=' . $token;
+    return slowsunday_buy_link($token);
+}
+
+/**
+ * The buy link on the host the game's request came to, so it reaches the server that holds the checkout.
+ */
+function slowsunday_buy_link(string $token): string
+{
+    $base = slowsunday_site_url();
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+    if ($host !== '') {
+        $https = !in_array($_SERVER['HTTPS'] ?? '', ['', 'off'], true) || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+        $base = ($https ? 'https://' : 'http://') . $host;
+    }
+    return $base . '/api/slowsunday/buy.php?c=' . $token;
 }
 
 /**
@@ -92,7 +106,11 @@ function slowsunday_open_buy(PDO $pdo, string $token, mixed $refCookie): ?string
     if (preg_match('/^[0-9a-f]{32}\z/', $token) !== 1) {
         return null;
     }
-    $stmt = $pdo->prepare("SELECT id, stripe_url, affiliate_id FROM slowsunday_checkouts WHERE buy_token = ? AND environment = ? AND status = 'open'");
+    // A Stripe Checkout page lasts 24 hours, and an abandoned checkout can stay marked open for good.
+    $stmt = $pdo->prepare(
+        "SELECT id, stripe_url, affiliate_id FROM slowsunday_checkouts
+         WHERE buy_token = ? AND environment = ? AND status = 'open' AND created_at > NOW() - INTERVAL 1 DAY"
+    );
     $stmt->execute([$token, current_environment()]);
     $checkout = $stmt->fetch();
     if (!$checkout || $checkout['stripe_url'] === null) {
