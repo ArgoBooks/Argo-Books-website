@@ -107,6 +107,7 @@ $pricing = get_pricing_config();
                                 <li><strong>US payroll in every state:</strong> Pay your employees in all 50 states and Washington, DC. Federal, state and local taxes are worked out for you, and new rates arrive without an app update.</li>
                                 <li><strong>Premium with payroll:</strong> Everything in Premium, plus payroll for Canada and the US with no per-employee fees, for $30 CAD a month or $300 CAD a year. Choose it under Upgrade in Argo Books.</li>
                                 <li><strong>US year-end and quarterly forms:</strong> Print W-2s, create the file for the Social Security Administration, and copy your Form 941, Form 940 and state return figures from ready-made worksheets.</li>
+                                <li><strong>Tips in US payroll:</strong> Enter each employee's cash and card tips on a pay run, and the taxes on them are worked out for you.</li>
                                 <li><strong>Deductions before tax and paid sick leave:</strong> Take 401(k), SIMPLE IRA, HSA and Section 125 deductions before tax, and see paid sick leave hours on every pay stub.</li>
                                 <li><strong>Start payroll partway through the year:</strong> Enter what each employee was already paid this year, and it counts toward their yearly limits and their T4s or W-2s.</li>
                                 <li><strong>Bring your Shopify store into your books:</strong> Install Argo Books from the Shopify App Store to bring in your orders, refunds, fees and payouts, with the sales tax split by agency. A paid plan in Shopify also unlocks Premium.</li>
@@ -114,6 +115,7 @@ $pricing = get_pricing_config();
                                 <li><strong>A Sales Tax page for each registration:</strong> See what you collected, can claim back and owe for each tax agency, with its due date.</li>
                                 <li><strong>Bring your Steam sales into your books:</strong> Connect your Steamworks account to bring in your daily game sales and refunds, with Steam's share recorded as an expense.</li>
                                 <li><strong>Four more currencies:</strong> Keep your books in the Trinidad and Tobago dollar, Jamaican dollar, Botswana pula or Zimbabwe gold.</li>
+                                <li><strong>Zoom:</strong> Make everything in Argo Books larger or smaller under Settings, Appearance, or with Ctrl+Plus and Ctrl+Minus.</li>
                             </ul>
                         </div>
 
@@ -124,6 +126,8 @@ $pricing = get_pricing_config();
                                 <li>A receipt you attach to an expense or revenue is read as soon as you pick it.</li>
                                 <li>If Windows Security holds back a file Argo Books is saving, such as an invoice PDF, Argo Books shows you how to allow it.</li>
                                 <li>More accurate payroll and sales tax figures across US states and other countries.</li>
+                                <li>Clearer translations of buttons and labels in every language.</li>
+                                <li>Small text is a little larger and easier to read.</li>
                             </ul>
                         </div>
                     </div>
