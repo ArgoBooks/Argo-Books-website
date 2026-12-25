@@ -445,7 +445,7 @@ if (!function_exists('ua_fmt')) {
 <style>
 .ua-intro { color:var(--black); margin-bottom:1rem; }
 .ua-card { border:1px solid #e5e7eb; border-radius:10px; padding:1rem 1.25rem; margin-bottom:1rem; background:#fff; }
-.ua-card h3 { margin:0 0 .25rem; font-family:monospace; font-size:1rem; word-break:break-all; }
+.ua-card h3 { margin:0 0 .25rem; font-size:1.05rem; word-break:break-word; }
 .ua-badge { display:inline-block; font-size:.7rem; font-weight:700; text-transform:uppercase; padding:2px 8px; border-radius:999px; margin-left:.5rem; vertical-align:middle; }
 .ua-badge.free { background:#dbeafe; color:#1e40af; }
 .ua-badge.premium { background:#fef3c7; color:#92400e; }
@@ -497,7 +497,7 @@ if (!function_exists('ua_fmt')) {
 /* How much is in the file. Its own type rather than 'company': that one is claimed by the
    CompanyCreated merge, which would otherwise fold the creation into a scale row. */
 .ua-evt.scale .ua-evt-text { color:#0f766e; font-family:monospace; }
-.ua-business { color:#6d28d9; font-weight:700; }
+.ua-title-bits { font-size:.8rem; font-weight:400; color:var(--gray-500); margin-left:.5rem; }
 [data-theme="dark"] .ua-card { background:var(--gray-800); border-color:var(--gray-700); }
 [data-theme="dark"] .ua-card h3, [data-theme="dark"] .ua-meta, [data-theme="dark"] .ua-row, [data-theme="dark"] .ua-row b, [data-theme="dark"] .ua-evt-text { color:var(--white); }
 [data-theme="dark"] .ua-timeline { border-color:var(--gray-700); }
@@ -516,7 +516,8 @@ if (!function_exists('ua_fmt')) {
 [data-theme="dark"] .ua-evt.startup .ua-evt-text { color:#9ca3af; }
 [data-theme="dark"] .ua-evt.scale .ua-evt-text { color:#5eead4; }
 [data-theme="dark"] .ua-key { background:var(--gray-700); border-color:var(--gray-600); color:var(--white); }
-[data-theme="dark"] .ua-evt.company .ua-evt-text, [data-theme="dark"] .ua-business { color:#c4b5fd; }
+[data-theme="dark"] .ua-evt.company .ua-evt-text { color:#c4b5fd; }
+[data-theme="dark"] .ua-title-bits { color:var(--gray-500); }
 
 /* Filter controls. Pagination itself is the shared admin TablePaginator. */
 .ua-controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:1rem; }
@@ -579,7 +580,7 @@ if (!function_exists('ua_fmt')) {
             : null;
         // Searchable haystack + filter keys for the client-side filters.
         $ua_haystack = strtolower(trim(
-            $u['authId'] . ' ' . $u['country'] . ' ' . $u['region'] . ' ' . ($u['language'] ?? '') . ' ' .
+            $u['authId'] . ' ' . ($u['company']['companyName'] ?? '') . ' ' . $u['country'] . ' ' . $u['region'] . ' ' . ($u['language'] ?? '') . ' ' .
             implode(' ', array_keys($u['versions'])) . ' ' .
             implode(' ', $u['platforms']) .
             // So "me" / "you" / "founder" all find your own card.
@@ -610,7 +611,21 @@ if (!function_exists('ua_fmt')) {
                 <button type="submit">Delete this user</button>
             </form>
         </div>
-        <h3><?= htmlspecialchars($u['authId']) ?><span class="ua-badge <?= $u['tier'] ?>"><?= htmlspecialchars($u['tier']) ?></span><?php if (!empty($u['isKeyUser'])): ?><span class="ua-badge keyuser" title="Premium from a redeemed key, not a paid subscription<?= $u['keyBatch'] ? ' — batch: ' . htmlspecialchars($u['keyBatch']) : '' ?>."><?= $u['keyBatch'] ? htmlspecialchars($u['keyBatch']) : 'Free key' ?></span><?php endif; ?><?php if ($u['isFounder']): ?><span class="ua-badge founder" title="Your own install. Counted nowhere else on the site.">You</span><?php endif; ?></h3>
+        <?php
+        $c = $u['company'];
+        // Escaped per item, then joined with the raw separator: escaping the joined string would turn the separator entity into visible "&middot;" text.
+        $companyBits = $c === null ? [] : array_map('htmlspecialchars', array_filter([
+            $c['industry'] ?? null,
+            $c['businessType'] ?? null,
+            $c['country'] ?? null,
+            $c['currency'] ?? null,
+        ]));
+        $ua_prem = $ua_ref['premium'] ?? [];
+        $ua_sub  = strncmp($u['authId'], 'subscription:', 13) === 0
+            ? substr($u['authId'], 13)
+            : ($ua_prem['premium_paid']['subscription'] ?? $ua_prem['premium_signup']['subscription'] ?? null);
+        ?>
+        <h3><?= htmlspecialchars($c['companyName'] ?? 'Unnamed business') ?><?php if ($companyBits): ?><span class="ua-title-bits"><?= implode(' &middot; ', $companyBits) ?></span><?php endif; ?><span class="ua-badge <?= $u['tier'] ?>"><?= htmlspecialchars($u['tier']) ?></span><?php if (!empty($u['isKeyUser'])): ?><span class="ua-badge keyuser" title="Premium from a redeemed key, not a paid subscription<?= $u['keyBatch'] ? ' — batch: ' . htmlspecialchars($u['keyBatch']) : '' ?>."><?= $u['keyBatch'] ? htmlspecialchars($u['keyBatch']) : 'Free key' ?></span><?php endif; ?><?php if ($u['isFounder']): ?><span class="ua-badge founder" title="Your own install. Counted nowhere else on the site.">You</span><?php endif; ?></h3>
         <div class="ua-meta">
             <span><b>Platform:</b> <?= htmlspecialchars(implode(', ', $u['platforms']) ?: '—') ?></span>
             <span><b>Country:</b> <?= htmlspecialchars($u['country'] ?: '—') ?></span>
@@ -649,10 +664,7 @@ if (!function_exists('ua_fmt')) {
         <?php if ($ua_ref !== null && !empty($ua_ref['blocker'])): ?>
             <div class="ua-row"><b>Got in the way:</b> <span>"<?= htmlspecialchars($ua_ref['blocker']) ?>"</span></div>
         <?php endif; ?>
-        <?php if ($ua_ref !== null && !empty($ua_ref['premium'])):
-            $ua_prem = $ua_ref['premium'];
-            $ua_sub  = $ua_prem['premium_paid']['subscription']
-                    ?? $ua_prem['premium_signup']['subscription'] ?? null; ?>
+        <?php if ($ua_prem): ?>
             <div class="ua-row"><b>Premium:</b>
                 <?php $ua_parts = [];
                 if (isset($ua_prem['premium_signup']))  $ua_parts[] = 'signed up ' . ua_fmt($ua_prem['premium_signup']['at']);
@@ -660,38 +672,16 @@ if (!function_exists('ua_fmt')) {
                 else                                    $ua_parts[] = '<span class="ua-warn">not paid</span>';
                 if (isset($ua_prem['premium_churned'])) $ua_parts[] = '<span class="ua-err">churned ' . ua_fmt($ua_prem['premium_churned']['at']) . '</span>';
                 echo implode(' &middot; ', $ua_parts); ?>
-                <?php if ($ua_sub !== null): ?>
-                    &middot; <span title="Subscription id"><?= htmlspecialchars($ua_sub) ?></span>
-                <?php endif; ?>
             </div>
+        <?php endif; ?>
+        <?php if ($ua_sub !== null): ?>
+            <div class="ua-row"><b>Subscription:</b> <span class="ua-key"><?= htmlspecialchars($ua_sub) ?></span></div>
         <?php endif; ?>
         <?php if (!empty($u['licenseKey'])): ?>
             <?php // The key this install's premium is running on. Support material, so it
                   // renders whole rather than masked: the page is already behind admin 2FA. ?>
             <div class="ua-row"><b>License key:</b> <span class="ua-key"><?= htmlspecialchars($u['licenseKey']) ?></span></div>
         <?php endif; ?>
-        <?php if ($u['company'] !== null): ?>
-            <?php
-            $c = $u['company'];
-            // Escaped per item, then joined with the raw separator: escaping the joined
-            // string would turn the separator entity into visible "&middot;" text.
-            $companyBits = array_map(
-                'htmlspecialchars',
-                array_filter([
-                    $c['industry'] ?? null,
-                    $c['businessType'] ?? null,
-                    $c['country'] ?? null,
-                    $c['currency'] ?? null,
-                ])
-            );
-            ?>
-            <div class="ua-row">
-                <b>Business:</b>
-                <span class="ua-business"><?= htmlspecialchars($c['companyName'] ?? '(unnamed)') ?></span><?php
-                    if ($companyBits): ?> &middot; <?= implode(' &middot; ', $companyBits) ?><?php endif; ?>
-            </div>
-        <?php endif; ?>
-
         <?php if ($timeline): ?>
         <details class="ua-events">
             <summary>Show timeline (<?= count($timeline) ?> row<?= count($timeline) === 1 ? '' : 's' ?>)</summary>
