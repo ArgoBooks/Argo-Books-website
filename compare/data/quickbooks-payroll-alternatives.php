@@ -160,7 +160,7 @@ return [
                             <li><strong>Argo Books:</strong> Premium with payroll is $' . $argo_payroll_monthly . ' a month flat for accounting and payroll, however many people you pay.</li>
                             </ul>
                             <p>At five employees that works out to $' . number_format($wave_five) . ' for Wave, $' . number_format($wp_core_five) . ' for Wagepoint Core, $' . number_format($knit_five) . ' for Knit Lite and $' . number_format($qb_five) . ' for QuickBooks with EasyStart. Our <a href="../../payroll/">payroll page</a> has a calculator for your own headcount.</p>
-                            <p>Argo Books also runs US payroll for a US company. <a href="../gusto-alternatives/">Gusto alternatives</a> compares it with Gusto, QuickBooks Payroll and other US providers.</p>'],
+                            <p>Argo Books also runs US payroll for a US company. <a href="../quickbooks-payroll-alternatives-us/">QuickBooks Payroll alternatives (US)</a> compares it with the US edition of QuickBooks Payroll, and <a href="../gusto-alternatives/">Gusto alternatives</a> and <a href="../adp-alternatives/">ADP alternatives</a> with other US providers.</p>'],
         ['q_html' => 'What is the cheapest payroll software in Canada?', 'a_html' => '<p>It depends on how many people you pay. With per-employee pricing, the cheapest option for one person is rarely the cheapest for ten.</p>
                             <ul>
                             <li><strong>One employee:</strong> Wagepoint Lite is $' . ($wp_lite_base + $wp_lite_per) . ' a month if you pay once a month, and Wave Payroll is $' . number_format($wave_one) . '. Argo Books Premium with payroll is $' . $argo_payroll_monthly . ' with your books included.</li>

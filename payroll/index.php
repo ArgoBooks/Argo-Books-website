@@ -478,6 +478,14 @@ $faqs = [
                         <h3>Gusto alternatives <?= svg_icon('arrow-top-right', 15) ?></h3>
                         <p>US payroll in every state, against a base fee plus a fee per person.</p>
                     </a>
+                    <a class="pr-compare-card" href="../compare/adp-alternatives/">
+                        <h3>ADP alternatives <?= svg_icon('arrow-top-right', 15) ?></h3>
+                        <p>US payroll priced by quote, against a flat price you can read first.</p>
+                    </a>
+                    <a class="pr-compare-card" href="../compare/quickbooks-payroll-alternatives-us/">
+                        <h3>QuickBooks Payroll alternatives (US) <?= svg_icon('arrow-top-right', 15) ?></h3>
+                        <p>A fee per employee and per extra state, against one flat price.</p>
+                    </a>
                     <a class="pr-compare-card" href="../features/payroll/">
                         <h3>How payroll works <?= svg_icon('arrow-right-sm', 15) ?></h3>
                         <p>The full feature walkthrough: pay runs, deductions, stubs and year end.</p>

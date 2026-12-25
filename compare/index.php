@@ -32,6 +32,8 @@ $comparisons = [
     ['slug' => 'quickbooks-payroll-alternatives', 'title' => 'QuickBooks Payroll alternatives',  'hook' => 'Payroll billed on top of a subscription, then per head, against one price.'],
     ['slug' => 'payworks-alternatives',           'title' => 'Payworks alternatives',            'hook' => 'A fee on every pay run, against software you download and run yourself.'],
     ['slug' => 'gusto-alternatives',              'title' => 'Gusto alternatives',               'hook' => 'US payroll in every state for one flat price, with no per-person fee.'],
+    ['slug' => 'adp-alternatives',                'title' => 'ADP alternatives',                 'hook' => 'Payroll priced by quote, against a flat price you can read first.'],
+    ['slug' => 'quickbooks-payroll-alternatives-us', 'title' => 'QuickBooks Payroll alternatives (US)', 'hook' => 'A fee per employee and per extra state, against one flat price.'],
 ];
 ?>
 <!DOCTYPE html>

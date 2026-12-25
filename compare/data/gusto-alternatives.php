@@ -132,12 +132,14 @@ return [
     ],
 
     'honest' => [
-        'Gusto, OnPay, QuickBooks Payroll, ADP RUN and Patriot Full Service all do one thing Argo Books does not: they file your returns and deposit your payroll taxes with the IRS, your state and local tax collectors, and they pay your staff by direct deposit. Argo Books works out every figure, prints the W-2s, builds the file the SSA accepts and fills in worksheets for Form 941, Form 940 and your state returns, then tells you what is owed and when. You file and pay yourself.',
+        'Gusto, OnPay, QuickBooks Payroll, ADP RUN and Patriot Full Service all do one thing Argo Books does not: they file your returns and deposit your payroll taxes with the IRS, your state and, on most plans, your local tax collectors, and they pay your staff by direct deposit. Argo Books works out every figure, prints the W-2s, builds the file the SSA accepts and fills in worksheets for Form 941, Form 940 and your state returns, then tells you what is owed and when. You file and pay yourself.',
         'If you would rather a missed deposit was somebody else\'s problem, a full-service provider is worth its per-person fee. The closest match to how Argo Books works is Patriot Basic Payroll, which also leaves the filing to you. With one employee it costs $' . number_format($pat_basic_one, 2) . ' a month against $' . $argo_payroll_monthly . ' for Argo Books, and each person after that adds $' . $pat_basic_per . '.',
         'Argo Books is the better fit if you are comfortable filing and paying yourself, you want your books and payroll in the same place, and the growing monthly bill is what actually bothers you.',
     ],
 
     'related' => [
+        'adp-alternatives',
+        'quickbooks-payroll-alternatives-us',
         'quickbooks-payroll-alternatives',
         'argo-books-vs-quickbooks',
         'zipbooks-alternatives',
@@ -155,8 +157,8 @@ return [
                             <p>Contractors paid through Gusto are billed at the same per-person fee. Argo Books Premium with payroll is $' . $argo_payroll_monthly . ' CAD a month for the books and payroll together, with no per-employee fee.</p>'],
         ['q_html' => 'What are the best Gusto alternatives for a small business?', 'a_html' => '<p>These are the main US payroll options for a small business, with regular monthly prices:</p>
                             <ul>
-                            <li><strong>QuickBooks Payroll:</strong> Workforce Payroll is $' . $qbus_base . ' a month plus $' . $qbus_per . ' per employee, and Workforce Premium is $' . $qbus_prem . ' plus $' . $qbus_prem_per . '. Full service, with QuickBooks Online as a separate subscription. The Canadian edition is covered in <a href="../quickbooks-payroll-alternatives/">QuickBooks Payroll alternatives</a>.</li>
-                            <li><strong>ADP RUN:</strong> full service, priced by quote only, so you learn the cost after talking to sales.</li>
+                            <li><strong>QuickBooks Payroll:</strong> Workforce Payroll is $' . $qbus_base . ' a month plus $' . $qbus_per . ' per employee, and Workforce Premium is $' . $qbus_prem . ' plus $' . $qbus_prem_per . '. Full service, with QuickBooks Online as a separate subscription. <a href="../quickbooks-payroll-alternatives-us/">QuickBooks Payroll alternatives (US)</a> compares it in more detail, and the Canadian edition is covered in <a href="../quickbooks-payroll-alternatives/">QuickBooks Payroll alternatives</a>.</li>
+                            <li><strong>ADP RUN:</strong> full service, priced by quote only, so you learn the cost after talking to sales. See <a href="../adp-alternatives/">ADP alternatives</a>.</li>
                             <li><strong>OnPay:</strong> one plan at $' . $onpay_base . ' a month plus $' . $onpay_per . ' per person, full service.</li>
                             <li><strong>Patriot Payroll:</strong> Basic is $' . $pat_basic . ' plus $' . $pat_basic_per . ' per worker, and you file and deposit the taxes yourself. Full Service is $' . $pat_full . ' plus $' . $pat_full_per . ' per worker for one state, and $' . $pat_state . ' a month for each extra state.</li>
                             <li><strong>Argo Books:</strong> Premium with payroll is $' . $argo_payroll_monthly . ' a month flat for accounting and payroll, however many people you pay.</li>

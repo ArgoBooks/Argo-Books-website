@@ -452,7 +452,7 @@
     "name": "QuickBooks Payroll",
     "currency": "CAD",
     "category": "payroll-us",
-    "_note": "Checked against quickbooks.intuit.com/payroll/pricing/ on 2026-12-25. US edition, now sold as QuickBooks Workforce. Regular prices in USD a month, NOT the limited-time offer of a US$1 base for three months: Workforce Payroll US$50 plus US$7 per employee, Workforce Premium US$88 plus US$13, Workforce Elite US$134 plus US$17. Every plan is full service (calculates, files and pays payroll taxes) with direct deposit: next-day on Payroll, same-day on Premium and Elite. QuickBooks Online is a separate subscription. Converted at the Bank of Canada rate of 1 USD = 1.4339 CAD (2026-12-24); base fees rounded to the dollar, per-employee fees to the cent.",
+    "_note": "Checked against quickbooks.intuit.com/payroll/pricing/ on 2026-12-25. US edition, now sold as QuickBooks Workforce. Regular prices in USD a month, NOT the limited-time offer of a US$1 base for three months: Workforce Payroll US$50 plus US$7 per employee, Workforce Premium US$88 plus US$13, Workforce Elite US$134 plus US$17. Every plan is full service (calculates, files and pays payroll taxes) with direct deposit: next-day on Payroll, same-day on Premium and Elite. QuickBooks Online is a separate subscription. Checked against quickbooks.intuit.com/payroll/disclosure/ and the help article \"Understand the taxes and forms that payroll submits for you\" on 2026-12-25: every plan files Forms 941 or 944, 940 and W-2/W-3 and pays federal and state taxes; local taxes are calculated but not paid or filed on Workforce Payroll, and paid and filed on Premium and Elite. Each additional state is US$12 a month on Workforce Payroll and Workforce Premium, none on Elite. Tax penalty protection (up to US$25,000 a year) is Elite only. Time tracking starts at Premium. Converted at the Bank of Canada rate of 1 USD = 1.4339 CAD (2026-12-24); base fees rounded to the dollar, per-employee fees to the cent.",
     "plans": {
       "payroll": {
         "label": "Workforce Payroll",
@@ -474,6 +474,11 @@
         "per_employee": 24.38,
         "usd_monthly": 134,
         "usd_per_employee": 17
+      },
+      "extra_state": {
+        "label": "Each extra state on Workforce Payroll or Premium",
+        "monthly": 17,
+        "usd_monthly": 12
       }
     },
     "converted_from": "USD",
@@ -535,8 +540,27 @@
     "name": "ADP RUN",
     "currency": "CAD",
     "category": "payroll-us",
-    "_note": "RUN Powered by ADP, US small-business payroll. Checked 2026-12-25: ADP publishes no prices for the Essential, Enhanced, Complete or HR Pro packages; every package page leads to a quote request. Full service. No price is recorded, so pages must not quote a figure for it.",
+    "_note": "RUN Powered by ADP, US small-business payroll. Checked 2026-12-25: ADP publishes no prices for the Essential, Enhanced, Complete or HR Pro packages; every package page leads to a quote request. Checked against adp.com/what-we-offer/payroll/payroll-for-1-49-employees/payroll-packages on 2026-12-25: for businesses with 1 to 49 employees; every package calculates, files, deposits and reconciles payroll taxes and includes direct deposit; W-2 and 1099 forms are created and delivered for an additional fee; garnishment payment service and State Unemployment Insurance management start at Enhanced; HR support starts at Complete Payroll & HR+; pricing depends on pay frequency, headcount and add-ons. No price is recorded, so pages must not quote a figure for it.",
     "plans": {}
+  },
+  "roll-by-adp": {
+    "name": "Roll by ADP",
+    "currency": "CAD",
+    "category": "payroll-us",
+    "_note": "Checked against rollbyadp.com/pricing and adp.com/resources/articles-and-insights/articles/c/compare-run-powered-by-adp-vs-roll-by-adp on 2026-12-25. ADP's chat-driven, mobile-first US payroll app, separate from RUN. One published price in USD a month, not the three-months-free offer: US$59 plus US$7 per worker, unlimited pay runs. Taxes calculated, deducted and paid for you, payroll in all 50 states, direct deposit, basic HR guidance by chat only. Converted at the Bank of Canada rate of 1 USD = 1.4339 CAD (2026-12-24); base fee rounded to the dollar, per-worker fee to the cent.",
+    "plans": {
+      "payroll": {
+        "label": "Roll by ADP",
+        "monthly": 85,
+        "per_employee": 10.04,
+        "usd_monthly": 59,
+        "usd_per_employee": 7
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.4339,
+    "rate_checked": "2026-12-24",
+    "rate_source": "Bank of Canada"
   },
   "gnucash": {
     "name": "GnuCash",
