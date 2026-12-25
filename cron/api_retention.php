@@ -6,6 +6,7 @@
  * merchant rejected in the app, 30 days after that happened. Imported objects are kept, because
  * the desktop looks them up later (a new sale naming a customer imported months ago, a refund
  * naming its sale), and an object anything else still points at is kept for the same reason.
+ * It also deletes phone pairing codes that have expired.
  *
  * Schedule: daily at 4:30 AM.
  *   30 4 * * * /usr/bin/php /home/argorobots/public_html/cron/api_retention.php
@@ -32,6 +33,11 @@ try {
     [$objects, $lineItems] = api_retention_purge_all($pdo);
     cron_metric_incr('objects_deleted', $objects);
     cron_metric_incr('line_items_deleted', $lineItems);
+
+    // A pairing code works for 10 minutes, so once expired it and the company name it carries are never read again.
+    $pairings = $pdo->prepare('DELETE FROM mobile_sync_pairings WHERE expires_at < NOW()');
+    $pairings->execute();
+    cron_metric_incr('expired_pairings_deleted', $pairings->rowCount());
 
     cron_run_finish($pdo, $runId, 'ok');
 } catch (Throwable $e) {

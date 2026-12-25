@@ -318,8 +318,14 @@
             <h2>Argo Books Mobile App</h2>
             <p>The Argo Books app for Android works alongside Argo Books on your computer. It shows your books,
                 scans receipts, and records expenses, income, trips, invoices and payments that are then added to
-                the company file on your computer. It works only once it is paired with a company in Argo Books
-                on your computer, and it has no account of its own.</p>
+                the company file on your computer. It shows your own books only once it is paired with a company
+                in Argo Books on your computer, and it has no account of its own.</p>
+
+            <h3>Sample Books</h3>
+            <p>Without pairing, the phone can open a sample company built into the app. The sample books stay
+                on the phone and nothing in them is sent anywhere: a receipt you scan into them is read on the
+                phone with made-up results, rather than by our server or Google Gemini. Leaving the sample books
+                deletes everything you added to them.</p>
 
             <h3>Pairing a Phone</h3>
             <p>You pair the phone by scanning the QR code Argo Books shows on your computer, or by typing the
@@ -335,8 +341,10 @@
             <p>For each paired phone, our server keeps its device name, a hashed copy of the token the phone
                 signs in with, an identifier for the company, a one-way hash of your license key (or of your
                 computer's identifier on the free plan) that ties the phone to your copy of Argo Books, and when
-                the phone last synced. The pairing code and the company name sent with it are deleted after the
-                code expires.</p>
+                the phone last synced. So that the phone's receipt reads count against the plan of the computer
+                that receives its items, our server also keeps an encrypted copy of that computer's license key.
+                The pairing code and the company name sent with it are deleted within a day of the code
+                expiring.</p>
 
             <h3>Syncing Your Books</h3>
             <p>Your books travel between your computer and your phone through our server, end-to-end encrypted.

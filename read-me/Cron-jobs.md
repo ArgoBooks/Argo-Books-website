@@ -484,6 +484,7 @@ Deletes Argo Books public API objects that will never be used again, 30 days aft
 1. Objects a developer deleted, counted from when they were deleted
 2. Objects the merchant rejected in the app, counted from when they were rejected
 3. The line items of any expense or revenue deleted in steps 1 and 2
+4. Phone pairing codes in `mobile_sync_pairings` that have expired. A code works for 10 minutes and carries the company's name, so it is not kept once it can no longer be used. Creating a new code also clears expired ones, but that only happens when someone pairs, so this step makes sure none is left for more than a day.
 
 ### Behaviour Worth Knowing
 
