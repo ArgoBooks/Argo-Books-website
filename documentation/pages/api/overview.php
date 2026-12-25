@@ -236,9 +236,9 @@ CODE],
             <p>Every response carries a <code>Request-Id</code> header, and every error repeats it in the body. Quote it in a support email and we can find the exact request.</p>
 
             <div class="page-navigation">
-                <a href="../integrations/steam-integration.php" class="nav-button prev">
+                <a href="../integrations/shopify-integration.php" class="nav-button prev">
                     <span class="nav-label">Previous</span>
-                    <span class="nav-title">&larr; Steam Integration</span>
+                    <span class="nav-title">&larr; Shopify Integration</span>
                 </a>
                 <a href="authentication.php" class="nav-button next">
                     <span class="nav-label">Next</span>

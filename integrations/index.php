@@ -92,7 +92,7 @@ require_once __DIR__ . '/../partials/fonts.php';
             <div class="rise-sheet">
             <div class="section-header">
                 <h2 class="section-title">What you can connect</h2>
-                <p class="section-desc">Stripe, Shopify, Steam and the Argo Books API are live today.</p>
+                <p class="section-desc">Stripe, Shopify and the Argo Books API are live today.</p>
             </div>
             <div class="features-grid">
                 <!-- Stripe (live) -->
@@ -117,16 +117,6 @@ require_once __DIR__ . '/../partials/fonts.php';
                         <a href="https://apps.shopify.com/argo-books" class="feature-card-link" target="_blank" rel="noopener">Shopify App Store <?= svg_icon('arrow-right', 16) ?></a>
                     </div>
                 </div>
-
-                <!-- Steam (live) -->
-                <a href="<?= $base ?>integrations/steam/" class="feature-card">
-                    <div class="feature-card-icon blue">
-                        <?= svg_icon('gamepad', 24) ?>
-                    </div>
-                    <h3>Steam</h3>
-                    <p>Import your Steam game sales, in-game purchases, refunds, and Steam's share into your books.</p>
-                    <span class="feature-card-link">Learn more <?= svg_icon('arrow-right', 16) ?></span>
-                </a>
 
                 <!-- Argo Books API (live) -->
                 <a href="<?= $base ?>integrations/argo-books-api/" class="feature-card">

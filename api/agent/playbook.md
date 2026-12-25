@@ -144,16 +144,6 @@ A business that registered a few months ago has to start keeping books and has u
 - Write about what their site shows they do, the same as any outreach email. Do not say you found them in a registry or mention their registration: new businesses get a flood of mail that opens that way, most of it scams.
 - Give these emails the `experiment_key` `new-registrations`, so their clicks, installs and replies can be compared with the businesses you found by research. Judge the source after about fifty sent emails, and say plainly in a note which source did better.
 
-### Small game studios on Steam
-
-A small studio that sells its own game on Steam gets daily sales, in-game purchases, refunds and Steam's revenue share to deal with, and Argo Books can import them. These emails come out of the smaller share of each day's outreach that goes to businesses.
-
-- Who fits: independent studios of one to about ten people that publish their own games on Steam, with one to five games out and a recent release. Skip a studio when the Publisher field on its store page names a publisher that is not the studio itself.
-- Finding them: use Steam store pages and the developer's own site linked from them. Take the email from the studio's own site, as the address rules above say. Never take it from the Steam page or from a press kit service.
-- What to write: one sentence on what Argo Books does for a Steam studio, taken from the `facts` line on the Steamworks partner account, and one tracked link to `https://argorobots.com/for-game-studios/`. Make it with `link_create` and reuse it. Set `category` to `game studio`.
-- Say nothing about Steam beyond `facts`. Never mention the studio's sales figures, reviews or wishlists.
-- Give these emails the `experiment_key` `game-studios`. Judge the source after about fifty sent emails, as for new registrations, and say plainly in a note how it did.
-
 ## Replies on Reddit and YouTube
 
 Everyone who has paid for Argo Books was looking for software when they found it. Cold emails and posts reach people who are not. On Reddit and in YouTube comments people ask, in their own words, which software to use or how to get out of a bookkeeping mess. Your job is to find those people and write Evan a reply he can post. He posts every one himself, so a reply always waits for him, whatever the approval switches say. Both platforms share one switch, `what_is_switched_on.reddit_replies`; YouTube also needs its key, shown in `what_is_switched_on.youtube_replies`.

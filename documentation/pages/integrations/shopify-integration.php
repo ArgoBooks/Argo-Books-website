@@ -71,9 +71,9 @@ include __DIR__ . '/../../docs-header.php';
                     <span class="nav-label">Previous</span>
                     <span class="nav-title">&larr; Stripe Integration</span>
                 </a>
-                <a href="steam-integration.php" class="nav-button next">
+                <a href="../api/overview.php" class="nav-button next">
                     <span class="nav-label">Next</span>
-                    <span class="nav-title">Steam Integration &rarr;</span>
+                    <span class="nav-title">API Overview &rarr;</span>
                 </a>
             </div>
         </div>
