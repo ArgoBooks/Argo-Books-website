@@ -89,6 +89,28 @@ $pricing = get_pricing_config();
     <div class="container">
         <div class="version-grid">
 
+            <!-- Version 2.0.29 -->
+            <div class="version-card">
+                <div class="version-header">
+                    <div class="version-info">
+                        <span class="version-tag">Version 2.0.29</span>
+                        <span class="date-tag">January 15 2027</span>
+                    </div>
+                    <?= svg_icon('chevron-down', 24, 'dropdown-arrow', null, 'stroke-linecap="round" stroke-linejoin="round"') ?>
+                </div>
+
+                <div class="version-content">
+                    <div class="changelog">
+                        <div class="changelog-section">
+                            <h4 class="section-label feature">New Features</h4>
+                            <ul class="changelog-list">
+                                <li><strong>Bring your Steam sales into your books:</strong> Connect your Steamworks account to bring in your daily game sales and refunds, with Steam's share recorded as an expense.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Version 2.0.28 -->
             <div class="version-card">
                 <div class="version-header">
@@ -113,7 +135,6 @@ $pricing = get_pricing_config();
                                 <li><strong>Bring your Shopify store into your books:</strong> Install Argo Books from the Shopify App Store to bring in your orders, refunds, fees and payouts, with the sales tax split by agency. A paid plan in Shopify also unlocks Premium.</li>
                                 <li><strong>Sales tax for over 60 countries:</strong> Argo Books knows each country's sales tax rules and picks the right tax for every line, whether that's GST and QST, VAT or a US state's sales tax.</li>
                                 <li><strong>A Sales Tax page for each registration:</strong> See what you collected, can claim back and owe for each tax agency, with its due date.</li>
-                                <li><strong>Bring your Steam sales into your books:</strong> Connect your Steamworks account to bring in your daily game sales and refunds, with Steam's share recorded as an expense.</li>
                                 <li><strong>Four more currencies:</strong> Keep your books in the Trinidad and Tobago dollar, Jamaican dollar, Botswana pula or Zimbabwe gold.</li>
                                 <li><strong>Zoom:</strong> Make everything in Argo Books larger or smaller under Settings, Appearance, or with Ctrl+Plus and Ctrl+Minus.</li>
                             </ul>
