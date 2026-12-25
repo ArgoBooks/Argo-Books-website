@@ -75,7 +75,7 @@ abstract class StoreTestCase extends DatabaseTestCase
     protected function payAtStripe(string $gameId, string $install, string $email = 'Player@Example.test'): array
     {
         $url = slowsunday_create_checkout($this->pdo, slowsunday_game($gameId), $install);
-        $id = substr($url, strrpos($url, '/') + 1);
+        $id = $this->sessionBehind($url);
         $this->sessions[$id] = array_merge($this->sessions[$id], [
             'status' => 'complete',
             'payment_status' => 'paid',
@@ -83,6 +83,16 @@ abstract class StoreTestCase extends DatabaseTestCase
             'payment_intent' => 'pi_test_' . bin2hex(random_bytes(6)),
         ]);
         return $this->sessions[$id];
+    }
+
+    /**
+     * The Stripe session id behind the buy link a game's checkout answers.
+     */
+    protected function sessionBehind(string $buyUrl): string
+    {
+        $stmt = $this->pdo->prepare('SELECT session_id FROM slowsunday_checkouts WHERE buy_token = ?');
+        $stmt->execute([substr($buyUrl, strrpos($buyUrl, '=') + 1)]);
+        return (string) $stmt->fetchColumn();
     }
 
     protected function countRows(string $sql, array $params = []): int

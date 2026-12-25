@@ -235,7 +235,7 @@ function slowsunday_send_links(string $email, array $purchases): bool
 /**
  * A game's page link, asked for from a phone so it can be opened on a computer, where the game can be downloaded.
  */
-function slowsunday_send_download_link(string $email, string $gameId): bool
+function slowsunday_send_download_link(string $email, string $gameId, string $ref = ''): bool
 {
     require_once __DIR__ . '/stats.php';
     $game = SLOWSUNDAY_STATS_GAMES[$gameId] ?? null;
@@ -245,6 +245,11 @@ function slowsunday_send_download_link(string $email, string $gameId): bool
     $name = $game['name'];
     // The tag shows these visits under "emailed" in the stats, and a download only counts after a visit to the site.
     $url = slowsunday_site_url() . $game['page'] . '?from=emailed';
+    // The computer that opens the email has no cookie from the phone, so the link carries the creator's code.
+    require_once __DIR__ . '/affiliates.php';
+    if (slowsunday_valid_ref($ref) !== null) {
+        $url .= '&ref=' . $ref;
+    }
     $price = slowsunday_game($gameId) !== null ? 'It is free to try, and one purchase unlocks the whole game.' : 'It is free.';
     $ignore = 'You asked for this link on slowsundaygames.com. If that was not you, you can ignore this email.';
 

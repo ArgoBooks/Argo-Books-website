@@ -11,7 +11,7 @@ if (!slowsunday_downloadable($gameId)) {
 $email = slowsunday_require_email($body);
 slowsunday_rate_limit('slowsunday_send_link_email', $email);
 
-if (!slowsunday_send_download_link($email, $gameId)) {
+if (!slowsunday_send_download_link($email, $gameId, slowsunday_valid_ref($body['ref'] ?? null) ?? '')) {
     slowsunday_fail(503, 'NOT_SENT', 'The email could not be sent just now. Please try again in a few minutes.');
 }
 slowsunday_respond(200, ['sent' => true]);
