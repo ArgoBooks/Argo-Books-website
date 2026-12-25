@@ -1,0 +1,35 @@
+/* Slow Sunday affiliates page. The table containers and badges come from common-style.css. */
+
+.ssa-table { width: 100%; border-collapse: collapse; }
+.ssa-table th, .ssa-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--gray-border); vertical-align: top; }
+.ssa-table a { color: var(--blue-600); text-decoration: none; }
+.ssa-table a:hover { text-decoration: underline; }
+
+.ssa-wrap { overflow-wrap: anywhere; min-width: 160px; }
+.ssa-pitch { max-width: 360px; white-space: pre-line; }
+.ssa-code { font-family: var(--font-mono); }
+.ssa-note { color: var(--gray-500); font-size: 13px; }
+[data-theme="dark"] .ssa-note { color: var(--admin-text); }
+
+.ssa-actions { white-space: nowrap; }
+.ssa-ask { display: inline-block; font-size: 14px; white-space: normal; }
+.ssa-input { padding: 6px 10px; border: 1px solid var(--gray-input-border); border-radius: 4px; font: inherit; font-size: 14px; }
+
+.ssa-btn { width: auto; white-space: nowrap; background: var(--blue-600); color: var(--white); border: 0; border-radius: 4px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+.ssa-btn:hover { background: var(--blue-700); }
+.ssa-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ssa-btn[hidden] { display: none; }
+.ssa-btn-ghost { background: var(--gray-bg-light); color: var(--admin-text); border: 1px solid var(--gray-border); }
+.ssa-btn-ghost:hover { background: var(--gray-200); }
+[data-theme="dark"] .ssa-btn-ghost { background: var(--gray-700); border-color: var(--gray-600); }
+[data-theme="dark"] .ssa-btn-ghost:hover { background: var(--gray-600); }
+
+.ssa-notice {
+    position: fixed; right: 24px; bottom: 24px; z-index: 1000; max-width: 440px;
+    padding: 12px 16px; border-radius: 6px; cursor: pointer; box-shadow: 0 4px 14px var(--shadow-default);
+    background: var(--green-100); color: var(--green-800);
+}
+.ssa-notice.ssa-bad { background: var(--red-100); color: var(--red-800); }
+[data-theme="dark"] .ssa-notice { background: var(--gray-800); color: var(--emerald-400); border: 1px solid var(--gray-700); }
+[data-theme="dark"] .ssa-notice.ssa-bad { color: var(--red-400); }
+.ssa-notice[hidden] { display: none; }

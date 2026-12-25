@@ -3,6 +3,11 @@ require_once __DIR__ . '/store.php';
 
 const SLOWSUNDAY_AFFILIATE_DEFAULT_PERCENT = 50;
 
+// A sale can be refunded for this long, so its commission is not paid out before then.
+const SLOWSUNDAY_PAYOUT_WAIT_DAYS = 30;
+
+const SLOWSUNDAY_PAYOUT_MINIMUM_CENTS = 2000;
+
 /**
  * The share of a sale an affiliate earns, 50 unless SLOWSUNDAY_AFFILIATE_PERCENT in .env says otherwise.
  */
@@ -144,4 +149,164 @@ function slowsunday_void_commissions(PDO $pdo, array $sessionIds): int
 function slowsunday_affiliate_link(array $affiliate, string $path = '/'): string
 {
     return slowsunday_site_url() . $path . '?ref=' . rawurlencode($affiliate['code']);
+}
+
+/**
+ * Takes an application from the website as a pending affiliate and tells the owner. An email already on file answers ok and changes nothing, so the form never reveals who has applied.
+ *
+ * @return array{ok:true}|array{ok:false, error:string} error is bad_name, bad_email, bad_channel or bad_pitch
+ */
+function slowsunday_apply_affiliate(PDO $pdo, array $input): array
+{
+    $text = fn (string $key): string => is_string($input[$key] ?? null) ? trim($input[$key]) : '';
+    // The name goes into an email subject, so line breaks and control characters become spaces.
+    $name = trim((string) preg_replace('/[\s\p{C}]+/u', ' ', $text('name')));
+    $email = slowsunday_normalize_email($input['email'] ?? null);
+    $channel = $text('channel_url');
+    $pitch = $text('pitch');
+
+    if (mb_strlen($name) < 2 || mb_strlen($name) > 120) {
+        return ['ok' => false, 'error' => 'bad_name'];
+    }
+    if ($email === null) {
+        return ['ok' => false, 'error' => 'bad_email'];
+    }
+    if (preg_match('#^https://[^\s/]+\.[^\s]+\z#i', $channel) !== 1) {
+        return ['ok' => false, 'error' => 'bad_channel'];
+    }
+    if (mb_strlen($pitch) > 500) {
+        return ['ok' => false, 'error' => 'bad_pitch'];
+    }
+
+    $stmt = $pdo->prepare('SELECT 1 FROM slowsunday_affiliates WHERE environment = ? AND email = ?');
+    $stmt->execute([current_environment(), $email]);
+    if ($stmt->fetchColumn() !== false) {
+        return ['ok' => true];
+    }
+    try {
+        $affiliate = slowsunday_add_affiliate($pdo, [
+            'name' => $name,
+            'email' => $email,
+            'channel_url' => mb_substr($channel, 0, 255),
+            'pitch' => $pitch !== '' ? $pitch : null,
+        ], 'pending');
+    } catch (InvalidArgumentException $e) {
+        return ['ok' => false, 'error' => 'bad_email'];
+    }
+    require_once __DIR__ . '/mail.php';
+    slowsunday_send_affiliate_application($affiliate);
+    return ['ok' => true];
+}
+
+/**
+ * Approves or turns down a pending application and emails the applicant.
+ *
+ * @param bool|null $mailed set to whether that email was sent
+ * @return bool false when there is no pending application with that id
+ */
+function slowsunday_decide_affiliate(PDO $pdo, int $id, bool $approve, ?bool &$mailed = null): bool
+{
+    $env = current_environment();
+    $stmt = $pdo->prepare("UPDATE slowsunday_affiliates SET status = ?, approved_at = IF(? = 'active', NOW(), NULL) WHERE id = ? AND environment = ? AND status = 'pending'");
+    $status = $approve ? 'active' : 'declined';
+    $stmt->execute([$status, $status, $id, $env]);
+    if ($stmt->rowCount() !== 1) {
+        return false;
+    }
+    $find = $pdo->prepare('SELECT * FROM slowsunday_affiliates WHERE id = ? AND environment = ?');
+    $find->execute([$id, $env]);
+    $affiliate = $find->fetch();
+    require_once __DIR__ . '/mail.php';
+    $mailed = $approve ? slowsunday_send_affiliate_approved($affiliate) : slowsunday_send_affiliate_declined($affiliate);
+    return true;
+}
+
+/**
+ * Commission totals in CAD cents. Sales counts every commission that was not voided.
+ *
+ * @return array{pending:int, payable:int, paid:int, sales:int}
+ */
+function slowsunday_affiliate_totals(PDO $pdo, int $affiliateId): array
+{
+    $cutoff = 'NOW() - INTERVAL ' . SLOWSUNDAY_PAYOUT_WAIT_DAYS . ' DAY';
+    $stmt = $pdo->prepare(
+        "SELECT COALESCE(SUM(IF(status = 'earned' AND created_at > $cutoff, amount_cents, 0)), 0) AS pending,
+                COALESCE(SUM(IF(status = 'earned' AND created_at <= $cutoff, amount_cents, 0)), 0) AS payable,
+                COALESCE(SUM(IF(status = 'paid', amount_cents, 0)), 0) AS paid,
+                COALESCE(SUM(status IN ('earned', 'paid')), 0) AS sales
+         FROM slowsunday_commissions WHERE environment = ? AND affiliate_id = ?"
+    );
+    $stmt->execute([current_environment(), $affiliateId]);
+    return array_map('intval', $stmt->fetch());
+}
+
+/**
+ * Visitors who arrived through the affiliate's link, over the last $days days or, with 0, ever.
+ */
+function slowsunday_affiliate_clicks(PDO $pdo, string $code, int $days): int
+{
+    $sql = 'SELECT COUNT(*) FROM slowsunday_visits WHERE environment = ? AND source = ? AND landing = 1';
+    $params = [current_environment(), 'ref-' . $code];
+    if ($days > 0) {
+        $sql .= ' AND created_at >= NOW() - INTERVAL ? DAY';
+        $params[] = $days;
+    }
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return (int) $stmt->fetchColumn();
+}
+
+/**
+ * Every affiliate, waiting applications first, each with its clicks and totals.
+ */
+function slowsunday_affiliates_overview(PDO $pdo): array
+{
+    $stmt = $pdo->prepare("SELECT * FROM slowsunday_affiliates WHERE environment = ? ORDER BY status = 'pending' DESC, created_at DESC, id DESC");
+    $stmt->execute([current_environment()]);
+    return array_map(
+        fn (array $a): array => $a + ['clicks' => slowsunday_affiliate_clicks($pdo, $a['code'], 0)] + slowsunday_affiliate_totals($pdo, (int) $a['id']),
+        $stmt->fetchAll()
+    );
+}
+
+/**
+ * Records that the payable commissions were sent by hand, as one payout.
+ *
+ * @param int|null $expectedCents the amount that was sent; nothing is recorded when what is payable differs
+ * @return array{ok:true, amount_cents:int}|array{ok:false, error:string} error is below_minimum or changed
+ */
+function slowsunday_mark_paid(PDO $pdo, int $affiliateId, string $note, ?int $expectedCents = null): array
+{
+    $env = current_environment();
+    $own = !$pdo->inTransaction();
+    $own && $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT id, amount_cents FROM slowsunday_commissions
+             WHERE environment = ? AND affiliate_id = ? AND status = 'earned' AND created_at <= NOW() - INTERVAL " . SLOWSUNDAY_PAYOUT_WAIT_DAYS . ' DAY
+             FOR UPDATE'
+        );
+        $stmt->execute([$env, $affiliateId]);
+        $rows = $stmt->fetchAll();
+        $amount = (int) array_sum(array_column($rows, 'amount_cents'));
+        $error = $amount < SLOWSUNDAY_PAYOUT_MINIMUM_CENTS ? 'below_minimum' : ($expectedCents !== null && $amount !== $expectedCents ? 'changed' : null);
+        if ($error !== null) {
+            $own && $pdo->rollBack();
+            return ['ok' => false, 'error' => $error];
+        }
+
+        $note = mb_substr(trim($note), 0, 255);
+        $pdo->prepare('INSERT INTO slowsunday_payouts (environment, affiliate_id, amount_cents, note) VALUES (?, ?, ?, ?)')
+            ->execute([$env, $affiliateId, $amount, $note !== '' ? $note : null]);
+        $payoutId = (int) $pdo->lastInsertId();
+        $ids = array_column($rows, 'id');
+        $marks = implode(', ', array_fill(0, count($ids), '?'));
+        $pdo->prepare("UPDATE slowsunday_commissions SET status = 'paid', payout_id = ? WHERE environment = ? AND id IN ($marks)")
+            ->execute([$payoutId, $env, ...$ids]);
+        $own && $pdo->commit();
+        return ['ok' => true, 'amount_cents' => $amount];
+    } catch (Throwable $e) {
+        $own && $pdo->inTransaction() && $pdo->rollBack();
+        throw $e;
+    }
 }

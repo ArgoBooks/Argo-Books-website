@@ -264,3 +264,70 @@ function slowsunday_send_download_link(string $email, string $gameId, string $re
 
     return slowsunday_send_mail($email, $name . ' for your computer', $html, $text);
 }
+
+/**
+ * Tells the owner that somebody applied to be an affiliate.
+ */
+function slowsunday_send_affiliate_application(array $affiliate): bool
+{
+    $lines = [
+        'Name' => (string) $affiliate['name'],
+        'Email' => (string) $affiliate['email'],
+        'Channel' => (string) $affiliate['channel_url'],
+        'Pitch' => (string) ($affiliate['pitch'] ?? ''),
+    ];
+    $html = '';
+    $text = '';
+    foreach ($lines as $label => $value) {
+        $html .= '<p><strong>' . $label . ':</strong> ' . nl2br(slowsunday_h($value)) . '</p>';
+        $text .= "$label: $value\n";
+    }
+    $where = 'Approve or turn down on the Affiliates page of the admin.';
+
+    return slowsunday_send_mail(
+        SLOWSUNDAY_REPLY_TO,
+        'New creator application: ' . $affiliate['name'],
+        slowsunday_mail_html($html . '<p>' . $where . '</p>'),
+        "$text\n$where\n"
+    );
+}
+
+function slowsunday_send_affiliate_approved(array $affiliate): bool
+{
+    require_once __DIR__ . '/affiliates.php';
+    $link = slowsunday_affiliate_link($affiliate);
+    $dashboard = slowsunday_site_url() . '/creators/dashboard/';
+    $minimum = 'CA$' . intdiv(SLOWSUNDAY_PAYOUT_MINIMUM_CENTS, 100);
+    $hello = 'Hi ' . $affiliate['name'] . ',';
+    $intro = "You're in. This is your link to Slow Sunday Games:";
+    $rest = [
+        'You can also add ?ref=' . $affiliate['code'] . ' to the address of any game page, and it counts the same.',
+        'You earn ' . slowsunday_affiliate_percent() . '% of the price of each sale on the website that comes through your link. A cookie remembers it for 30 days, so someone who buys later still counts.',
+        'Each sale stays pending for ' . SLOWSUNDAY_PAYOUT_WAIT_DAYS . " days in case it is refunded. Once you are owed $minimum or more, I pay you by PayPal, so add your PayPal email on your dashboard.",
+    ];
+    $see = 'Your dashboard shows your clicks, sales and earnings:';
+    $reply = 'Any questions, just reply to this email.';
+
+    $anchor = fn (string $url): string => '<a href="' . slowsunday_h($url) . '" style="color:#8a5a2b;">' . slowsunday_h($url) . '</a>';
+    $p = fn (string $s): string => '<p>' . slowsunday_h($s) . '</p>';
+    $html = slowsunday_mail_html(
+        $p($hello) . $p($intro) . '<p>' . $anchor($link) . '</p>'
+        . implode('', array_map($p, $rest))
+        . $p($see) . '<p>' . $anchor($dashboard) . '</p>' . $p($reply),
+        'Evan'
+    );
+    $text = "$hello\n\n$intro\n$link\n\n" . implode("\n\n", $rest) . "\n\n$see\n$dashboard\n\n$reply\n\n"
+        . "Evan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+
+    return slowsunday_send_mail((string) $affiliate['email'], "You're in: your Slow Sunday Games link", $html, $text);
+}
+
+function slowsunday_send_affiliate_declined(array $affiliate): bool
+{
+    $hello = 'Hi ' . $affiliate['name'] . ',';
+    $body = "Thank you for taking the time to apply, and for your interest in the games. I'm not able to add you as an affiliate right now, but I wish you all the best with your channel.";
+    $html = slowsunday_mail_html('<p>' . slowsunday_h($hello) . '</p><p>' . slowsunday_h($body) . '</p>', 'Evan');
+    $text = "$hello\n\n$body\n\nEvan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+
+    return slowsunday_send_mail((string) $affiliate['email'], 'Thanks for applying to Slow Sunday Games', $html, $text);
+}

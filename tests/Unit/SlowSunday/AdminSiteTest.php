@@ -36,6 +36,8 @@ final class AdminSiteTest extends TestCase
         $this->assertSame('https://slowsundaygames.com/admin/slowsunday-boards/?board=daily:2026-12-22', admin_site_redirect('argo', '/admin/slowsunday-boards/index.php', '/admin/slowsunday-boards/?board=daily:2026-12-22'));
         $this->assertNull(admin_site_redirect('slowsunday', '/admin/slowsunday-news/index.php', '/admin/slowsunday-news/?download=1'));
         $this->assertSame('https://slowsundaygames.com/admin/slowsunday-news/', admin_site_redirect('argo', '/admin/slowsunday-news/index.php', '/admin/slowsunday-news/'));
+        $this->assertNull(admin_site_redirect('slowsunday', '/admin/slowsunday-affiliates/index.php', '/admin/slowsunday-affiliates/'));
+        $this->assertSame('https://slowsundaygames.com/admin/slowsunday-affiliates/', admin_site_redirect('argo', '/admin/slowsunday-affiliates/index.php', '/admin/slowsunday-affiliates/'));
         $this->assertNull(admin_site_redirect('slowsunday', '/admin/login.php', '/admin/login.php'));
         $this->assertNull(admin_site_redirect('slowsunday', '/admin/logout.php', '/admin/logout.php'));
     }
