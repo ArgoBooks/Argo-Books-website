@@ -2037,11 +2037,17 @@ CREATE TABLE IF NOT EXISTS slowsunday_checkouts (
     game VARCHAR(20) NOT NULL,
     install_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the install secret of the copy that opened the checkout.',
     status ENUM('open','paid','expired') NOT NULL DEFAULT 'open',
+    buy_token CHAR(32) DEFAULT NULL COMMENT 'Names the checkout in a buy link that is opened on the website before Stripe.',
+    stripe_url TEXT DEFAULT NULL COMMENT 'Stripe Checkout page the buy link leads on to.',
+    affiliate_id INT DEFAULT NULL COMMENT 'The slowsunday_affiliates row whose link brought the buyer.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_ssc_session (session_id),
+    UNIQUE KEY uq_ssc_buy_token (buy_token),
     INDEX idx_ssc_env_install (environment, install_hash, game, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- For existing installs:
+-- ALTER TABLE slowsunday_checkouts ADD buy_token CHAR(32) NULL COMMENT 'Names the checkout in a buy link that is opened on the website before Stripe.' AFTER status, ADD stripe_url TEXT NULL COMMENT 'Stripe Checkout page the buy link leads on to.' AFTER buy_token, ADD affiliate_id INT NULL COMMENT 'The slowsunday_affiliates row whose link brought the buyer.' AFTER stripe_url, ADD UNIQUE KEY uq_ssc_buy_token (buy_token);
 
 CREATE TABLE IF NOT EXISTS slowsunday_purchases (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -2281,6 +2287,50 @@ CREATE TABLE IF NOT EXISTS slowsunday_itch_keys (
     email VARCHAR(255) NOT NULL COMMENT 'Lowercased. The free copy in slowsunday_purchases is on this email.',
     redeemed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_ssik_env_key (environment, download_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Creators in the affiliate program, who earn a share of the website sales their ?ref= link brings.
+CREATE TABLE IF NOT EXISTS slowsunday_affiliates (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    code VARCHAR(30) NOT NULL COMMENT 'The ?ref= value in the creator''s link.',
+    name VARCHAR(120) NOT NULL,
+    email VARCHAR(255) NOT NULL COMMENT 'Lowercased.',
+    channel_url VARCHAR(255) DEFAULT NULL,
+    pitch TEXT DEFAULT NULL COMMENT 'What the creator wrote when applying.',
+    creator_id INT DEFAULT NULL COMMENT 'The slowsunday_creators row, when the creator came from outreach.',
+    status ENUM('pending','active','declined') NOT NULL DEFAULT 'pending' COMMENT 'Only an active affiliate''s link earns.',
+    paypal_email VARCHAR(255) DEFAULT NULL COMMENT 'Where payouts are sent.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    approved_at DATETIME DEFAULT NULL,
+    UNIQUE KEY uq_ssa_env_code (environment, code),
+    UNIQUE KEY uq_ssa_env_email (environment, email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What an affiliate earns on one website sale, at most one per Checkout Session.
+CREATE TABLE IF NOT EXISTS slowsunday_commissions (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    affiliate_id INT NOT NULL,
+    session_id VARCHAR(255) NOT NULL COMMENT 'Stripe Checkout Session id.',
+    product VARCHAR(20) NOT NULL COMMENT 'A game id, or maximus for the bundle.',
+    amount_cents INT NOT NULL COMMENT 'CAD cents.',
+    status ENUM('earned','void','paid') NOT NULL DEFAULT 'earned',
+    payout_id INT DEFAULT NULL COMMENT 'The slowsunday_payouts row that paid it.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_sscm_env_session (environment, session_id),
+    INDEX idx_sscm_env_affiliate (environment, affiliate_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Money sent to an affiliate, recorded by hand after it is sent.
+CREATE TABLE IF NOT EXISTS slowsunday_payouts (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    affiliate_id INT NOT NULL,
+    amount_cents INT NOT NULL COMMENT 'CAD cents.',
+    paid_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    note VARCHAR(255) DEFAULT NULL,
+    INDEX idx_sspo_env_affiliate (environment, affiliate_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- AppSumo lifetime deals. Each AppSumo license unlocks one Argo Books Premium key; the webhook keeps it in step.
