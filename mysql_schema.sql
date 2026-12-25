@@ -2293,7 +2293,7 @@ CREATE TABLE IF NOT EXISTS slowsunday_itch_keys (
 CREATE TABLE IF NOT EXISTS slowsunday_affiliates (
     id INT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
-    code VARCHAR(30) NOT NULL COMMENT 'The ?ref= value in the creator''s link.',
+    code VARCHAR(24) NOT NULL COMMENT 'The ?ref= value in the creator''s link.',
     name VARCHAR(120) NOT NULL,
     email VARCHAR(255) NOT NULL COMMENT 'Lowercased.',
     channel_url VARCHAR(255) DEFAULT NULL,

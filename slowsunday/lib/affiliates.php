@@ -29,9 +29,9 @@ function slowsunday_commission_cents(string $product): int
  */
 function slowsunday_affiliate_code_for(PDO $pdo, string $name): string
 {
-    // Cut short of the 30-character column so a number still fits on the end.
-    $base = substr((string) preg_replace('/[^a-z0-9]+/', '', strtolower($name)), 0, 24);
-    if ($base === '') {
+    // Cut to 20 of the 24 characters a code may have, so a number still fits on the end.
+    $base = substr((string) preg_replace('/[^a-z0-9]+/', '', strtolower($name)), 0, 20);
+    if (strlen($base) < 2) {
         $base = 'creator';
     }
     $stmt = $pdo->prepare('SELECT 1 FROM slowsunday_affiliates WHERE environment = ? AND code = ?');
@@ -50,7 +50,7 @@ function slowsunday_affiliate_code_for(PDO $pdo, string $name): string
  */
 function slowsunday_valid_ref(mixed $code): ?string
 {
-    return is_string($code) && preg_match('/^[a-z0-9]{1,30}\z/', $code) === 1 ? $code : null;
+    return is_string($code) && preg_match('/^[a-z0-9]{2,24}\z/', $code) === 1 ? $code : null;
 }
 
 function slowsunday_active_affiliate(PDO $pdo, mixed $code): ?array

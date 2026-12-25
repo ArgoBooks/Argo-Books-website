@@ -52,6 +52,30 @@ class AffiliateTest extends StoreTestCase
         $this->assertSame('creator', slowsunday_affiliate_code_for($this->pdo, '???'));
     }
 
+    public function test_a_long_name_is_cut_so_a_number_still_fits(): void
+    {
+        $name = 'The Extremely Long Cozy Gaming Channel';
+        $first = slowsunday_add_affiliate($this->pdo, ['name' => $name, 'email' => 'l1@x.com'], 'active');
+        $second = slowsunday_add_affiliate($this->pdo, ['name' => $name, 'email' => 'l2@x.com'], 'active');
+        $this->assertSame('theextremelylongcozy', $first['code']);
+        $this->assertSame('theextremelylongcozy2', $second['code']);
+        $this->assertSame($second['code'], slowsunday_valid_ref($second['code']));
+    }
+
+    public function test_a_one_letter_name_gets_the_stand_in_code(): void
+    {
+        $this->assertSame('creator', slowsunday_affiliate_code_for($this->pdo, 'A'));
+        $this->assertSame('creator', slowsunday_affiliate_code_for($this->pdo, '!!x'));
+    }
+
+    public function test_a_ref_is_two_to_twenty_four_characters(): void
+    {
+        $this->assertNull(slowsunday_valid_ref('a'));
+        $this->assertNull(slowsunday_valid_ref(str_repeat('a', 25)));
+        $this->assertSame('ab', slowsunday_valid_ref('ab'));
+        $this->assertSame(str_repeat('a', 24), slowsunday_valid_ref(str_repeat('a', 24)));
+    }
+
     public function test_an_email_joins_only_once(): void
     {
         $first = slowsunday_add_affiliate($this->pdo, ['name' => 'Ann', 'email' => 'Ann@X.com'], 'pending');
