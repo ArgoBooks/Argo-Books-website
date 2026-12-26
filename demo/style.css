@@ -1,11 +1,11 @@
 .demo-hero {
-  padding-bottom: 96px;
+  padding-bottom: 72px;
 }
 
 .demo-video {
   position: relative;
   max-width: 880px;
-  margin: 0 auto 36px;
+  margin: 0 auto;
   aspect-ratio: 16 / 9;
   border-radius: 14px;
   overflow: hidden;
@@ -21,22 +21,90 @@
   border: 0;
 }
 
-.demo-points {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px 32px;
-  margin: 36px auto 0;
-  padding: 0;
-  color: var(--white);
-  font-size: var(--text-md);
+.demo-hero .hero-award {
+  margin-top: 32px;
 }
 
-.demo-points li {
+.demo-maker,
+.demo-get {
+  padding: 72px 0;
+}
+
+.demo-get {
+  background: var(--gray-bg-light);
+  text-align: center;
+}
+
+.demo-maker-grid {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 40px;
+  max-width: 820px;
+}
+
+.demo-maker-photo {
+  flex: none;
+  width: 200px;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: var(--shadow-md);
+}
+
+.demo-maker h2,
+.demo-get h2 {
+  font-size: var(--text-3xl);
+  margin-bottom: 14px;
+}
+
+.demo-maker p {
+  font-size: var(--text-md);
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+.demo-maker-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.demo-get-lead {
+  font-size: var(--text-md);
+  max-width: 620px;
+  margin: 0 auto 32px;
+}
+
+.demo-get-options {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.demo-get-option {
+  flex: 1 1 280px;
+  max-width: 340px;
+  padding: 28px 24px;
+  border-radius: 14px;
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+
+.demo-get-option h3 {
+  font-size: var(--text-lg);
+  margin-bottom: 8px;
+}
+
+.demo-get-option p {
+  margin-bottom: 18px;
+}
+
+[data-theme="dark"] .demo-get {
+  background: var(--gray-900);
+}
+
+[data-theme="dark"] .demo-get-option {
+  background: var(--gray-800);
 }
 
 @media (max-width: 640px) {
@@ -44,9 +112,16 @@
     border-radius: 10px;
   }
 
-  .demo-points {
+  .demo-maker-grid {
     flex-direction: column;
-    align-items: flex-start;
-    width: fit-content;
+    text-align: center;
+  }
+
+  .demo-maker-photo {
+    width: 160px;
+  }
+
+  .demo-maker-links {
+    justify-content: center;
   }
 }
