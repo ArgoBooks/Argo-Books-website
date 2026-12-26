@@ -24,11 +24,15 @@ include __DIR__ . '/../../docs-header.php';
             <strong>last month's withholdings against this month's due date</strong>, not the current
             month's running total. A regular remitter pays by the 15th of the month following the month the
             deductions were withheld, so the figure you need is the one that has already closed.</p>
+            <p>When you have paid, go to "Pay Runs", click "Record remittance" and confirm with "Record
+            payment" on the day the payment leaves your bank. Argo Books records what you owe CRA, and Revenu
+            Québec for Quebec employees, as an expense paid today, and takes it off what the Balance Sheet
+            shows as owed.</p>
             <p>For a US company, the dashboard shows the next payment due, and what you owe is tracked for
             each agency: the IRS, your state's tax and unemployment agencies, and each local tax collector,
             plus anything owed to your 401(k), SIMPLE IRA, health insurance and HSA providers. The due dates
             follow the deposit schedules you set in "Payroll setup", including the IRS next-day rule when a
-            pay run's taxes reach $100,000. To record a payment, go to "Pay Runs", click "Record remittance",
+            pay run's taxes reach $100,000. To record a payment, go to "Pay Runs", click "Record payments",
             set the date you paid, and click "Record" beside the agency. Argo Books records it as an expense,
             such as "Payroll remittance - IRS".</p>
 

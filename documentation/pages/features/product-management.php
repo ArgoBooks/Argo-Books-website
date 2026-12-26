@@ -33,11 +33,11 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Go to "Expense categories" or "Revenue categories" in the sidebar</li>
                 <li>Click "Add Category"</li>
                 <li>Enter the category name</li>
-                <li>Optionally add a description, pick a colour and an emoji icon so it stands out in lists and charts</li>
-                <li>Optionally choose a parent category to nest it underneath an existing one</li>
+                <li>Optionally add a description, and click "Choose..." under Icon to pick an emoji so it stands out in lists and charts</li>
                 <li>For an expense category, optionally choose its <strong>Tax treatment</strong>, such as Meals or Entertainment, and a <strong>Tax code</strong> its purchases start with (see <a class="link" href="reverse-charge-and-partly-claimable.php">Reverse Charge &amp; Partly Claimable</a>)</li>
                 <li>Save the category</li>
             </ol>
+            <p>To nest a category underneath an existing one, click "Add Sub-Category" on the parent's row. To move a category under a different parent, click "Move to different category" on its row and pick where it goes.</p>
 
             <div class="info-box">
                 <strong>Tip:</strong> Create your categories before adding products. This makes it easier to assign each product to the right category as you go.
@@ -49,7 +49,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Click "Add Product"</li>
                 <li>Enter the product name</li>
                 <li>Select a category</li>
-                <li>Fill in any other details (SKU, pricing, supplier, inventory thresholds)</li>
+                <li>Fill in any other details (ID, pricing, unit, supplier, inventory thresholds)</li>
                 <li>Save the product</li>
             </ol>
 
@@ -60,19 +60,19 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Product Fields</h2>
             <p>When adding or editing a product, you can set the following:</p>
             <ul>
-                <li><strong>Name:</strong> The product or service name</li>
-                <li><strong>SKU:</strong> Your own stock code, used for searching and shown on stock levels</li>
+                <li><strong>ID:</strong> Your own code for the item, such as a stock code. Leave it empty and Argo Books numbers it for you. If you change it later, the transactions, quotes, returns and other records that use it are updated too</li>
+                <li><strong>Product name:</strong> The product or service name</li>
                 <li><strong>Item Type:</strong> Whether this is a Product or a Service</li>
                 <li><strong>Category:</strong> Which category the product belongs to</li>
                 <li><strong>Supplier:</strong> The vendor you purchase this product from</li>
                 <li><strong>Description:</strong> Additional notes about the product</li>
-                <li><strong>Unit Price:</strong> The default price used when you add this item to a transaction or invoice</li>
-                <li><strong>Cost Price:</strong> What the item costs you, as a reference figure</li>
+                <li><strong>Default Unit Price:</strong> The default price used when you add this item to a transaction or invoice</li>
+                <li><strong>Default Cost Price:</strong> What the item costs you, as a reference figure</li>
+                <li><strong>Unit:</strong> What you sell or count it by, such as Each, kg, g, L, Box, hr or day. An invoice prints it beside the quantity, so a line reads 2.5 kg. For anything other than Each, the prices are per unit, such as "Default price per g", and stock counts show the unit</li>
                 <li><strong>Tax type:</strong> For items taxed at a different rate than usual, such as groceries, books or children's clothing. Items left on Standard take the usual rate (see <a class="link" href="tax-codes.php">Tax Codes</a>)</li>
                 <li><strong>Track Inventory:</strong> Whether stock levels are kept for this item. Turning it on doesn't add any stock by itself: add it on Stock Levels or record a purchase. See <a class="link" href="inventory.php">Inventory Management</a>.</li>
                 <li><strong>Reorder Point:</strong> Minimum stock level before a low-stock alert is triggered</li>
                 <li><strong>Overstock Threshold:</strong> Maximum stock level before an overstock alert appears</li>
-                <li><strong>Status:</strong> Active or inactive, so retired items stay in your history without cluttering the picker</li>
             </ul>
 
             <div class="info-box">
@@ -81,6 +81,7 @@ include __DIR__ . '/../../docs-header.php';
 
             <h2>Managing Existing Products</h2>
             <p>From either products page, you can edit or delete any product using the action buttons. Changes to a product's details (like category or description) apply going forward and do not modify past transactions.</p>
+            <p>To change several products at once, click "Select" and tick the products, or tick the box in the header to select every product the filter shows. Then click "Set category" to move them all to another category, or "Delete" to delete them together.</p>
 
             <div class="info-box">
                 <strong>Reporting:</strong> Argo Books reports revenue per product, not profit per product, because there is often no reliable cost for a specific item sold. <a class="link" href="../reference/how-numbers-are-calculated.php#sales-by-product">How Numbers Are Calculated</a> explains the reasoning.

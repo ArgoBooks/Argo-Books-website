@@ -17,7 +17,7 @@ include __DIR__ . '/../../docs-header.php';
             <ol class="steps-list">
                 <li>Click "Mileage" in the navigation menu, under Expenses</li>
                 <li>Pick the year from the year list in the toolbar above the trips table. The page reopens on the year you picked last</li>
-                <li>Click "Add Trip"</li>
+                <li>Click "Add Trip". Until you have a car, the button says "Add car": add the car you drive for work first (see <a class="link" href="#cars">Cars</a> below)</li>
                 <li>Fill in the "Date", "Where to", "Purpose" and "Distance". The date starts as today</li>
                 <li>If you have two or more cars, pick the "Car". It starts as the car of your last trip</li>
                 <li>Pick the "Driver": "You", one of your employees, or "Someone else" with their name</li>
@@ -25,13 +25,13 @@ include __DIR__ . '/../../docs-header.php';
             </ol>
             <p>The date, where to, purpose and distance are required, and the distance must be more than zero. Your trips are listed with the newest first. Use the search box to find a trip by where it went, its purpose, its car or its driver, and use the edit and delete buttons on a row to change it. Deleting a trip asks you first. Each change can be undone, and it is listed under "Mileage" in Version History.</p>
 
-            <h2>Cars</h2>
+            <h2 id="cars">Cars</h2>
             <p>Click "Cars" in the toolbar to see every car and add, edit or delete one. Each car is one of two kinds:</p>
             <ul>
                 <li><strong>The business's:</strong> Its trips count toward your business use. Enter its odometer readings for the year</li>
                 <li><strong>Someone else's, paid back per km:</strong> A car that belongs to an employee, or to someone not on your payroll. Its trips never count toward your business use. You pay the owner back for them instead</li>
             </ul>
-            <p>For a business car, enter the odometer at the start and at the end of the year. If you got or sold the car during the year, use the reading on that day. Your total distance for the year is the end reading less the start reading. For someone else's car, pick the person in "Paid to", or pick "Someone not on payroll" and type their name.</p>
+            <p>For a business car, enter the odometer at the start and at the end of the year. If you got or sold the car during the year, use the reading on that day. Your total distance for the year is the end reading less the start reading. For someone else's car, pick the person in "Paid to", or pick "Someone not on payroll" and type their name. Where your country's official rate depends on what the car runs on, also pick "Runs on": Petrol, Diesel, Petrol hybrid or Electric.</p>
             <p>The Cars window warns you when the end reading is not higher than the start, or when a car's trips add up to more than its readings show. A car with trips cannot be deleted, and its kind cannot change. Each change can be undone.</p>
 
             <h2>Business Use</h2>

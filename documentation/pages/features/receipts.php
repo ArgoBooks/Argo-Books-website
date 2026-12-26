@@ -13,26 +13,26 @@ include __DIR__ . '/../../docs-header.php';
             <p>For faster entry, Argo Books can read details straight off a receipt photo and create the transaction for you. See <a class="link" href="receipt-scanning.php">AI Receipt Scanning</a> for how to use it.</p>
 
             <h2>Adding Receipts</h2>
-            <p>When adding an expense or revenue entry, click the "Attach" button, then select the receipt from your computer.</p>
+            <p>When adding an expense or revenue entry, click the "Attach" button under Documents, then select the receipt from your computer. You can pick several files at once, and a record can hold more than one receipt or document. Click the cross on a file to remove it.</p>
             <p>To add receipts to existing transactions, click the edit button in the actions column, and click the "Attach" button.</p>
 
             <h2>Digitizing Physical Receipts</h2>
             <p>You can quickly digitize paper receipts by taking a photo with your phone:</p>
             <ol class="steps-list">
-                <li>Install Microsoft Lens on your phone - it's free and available for both iOS and Android</li>
-                <li>Open Microsoft Lens and select "Document" mode</li>
+                <li>Open a document scanner on your phone, such as the scanner in the Notes app on iPhone or in Google Drive on Android. Both are free</li>
                 <li>Position your phone's camera over the receipt</li>
-                <li>The app will automatically detect the receipt's edges and optimize the image</li>
+                <li>The scanner detects the receipt's edges and straightens the image</li>
                 <li>Save the digitized receipt as a PDF or image file</li>
-                <li>Upload the digital copy to your computer</li>
+                <li>Copy the digital copy to your computer</li>
             </ol>
+            <p>Receipts from an office scanner work too, including TIFF files. A scan of several pages stays together as one receipt.</p>
 
             <h2>Exporting Receipts from the Receipts page</h2>
             <ol class="steps-list">
                 <li>Go to "Receipts" in the navigation menu, under Import</li>
                 <li>Filter the receipts you want to export (optional)</li>
-                <li>Select the receipts you want to export</li>
-                <li>Click the "Export Selected" button and choose the location that you want to save the files</li>
+                <li>Select the receipts you want to export with their checkboxes, or Ctrl+click them in grid view. Click "Select All" to choose every receipt shown</li>
+                <li>Click "Export" and choose the folder to save them in. The files are saved in a new folder named after your company and today's date</li>
             </ol>
 
             <div class="page-navigation">

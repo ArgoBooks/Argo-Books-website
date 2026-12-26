@@ -44,6 +44,20 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Payments and answers come back into Argo Books on their own</li>
             </ul>
 
+            <h2>Payment Emails and Syncing</h2>
+            <p>The same settings page has three more options:</p>
+            <ul>
+                <li><strong>Email me when a customer pays:</strong> Sends you an email each time an online
+                    payment comes in, even when Argo Books is closed. Confirm your owner email first</li>
+                <li><strong>Automatic payment reminders:</strong> Emails customers 3, 7 and 14 days after an
+                    invoice becomes overdue, and stops as soon as the invoice is paid or cancelled. Only invoices
+                    that fall due after you turn it on are chased. Connect a payment provider first, so customers
+                    have a way to pay from the reminder</li>
+                <li><strong>Auto-Sync Interval:</strong> How often, in minutes, Argo Books checks the portal for
+                    new payments while it is open. Choose "Manual" to turn the timed check off</li>
+            </ul>
+            <p>Record payments you take in cash or by cheque, so those customers are not sent reminders.</p>
+
             <h2>Payment Processing Fees</h2>
             <p>Payment processing fees are charged by the payment provider, not Argo Books. Both Stripe and
             Square typically charge around 2.9% + $0.30 per transaction. Because the exact rate depends on many
@@ -56,10 +70,9 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Toggle off</strong> &rarr; customer pays just the invoice total. You absorb the
                     fee.</li>
             </ul>
-            <p>When your customers pay the invoices, the total amount and the fee go into your account. It's
-            when you take the money out of your Stripe or Square account and move it into your normal bank
-            account that they charge you. The fee may be slightly different than the 2.9% + $0.30, especially
-            if your customer is in a different country.</p>
+            <p>When your customers pay the invoices, Stripe or Square takes its fee out of each payment, and
+            the rest is paid out to your bank account. The fee may be slightly different than the 2.9% + $0.30,
+            especially if your customer is in a different country.</p>
             <p>Argo Books does not add any extra fee on top of the payment providers.</p>
 
             <div class="info-box">

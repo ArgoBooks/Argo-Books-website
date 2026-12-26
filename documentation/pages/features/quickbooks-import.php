@@ -32,14 +32,14 @@ include __DIR__ . '/../../docs-header.php';
             <p>Three things are worth knowing before you start, so nothing is a surprise afterwards:</p>
             <ul>
                 <li><strong>Your chart of accounts and journal entries.</strong> Argo Books works out your Income Statement, Balance Sheet and General Ledger from your transactions, so there is no separate list of accounts for them to land in. Export transaction reports rather than the General Ledger or Journal.</li>
-                <li><strong>Opening balances.</strong> There is no place to enter what your bank account held on the day you switched, so your figures reflect the transactions you bring across and nothing earlier.</li>
+                <li><strong>Opening balances.</strong> Your QuickBooks account balances do not come across, so your figures reflect the transactions you bring across and nothing earlier. The one exception is your bank balance: enter what your business bank account held on the day you switched as the <strong>Opening bank balance</strong> in Edit Company, and the Balance Sheet's cash starts from it.</li>
                 <li><strong>Pay history.</strong> Employees come across, but their year-to-date earnings and deductions do not, so a mid-year switch means entering those under "Earlier this year" on each employee before your first pay run.</li>
             </ul>
             <p>Because of the first two, the cleanest time to switch is the start of your financial year. Our guide on <a href="/how-to-switch-from-quickbooks/" class="link">how to switch from QuickBooks</a> covers choosing a date and keeping a permanent archive of the years you leave behind.</p>
 
             <h2>What to Export from QuickBooks Online</h2>
             <ol class="steps-list">
-                <li><strong>Your lists.</strong> Go to <strong>Settings</strong>, then <strong>Export data</strong> under Tools, then <strong>Export to Excel</strong>. This gives you a single file holding your customers, suppliers and employees.</li>
+                <li><strong>Your lists.</strong> Go to <strong>Settings</strong>, then <strong>Export data</strong> under Tools, then <strong>Export to Excel</strong>. This gives you one zip file holding your customers, suppliers and employees.</li>
                 <li><strong>Your products.</strong> Go to <strong>Products and services</strong>, then <strong>Run reports</strong>, then export. This is not included in the file above.</li>
                 <li><strong>Your open invoices.</strong> Run the <strong>Open Invoices</strong> report and export it, so anything still owed to you arrives ready to be paid.</li>
                 <li><strong>Your transactions.</strong> Run a sales or expense detail report covering the period you are bringing across, and export that too.</li>
@@ -56,9 +56,9 @@ include __DIR__ . '/../../docs-header.php';
 
             <h2>Bringing the Files In</h2>
             <ol class="steps-list">
-                <li>Open the <strong>Import</strong> menu, from the File menu or the Import button on the Expenses or Revenue page, and choose <strong>QuickBooks</strong></li>
+                <li>Open the <strong>File</strong> menu, click <strong>Import</strong>, and choose <strong>QuickBooks</strong></li>
                 <li>Pick QuickBooks Online or QuickBooks Desktop, so the steps on screen match the one you came from</li>
-                <li>Add every file you exported. You can select them all at once</li>
+                <li>Drop every file you exported into the window, or click <strong>Choose files</strong> to select them all at once, then click <strong>Continue</strong></li>
                 <li>Argo Books reads each file, works out what the columns mean, and shows you what it found</li>
                 <li>Check the figures, change anything that looks wrong, and confirm</li>
             </ol>

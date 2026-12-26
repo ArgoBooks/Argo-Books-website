@@ -57,7 +57,7 @@ include __DIR__ . '/../../docs-header.php';
             row to record it yourself. Nothing is emailed when you do; it only saves the answer here.</p>
 
             <h2>Resending and Revising</h2>
-            <p>The send button on a quote you have already sent becomes <strong>Resend</strong>, which asks
+            <p>The send button on a quote you have already sent becomes <strong>Resend Quote</strong>, which asks
             you to confirm and then sends the same quote again.</p>
             <p>To change the price, edit the quote and send it again. If your customer had already answered,
             Argo Books warns you first: sending a revised quote clears their answer and asks them again.</p>
