@@ -252,6 +252,9 @@ include __DIR__ . '/../../docs-header.php';
                 <strong>If a total looks too low:</strong> check whether any transactions in that period show Pending. Connecting to the internet and reopening the company is usually enough to resolve them. Future-dated transactions stay pending until their date arrives, which is expected.
             </div>
 
+            <h3 id="central-bank-rates">Tax in your own currency on invoices</h3>
+            <p>In some countries, an invoice in another currency must also show its tax in your own currency, at the rate the tax law there names. In Poland, Czechia, Hungary, Slovakia, Croatia, Lithuania, Romania, Sweden, the United Arab Emirates and Saudi Arabia, that is a central bank's published rate, so the invoice converts its tax at that bank's rate and names the bank and the date. The bank's rate can be from a day or two before the invoice, such as its last working day before the date of supply, because that is the rate the law asks for. Your sales tax return counts the invoice's tax at the same rate, so the two always agree. In the United Kingdom, and wherever the bank has no rate for the currency, Argo Books' own rate for the day is used. See <a href="../features/invoicing.php#home-currency-tax" class="link">Tax in Your Own Currency</a>.</p>
+
             <h2 id="invoice-status">Invoice status meanings</h2>
             <p>The status badge on each invoice is computed from the payment history:</p>
             <ul>

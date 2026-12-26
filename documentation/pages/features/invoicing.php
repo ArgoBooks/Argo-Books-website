@@ -39,8 +39,14 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Tick <strong>Prices include tax</strong> when your prices already hold the tax. See <a class="link" href="prices-include-tax.php">Prices That Include Tax</a>.</li>
                 <li>To charge a different total tax, type it in the tax amount. Each line keeps its code, and the amount is shared between the taxes.</li>
                 <li>Your registration numbers print under your address, and any note a code needs, such as for the reverse charge, prints under the items.</li>
+                <li>Where your country asks for them, the invoice also shows your customer's tax number, the tax rate on each line, the date of supply when it differs from the issue date, and the title your country uses, such as Tax Invoice.</li>
+                <li>The tax wording on an invoice is printed in English, like the rest of the invoice's labels, whatever language you use Argo Books in.</li>
                 <li>Each invoice a recurring schedule makes charges the rates in force on its own date.</li>
             </ul>
+
+            <h3 id="home-currency-tax">Tax in Your Own Currency</h3>
+            <p>Some countries ask an invoice in another currency to show its tax in your own currency too. For a business in the United Kingdom, Poland, Czechia, Hungary, Slovakia, Croatia, Lithuania, Romania, Sweden, the United Arab Emirates or Saudi Arabia, the invoice adds a line with the tax in your currency and the exchange rate it used. Your sales tax return counts that invoice's tax at the same rate.</p>
+            <p>Outside the United Kingdom, the tax law in each of these countries names the central bank whose rate to use, so the invoice uses that bank's published rate and prints the bank's name and the date of the rate, for example "NBP rate on December 18, 2026". In the United Arab Emirates and Saudi Arabia this is the central bank's fixed rate for invoices in US dollars. When the bank's rate isn't available yet, or the bank doesn't publish one for that currency, the invoice uses Argo Books' own exchange rate for the day.</p>
 
             <h2>Payment Tracking</h2>
             <p>Keep track of all your invoices and their payment status:</p>
