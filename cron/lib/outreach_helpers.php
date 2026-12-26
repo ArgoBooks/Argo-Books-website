@@ -163,6 +163,7 @@ function send_outreach_lead($pdo, $lead, &$reason = null)
 
     $anchorHtml = '<a href="' . htmlspecialchars($trackedUrl) . '" style="color:#3b82f6;text-decoration:underline">argorobots.com</a>';
     $escapedBody = htmlspecialchars($lead['draft_body']);
+    $escapedBody = outreach_link_demo($escapedBody, $sourceCode);
     $escapedBody = preg_replace('#https?://argorobots\.com/?(?![\w?/])#', $anchorHtml, $escapedBody);
 
     $unsubAnchor = '<a href="' . htmlspecialchars($unsubUrl) . '" style="color:#6b7280;text-decoration:underline">unsubscribe</a>';
@@ -579,6 +580,7 @@ function send_followup_row($pdo, array $followupRow, ?string &$reason = null): b
     $rawBody = str_replace('{UNSUBSCRIBE_URL}', $unsubUrl, $rawBody);
 
     $escaped = htmlspecialchars($rawBody);
+    $escaped = outreach_link_demo($escaped, 'outreach-' . $leadId . '-fu' . $touchNumber);
     $escaped = preg_replace('#https?://argorobots\.com/?(?![\w?/])#', $anchorHtml, $escaped);
     $escaped = preg_replace('#https?://argorobots\.com/unsubscribe\?t=[a-f0-9]+#i', $unsubAnchor, $escaped);
 
@@ -1706,4 +1708,11 @@ Return ONLY the JSON, no other text.";
     $stmt->execute([$parsed['subject'], $parsed['body'], $id]);
 
     return ['success' => true, 'subject' => $parsed['subject'], 'body' => $parsed['body']];
+}
+
+/** Turns a bare demo page address in an escaped email body into a link carrying the lead's tracking code. */
+function outreach_link_demo(string $escapedBody, string $sourceCode): string
+{
+    $anchor = '<a href="' . htmlspecialchars('https://argorobots.com/demo/?source=' . $sourceCode) . '" style="color:#3b82f6;text-decoration:underline">argorobots.com/demo</a>';
+    return preg_replace('#https?://argorobots\.com/demo/?(?![\w?/])#', $anchor, $escapedBody);
 }
