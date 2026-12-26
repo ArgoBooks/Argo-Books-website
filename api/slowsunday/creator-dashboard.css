@@ -1,0 +1,34 @@
+/* The creators' dashboard, on the cream sheet that site.css draws for reading pages */
+
+.dash label { display: block; font-weight: 700; margin: 0 0 .35rem; }
+.dash .email-row { margin-bottom: 1.5rem; }
+
+.dash-note { background: #fffaf0; border-left: 6px solid var(--violet); padding: .75rem 1rem; font-weight: 500; }
+.dash-note.is-error { border-left-color: #b0552f; }
+
+.dash .dash-links { list-style: none; margin: 0; padding: 0; }
+.dash-links li { margin: 0 0 .9rem; }
+.dash-copy { display: flex; gap: .75rem; align-items: center; }
+.dash-copy input {
+  flex: 1; min-width: 0; height: 2.75rem; padding: 0 .75rem;
+  border: 2px solid #d6ccb8; background: #fffaf0; color: var(--text-dark); font: 1rem var(--serif);
+}
+.dash-copy .btn { flex: none; min-width: 6rem; }
+
+.dash-table { width: 100%; border-collapse: collapse; margin: 0 0 1rem; font-size: 1rem; }
+.dash-table th, .dash-table td { padding: .5rem .35rem; border-bottom: 2px dotted #d6ccb8; text-align: right; vertical-align: top; }
+.dash-table th:first-child, .dash-table td:first-child { text-align: left; padding-left: 0; }
+.dash-sales th:nth-child(2), .dash-sales td:nth-child(2) { text-align: left; }
+
+.doc .dash-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.dash-totals div { background: #fffaf0; padding: .75rem; }
+.dash-totals dt { margin: 0; font: 500 1rem var(--pixel); color: #6e6578; }
+.dash-totals dd { font-size: 1.25rem; font-weight: 700; }
+
+.dash-link { padding: 0; border: 0; background: none; color: #4f4c8a; font: inherit; text-decoration: underline; cursor: pointer; }
+.dash-out { margin-top: 2.5rem; }
+
+@media (max-width: 560px) {
+  .dash-table { font-size: .875rem; }
+  .doc .dash-totals { grid-template-columns: minmax(0, 1fr); }
+}

@@ -135,6 +135,14 @@
                 notify(r);
                 if (r.success) refresh();
             }).then(done);
+        } else if (what === 'write_followup') {
+            call('write_followup', { id: id }).then(function (r) {
+                if (r.success) {
+                    panel.querySelector('.sso-fu-subject').value = r.subject;
+                    panel.querySelector('.sso-fu-body').value = r.body;
+                }
+                notify(r);
+            }).then(done);
         } else if (what === 'follow_up') {
             followUp(panel).then(function (r) {
                 notify(r);
@@ -161,6 +169,14 @@
             }, function () {
                 notify({ success: false, message: 'The codes could not be copied. Select them and copy them by hand.' });
             }).then(done);
+        } else if (what === 'copy_link') {
+            var link = panel.querySelector('.sso-link').textContent;
+            var written = navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject(new Error('no clipboard'));
+            written.then(function () {
+                notify({ success: true, message: 'Copied the link.' });
+            }, function () {
+                notify({ success: false, message: 'The link could not be copied. Select it and copy it by hand.' });
+            }).then(done);
         } else {
             call('set_status', { id: id, status: what }).then(function (r) {
                 notify(r);
@@ -172,15 +188,21 @@
     // Cold emails that leave in a quick burst look like spam to mail providers, so Send all waits this long between them.
     var SEND_GAP_MS = 15000;
 
+    // Each follow-up is its own request, so none runs long, with a short gap for the YouTube and Gemini limits.
+    var WRITE_GAP_MS = 2000;
+
     function wait(ms) {
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
     }
 
-    // Draft all and Send all go through the creators one at a time with the same calls as each creator's own buttons, so every check still applies.
+    // Draft all, Send all and Write all follow-ups go through the creators one at a time with the same calls as each creator's own buttons, so every check still applies.
     function bulk(button) {
         var following = button.dataset.bulk === 'follow_up';
         var sending = button.dataset.bulk === 'send' || following;
-        var rows = following ? Array.from(document.querySelectorAll('#creators-sent .sso-row[data-due="1"]')) : Array.from(document.querySelectorAll('#creators-new .sso-row')).filter(function (row) {
+        var writing = button.dataset.bulk === 'write';
+        var gap = writing ? WRITE_GAP_MS : sending ? SEND_GAP_MS : 0;
+        var verbs = writing ? ['Writing ', 'Wrote '] : sending ? ['Sending ', 'Sent '] : ['Drafting ', 'Drafted '];
+        var rows = following || writing ? Array.from(document.querySelectorAll('#creators-sent .sso-row[' + (writing ? 'data-write' : 'data-due') + '="1"]')) : Array.from(document.querySelectorAll('#creators-new .sso-row')).filter(function (row) {
             return sending ? row.dataset.status === 'drafted' && row.dataset.drafted === '1' : row.dataset.status === 'new' || row.dataset.status === 'drafted';
         });
         // Send all stops at what is left of today's limit; the server refuses any send past it as well.
@@ -192,14 +214,14 @@
         busy(bulkButtons, true);
         rows.reduce(function (chain, row, i) {
             return chain.then(function () {
-                return sending && i > 0 && !stopped ? wait(SEND_GAP_MS) : null;
+                return gap && i > 0 && !stopped ? wait(gap) : null;
             }).then(function () {
                 if (stopped) return null;
                 clearTimeout(noticeTimer);
-                notice.textContent = (sending ? 'Sending ' + (i + 1) + ' of ' + rows.length + '... Keep this page open.' : 'Drafting ' + (i + 1) + ' of ' + rows.length + '...');
+                notice.textContent = verbs[0] + (i + 1) + ' of ' + rows.length + '...' + (gap ? ' Keep this page open.' : '');
                 notice.classList.remove('sso-bad');
                 notice.hidden = false;
-                var request = following ? followUp(document.querySelector('#panel-' + row.dataset.id + ' .sso-panel')) : call(sending ? 'send' : 'draft', { id: row.dataset.id });
+                var request = following ? followUp(document.querySelector('#panel-' + row.dataset.id + ' .sso-panel')) : call(writing ? 'write_followup' : sending ? 'send' : 'draft', { id: row.dataset.id });
                 return request.then(function (r) {
                     if (r.success) doneCount++;
                     else if (r.error === 'daily_limit') stopped = true;
@@ -207,7 +229,7 @@
                 });
             });
         }, Promise.resolve()).then(function () {
-            var message = (sending ? 'Sent ' : 'Drafted ') + doneCount + ' of ' + rows.length + '.';
+            var message = verbs[1] + doneCount + ' of ' + rows.length + '.';
             if (failed.length) message += ' Not done: ' + failed.join('; ');
             notify({ success: failed.length === 0, message: message });
             busy(bulkButtons, false);

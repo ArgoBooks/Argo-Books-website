@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/games.php';
 require_once __DIR__ . '/stripe.php';
 require_once __DIR__ . '/mail.php';
+require_once __DIR__ . '/affiliates.php';
 
 function slowsunday_valid_install(mixed $install): bool
 {
@@ -64,7 +65,7 @@ function slowsunday_checkout_params(array $game): array
 }
 
 /**
- * Opens a Stripe Checkout page for this copy of the game and remembers which copy it belongs to.
+ * Opens a Stripe Checkout page for this copy of the game, remembers which copy it belongs to, and answers the buy link that leads there.
  */
 function slowsunday_create_checkout(PDO $pdo, array $game, string $install): string
 {
@@ -75,10 +76,66 @@ function slowsunday_create_checkout(PDO $pdo, array $game, string $install): str
         throw new SlowSundayUnavailable('Stripe gave no Checkout page');
     }
 
-    $pdo->prepare('INSERT INTO slowsunday_checkouts (environment, session_id, game, install_hash) VALUES (?, ?, ?, ?)')
-        ->execute([current_environment(), $id, $game['id'], slowsunday_install_hash($install)]);
+    // A game has no browser cookies, so the buyer passes through the website, where a creator's link may have left one.
+    $token = bin2hex(random_bytes(16));
+    $pdo->prepare('INSERT INTO slowsunday_checkouts (environment, session_id, game, install_hash, buy_token, stripe_url) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([current_environment(), $id, $game['id'], slowsunday_install_hash($install), $token, $url]);
 
-    return $url;
+    return slowsunday_buy_link($token);
+}
+
+/**
+ * The buy link on the host the game's request came to, so it reaches the server that holds the checkout.
+ */
+function slowsunday_buy_link(string $token): string
+{
+    $base = slowsunday_site_url();
+    $host = $_SERVER['HTTP_HOST'] ?? '';
+    // The Host header is the caller's to choose, so only the store's own hosts go into a link.
+    $name = strtolower((string) preg_replace('/:\d+\z/', '', $host));
+    $ours = ['slowsundaygames.com', 'dev.argorobots.com', 'argorobots.com', 'localhost', parse_url($base, PHP_URL_HOST)];
+    if (in_array($name, $ours, true) || preg_match('/^[a-z0-9.-]+\.test\z/', $name) === 1) {
+        $base = (slowsunday_request_is_https() ? 'https://' : 'http://') . $host;
+    }
+    return $base . '/api/slowsunday/buy.php?c=' . $token;
+}
+
+function slowsunday_request_is_https(): bool
+{
+    return !in_array($_SERVER['HTTPS'] ?? '', ['', 'off'], true) || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+}
+
+/**
+ * The Stripe page an open checkout's buy link leads to, crediting the creator in the cookie when no creator has it yet.
+ */
+function slowsunday_open_buy(PDO $pdo, string $token, mixed $refCookie): ?string
+{
+    if (preg_match('/^[0-9a-f]{32}\z/', $token) !== 1) {
+        return null;
+    }
+    // A Stripe Checkout page lasts 24 hours, and an abandoned checkout can stay marked open for good.
+    $stmt = $pdo->prepare(
+        "SELECT id, stripe_url, affiliate_id FROM slowsunday_checkouts
+         WHERE buy_token = ? AND environment = ? AND status = 'open' AND created_at > NOW() - INTERVAL 1 DAY"
+    );
+    $stmt->execute([$token, current_environment()]);
+    $checkout = $stmt->fetch();
+    if (!$checkout || $checkout['stripe_url'] === null) {
+        return null;
+    }
+
+    if ($checkout['affiliate_id'] === null) {
+        try {
+            $affiliate = slowsunday_active_affiliate($pdo, $refCookie);
+            if ($affiliate !== null) {
+                $pdo->prepare('UPDATE slowsunday_checkouts SET affiliate_id = ? WHERE id = ? AND affiliate_id IS NULL')
+                    ->execute([$affiliate['id'], $checkout['id']]);
+            }
+        } catch (Throwable $e) {
+            error_log('slowsunday affiliate: buy link ' . $checkout['id'] . ' not attributed: ' . $e->getMessage());
+        }
+    }
+    return $checkout['stripe_url'];
 }
 
 function slowsunday_install_owns(PDO $pdo, string $gameId, string $installHash): bool
@@ -185,13 +242,21 @@ function slowsunday_record_paid_session(PDO $pdo, array $session): ?int
         return null;
     }
 
-    $stmt = $pdo->prepare('SELECT install_hash FROM slowsunday_checkouts WHERE session_id = ? AND environment = ?');
+    $stmt = $pdo->prepare('SELECT install_hash, affiliate_id FROM slowsunday_checkouts WHERE session_id = ? AND environment = ?');
     $stmt->execute([$sessionId, $env]);
-    $installHash = $stmt->fetchColumn();
-    if ($installHash !== false) {
-        slowsunday_link_install($pdo, (int) $purchase['id'], (string) $installHash);
+    $checkout = $stmt->fetch();
+    if ($checkout !== false) {
+        slowsunday_link_install($pdo, (int) $purchase['id'], (string) $checkout['install_hash']);
         $pdo->prepare("UPDATE slowsunday_checkouts SET status = 'paid' WHERE session_id = ? AND environment = ?")
             ->execute([$sessionId, $env]);
+    }
+
+    if ($checkout !== false && $checkout['affiliate_id'] !== null && $purchase['status'] === 'paid') {
+        try {
+            slowsunday_credit_affiliate($pdo, (int) $checkout['affiliate_id'], $sessionId, $game['id'], $email ?? '');
+        } catch (Throwable $e) {
+            error_log("slowsunday affiliate: session $sessionId not credited: " . $e->getMessage());
+        }
     }
 
     if ($email !== null) {
@@ -257,7 +322,14 @@ function slowsunday_record_refund(PDO $pdo, array $charge): int
          WHERE payment_intent = ? AND environment = ? AND status = 'paid'"
     );
     $stmt->execute([$intent, current_environment()]);
-    return $stmt->rowCount();
+    $changed = $stmt->rowCount();
+
+    // Every refunded session is voided, not only the newly marked ones, so Stripe's retry finishes a void that failed.
+    $stmt = $pdo->prepare("SELECT DISTINCT session_id FROM slowsunday_purchases WHERE payment_intent = ? AND environment = ? AND status = 'refunded'");
+    $stmt->execute([$intent, current_environment()]);
+    slowsunday_void_commissions($pdo, $stmt->fetchAll(PDO::FETCH_COLUMN));
+
+    return $changed;
 }
 
 /**
