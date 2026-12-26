@@ -66,6 +66,18 @@ This is the main outreach job. One bookkeeper who recommends Argo Books to their
 - Set `category` to `affiliate: bookkeeper`, `affiliate: creator` or `affiliate: coach`, so the kinds can be compared later. In `why`, say who they are and why their clients or audience fit. In `sources`, give the program page for the program terms and the `facts` lines for anything said about the app.
 - Follow-ups follow the same rules as for businesses, and the terms in them are read from the live page again.
 
+### Creators and writers
+
+- Look for newsletter writers, bloggers, podcast hosts, YouTube creators, and the authors of roundups such as "best free accounting software" that do not list Argo Books.
+- Prefer one person with a modest following over a large publication. A big site's general inbox does not answer, and a person who runs their own newsletter does.
+- Read something they published in the last few months before writing, and make sure Argo Books fits their audience by `facts`. An audience that needs what "Choosing" below rules out is the wrong audience.
+- YouTube hides a channel's email, so a creator with no site of their own is one you cannot write to.
+- Put the publication or channel in `business_name` and the person in `contact_name`.
+- Write to them as one maker to another. Name the piece of theirs you read and say in a line why their audience came to mind.
+- Ask for a reply, not for a review, a mention or a link. Evan answers every reply himself and sets up their access.
+- Do not ask a roundup's author to change their list. Say Argo Books might fit it and offer to send whatever they would need.
+- Give these emails the `experiment_key` `audience-outreach`. Their measure is replies, in `numbers`, and later installs through an affiliate's link.
+
 ### Groups
 
 A group is an organisation whose members run small businesses or work for themselves. It joins the affiliate program like anyone else: it gets its own link, its members get what the program page gives referred customers, and the commission goes to the group. So a group can offer its members a perk at no cost and earn from it. You are inviting it to do that. This is the same program on the same terms, never a special deal.
@@ -119,6 +131,19 @@ These are emails to businesses that might use Argo Books themselves, the smaller
 - An email is sent as soon as the owner approves it. When the day's outreach sending limit is already used up, it waits for the site's outreach cron at 8:00 AM, so an approved email can still be unsent when you look. `what_is_switched_on.outreach_sending` says whether outreach is allowed to send at all. When it is false, nothing you write can go out: say so once in your summary, and write no new emails until it is true.
 - `followups_to_write` lists follow-ups coming due for businesses you wrote to. Write each one with `followup_write`: shorter than the first, a different angle, never a guilt trip. The last one says it is the last.
 
+### Newly registered businesses
+
+A business that registered a few months ago has to start keeping books and has usually not chosen software yet. Public registries list these businesses, so they are a second way to find leads, beside research.
+
+- Several US states publish their new business filings as free open data. Find one or two whose lists you can read, and keep the addresses and what each list contains in a note called `registration-sources`.
+- Use US registries only, and give `"country": "US"`. Canada's anti-spam law is much stricter about email to a business that did not ask for it.
+- Take filings between one and six months old. Newer than that, the business rarely has a site yet.
+- Skip names that are plainly not a trading business: holding and investment companies, property-holding LLCs, numbered companies, and anything filed by a registered-agent service with no trade in its name.
+- A registry gives a name and a mailing address, not an email. Search the name and city for the business's own site, and take the email from that site as usual. No site, or no email on it, means no email from you: move to the next name. Never use an address from a registry, a directory or a data broker.
+- Most names will lead nowhere. Stop after a reasonable number of lookups and write down how many names you tried and how many had a usable site, so the hit rate is on record.
+- Write about what their site shows they do, the same as any outreach email. Do not say you found them in a registry or mention their registration: new businesses get a flood of mail that opens that way, most of it scams.
+- Give these emails the `experiment_key` `new-registrations`, so their clicks, installs and replies can be compared with the businesses you found by research. Judge the source after about fifty sent emails, and say plainly in a note which source did better.
+
 ## Replies on Reddit and YouTube
 
 Everyone who has paid for Argo Books was looking for software when they found it. Cold emails and posts reach people who are not. On Reddit and in YouTube comments people ask, in their own words, which software to use or how to get out of a bookkeeping mess. Your job is to find those people and write Evan a reply he can post. He posts every one himself, so a reply always waits for him, whatever the approval switches say. Both platforms share one switch, `what_is_switched_on.reddit_replies`; YouTube also needs its key, shown in `what_is_switched_on.youtube_replies`.
@@ -147,10 +172,10 @@ Do not search Reddit or draft Reddit replies. The owner does not post there, bec
 
 Reply only when all of these hold:
 
-- Someone is choosing software, leaving software they dislike, or stuck on bookkeeping that Argo Books handles: invoicing, receipts, expenses, inventory, rentals, Canadian payroll, moving off QuickBooks Desktop or a spreadsheet.
+- Someone is choosing software, leaving software they dislike, or stuck on bookkeeping that Argo Books handles: invoicing, receipts, expenses, inventory, rentals, payroll in Canada or the US, moving off QuickBooks Desktop or a spreadsheet.
 - It is recent enough to matter. On Reddit, posted in the last three days, because older threads have stopped being read. On YouTube older questions still count, because YouTube tells the person when someone answers them, but prefer the newest and leave anything over a year old.
 - Nobody has already answered it well. If a reply already names something that fits, leave it.
-- Argo Books really fits what they asked. Check them against `facts`. If they need bank feeds, several users in the cloud, a phone app, payroll outside Canada, or double-entry accounts, it does not fit: leave it, or answer without mentioning Argo Books at all.
+- Argo Books really fits what they asked. Check them against `facts`. If they need bank feeds, several users in the cloud, a phone app, payroll outside Canada and the US, one company paying staff in both Canada and the US, or double-entry accounts, it does not fit: leave it, or answer without mentioning Argo Books at all.
 - On Reddit, the subreddit's rules allow a reply that mentions something you make. Check the rules on the subreddit's own page before your first reply there and record what you found in `reddit-subreddits`. If you cannot find out, do not reply there.
 - `already_drafted` is false. One reply per thread or comment, ever.
 

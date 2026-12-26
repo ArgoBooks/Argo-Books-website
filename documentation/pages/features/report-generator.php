@@ -34,12 +34,12 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>General Ledger:</strong> Every transaction, listed by category with its debit or credit and a running balance</li>
                 <li><strong>Accounts Receivable Aging:</strong> Outstanding customer payments grouped by age</li>
                 <li><strong>Customer Statement:</strong> What one customer owes you, ready to send to them (see below)</li>
-                <li><strong>Tax Summary:</strong> Tax-related totals for the selected period</li>
+                <li><strong>Tax Summary:</strong> Your sales tax for the selected period, grouped by agency and then by each tax, with what was collected, refunded, claimable and owed under the reverse charge, and what each agency is owed</li>
                 <li><strong>Sales by Product:</strong> Revenue and units sold, broken down per product</li>
                 <li><strong>Sales by Customer:</strong> Each customer's sales before tax, less refunds, and their share of the total. It adds up to the Income Statement's revenue</li>
                 <li><strong>Expenses by Supplier:</strong> How many expenses each supplier had and what you spent with them, before and after tax</li>
-                <li><strong>Payroll Remittance:</strong> What you owe the CRA for your payroll over the selected period (Premium, Canadian payroll)</li>
-                <li><strong>Payroll Summary:</strong> Each employee's gross pay, CPP or QPP, EI or QPIP, income tax and net pay, with the employer's contributions and the total payroll cost (Premium, Canadian payroll)</li>
+                <li><strong>Payroll Remittance:</strong> What you owe for your payroll over the selected period: the CRA in Canada, or each agency in the US, such as the IRS and your state (available on any plan; running payroll needs Premium with payroll)</li>
+                <li><strong>Payroll Summary:</strong> Each employee's gross pay, deductions and net pay, with the employer's contributions and the total payroll cost. In Canada the columns are CPP or QPP, EI or QPIP and income tax; in the US they are federal, state and local income tax, Social Security, Medicare and other taxes (available on any plan; running payroll needs Premium with payroll)</li>
                 <li><strong>Rentals:</strong> What is rented out today with the deposit held on each, what came back in the selected period and what it earned, and the deposits held in total</li>
                 <li><strong>Asset Register:</strong> Every fixed asset you hold with what it cost, its depreciation in the selected period and so far, and what it's worth now, plus any sold or disposed of in the period. See <a class="link" href="assets.php">Fixed Assets</a></li>
             </ul>

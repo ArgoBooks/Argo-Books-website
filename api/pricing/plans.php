@@ -21,6 +21,10 @@ $plans = get_plan_features();
 $monthlyPrice = $pricing['premium_monthly_price'];
 $yearlyPrice = $pricing['premium_yearly_price'];
 $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
+$payMonthly = $pricing['premium_payroll_monthly_price'];
+$payYearly = $pricing['premium_payroll_yearly_price'];
+$payYearlySavings = ($payMonthly * 12) - $payYearly;
+$maxSavings = premium_max_yearly_savings();
 $currency = $pricing['currency'];
 
 echo json_encode([
@@ -38,5 +42,10 @@ echo json_encode([
         'premium_price_display' => '$' . number_format($monthlyPrice, 0) . ' ' . $currency,
         'premium_yearly_price_display' => '$' . number_format($yearlyPrice, 0) . ' ' . $currency,
         'premium_yearly_savings_display' => '$' . number_format($yearlySavings, 0),
+        'premium_payroll_monthly_price' => $payMonthly,
+        'premium_payroll_yearly_price' => $payYearly,
+        'premium_payroll_yearly_savings' => $payYearlySavings,
+        'premium_payroll_yearly_price_display' => '$' . number_format($payYearly, 0) . ' ' . $currency,
+        'yearly_savings_up_to_display' => '$' . number_format($maxSavings, 0),
     ],
 ]);

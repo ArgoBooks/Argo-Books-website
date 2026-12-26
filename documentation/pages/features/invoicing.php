@@ -32,6 +32,16 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Preview and send</li>
             </ol>
 
+            <h2 id="sales-tax">Sales Tax on Invoices</h2>
+            <p>Each line gets a tax code from where your customer is and the line's product, shown in a small label under the line's amount. Click the label to pick another code, or choose one under <strong>Tax code for all lines</strong> in the side panel to set every line at once. Changing the customer picks each line's code again for the new customer's place. See <a class="link" href="tax-codes.php">Tax Codes</a>.</p>
+            <ul>
+                <li>The totals show one line for each tax, such as GST 5% and QST 9.975%, and so does the invoice your customer receives.</li>
+                <li>Tick <strong>Prices include tax</strong> when your prices already hold the tax. See <a class="link" href="prices-include-tax.php">Prices That Include Tax</a>.</li>
+                <li>To charge a different total tax, type it in the tax amount. Each line keeps its code, and the amount is shared between the taxes.</li>
+                <li>Your registration numbers print under your address, and any note a code needs, such as for the reverse charge, prints under the items.</li>
+                <li>Each invoice a recurring schedule makes charges the rates in force on its own date.</li>
+            </ul>
+
             <h2>Payment Tracking</h2>
             <p>Keep track of all your invoices and their payment status:</p>
             <ul>

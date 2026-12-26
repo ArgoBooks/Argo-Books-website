@@ -27,6 +27,8 @@ include __DIR__ . '/../../docs-header.php';
                     longer on offer</li>
                 <li>Click <strong>Preview</strong>, then <strong>Send quote</strong></li>
             </ol>
+            <p>Each line gets a tax code and the totals show one line for each tax, just as on an invoice.
+            See <a class="link" href="invoicing.php#sales-tax">Sales Tax on Invoices</a>.</p>
 
             <h2>Templates</h2>
             <p>Quotes and invoices share one set of templates, so both arrive looking the same. Choose which
@@ -69,6 +71,8 @@ include __DIR__ . '/../../docs-header.php';
             <p>Click the invoice icon on an accepted quote. Argo Books copies the customer, the lines and the
             totals into a <strong>draft</strong> invoice and opens it for you to check. Nothing is sent, no
             revenue is recorded, and no payment is requested until you send that invoice yourself.</p>
+            <p>The invoice keeps each line's tax code, and its tax is worked out at the rates in force on the
+            invoice's date, so a quote accepted after a rate change is invoiced at the new rate.</p>
             <p>The quote is then marked Converted, and the invoice button on its row takes you to the invoice
             it became.</p>
 

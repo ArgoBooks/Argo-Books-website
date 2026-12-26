@@ -158,11 +158,17 @@ function rate_limits(): array
         'slowsunday_scores_ip' => [_rl_env('RL_SLOWSUNDAY_SCORES_IP_MAX', 60), _rl_env('RL_SLOWSUNDAY_SCORES_IP_WINDOW', 3600)],
         'slowsunday_scores_player' => [_rl_env('RL_SLOWSUNDAY_SCORES_PLAYER_MAX', 30), _rl_env('RL_SLOWSUNDAY_SCORES_PLAYER_WINDOW', 3600)],
 
-        // Mobile sync pairing.
-        'sync_push' => [_rl_env('RL_SYNC_PUSH_MAX', 120), _rl_env('RL_SYNC_PUSH_WINDOW', 900)],
+        // Mobile sync. Each phone has its own push allowance, so the per-address one is wide enough for several phones on one office connection.
+        'sync_push' => [_rl_env('RL_SYNC_PUSH_MAX', 600), _rl_env('RL_SYNC_PUSH_WINDOW', 900)],
+        'sync_push_device' => [_rl_env('RL_SYNC_PUSH_DEVICE_MAX', 120), _rl_env('RL_SYNC_PUSH_DEVICE_WINDOW', 900)],
         'sync_redeem' => [_rl_env('RL_SYNC_REDEEM_MAX', 30), _rl_env('RL_SYNC_REDEEM_WINDOW', 900)],
         'sync_pair' => [_rl_env('RL_SYNC_PAIR_MAX', 30), _rl_env('RL_SYNC_PAIR_WINDOW', 900)],
         'sync_claim' => [_rl_env('RL_SYNC_CLAIM_MAX', 10), _rl_env('RL_SYNC_CLAIM_WINDOW', 900)],
+
+        // Shopify app. Only failed pairing claims count, so guessing a 6-character code is what is slowed down.
+        'shopify_pair_claim' => [_rl_env('RL_SHOPIFY_PAIR_CLAIM_MAX', 10), _rl_env('RL_SHOPIFY_PAIR_CLAIM_WINDOW', 900)],
+        'shopify_desktop' => [_rl_env('RL_SHOPIFY_DESKTOP_MAX', 3000), _rl_env('RL_SHOPIFY_DESKTOP_WINDOW', 3600)],
+        'shopify_session' => [_rl_env('RL_SHOPIFY_SESSION_MAX', 600), _rl_env('RL_SHOPIFY_SESSION_WINDOW', 900)],
 
         // The free web receipt scanner. The per-visitor and site-wide daily caps stay in
         // config/pricing.php, since they are what the marketing pages quote.
@@ -171,6 +177,14 @@ function rate_limits(): array
 
         'profit_analyzer' => [_rl_env('RL_PROFIT_ANALYZER_MAX', 5), _rl_env('RL_PROFIT_ANALYZER_WINDOW', 86400)],
         'profit_analyzer_email' => [_rl_env('RL_PROFIT_ANALYZER_EMAIL_MAX', 5), _rl_env('RL_PROFIT_ANALYZER_EMAIL_WINDOW', 3600)],
+
+        // Catch-up bookkeeping reads files with the model before anyone pays, so jobs and files are capped per visitor and files site-wide.
+        'catchup_jobs' => [_rl_env('RL_CATCHUP_JOBS_MAX', 4), _rl_env('RL_CATCHUP_JOBS_WINDOW', 86400)],
+        'catchup_files' => [_rl_env('RL_CATCHUP_FILES_MAX', 80), _rl_env('RL_CATCHUP_FILES_WINDOW', 86400)],
+        'catchup_files_site' => [_rl_env('RL_CATCHUP_FILES_SITE_MAX', 600), _rl_env('RL_CATCHUP_FILES_SITE_WINDOW', 86400)],
+        'catchup_requests' => [_rl_env('RL_CATCHUP_REQUESTS_MAX', 600), _rl_env('RL_CATCHUP_REQUESTS_WINDOW', 3600)],
+        'catchup_checkout' => [_rl_env('RL_CATCHUP_CHECKOUT_MAX', 12), _rl_env('RL_CATCHUP_CHECKOUT_WINDOW', 3600)],
+        'catchup_email' => [_rl_env('RL_CATCHUP_EMAIL_MAX', 5), _rl_env('RL_CATCHUP_EMAIL_WINDOW', 3600)],
 
         // Shared by every free tool's "email me these results" box (api/tool-email.php).
         'tool_email' => [_rl_env('RL_TOOL_EMAIL_MAX', 5), _rl_env('RL_TOOL_EMAIL_WINDOW', 3600)],

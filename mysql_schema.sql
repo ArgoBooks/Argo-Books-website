@@ -333,6 +333,8 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
     stripe_subscription_id VARCHAR(255) DEFAULT NULL COMMENT 'Stripe subscription that bills this row; Stripe runs renewals, plan changes and cancellations',
     auto_renew TINYINT(1) DEFAULT 1 COMMENT 'Whether to auto-renew the subscription',
     cancelled_at DATETIME DEFAULT NULL,
+    plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll for Canada and the US; premium_payroll_ca adds Canadian payroll only, for lifetime deals and Premium bought before payroll had its own plan.',
+    shopify_shop_id INT NULL COMMENT 'The shopify_shops.id whose Shopify plan bills this row.',
     environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'Which environment created this row (APP_ENV at insert time). Admin dashboards filter by current env so dev test data does not pollute prod stats.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -342,8 +344,17 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
     INDEX idx_status (status),
     INDEX idx_end_date (end_date),
     INDEX idx_renewal (status, end_date, auto_renew),
-    UNIQUE KEY uq_stripe_subscription_id (stripe_subscription_id)
+    UNIQUE KEY uq_stripe_subscription_id (stripe_subscription_id),
+    UNIQUE KEY uq_shopify_shop (shopify_shop_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- For existing installs:
+-- ALTER TABLE premium_subscriptions ADD plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll for Canada and the US; premium_payroll_ca adds Canadian payroll only, for lifetime deals and Premium bought before payroll had its own plan.', ADD shopify_shop_id INT NULL COMMENT 'The shopify_shops.id whose Shopify plan bills this row.', ADD UNIQUE KEY uq_shopify_shop (shopify_shop_id);
+-- A database whose plan_tier holds only 'premium' and 'premium_payroll' runs this in place of the line above:
+-- ALTER TABLE premium_subscriptions MODIFY plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll for Canada and the US; premium_payroll_ca adds Canadian payroll only, for lifetime deals and Premium bought before payroll had its own plan.';
+-- ALTER TABLE premium_subscription_keys ADD plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'The plan a redemption of this key creates.' AFTER duration_months;
+-- Run once at release, right after the production deploy: Premium sold before then included Canadian payroll, in both environments, and only rows still on plain Premium change.
+-- UPDATE premium_subscriptions SET plan_tier = 'premium_payroll_ca' WHERE shopify_shop_id IS NULL AND plan_tier = 'premium';
+-- UPDATE premium_subscription_keys k LEFT JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id SET k.plan_tier = 'premium_payroll_ca' WHERE s.shopify_shop_id IS NULL AND k.plan_tier = 'premium';
 
 -- Premium Subscription Payments table
 CREATE TABLE IF NOT EXISTS premium_subscription_payments (
@@ -375,6 +386,7 @@ CREATE TABLE IF NOT EXISTS premium_subscription_keys (
     subscription_key VARCHAR(50) NOT NULL UNIQUE,
     email VARCHAR(100) DEFAULT NULL COMMENT 'Optional: restrict to specific email',
     duration_months INT NOT NULL DEFAULT 1 COMMENT 'Duration in months (0 = permanent)',
+    plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'The plan a redemption of this key creates.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     redeemed_at DATETIME DEFAULT NULL,
     device_id VARCHAR(255) DEFAULT NULL COMMENT 'Hashed machine identifier of redeeming device',
@@ -1458,6 +1470,7 @@ CREATE TABLE IF NOT EXISTS ai_call_timings (
 -- back down (phone_public_key / encrypted_sync_key are opaque ciphertext to the server).
 CREATE TABLE IF NOT EXISTS mobile_sync_pairings (
     id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL DEFAULT 'production' COMMENT 'sandbox or production, which share this table',
     pairing_token VARCHAR(64) NOT NULL UNIQUE COMMENT 'bin2hex(random_bytes(16))',
     short_code VARCHAR(16) NULL COMMENT '8 chars from 23456789ABCDEFGHJKMNPQRSTVWXYZ, entered manually by the phone',
     owner_identity_hash VARCHAR(64) NOT NULL COMMENT 'sha256 license key hash (premium) or device id hash (free)',
@@ -1478,6 +1491,7 @@ CREATE TABLE IF NOT EXISTS mobile_sync_pairings (
 -- Paired phones. One row per phone per company.
 CREATE TABLE IF NOT EXISTS mobile_sync_devices (
     id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL DEFAULT 'production' COMMENT 'sandbox or production, which share this table',
     device_token_hash VARCHAR(64) NOT NULL UNIQUE COMMENT 'sha256 of the long-lived device token',
     owner_identity_hash VARCHAR(64) NOT NULL,
     company_uid VARCHAR(64) NOT NULL,
@@ -1485,29 +1499,65 @@ CREATE TABLE IF NOT EXISTS mobile_sync_devices (
     last_seen_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_company_uid (company_uid),
-    INDEX idx_owner_identity_hash (owner_identity_hash)
+    INDEX idx_owner_identity_hash (owner_identity_hash),
+    INDEX idx_env_company (environment, company_uid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- One current encrypted read-model snapshot per company. Ciphertext is opaque to the server.
 CREATE TABLE IF NOT EXISTS mobile_sync_snapshots (
     id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL DEFAULT 'production' COMMENT 'sandbox or production, which share this table',
     company_uid VARCHAR(64) NOT NULL,
     owner_identity_hash VARCHAR(64) NOT NULL,
     ciphertext LONGTEXT NOT NULL COMMENT 'opaque base64 blob, encrypted on the desktop',
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY unique_owner_company (owner_identity_hash, company_uid)
+    UNIQUE KEY unique_env_owner_company (environment, owner_identity_hash, company_uid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Pending phone-scanned transactions waiting for the desktop to ingest. Ciphertext is opaque.
 CREATE TABLE IF NOT EXISTS mobile_sync_queue (
     id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL DEFAULT 'production' COMMENT 'sandbox or production, which share this table',
     company_uid VARCHAR(64) NOT NULL,
     owner_identity_hash VARCHAR(64) NOT NULL,
     from_device_id INT NOT NULL,
+    op_id VARCHAR(64) NULL COMMENT 'the phone op id, so a retried push is stored once',
     ciphertext LONGTEXT NOT NULL COMMENT 'opaque base64 blob (scanned transaction + image), encrypted on the phone',
+    taken_by VARCHAR(64) NULL COMMENT 'receiver_key of the company file that last pulled it',
+    taken_at DATETIME NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_company_uid (company_uid)
+    INDEX idx_company_uid (company_uid),
+    INDEX idx_env_company (environment, company_uid),
+    UNIQUE KEY uq_env_owner_company_op (environment, owner_identity_hash, company_uid, op_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The one company file that books what the phones send, per sync owner and company. The label is opaque to the server.
+CREATE TABLE IF NOT EXISTS mobile_sync_receivers (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL COMMENT 'sandbox or production, which share this table',
+    owner_identity_hash VARCHAR(64) NOT NULL,
+    company_uid VARCHAR(64) NOT NULL,
+    receiver_key VARCHAR(64) NOT NULL COMMENT 'sha256 of the desktop install id and the company file path, made by the desktop',
+    receiver_label TEXT NOT NULL COMMENT 'file name and computer name, sealed with the sync key on the desktop',
+    license_key_enc TEXT NULL COMMENT 'portal_encrypt of the license key the receiving desktop last sent, for the phone''s receipt reads',
+    desktop_device_hash VARCHAR(64) NULL COMMENT 'sha256 of the device id the receiving desktop last sent',
+    claimed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_pull_at DATETIME NULL,
+    UNIQUE KEY uq_env_owner_company (environment, owner_identity_hash, company_uid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Invoice emails sent for a phone op, so a retry within 30 days answers the first result and emails nobody again.
+CREATE TABLE IF NOT EXISTS portal_email_sends (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment VARCHAR(16) NOT NULL,
+    company_id INT NOT NULL,
+    send_key VARCHAR(64) NOT NULL COMMENT 'the phone op id the desktop sends as emailKey',
+    invoice_id VARCHAR(100) NOT NULL,
+    email_sent TINYINT(1) NULL COMMENT 'NULL while the email is being sent',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_env_company_key (environment, company_id, send_key),
+    INDEX idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
@@ -2279,6 +2329,234 @@ CREATE TABLE IF NOT EXISTS slowsunday_subscribers (
     INDEX idx_sss_env_status (environment, status, confirmed_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Shopify app (read-me/Shopify-app.md). The server keeps order totals, tax lines and the destination region, never customer names or addresses.
+CREATE TABLE IF NOT EXISTS shopify_shops (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_domain VARCHAR(255) NOT NULL COMMENT 'The store''s myshopify.com address, such as maple.myshopify.com.',
+    shop_gid VARCHAR(64) DEFAULT NULL,
+    shop_name VARCHAR(255) DEFAULT NULL,
+    currency CHAR(3) DEFAULT NULL COMMENT 'The shop''s own currency; every amount for the shop is in it.',
+    iana_timezone VARCHAR(64) DEFAULT NULL COMMENT 'Shop.ianaTimezone, which decides the day and month an order belongs to.',
+    country CHAR(2) DEFAULT NULL,
+    access_token_enc TEXT NULL COMMENT 'portal_encrypt() of the expiring offline access token.',
+    access_expires_at DATETIME NULL,
+    refresh_token_enc TEXT NULL COMMENT 'portal_encrypt() of the refresh token.',
+    refresh_expires_at DATETIME NULL,
+    scopes VARCHAR(255) DEFAULT NULL,
+    plan_handle VARCHAR(40) NOT NULL DEFAULT 'free' COMMENT 'free, premium or premium-payroll, as the Partner API last reported it.',
+    plan_checked_at DATETIME DEFAULT NULL,
+    plan_cycle_end_at DATETIME DEFAULT NULL,
+    trial_ends_at DATETIME DEFAULT NULL,
+    cancel_at_cycle_end TINYINT(1) NOT NULL DEFAULT 0,
+    subscription_id VARCHAR(50) NULL COMMENT 'The premium_subscriptions.subscription_id this shop''s paid plan owns.',
+    import_from DATE NULL COMMENT 'The first day the merchant chose to bring into the books.',
+    indexed_from DATE NULL COMMENT 'The first day the order index covers.',
+    bulk_operation_id VARCHAR(100) NULL,
+    bulk_status VARCHAR(20) NULL,
+    bulk_from DATE NULL COMMENT 'The first day the running backfill reads; indexed_from moves to it once the backfill is done.',
+    bulk_started_at DATETIME NULL,
+    bulk_failures INT NOT NULL DEFAULT 0 COMMENT 'Failed downloads or reads of the backfill''s results; the backfill is given up after 5.',
+    bulk_retries INT NOT NULL DEFAULT 0 COMMENT 'Times a failed backfill was started again for the same days; it is not started again after 3.',
+    bulk_cursor VARCHAR(1024) NULL COMMENT 'The page a backfill read a page at a time carries on from, when Shopify refuses a bulk read.',
+    payouts_checked_at DATETIME NULL,
+    setup_dismissed TINYINT(1) NOT NULL DEFAULT 0,
+    installed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    uninstalled_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssh_domain_env (shop_domain, environment),
+    INDEX idx_ssh_env_uninstalled (environment, uninstalled_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_connections (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the connection token the desktop holds.',
+    owner_identity_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the desktop''s raw X-Device-Id, as authenticate_device_request() returns it.',
+    company_uid VARCHAR(64) NOT NULL,
+    company_label VARCHAR(255) NOT NULL DEFAULT '',
+    device_id VARCHAR(255) NOT NULL COMMENT 'The desktop''s raw X-Device-Id, the value premium_subscription_keys.device_id holds.',
+    app_version VARCHAR(20) DEFAULT NULL,
+    last_seen_at DATETIME DEFAULT NULL,
+    ended_at DATETIME NULL,
+    ended_reason ENUM('replaced','disconnected','uninstalled') NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssc_token (token_hash),
+    INDEX idx_ssc_shop_ended (shop_id, ended_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_pairing_codes (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    code CHAR(6) NOT NULL COMMENT 'Without its dash, from 23456789ABCDEFGHJKMNPQRSTVWXYZ.',
+    expires_at DATETIME NOT NULL,
+    claimed_at DATETIME NULL,
+    connection_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_sspc_code_env (code, environment),
+    INDEX idx_sspc_shop (shop_id),
+    INDEX idx_sspc_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_orders (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    order_gid VARCHAR(64) NOT NULL,
+    name VARCHAR(40) NOT NULL DEFAULT '' COMMENT 'The order name, such as #1001.',
+    processed_at DATETIME NOT NULL COMMENT 'UTC.',
+    processed_on DATE NOT NULL COMMENT 'The day in the shop''s time zone.',
+    financial_status VARCHAR(30) NOT NULL DEFAULT '' COMMENT 'Shopify''s displayFinancialStatus.',
+    counts TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 when the order counts toward totals and is offered to the desktop.',
+    test TINYINT(1) NOT NULL DEFAULT 0,
+    cancelled_at DATETIME NULL,
+    currency CHAR(3) NOT NULL,
+    subtotal BIGINT NOT NULL DEFAULT 0 COMMENT 'Every amount is in minor units of the shop''s currency.',
+    discounts BIGINT NOT NULL DEFAULT 0,
+    shipping BIGINT NOT NULL DEFAULT 0,
+    tax BIGINT NOT NULL DEFAULT 0,
+    total BIGINT NOT NULL DEFAULT 0,
+    refunded BIGINT NOT NULL DEFAULT 0,
+    fees BIGINT NULL DEFAULT 0 COMMENT 'Shopify Payments fees on the order''s transactions; NULL when a fee is in another currency.',
+    fee_tax BIGINT NULL DEFAULT 0,
+    country CHAR(2) NULL COMMENT 'Where the sale was supplied; cleared by customers/redact.',
+    region VARCHAR(10) NULL,
+    tax_charged TINYINT(1) NOT NULL DEFAULT 0,
+    shopify_updated_at DATETIME NOT NULL COMMENT 'The order''s updatedAt, so an older copy never replaces a newer one.',
+    import_status ENUM('pending','imported','unreadable') NOT NULL DEFAULT 'pending' COMMENT 'unreadable: Shopify returned nothing for the order when the desktop asked, until the next copy of the order from Shopify makes it pending again.',
+    import_batch_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_sso_shop_order (shop_id, order_gid),
+    INDEX idx_sso_shop_processed (shop_id, processed_on),
+    INDEX idx_sso_shop_import (shop_id, import_status, processed_on),
+    INDEX idx_sso_shop_batch (shop_id, import_batch_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_order_taxes (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    order_id BIGINT NOT NULL COMMENT 'shopify_orders.id.',
+    title VARCHAR(100) NOT NULL COMMENT 'Shopify''s tax name, such as HST.',
+    rate_percent DECIMAL(7,4) NOT NULL DEFAULT 0,
+    amount BIGINT NOT NULL DEFAULT 0,
+    INDEX idx_ssot_order (order_id),
+    INDEX idx_ssot_shop (shop_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_refunds (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    refund_gid VARCHAR(64) NOT NULL,
+    order_id BIGINT NOT NULL COMMENT 'shopify_orders.id.',
+    created_on DATE NOT NULL COMMENT 'The day in the shop''s time zone.',
+    amount BIGINT NOT NULL DEFAULT 0,
+    tax BIGINT NULL DEFAULT NULL COMMENT 'NULL until the refund''s tax is read.',
+    currency CHAR(3) NOT NULL,
+    import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
+    import_batch_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssr_shop_refund (shop_id, refund_gid),
+    INDEX idx_ssr_order (order_id),
+    INDEX idx_ssr_shop_import (shop_id, import_status),
+    INDEX idx_ssr_shop_batch (shop_id, import_batch_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_payouts (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    payout_gid VARCHAR(64) NOT NULL,
+    legacy_id BIGINT NULL,
+    issued_at DATETIME NULL COMMENT 'UTC.',
+    issued_on DATE NULL COMMENT 'The day in the shop''s time zone.',
+    status VARCHAR(20) NOT NULL COMMENT 'scheduled, paid, failed or canceled.',
+    net BIGINT NOT NULL DEFAULT 0,
+    currency CHAR(3) NOT NULL,
+    order_count INT NOT NULL DEFAULT 0,
+    matched_in_books TINYINT(1) NOT NULL DEFAULT 0,
+    import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
+    import_batch_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssp_shop_payout (shop_id, payout_gid),
+    INDEX idx_ssp_shop_issued (shop_id, issued_on),
+    INDEX idx_ssp_shop_import (shop_id, import_status),
+    INDEX idx_ssp_shop_batch (shop_id, import_batch_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_import_batches (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    connection_id INT NOT NULL,
+    public_id VARCHAR(40) NOT NULL COMMENT 'sib_ and 24 hex characters, the id the desktop sees.',
+    idempotency_key VARCHAR(64) NOT NULL,
+    status ENUM('completed','reverted') NOT NULL DEFAULT 'completed',
+    object_counts JSON NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssib_public (public_id),
+    UNIQUE KEY uq_ssib_idempotency (connection_id, idempotency_key),
+    INDEX idx_ssib_shop (shop_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_refresh_queue (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    gid VARCHAR(100) NOT NULL COMMENT 'The order to read again from Shopify.',
+    queued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    attempts INT NOT NULL DEFAULT 0,
+    claim_token CHAR(32) NULL COMMENT 'The drain reading the order now; cleared when the order is queued again meanwhile.',
+    claimed_at DATETIME NULL COMMENT 'When a drain took the row; a claim older than 10 minutes is abandoned and taken over.',
+    from_backfill TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 when only the backfill queued the order, so changes from webhooks are read first.',
+    UNIQUE KEY uq_ssrq_shop_gid (shop_id, gid),
+    INDEX idx_ssrq_env_queued (environment, queued_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_redacted_orders (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL,
+    order_gid VARCHAR(64) NOT NULL COMMENT 'An order customers/redact named, whose place is never stored, even if it is first read later.',
+    redacted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ssro_shop_order (shop_id, order_gid, environment)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_webhook_seen (
+    webhook_id VARCHAR(100) NOT NULL COMMENT 'X-Shopify-Webhook-Id, which Shopify keeps on every retry.',
+    environment ENUM('production','sandbox') NOT NULL,
+    topic VARCHAR(60) NOT NULL,
+    shop_domain VARCHAR(255) NOT NULL,
+    received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (webhook_id, environment),
+    INDEX idx_ssws_received (received_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_data_access_log (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    shop_id INT NOT NULL COMMENT 'Kept after shop/redact, since the row holds no customer data.',
+    source ENUM('order_sync','desktop_import') NOT NULL COMMENT 'order_sync read an order''s address region; desktop_import read names and regions for the paired desktop.',
+    order_count INT NOT NULL,
+    accessed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ssdal_env_accessed (environment, accessed_at),
+    INDEX idx_ssdal_shop (shop_id, accessed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS shopify_books_summaries (
+    shop_id INT NOT NULL,
+    environment ENUM('production','sandbox') NOT NULL,
+    summary JSON NOT NULL COMMENT 'The latest books summary the paired desktop sent.',
+    received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (shop_id, environment)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS slowsunday_itch_keys (
     id INT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
@@ -2359,4 +2637,48 @@ CREATE TABLE IF NOT EXISTS appsumo_license_events (
     received_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_appsumo_event (license_key, event, event_created_at),
     INDEX idx_appsumo_event_license (license_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Catch-up bookkeeping (/catch-up-bookkeeping/). One job is one visitor's upload: the transactions read from their files and whether the finished books were paid for.
+CREATE TABLE IF NOT EXISTS catchup_jobs (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',
+    token_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the secret in the link the visitor keeps. The secret itself is never stored.',
+    audience ENUM('owner','accountant') NOT NULL DEFAULT 'owner' COMMENT 'Which page the job started on, which sets the price.',
+    status ENUM('uploading','building','ready') NOT NULL DEFAULT 'uploading',
+    business TEXT DEFAULT NULL COMMENT 'What the visitor said the business does, encrypted with portal_encrypt().',
+    books MEDIUMTEXT DEFAULT NULL COMMENT 'The finished books as compressed JSON, encrypted with portal_encrypt().',
+    line_count INT NOT NULL DEFAULT 0,
+    currency CHAR(3) DEFAULT NULL,
+    email VARCHAR(255) DEFAULT NULL COMMENT 'Where the link to the books was sent, from the visitor or from Stripe.',
+    ip_hash CHAR(64) NOT NULL,
+    source_code VARCHAR(64) DEFAULT NULL COMMENT 'Referral code the visitor arrived with.',
+    stripe_session_id VARCHAR(255) DEFAULT NULL,
+    amount_cents INT DEFAULT NULL,
+    paid_currency CHAR(3) DEFAULT NULL,
+    paid_at DATETIME DEFAULT NULL,
+    refunded_at DATETIME DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NOT NULL COMMENT 'When the job and everything read from its files is deleted.',
+    UNIQUE KEY uq_cuj_token (token_hash),
+    INDEX idx_cuj_env_created (environment, created_at),
+    INDEX idx_cuj_env_expires (environment, expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One row per file of a catch-up bookkeeping job. The uploaded file itself is deleted as soon as it is read.
+CREATE TABLE IF NOT EXISTS catchup_files (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    job_id BIGINT NOT NULL,
+    name VARCHAR(200) NOT NULL,
+    bytes INT NOT NULL,
+    content_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the file, so the same file is not read twice in one job.',
+    kind ENUM('statement','receipt','sheet','other') NOT NULL,
+    status ENUM('done','failed','skipped') NOT NULL,
+    line_count INT NOT NULL DEFAULT 0,
+    check_status VARCHAR(20) DEFAULT NULL COMMENT 'balanced, off or unchecked: whether a statement adds up to the balances it prints.',
+    message VARCHAR(255) DEFAULT NULL,
+    detail MEDIUMTEXT DEFAULT NULL COMMENT 'What was read from the file as compressed JSON, encrypted with portal_encrypt().',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_cuf_job_hash (job_id, content_hash),
+    CONSTRAINT fk_cuf_job FOREIGN KEY (job_id) REFERENCES catchup_jobs(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

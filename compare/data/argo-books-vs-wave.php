@@ -59,7 +59,7 @@ return [
         ['Biometric login security', 'no', 'yes', 'no'],
         ['Auto bank transaction import', 'no', 'no', 'no'],
         ['Mobile app', 'no', 'no', 'yes'],
-        ['Payroll (Canada)', 'no', 'yes', 'yes'],
+        ['Payroll (Canada and US)', 'no', 'Premium with payroll', 'yes'],
     ],
 
     'pros_cons_h2' => 'Argo Books vs Wave: pros &amp; cons',
@@ -69,12 +69,12 @@ return [
         '<strong>Works offline</strong> as a native desktop app for Windows, macOS, and Linux',
         '<strong>AI built in</strong>: receipt scanning, spreadsheet import, and predictive analytics included',
         '<strong>One flat price</strong>, Premium is $' . $argo_monthly . ' CAD/month, less than Wave Pro at $' . $wave_pro,
-        '<strong>Canadian payroll included</strong> in that price: CPP, EI and T4s, where Wave charges for payroll separately',
+        '<strong>Payroll on Premium with payroll</strong>, $' . $argo_payroll_monthly . ' CAD/month for the books and payroll together: CPP, EI and T4s in Canada, or federal, state and local taxes and W-2s in the US, with no per-employee fee',
     ],
     'argo_cons' => [
         'No automatic bank transaction import yet',
         'No mobile app yet, Wave has iOS and Android apps',
-        'Payroll covers Canada only, so Wave is the better fit if you pay staff elsewhere',
+        'Payroll has no direct deposit, and you file and pay the payroll taxes yourself',
     ],
     'competitor_cons' => [
         '<strong>Receipt scanning costs extra</strong>, about $' . $wave_receipt_mo . '/month on the free Starter plan',

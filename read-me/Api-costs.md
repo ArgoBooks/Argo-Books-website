@@ -41,6 +41,17 @@ Reads a receipt for a website visitor at `/free-receipt-scanner/`, one call per 
 
 Reads a visitor's spreadsheet at `/profit-analyzer/`, with the same find tables, map columns, process rows and categorize calls as the spreadsheet import. Limited to 5 a day per IP.
 
+### Catch-up bookkeeping (website)
+
+Builds a visitor's books from their statements, receipts and spreadsheets at `/catch-up-bookkeeping/`. Everything is read for the free preview, so the cost falls before anyone pays. All calls use `GEMINI_MODEL_EXTRACTION`.
+
+- **Read a PDF or photo:** one call per file, which also decides whether it is a statement, a receipt or neither. A PDF over 10 pages is read six pages per call.
+- **Read it again:** one more call for a statement whose transactions don't add up to its closing balance.
+- **Map unknown columns:** one call for a CSV or Excel file whose columns can't be recognised. The usual bank exports need none.
+- **Sort the lines:** one call per 50 distinct wordings, so a year of 500 transactions is usually three or four calls.
+
+A typical year (24 statements and a handful of receipts) is estimated at about \$1 USD, worked out from token prices and not yet measured on real files. Capped at 4 jobs and 80 files a day per IP and 600 files a day site-wide. See `read-me/Catch-up-bookkeeping.md`.
+
 ### Outreach
 
 Writes cold emails to small businesses, from the daily `cron/outreach_pipeline.php` and the admin outreach page.

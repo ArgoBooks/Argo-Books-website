@@ -1,0 +1,4 @@
+# The app runs inside the Shopify admin's frame, so each page's frame-ancestors policy decides who may frame it.
+<IfModule mod_headers.c>
+    Header unset X-Frame-Options
+</IfModule>

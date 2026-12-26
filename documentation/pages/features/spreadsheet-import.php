@@ -91,6 +91,16 @@ include __DIR__ . '/../../docs-header.php';
             </ul>
             <p>You can choose to import anyway or fix the issues first.</p>
 
+            <h2>Sales Tax in Imported Sales and Purchases</h2>
+            <ul>
+                <li><strong>Tax Code column:</strong> names each row's tax code, by its name or by its id, such as <code>CA:gst</code>. A row without one gets the code Argo Books would choose for its customer or supplier. See <a class="link" href="tax-codes.php">Tax Codes</a>.</li>
+                <li><strong>The tax in your file is kept:</strong> it is shared between the code's taxes. A Quebec company's purchase of CA$100.00 with CA$14.00 tax gets GST + QST, with the two adding up to CA$14.00.</li>
+                <li><strong>No tax column:</strong> when a row's total is more than its amount, the difference is its tax. When the total equals the amount, in a country where prices include tax, the tax is worked out from inside the total. See <a class="link" href="prices-include-tax.php">Prices That Include Tax</a>.</li>
+                <li><strong>Prices Include Tax column:</strong> True or False, for each row.</li>
+                <li><strong>Filed periods:</strong> rows dated in a sales tax return you have filed are left out, so your books keep matching what you filed.</li>
+            </ul>
+            <p>A spreadsheet export writes the Tax Code and Prices Include Tax columns, so the sales and purchases you export come back with their codes.</p>
+
             <h2>Supported File Formats</h2>
             <ul>
                 <li><strong>Excel (.xlsx)</strong>: Supports multi-sheet workbooks. Each sheet is analyzed independently.</li>

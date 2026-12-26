@@ -162,6 +162,8 @@ The `read-me/` directory has authoritative reference docs:
 - `read-me/Cron-jobs.md`: every scheduled cron and its frequency
 - `read-me/Pixel-twin.md`: the Pixel Twin game endpoints, env vars, dev bypass, Steam setup, costs and the HeidiSQL block
 - `read-me/Slow-sunday-store.md`: the slowsundaygames.com game store: purchase flow, downloads and updates, endpoints, webhook, stats, free copies and creator outreach, the shared admin, tables, env vars, Stripe setup and the HeidiSQL block
+- `read-me/Shopify-app.md`: the embedded Shopify app: the two Shopify apps, env keys, scopes and protected data, tables and retention, the cron, dev store testing, the setup steps and the HeidiSQL block
+- `read-me/Catch-up-bookkeeping.md`: the paid catch-up bookkeeping service at `/catch-up-bookkeeping/`: how a job runs, endpoints, how files are read and checked, payment, retention, limits, env vars, the sample and the HeidiSQL block
 - `read-me/AppSumo.md`: the AppSumo lifetime deal: tiers and their limits, the webhook and redeem page, how a license maps to a Premium key, env vars and tables
 - `read-me/Exchange-rates.md`: where the app's exchange rates come from, how they are stored, and the Open Exchange Rates allowance
 - `read-me/Api-costs.md`: every paid outside service and the features that use it
@@ -176,3 +178,4 @@ The `read-me/` directory has authoritative reference docs:
 - `read-me/setup/Local-email-setup.md`: MailHog setup
 - `read-me/setup/Google-Ads-campaign-setup.md`: Google Ads campaign + UET/gtag wiring
 - `read-me/procedures/Refund-block-response-procedure.md`: what to do when the refund safety check fires
+- `read-me/procedures/Security-incident-response.md`: what to do when customer or merchant data may have been exposed

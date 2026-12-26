@@ -26,6 +26,7 @@ $dotenv->load();
 require_once __DIR__ . '/../db_connect.php';
 require_once __DIR__ . '/lib/run_tracker.php';
 require_once __DIR__ . '/lib/api_retention_helpers.php';
+require_once __DIR__ . '/../api/portal/_email_once.php';
 
 $runId = cron_run_start($pdo, 'api_retention');
 
@@ -33,6 +34,7 @@ try {
     [$objects, $lineItems] = api_retention_purge_all($pdo);
     cron_metric_incr('objects_deleted', $objects);
     cron_metric_incr('line_items_deleted', $lineItems);
+    cron_metric_incr('portal_email_keys_deleted', portal_email_sends_purge($pdo));
 
     // A pairing code works for 10 minutes, so once expired it and the company name it carries are never read again.
     $pairings = $pdo->prepare('DELETE FROM mobile_sync_pairings WHERE expires_at < NOW()');

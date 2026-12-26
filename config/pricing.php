@@ -9,6 +9,8 @@
  * Environment variables:
  *   PREMIUM_MONTHLY_PRICE       - Premium monthly subscription (default: 15.00)
  *   PREMIUM_YEARLY_PRICE        - Premium yearly subscription (default: 150.00)
+ *   PREMIUM_PAYROLL_MONTHLY_PRICE - Premium with payroll monthly subscription (default: 30.00)
+ *   PREMIUM_PAYROLL_YEARLY_PRICE  - Premium with payroll yearly subscription (default: 300.00)
  *   PROCESSING_FEE_PERCENT      - Processing fee percentage added to portal invoice payments (default: 2.90)
  *   PROCESSING_FEE_FIXED        - Fixed processing fee in CAD added to portal invoice payments (default: 0.30)
  *   RECEIPT_SCAN_MONTHLY_LIMIT       - Monthly receipt scan limit for premium tier (default: 500)
@@ -20,6 +22,7 @@
  *   FREE_INVOICE_MONTHLY_LIMIT       - Monthly invoice send limit for free tier (default: 25)
  *   WEB_RECEIPT_SCAN_DAILY_LIMIT       - Free web scanner per-visitor daily limit (default: 10)
  *   WEB_RECEIPT_SCAN_GLOBAL_DAILY_CAP  - Free web scanner total scans/day across all visitors (default: 500)
+ *   CATCHUP_PRICE               - One catch-up bookkeeping job at /catch-up-bookkeeping/ (default: 99.00)
  */
 
 /**
@@ -29,6 +32,8 @@
  * @return array Pricing configuration with keys:
  *   - premium_monthly_price (float)
  *   - premium_yearly_price (float)
+ *   - premium_payroll_monthly_price (float)
+ *   - premium_payroll_yearly_price (float)
  *   - processing_fee_percent (float)
  *   - processing_fee_fixed (float)
  *   - currency (string)
@@ -43,6 +48,9 @@ function get_pricing_config() {
     $config = [
         'premium_monthly_price' => _pricing_parse_env('PREMIUM_MONTHLY_PRICE', 15.00),
         'premium_yearly_price'  => _pricing_parse_env('PREMIUM_YEARLY_PRICE', 150.00),
+        'premium_payroll_monthly_price' => _pricing_parse_env('PREMIUM_PAYROLL_MONTHLY_PRICE', 30.00),
+        'premium_payroll_yearly_price'  => _pricing_parse_env('PREMIUM_PAYROLL_YEARLY_PRICE', 300.00),
+        'catchup_price' => _pricing_parse_env('CATCHUP_PRICE', 99.00),
         'processing_fee_percent' => _pricing_parse_env('PROCESSING_FEE_PERCENT', 2.90),
         'processing_fee_fixed'   => _pricing_parse_env('PROCESSING_FEE_FIXED', 0.30),
         'receipt_scan_monthly_limit'      => _pricing_parse_int_env('RECEIPT_SCAN_MONTHLY_LIMIT', 500),
@@ -105,6 +113,29 @@ function _pricing_parse_int_env($key, $default) {
 }
 
 /**
+ * The price of a subscription plan for a billing cycle.
+ *
+ * @param string $plan  'premium_payroll' for the payroll plan; anything else prices as Premium
+ * @param string $cycle 'yearly' or monthly
+ */
+function premium_plan_price(string $plan, string $cycle): float {
+    $cfg = get_pricing_config();
+    $prefix = $plan === 'premium_payroll' ? 'premium_payroll' : 'premium';
+    return (float) $cfg[$prefix . ($cycle === 'yearly' ? '_yearly_price' : '_monthly_price')];
+}
+
+/**
+ * The most a customer saves by paying yearly, across both plans (twelve months less the yearly price).
+ */
+function premium_max_yearly_savings(): float {
+    $savings = [];
+    foreach (['premium', 'premium_payroll'] as $plan) {
+        $savings[] = premium_plan_price($plan, 'monthly') * 12 - premium_plan_price($plan, 'yearly');
+    }
+    return max($savings);
+}
+
+/**
  * Get the plan features configuration from plans.json.
  *
  * Placeholders in the JSON (e.g. {free_invoice_monthly_limit}) are substituted
@@ -113,7 +144,7 @@ function _pricing_parse_int_env($key, $default) {
  *
  * Uses static caching so the file is only read once per request.
  *
- * @return array Plan data with 'free' and 'premium' keys
+ * @return array Plan data with 'free', 'premium' and 'premium_payroll' keys
  */
 function get_plan_features() {
     static $plans = null;
@@ -215,11 +246,16 @@ function pricing_template_vars() {
     $monthly       = (float) $cfg['premium_monthly_price'];
     $yearly        = (float) $cfg['premium_yearly_price'];
     $yearlyPerMo   = $monthly > 0 ? $yearly / 12 : 0;
+    $payMonthly    = (float) $cfg['premium_payroll_monthly_price'];
+    $payYearly     = (float) $cfg['premium_payroll_yearly_price'];
 
     $vars = [
         '{argo_premium_monthly}'         => _pricing_format_amount($monthly),
         '{argo_premium_yearly}'          => _pricing_format_amount($yearly),
         '{argo_premium_yearly_per_month}' => $monthly > 0 ? _pricing_format_amount($yearlyPerMo, 2) : '0',
+        '{argo_premium_payroll_monthly}'         => _pricing_format_amount($payMonthly),
+        '{argo_premium_payroll_yearly}'          => _pricing_format_amount($payYearly),
+        '{argo_premium_payroll_yearly_per_month}' => $payMonthly > 0 ? _pricing_format_amount($payYearly / 12, 2) : '0',
         // Plan limits, so articles can quote them without hardcoding the numbers.
         '{argo_free_invoice_limit}'       => (string) $cfg['free_invoice_monthly_limit'],
         '{argo_free_receipt_scan_limit}'  => (string) $cfg['free_receipt_scan_monthly_limit'],
@@ -389,4 +425,14 @@ function payroll_monthly_cost($competitor, $plan, $employees) {
     }
     $p = $plans[$plan];
     return (float) ($p['monthly'] ?? 0) + ((float) ($p['per_employee'] ?? 0) * max(0, (int) $employees));
+}
+
+/** The largest headcount a base-plus-per-employee price undercuts a flat price at; null when it still does at $maxEmployees. */
+function payroll_cheaper_up_to(float $base, float $perEmployee, float $flatPrice, int $maxEmployees = 500): ?int
+{
+    $headcount = 0;
+    while ($headcount < $maxEmployees && $base + $perEmployee * ($headcount + 1) < $flatPrice) {
+        $headcount++;
+    }
+    return $headcount === $maxEmployees ? null : $headcount;
 }

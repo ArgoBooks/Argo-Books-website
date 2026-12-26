@@ -35,7 +35,7 @@ function generate_license_key($type = 'premium')
  *
  * @return string|false The new key, or false when it could not be saved
  */
-function generate_premium_subscription_key($email = null, $duration_months = 1, $notes = '')
+function generate_premium_subscription_key($email = null, $duration_months = 1, $notes = '', string $planTier = 'premium')
 {
     global $pdo;
 
@@ -44,14 +44,60 @@ function generate_premium_subscription_key($email = null, $duration_months = 1, 
 
     try {
         $stmt = $pdo->prepare("
-            INSERT INTO premium_subscription_keys (subscription_key, email, duration_months, notes)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO premium_subscription_keys (subscription_key, email, duration_months, plan_tier, notes)
+            VALUES (?, ?, ?, ?, ?)
         ");
-        $stmt->execute([$key, $email ?: null, $duration_months, $notes ?: null]);
+        $stmt->execute([$key, $email ?: null, $duration_months, premium_plan_tier($planTier), $notes ?: null]);
         return $key;
     } catch (PDOException $e) {
         error_log("Error generating Premium subscription key: " . $e->getMessage());
         return false;
+    }
+}
+
+/**
+ * Mints a batch of unrestricted keys to hand to a reseller.
+ *
+ * No email is set on these, deliberately. The email column restricts who may redeem, and a
+ * reseller sells to people whose addresses we do not know yet. That is exactly what makes the
+ * capture prompt fire in the app at redemption.
+ *
+ * Inserted in one transaction so a failure part way through cannot leave half a batch that has
+ * already been counted and quoted to the reseller.
+ *
+ * @param string $label Batch label
+ * @param int $count How many keys
+ * @param int $duration_months 0 for a lifetime licence
+ * @param string $planTier Plan the keys redeem into; unknown values fall back to Premium
+ * @return int Number of keys created
+ */
+function generate_reseller_batch($label, $count, $duration_months, string $planTier = 'premium')
+{
+    global $pdo;
+
+    try {
+        $pdo->beginTransaction();
+
+        $stmt = $pdo->prepare("
+            INSERT INTO premium_subscription_keys
+                (subscription_key, email, duration_months, plan_tier, notes, batch_label)
+            VALUES (?, NULL, ?, ?, NULL, ?)
+        ");
+
+        $created = 0;
+        for ($i = 0; $i < $count; $i++) {
+            $stmt->execute([generate_license_key('premium'), $duration_months, premium_plan_tier($planTier), $label]);
+            $created++;
+        }
+
+        $pdo->commit();
+        return $created;
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log("Error generating reseller batch: " . $e->getMessage());
+        return 0;
     }
 }
 
@@ -65,7 +111,7 @@ function validate_premium_key($key) {
 
     try {
         $stmt = $pdo->prepare("
-            SELECT subscription_key, email, duration_months, created_at,
+            SELECT subscription_key, email, duration_months, plan_tier, created_at,
                 redeemed_at, device_id, subscription_id, notes, disabled_at
             FROM premium_subscription_keys
             WHERE subscription_key = ?
@@ -109,7 +155,8 @@ function validate_premium_key($key) {
             'message' => 'Premium key is valid and can be redeemed.',
             'key' => $premium_key['subscription_key'],
             'duration_months' => $premium_key['duration_months'],
-            'restricted_email' => $premium_key['email']
+            'restricted_email' => $premium_key['email'],
+            'plan' => premium_plan_tier($premium_key['plan_tier'])
         ];
     } catch (PDOException $e) {
         error_log("Premium key validation error: " . $e->getMessage());
@@ -190,6 +237,7 @@ function redeem_premium_key($key, $device_id) {
 
     // First-time redemption
     $duration_months = $validation['duration_months'];
+    $planTier = $validation['plan'];
 
     try {
         $pdo->beginTransaction();
@@ -216,11 +264,11 @@ function redeem_premium_key($key, $device_id) {
             INSERT INTO premium_subscriptions (
                 subscription_id, billing_cycle, amount, currency,
                 start_date, end_date, status, payment_method, transaction_id,
-                auto_renew, environment, created_at
+                auto_renew, plan_tier, environment, created_at
             ) VALUES (
                 ?, ?, 0.00, 'CAD',
                 ?, ?, 'active', 'free_key', ?,
-                0, ?, NOW()
+                0, ?, ?, NOW()
             )
         ");
         $stmt->execute([
@@ -229,6 +277,7 @@ function redeem_premium_key($key, $device_id) {
             $startDate,
             $endDate,
             $key,
+            $planTier,
             current_environment()
         ]);
 
@@ -282,7 +331,8 @@ function redeem_premium_key($key, $device_id) {
             'subscription_id' => $subscriptionId,
             'end_date' => $endDate,
             'duration_months' => $duration_months,
-            'needs_email' => license_key_needs_email($key)
+            'needs_email' => license_key_needs_email($key),
+            'plan' => $planTier
         ];
 
     } catch (PDOException $e) {
@@ -347,7 +397,7 @@ function _handle_re_redemption($key, $device_id, $subscription_id) {
         $subscription = null;
         if ($subscription_id) {
             $stmt = $pdo->prepare("
-                SELECT subscription_id, status, end_date, auto_renew, environment, payment_method, " . premium_entitlement_columns() . "
+                SELECT subscription_id, status, end_date, auto_renew, environment, payment_method, plan_tier, " . premium_entitlement_columns() . "
                 FROM premium_subscriptions
                 WHERE subscription_id = ?
             ");
@@ -397,7 +447,8 @@ function _handle_re_redemption($key, $device_id, $subscription_id) {
             'message' => 'License activated successfully!',
             'subscription_id' => $subscription['subscription_id'],
             'end_date' => $subscription['end_date'],
-            'needs_email' => license_key_needs_email($key)
+            'needs_email' => license_key_needs_email($key),
+            'plan' => premium_plan_tier($subscription['plan_tier'])
         ];
 
     } catch (PDOException $e) {
@@ -425,7 +476,7 @@ function _recreate_subscription_for_key($key, $device_id) {
     try {
         // redeemed_at and created_at anchor a recreated term to the original start, so a customer whose subscription row went missing gets no extra term.
         $stmt = $pdo->prepare("
-            SELECT duration_months, redeemed_at, created_at
+            SELECT duration_months, plan_tier, redeemed_at, created_at
             FROM premium_subscription_keys
             WHERE subscription_key = ?
         ");
@@ -441,6 +492,7 @@ function _recreate_subscription_for_key($key, $device_id) {
         }
 
         $duration_months = $key_data['duration_months'];
+        $planTier = premium_plan_tier($key_data['plan_tier']);
         // Original start = when the key was redeemed (or created); fall back to
         // now only if neither is recorded.
         $originalStart = $key_data['redeemed_at'] ?? $key_data['created_at'] ?? date('Y-m-d H:i:s');
@@ -475,11 +527,11 @@ function _recreate_subscription_for_key($key, $device_id) {
             INSERT INTO premium_subscriptions (
                 subscription_id, billing_cycle, amount, currency,
                 start_date, end_date, status, payment_method, transaction_id,
-                auto_renew, environment, created_at
+                auto_renew, plan_tier, environment, created_at
             ) VALUES (
                 ?, ?, 0.00, 'CAD',
                 ?, ?, 'active', 'free_key', ?,
-                0, ?, NOW()
+                0, ?, ?, NOW()
             )
         ");
         $stmt->execute([
@@ -488,6 +540,7 @@ function _recreate_subscription_for_key($key, $device_id) {
             $startDate,
             $endDate,
             $key,
+            $planTier,
             current_environment()
         ]);
 
@@ -512,7 +565,8 @@ function _recreate_subscription_for_key($key, $device_id) {
             'subscription_id' => $newSubscriptionId,
             'end_date' => $endDate,
             'duration_months' => $duration_months,
-            'needs_email' => license_key_needs_email($key)
+            'needs_email' => license_key_needs_email($key),
+            'plan' => $planTier
         ];
 
     } catch (PDOException $e) {
@@ -578,7 +632,7 @@ function validate_license($key, $device_id) {
 
         // Look up the linked subscription
         $stmt = $pdo->prepare("
-            SELECT subscription_id, status, end_date, auto_renew, environment, payment_method, " . premium_entitlement_columns() . "
+            SELECT subscription_id, status, end_date, auto_renew, environment, payment_method, plan_tier, " . premium_entitlement_columns() . "
             FROM premium_subscriptions
             WHERE subscription_id = ?
         ");
@@ -610,7 +664,8 @@ function validate_license($key, $device_id) {
         return [
             'success' => true,
             'status' => 'valid',
-            'message' => 'License is valid.'
+            'message' => 'License is valid.',
+            'plan' => $subscription['plan_tier']
         ];
 
     } catch (PDOException $e) {

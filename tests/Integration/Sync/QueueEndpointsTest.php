@@ -12,7 +12,7 @@ final class QueueEndpointsTest extends DatabaseTestCase
     private function push(string $companyUid, string $owner, int $fromDevice, string $ciphertext): void
     {
         $this->pdo->prepare(
-            'INSERT INTO mobile_sync_queue (company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (?,?,?,?)'
+            'INSERT INTO mobile_sync_queue (environment, company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (\'sandbox\', ?,?,?,?)'
         )->execute([$companyUid, $owner, $fromDevice, $ciphertext]);
     }
 

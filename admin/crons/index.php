@@ -66,10 +66,11 @@ $cronConfig = [
     'api_retention' => [
         'label'     => 'API Retention',
         'frequency' => 'daily',
-        'description' => "Deletes Argo Books API objects that will never be used again: ones a developer deleted, and ones a merchant rejected in the app, 30 days after that happened. Imported objects are kept, because the app looks them up later when a new sale names an old customer or a refund names its sale, and anything another object still points at is kept for the same reason. It also deletes phone pairing codes that have expired. Zeros are normal on most days.",
+        'description' => "Deletes Argo Books API objects that will never be used again: ones a developer deleted, and ones a merchant rejected in the app, 30 days after that happened. Imported objects are kept, because the app looks them up later when a new sale names an old customer or a refund names its sale, and anything another object still points at is kept for the same reason. It also deletes the invoice email keys older than 30 days that stop a phone's invoice being emailed twice, and phone pairing codes that have expired. Zeros are normal on most days.",
         'metrics'   => [
             'objects_deleted'    => 'Objects deleted',
             'line_items_deleted' => 'Line items deleted',
+            'portal_email_keys_deleted' => 'Invoice email keys deleted',
             'expired_pairings_deleted' => 'Expired pairing codes deleted',
         ],
         'expected_interval_hours' => 48,
@@ -77,12 +78,26 @@ $cronConfig = [
     'payroll_rate_reminder' => [
         'label'     => 'Payroll Rate Reminder',
         'frequency' => 'daily',
-        'description' => 'Chases the twice yearly CRA rate update. Emails on the 10th to 20th of December and June to start the work, and again in the last three days before the changeover if the file still is not up. Both go quiet as soon as the edition appears in resources/downloads/payroll/, so the three day warning arriving means the upload has not happened. Missing a changeover stops payroll: the app refuses to calculate a pay run when it has no table for that pay date, rather than falling back to the previous edition, so nothing wrong is produced, but nobody can run payroll until the new file ships.',
+        'description' => 'Chases the twice yearly CRA and US rate updates, with a separate email for each country. Emails on the 10th to 20th of December and June to start the work, and again in the last three days before the changeover if a file still is not up. The Canadian email goes quiet as soon as the edition appears in resources/downloads/payroll/. The US email goes quiet once resources/downloads/payroll/us/ holds the edition for the right year with all 50 states and DC and no state or local file carried forward, so the three day warning arriving means the upload has not happened or is incomplete. From the 10th of every month it also reads the US edition in force and emails once that month while it still carries states or local files forward. Missing a changeover stops payroll: the app refuses to calculate a pay run when it has no table for that pay date, rather than falling back to the previous edition, so nothing wrong is produced, but nobody can run payroll until the new file ships. From the 10th of every month it also checks resources/downloads/sales-tax/ and emails once that month when a country\'s rules file is missing or unreadable, or its review date is past or within 30 days.',
         'metrics'   => [
             'in_window'    => 'Ran inside a reminder window',
             'file_present' => 'Edition already uploaded, nothing to chase',
             'email_sent'   => 'Reminder emails sent',
             'already_sent' => 'Skipped, already sent this window',
+            'us_file_present'   => 'US edition file on the server',
+            'us_states_missing' => 'US states missing from the file',
+            'us_email_sent'     => 'US reminder emails sent',
+            'us_already_sent'   => 'US skipped, already sent this window',
+            'us_states_carried' => 'US states carried forward in the edition in force',
+            'us_local_carried'  => 'US local files carried forward in the edition in force',
+            'us_live_email_sent'   => 'Monthly US reminder emails sent',
+            'us_live_already_sent' => 'Monthly US skipped, already sent this month',
+            'st_files'        => 'Sales tax rules files on the server',
+            'st_review_due'   => 'Sales tax countries due for review',
+            'st_missing'      => 'Sales tax files missing or unreadable',
+            'st_email_sent'   => 'Monthly sales tax reminder emails sent',
+            'st_failed'       => 'Sales tax check failed',
+            'st_already_sent' => 'Sales tax skipped, already sent this month',
         ],
     ],
     'cca_rate_reminder' => [
@@ -255,7 +270,39 @@ $cronConfig = [
         ],
         'expected_interval_hours' => 1,
     ],
+    'shopify_sync' => [
+        'label'     => 'Shopify sync',
+        'frequency' => 'every 15 minutes',
+        'description' => "Keeps each Shopify store's data current. It reads again the orders the webhooks queued, finishes a past-order backfill whose webhook did not arrive, reads new and changed Shopify Payments payouts, reads again the plan of each store whose billing cycle ends within the hour, deletes the data of stores uninstalled over 30 days ago, and deletes old webhook ids, expired pairing codes and access log rows over a year old. 'Store errors' counts stores the run could not finish; one failing store never stops the others, and the run is an error only when every store failed or every plan check failed, which points at the Partner API settings in .env. 'Stores to reopen' counts stores whose tokens are gone until the merchant opens the app again. 'Found uninstalled' counts stores Shopify refused a token for, which are treated as uninstalled; when no token renews at all the run is an error and nothing is uninstalled, since that points at the app settings in .env. 'Stores deferred' counts stores left for the next run once a run passes 10 minutes, and 'Plans deferred' the plan checks left the same way. 'Order reads failed' counts queued orders that could not be read; one that failed because Shopify or the database was busy, or Shopify was out of reach, stays queued, and 'Order reads dropped' counts the ones taken off the queue after 5 failures for any other reason, which come back only when the order changes again in Shopify.",
+        'metrics'   => [
+            'shops_checked'         => 'Stores checked',
+            'orders_refreshed'      => 'Orders refreshed',
+            'order_reads_failed'    => 'Order reads failed',
+            'order_reads_dropped'   => 'Order reads dropped',
+            'backfills_finished'    => 'Backfills finished',
+            'backfills_failed'      => 'Backfills failed',
+            'backfill_retries'      => 'Backfill retries',
+            'backfills_started'     => 'Backfills started',
+            'payouts_new'           => 'New payouts',
+            'payouts_updated'       => 'Payouts updated',
+            'plans_rechecked'       => 'Plans rechecked',
+            'plans_deferred'        => 'Plans deferred',
+            'shops_purged'          => 'Stores purged',
+            'shops_uninstalled'     => 'Found uninstalled',
+            'shops_need_reopen'     => 'Stores to reopen',
+            'shops_deferred'        => 'Stores deferred',
+            'webhook_ids_deleted'   => 'Webhook ids deleted',
+            'pairing_codes_deleted' => 'Pairing codes deleted',
+            'access_log_deleted'    => 'Access log rows deleted',
+            'shop_errors'           => 'Store errors',
+        ],
+        'expected_interval_hours' => 1,
+    ],
 ];
+$cronConfig['shopify_sync_sandbox'] = [
+    'label'       => 'Shopify sync (dev)',
+    'description' => "The same Shopify sync on the dev host, for the dev app's stores. Its runs are recorded apart from production's, so neither card shows the other's results.",
+] + $cronConfig['shopify_sync'];
 
 // ─── Aggregate runs in the time range ───────────────────────────────────────
 $intervalClause = $rangeInterval ? "started_at >= DATE_SUB(NOW(), INTERVAL $rangeInterval)" : '1=1';

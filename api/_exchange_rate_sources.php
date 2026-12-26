@@ -13,8 +13,8 @@ const EXCHANGE_RATE_MAX_CARRY_DAYS = 7;
 /** Bulgarian lev per euro, fixed by law since 1999; Frankfurter stopped publishing the lev when Bulgaria adopted the euro. */
 const EXCHANGE_RATE_BGN_PER_EUR = 1.95583;
 
-/** Currencies the app supports that did not exist before these dates, so a day before then is complete without them. */
-const EXCHANGE_RATE_CURRENCY_INTRODUCED = ['GHS' => '2007-07-03', 'BYN' => '2016-07-01'];
+/** Currencies the app supports with no published rate before these dates, so a day before then is complete without them. */
+const EXCHANGE_RATE_CURRENCY_INTRODUCED = ['GHS' => '2007-07-03', 'BYN' => '2016-07-01', 'ZWG' => '2024-09-02'];
 
 function exchange_rate_frankfurter_url(string $date): string
 {

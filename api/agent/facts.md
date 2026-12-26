@@ -11,7 +11,7 @@ When a line here and the live site disagree, do not use either. Say so in your s
 1. Argo Books is accounting and bookkeeping software for small businesses. (Home page title.)
 2. It is a desktop app, not a cloud service. (Feature pages: "a desktop application, not a cloud service".)
 3. It is made for people with no accounting training. There are no debits and credits to learn. (Expense and revenue page.)
-4. It is free to download and use, with a paid plan called Premium for those who need more. (Pricing page.)
+4. It is free to download and use, with two paid plans: Premium, and Premium with payroll, which is everything in Premium plus payroll. (Pricing page.)
 
 ## Who makes it
 
@@ -26,7 +26,7 @@ When a line here and the live site disagree, do not use either. Say so in your s
 10. On Mac it needs macOS 14 Sonoma or later, and there are versions for both Apple Silicon and Intel Macs. It can also be installed with Homebrew. (Downloads page, What's New.)
 11. On Linux it comes as an AppImage, which runs on Ubuntu, Debian, Fedora and others with nothing else to install. (Downloads page.)
 12. It is available in 54 languages, and a new install opens in the computer's own language when that translation exists. (Site: "54 languages supported". What's New.)
-13. It works in 55 currencies. (What's New.)
+13. It works in 59 currencies. (Pricing page.)
 14. It labels tax with the term each country uses, such as GST/HST in Canada, VAT in the UK and EU, and Sales Tax in the US. (Report builder page.)
 
 ## The free plan
@@ -44,12 +44,12 @@ When a line here and the live site disagree, do not use either. Say so in your s
 
 23. Unlimited invoices. (`config/plans.json`.)
 24. Higher monthly limits for receipt scans, spreadsheet imports and bank statement imports. The limits are in `plans_and_prices`. (`config/plans.json`.)
-25. Canadian payroll. (`config/plans.json`.)
+25. Payroll for Canada and the US is not on Premium. It is on Premium with payroll, which includes everything in Premium. (`config/plans.json`.)
 26. Revenue forecasting. (`config/plans.json`.)
 27. Signing in with Windows Hello, Touch ID, or the Linux login. (Pricing page.)
 28. The API. (`config/plans.json`.)
 29. Priority support. (`config/plans.json`.)
-30. It is billed monthly or yearly, in Canadian dollars, plus any sales tax that applies. Payment is by card through Stripe. The prices are in `plans_and_prices`. (Pricing page, Terms of Service.)
+30. It is billed monthly or yearly, in Canadian dollars, plus any sales tax that applies. Payment is by card through Stripe. The prices are in `plans_and_prices`: `premium_monthly_price` and `premium_yearly_price` for Premium, and `premium_payroll_monthly_price` and `premium_payroll_yearly_price` for Premium with payroll. (Pricing page, Terms of Service.)
 31. It can be cancelled at any time from the customer's account, and stays active until the end of the period already paid for. (Pricing page.)
 
 ## Your data
@@ -128,16 +128,16 @@ When a line here and the live site disagree, do not use either. Say so in your s
 77. Each projection comes with a confidence range. (Forecasting page.)
 78. It detects seasonal patterns and allows for them. (Forecasting page.)
 
-### Payroll, on Premium, Canada only
+### Payroll, on Premium with payroll, Canada and the US
 
-79. It works out CPP, EI and income tax for every province and territory. (Payroll page.)
+79. In Canada, it works out CPP, EI and income tax for every province and territory. In the US, it works out federal income tax, Social Security, Medicare, and state and local taxes for all 50 states and DC. (Payroll page.)
 80. Quebec is handled through its own system: QPP, QPIP and Quebec income tax. (Payroll page.)
-81. The rates come from the CRA's published payroll formulas, and from Revenu Quebec for Quebec. New rates are fetched when they take effect. (Payroll page.)
+81. The rates come from the CRA's published payroll formulas, from Revenu Quebec for Quebec, and from the IRS and each state for the US. New rates are fetched when they take effect. (Payroll page.)
 82. Staff can be salaried or hourly, paid weekly, biweekly, semi-monthly or monthly, and mixed in one pay run. (Payroll page.)
-83. It produces pay stubs, T4 slips and the T4 summary, the file the CRA accepts, and an RL-1 worksheet for Quebec. (Payroll page.)
-84. It builds the Record of Employment file for ROE Web. (Payroll page.)
-85. It does not file anything or send money to the CRA. It prepares the figures and the files, and the user uploads them and pays. (Payroll page.)
-86. Premium is one price, not a charge per employee or per pay run. (Payroll page.)
+83. In Canada, it produces pay stubs, T4 slips and the T4 summary, the file the CRA accepts, an RL-1 worksheet for Quebec, and the Record of Employment file for ROE Web. In the US, it produces pay stubs, W-2s, the file the SSA accepts, and worksheets for Form 941, Form 940 and state returns. (Payroll page.)
+84. The company's country decides which payroll it runs: a Canadian company runs Canadian payroll and a US company runs US payroll. One company file cannot pay staff in the other country. (Payroll page, payroll docs.)
+85. It does not file anything or send money to the CRA, the IRS or a state. It prepares the figures and the files, and the user uploads them and pays. (Payroll page.)
+86. Premium with payroll is one price, not a charge per employee or per pay run. (Payroll page.)
 
 ### Connecting other things
 
@@ -171,6 +171,7 @@ When a line here and the live site disagree, do not use either. Say so in your s
 100. Joining is free, applications are reviewed by hand, and commission is paid by PayPal in Canadian dollars after a hold that covers the refund window. (Affiliates page.)
 101. The year can be sent to an accountant as one zip file or by email: the Income Statement, Balance Sheet, Cash Flow Statement, General Ledger and Tax Summary as PDFs, every revenue, expense, invoice and payment in one spreadsheet, and the receipt files. The accountant does not need Argo Books to open any of it. (Send to Accountant documentation.)
 102. There is no shared or online access to a client's books. The company file stays on the client's computer, and the accountant works from what the client sends. (Accountants page, Send to Accountant documentation.)
+103. Evan gives Premium access to a writer or creator who wants to try Argo Books before telling their audience about it. (The owner's own outreach emails to creators.)
 
 ## On the site, but do not repeat
 
@@ -186,7 +187,7 @@ These appear on the site. They are either figures that should not be quoted as p
 
 - That Argo Books is the only, the first, the best or the number one anything.
 - How many users or customers there are, or anything about reviews or ratings.
-- That payroll works outside Canada, or that Argo Books files with the CRA or pays it for you.
+- That payroll works outside Canada and the US, that one company can pay staff in both Canada and the US, or that Argo Books files with the CRA, the IRS or a state or pays them for you.
 - That using it makes anyone compliant with tax law. Do not give tax or legal advice in Argo Books' name.
 - That it connects to a bank. It does not: it reads statement files.
 - That it does double-entry accounting, has a chart of accounts, or lets accounts be set up for assets, liabilities or equity. It works from transactions.

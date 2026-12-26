@@ -52,7 +52,7 @@ HTML,
 <tr><td><strong>Sage 50</strong></td><td>No</td><td>${sage_pro} Pro (billed ${sage_pro_yearly} a year)</td><td>Desktop books that accountants know</td><td>On pricier plans that include payroll</td></tr>
 <tr><td><strong>Odoo</strong></td><td>Yes, one app</td><td>${odoo_standard} per user, Standard (billed yearly)</td><td>Accounting, inventory and sales in one system</td><td>Not confirmed for Canada, ask Odoo first</td></tr>
 <tr><td><strong>GnuCash</strong></td><td>Free, open source</td><td>Free</td><td>Double-entry books on your own computer</td><td>No</td></tr>
-<tr><td><strong>Argo Books</strong></td><td>Yes, no time limit</td><td>${argo_premium_monthly} Premium</td><td>Simple books that stay on your computer</td><td>Built in on Premium, including Quebec</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>Yes, no time limit</td><td>${argo_premium_monthly} Premium</td><td>Simple books that stay on your computer</td><td>Built in on Premium with payroll, including Quebec</td></tr>
 </tbody>
 </table>
 <h3>Who are QuickBooks' main competitors?</h3>
@@ -118,7 +118,7 @@ HTML,
 <li><strong>Sage 50.</strong> A desktop program sold by yearly subscription, with Pro at ${sage_pro_yearly} CAD a year (about ${sage_pro} a month). It's a common choice for Canadian businesses whose accountant already works in Sage, and payroll is available on pricier plans. The trade-offs: no free plan, the yearly price is paid up front, and it looks and feels older than the cloud tools.</li>
 <li><strong>Odoo.</strong> Not just accounting, a whole modular business suite. One app, such as accounting, is free on its own. Adding more apps moves you to Standard at ${odoo_standard} CAD per user a month, billed yearly. Powerful if you want inventory, sales and accounting in one system. The trade-off: it's far more than most small businesses need, and the power comes with setup work.</li>
 <li><strong>GnuCash.</strong> Free, open-source double-entry accounting for Windows, Mac and Linux, with your data stored on your own computer. Nothing to pay, ever. The trade-off: it expects you to understand debits and credits, it has no payroll, and invoicing is basic.</li>
-<li><strong>Argo Books.</strong> Newer, freemium, with a free tier ({argo_free_invoice_limit} invoices a month, basic bookkeeping, free <a href="/best-free-ai-receipt-scanner/">receipt scans</a>, no time limit) and Premium at ${argo_premium_monthly} CAD a month or ${argo_premium_yearly} a year for unlimited invoices, more receipt scanning and Canadian payroll with T4s. Built as a desktop app (Windows, macOS and Linux) so your data lives on your machine. The trade-offs: it imports bank statements rather than using live bank feeds, it has a smaller accountant ecosystem and fewer integrations than the older players, and its payroll covers Canada only, so staff outside Canada still need a separate payroll service.</li>
+<li><strong>Argo Books.</strong> Newer, freemium, with a free tier ({argo_free_invoice_limit} invoices a month, basic bookkeeping, free <a href="/best-free-ai-receipt-scanner/">receipt scans</a>, no time limit) and Premium at ${argo_premium_monthly} CAD a month or ${argo_premium_yearly} a year for unlimited invoices and more receipt scanning. Premium with payroll, at ${argo_premium_payroll_monthly} a month, adds payroll for Canada and the US, with T4s or W-2s. Built as a desktop app (Windows, macOS and Linux) so your data lives on your machine. The trade-offs: it imports bank statements rather than using live bank feeds, it has a smaller accountant ecosystem and fewer integrations than the older players, and its payroll covers Canada and the US only, so staff anywhere else still need a separate payroll service.</li>
 </ul>
 <p>For most people the real shortlist is two or three of these. If you want free and simple, look at Wave and Argo Books. If you're a service business that values ease of use, FreshBooks. If you want the nearest thing to QuickBooks itself, Xero. If price matters most and you want to grow into it, Zoho Books. Pick one, try it for a month on a free trial or free tier, and switch if it's wrong.</p>
 <figure class="article-figure">
@@ -140,7 +140,7 @@ HTML,
 <li><strong>Your accountant's tools.</strong> Canadian accountants commonly work in QuickBooks, Xero or Sage. Ask yours which they'll accept.</li>
 </ul>
 <h3>Which QuickBooks alternatives include payroll in Canada?</h3>
-<p>Only a few have Canadian payroll of their own. Wave sells payroll as an add-on in every province and territory except Quebec. Zoho sells Zoho Payroll as a separate product with a Canadian edition. Sage 50 includes payroll on its pricier plans. Argo Books includes Canadian payroll, Quebec included, on Premium at ${argo_premium_monthly} a month. Xero has no Canadian payroll and connects to apps such as Wagepoint, and FreshBooks offers payroll through PaymentEvolution. For comparison, QuickBooks charges ${quickbooks-payroll_core-easystart} a month for EasyStart with Payroll Core, plus a fee per employee. The full comparison is in <a href="/compare/quickbooks-payroll-alternatives/">QuickBooks Payroll alternatives</a>.</p>
+<p>Only a few have Canadian payroll of their own. Wave sells payroll as an add-on in every province and territory except Quebec. Zoho sells Zoho Payroll as a separate product with a Canadian edition. Sage 50 includes payroll on its pricier plans. Argo Books includes Canadian payroll, Quebec included, on Premium with payroll at ${argo_premium_payroll_monthly} a month. Xero has no Canadian payroll and connects to apps such as Wagepoint, and FreshBooks offers payroll through PaymentEvolution. For comparison, QuickBooks charges ${quickbooks-payroll_core-easystart} a month for EasyStart with Payroll Core, plus a fee per employee. The full comparison is in <a href="/compare/quickbooks-payroll-alternatives/">QuickBooks Payroll alternatives</a>.</p>
 <p>If you're in Canada and mainly want to stop paying, the guide to <a href="/free-accounting-software-canada/">free accounting software in Canada</a> goes deeper on the free options.</p>
 HTML,
     ],
@@ -155,7 +155,7 @@ HTML,
 <li><strong>Freelancer or consultant who bills time.</strong> FreshBooks for the time tracking and client portal, or Argo Books if you want a free tier.</li>
 <li><strong>Small business that wants QuickBooks-level features for less.</strong> Xero Standard or Zoho Books.</li>
 <li><strong>Outside North America.</strong> Xero is usually the smoother pick, with the largest local accountant network in the UK, Australia and New Zealand.</li>
-<li><strong>You run payroll in-house.</strong> Stay with a tool that has payroll for your region: QuickBooks, Wave, Sage 50, Zoho with Zoho Payroll, or Argo Books if your staff are in Canada. This is the single feature most likely to keep you put.</li>
+<li><strong>You run payroll in-house.</strong> Stay with a tool that has payroll for your region: QuickBooks, Wave, Sage 50, Zoho with Zoho Payroll, or Argo Books if your staff are in Canada or the US. This is the single feature most likely to keep you put.</li>
 <li><strong>You need inventory, sales and operations in one system.</strong> Odoo, accepting the setup cost.</li>
 <li><strong>You want simple, with your data on your own machine.</strong> Argo Books, or GnuCash if you're comfortable with double-entry bookkeeping.</li>
 </ul>
@@ -218,7 +218,7 @@ HTML,
     ],
     [
       'q' => 'What is the best QuickBooks alternative in Canada?',
-      'a' => 'It depends on payroll. Without staff, Wave and Argo Books are free to start and Zoho Books costs ${zoho-books_standard} a month billed yearly, all in Canadian dollars. With staff, look for Canadian payroll built in or close by: Wave sells payroll everywhere except Quebec, Sage 50 includes it on pricier plans, Zoho sells Zoho Payroll separately, and Argo Books includes it, Quebec too, on Premium at ${argo_premium_monthly} a month. Xero and FreshBooks need a separate payroll service in Canada.',
+      'a' => 'It depends on payroll. Without staff, Wave and Argo Books are free to start and Zoho Books costs ${zoho-books_standard} a month billed yearly, all in Canadian dollars. With staff, look for Canadian payroll built in or close by: Wave sells payroll everywhere except Quebec, Sage 50 includes it on pricier plans, Zoho sells Zoho Payroll separately, and Argo Books includes it, Quebec too, on Premium with payroll at ${argo_premium_payroll_monthly} a month. Xero and FreshBooks need a separate payroll service in Canada.',
     ],
   ],
 

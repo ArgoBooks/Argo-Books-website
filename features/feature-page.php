@@ -48,6 +48,8 @@ if (!is_file($data_file)) {
 
 $pricing      = get_pricing_config();
 $argo_monthly = (int) $pricing['premium_monthly_price'];
+$argo_payroll_monthly = (int) $pricing['premium_payroll_monthly_price'];
+$argo_payroll_yearly  = (int) $pricing['premium_payroll_yearly_price'];
 
 /** @var array $d */
 $d = require $data_file;

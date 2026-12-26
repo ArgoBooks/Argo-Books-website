@@ -57,7 +57,7 @@ include __DIR__ . '/../../docs-header.php';
             <p>The payment is saved as an expense named "Mileage paid back", and its trips are marked as paid. Anyone can be paid this way, including employees. Each trip is paid at the CRA's and IRS's rates, kept up to date, for the date of the trip. If your company is outside Canada and the US, you type your own rate the first time. If a trip is in a year Argo Books has no rate for yet, it says "There's no rate for 2027 yet." and leaves that trip out. You can undo a payment, which puts its trips back to owed.</p>
 
             <h3>On the Paycheque</h3>
-            <p>If the person is on your Argo Books payroll, their owed trips show on their pay run as "Mileage (tax-free)", with a box you can untick. The amount is added to what they take home. It is not added to their wages, so it does not change their deductions, remittances or tax slips. It is also shown on their pay stub. When you approve the pay run, those trips are marked as paid. Payroll needs Premium, but Pay back does not.</p>
+            <p>If the person is on your Argo Books payroll, their owed trips show on their pay run as "Mileage (tax-free)", with a box you can untick. The amount is added to what they take home. It is not added to their wages, so it does not change their deductions, remittances or tax slips. It is also shown on their pay stub. When you approve the pay run, those trips are marked as paid. Payroll needs Premium with payroll, but Pay back does not.</p>
             <p>A paid trip cannot be deleted, and its car, date and distance are locked. To change one, delete the payment or void the pay run first, and the trip is owed again.</p>
 
             <h2>Exporting the Log</h2>

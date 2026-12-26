@@ -334,23 +334,29 @@ A lock file (`/cron/logs/portal_invoice_reminders.lock`) prevents overlapping ru
 
 ### What It Does
 
-Emails a reminder that CRA is about to publish new payroll deduction tables. CRA changes them twice a year, effective 1 January and 1 July, and Argo Books ships no tax numbers in the app, so a new rate file has to be prepared and uploaded before each changeover.
+Emails a reminder that CRA is about to publish new payroll deduction tables, and a separate one for the US payroll rates. CRA changes them twice a year, effective 1 January and 1 July, and Argo Books ships no tax numbers in the app, so a new rate file has to be prepared and uploaded before each changeover.
 
-Runs daily but does nothing outside the two windows: the 10th to the 20th of December, which warns about the January edition, and the same days in June for July's.
+Runs daily. The coming-edition emails go out only in the two windows: the 10th to the 20th of December, which warns about the January edition, and the same days in June for July's. The US edition in force is checked every month (below).
 
 ### Behaviour Worth Knowing
 
-Sends **once per window**, not once per day. It checks `cron_runs` for a successful send naming the same edition in the last 30 days, so a daily schedule produces one email rather than eleven.
+Sends **once per window**, not once per day. It checks `cron_runs` for a run in the last 30 days that recorded a send naming the same edition, counting a run that ended in error after that email went out, so a daily schedule produces one email rather than eleven and a failure in another step does not send it again.
 
 **Cannot be disabled.** There is no notification preference for it. The whole point is that it arrives in a month when payroll is not on anyone's mind, and missing a changeover means every pay run calculated afterwards uses the wrong rates.
 
 December warns about `YYYY+1-01`, June about `YYYY-07`.
 
+The US email runs in the same windows and reads `resources/downloads/payroll/us/{edition}.json.gz`. It names the file as missing, a file that says it is another edition, federal figures or deduction limits for another year, the states the file lacks (all 50 states and DC are expected), and the states and local files still carried forward from the previous half-year. It stops once the file is complete with nothing carried forward. Its dedupe key is `Sent {stage} reminder for US {edition}`. Metrics: `us_file_present`, `us_states_missing`, `us_email_sent`, `us_already_sent`.
+
+A state carried into an edition can publish its new rules after the changeover, so the US edition in force is also read every day, in every month. From the 10th, while it has any of the problems above, it sends one email a month naming them. Its dedupe key is `Sent monthly reminder for US {edition} in {YYYY-MM}`, so the month in it allows one email a month. Metrics: `us_states_carried` and `us_local_carried` (the carried-forward states and local files in the edition in force), `us_live_email_sent`, `us_live_already_sent`.
+
+The same cron checks the sales tax rules in `resources/downloads/sales-tax/` every day, in every month. From the 10th it emails once a month when `index.json` names a country with no `{CC}.json.gz`, when a file will not open, or when a country's `reviewBy` date is past or within 30 days. A missing folder or index is not a problem, and sends nothing. The fix is `dotnet run --project tools/ArgoBooks.SalesTaxRules -- build all --website ...`, since only `build all` writes `index.json`, then uploading the changed `{CC}.json.gz` files and `index.json`. Its dedupe key is `Sent sales tax reminder for {YYYY-MM}`, and like the payroll keys it also counts runs that ended in error, so a later payroll failure does not resend it. A failure in this check is recorded (`st_failed`) and the payroll emails still run. Metrics: `st_files`, `st_review_due`, `st_missing`, `st_failed`, `st_email_sent`, `st_already_sent`.
+
 ### Logs
 
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
 
-Full instructions for actually doing the update are in `docs/PayrollRateUpdates.md` in the desktop repository.
+Full instructions for actually doing the update are in `docs/PayrollRateUpdates.md` (Canada) and `docs/UsPayrollRateUpdates.md` (US) and `docs/SalesTaxRuleUpdates.md` (sales tax) in the desktop repository.
 
 ---
 
@@ -484,7 +490,8 @@ Deletes Argo Books public API objects that will never be used again, 30 days aft
 1. Objects a developer deleted, counted from when they were deleted
 2. Objects the merchant rejected in the app, counted from when they were rejected
 3. The line items of any expense or revenue deleted in steps 1 and 2
-4. Phone pairing codes in `mobile_sync_pairings` that have expired. A code works for 10 minutes and carries the company's name, so it is not kept once it can no longer be used. Creating a new code also clears expired ones, but that only happens when someone pairs, so this step makes sure none is left for more than a day.
+4. Invoice email keys in `portal_email_sends` older than 30 days. Each key stops a phone's invoice or reminder being emailed twice when the desktop retries it, and after 30 days no retry is coming.
+5. Phone pairing codes in `mobile_sync_pairings` that have expired. A code works for 10 minutes and carries the company's name, so it is not kept once it can no longer be used. Creating a new code also clears expired ones, but that only happens when someone pairs, so this step makes sure none is left for more than a day.
 
 ### Behaviour Worth Knowing
 
@@ -651,3 +658,54 @@ Sends **once per window**: it checks `cron_runs` for a successful send naming th
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
 
 Full instructions are in `docs/MileageRateUpdates.md` in the desktop repository.
+
+---
+
+## 21. Shopify Sync
+
+**Script:** `cron/shopify_sync.php`
+**Frequency:** every 15 minutes, on each host
+
+```
+*/15 * * * * /usr/bin/php /home/argorobots/public_html/cron/shopify_sync.php
+```
+
+The dev site needs its own line with its own folder, the dev subdomain's document root as cPanel > Domains shows it, in place of `public_html`:
+
+```
+*/15 * * * * /usr/bin/php /home/argorobots/{dev folder}/cron/shopify_sync.php
+```
+
+Both hosts write to the same `cron_runs` table, so each records its runs under its own name: production's runs are the "Shopify sync" card on `/admin/crons/` and the dev site's are the "Shopify sync (dev)" card.
+
+### What It Does
+
+Keeps the Shopify app's data current for each store in this environment that has the app installed (read-me/Shopify-app.md):
+
+1. Reads again, from the Partner API, the plan of each store whose billing cycle ends within the hour, so a renewal moves the end date of its Premium row and a cancelled plan ends it.
+2. Reads again, from Shopify, the orders the webhooks queued, so the order index matches Shopify.
+3. Finishes a past-order backfill whose `bulk_operations/finish` webhook did not arrive.
+4. Starts a backfill when the order index does not reach back far enough: the merchant chose an earlier start date while another backfill ran, Shopify has since approved full order history, or the first backfill failed. A store without full order history is read from the first day Shopify allows, 59 days back in the store's own time zone.
+5. Reads the store's Shopify Payments deposits into `shopify_payouts` when they were last read over 14 minutes ago. A store never read before, or whose backfill has finished since, is read back to the first day of its order index; otherwise the last 60 days, and back to any payout still scheduled. A store without Shopify Payments is skipped.
+6. Deletes every row of a store uninstalled more than 30 days ago, in case Shopify's `shop/redact` never came.
+7. Deletes webhook ids older than 7 days, pairing codes that expired over a day ago and `shopify_data_access_log` rows over a year old.
+
+### Behaviour Worth Knowing
+
+One store failing is logged and counted under "Store errors" and never stops the others. The run is an error only when every store failed, every plan check failed or the run itself failed. Every plan check failing points at `SHOPIFY_PARTNER_TOKEN` or `SHOPIFY_APP_GID`, since the store reads use each store's own token and keep working.
+
+Shopify refuses every token of a store that uninstalled the app. When a token refresh is refused that way, the store is treated as uninstalled, as `app/uninstalled` would have done, so its data is still deleted 30 days later if that webhook was lost. A refusal can also mean this server's own app settings are wrong, so stores are marked uninstalled only when another store's token was renewed in the same run, or, when only one store was refused, when another store's token renews on a test. Otherwise, including when the refused store is the only one installed, no store is marked uninstalled, the run is an error and its note says to check the Shopify settings in `.env`. A store held back this way is deleted when Shopify's `shop/redact` arrives, if it was installed more than 49 hours before that request and holds no tokens. A store whose tokens are gone is counted under "Stores to reopen" and waits for the merchant to open the app again.
+
+A run starts no new store and no new payout read after 10 minutes. The stores left over are counted under "Stores deferred", and the next run picks them up.
+
+Overlap protection: an exclusive lock on `cron/logs/shopify_sync.lock`. A run that cannot take it is recorded in `cron_runs` as skipped.
+
+### Metrics
+
+`shop_errors` should stay at zero; it also counts plan checks that failed. `plans_rechecked` counts stores whose plan was read again near the end of a billing cycle. Plans are read before anything else in the run; `plans_deferred` counts plan checks left for the next run once the 10 minutes are spent, and should stay at zero. `backfills_failed` counts backfills given up, and `backfill_retries` result files that could not be read this time. `backfills_started` counts backfills the cron started to reach an earlier date. `shops_uninstalled` counts stores found uninstalled through a refused token; a steady number there means `app/uninstalled` webhooks are not arriving. `order_reads_failed` counts queued orders the run could not read. A read that failed because Shopify or the database was busy, or Shopify was out of reach, keeps its place and rests 10 minutes. `order_reads_dropped` counts orders taken off the queue after 5 failed reads for any other reason; such an order comes back only when it changes again in Shopify, so this should stay at zero.
+
+A backfill that failed, or that Shopify refused to start, is started again 6 hours after the read began (`bulk_started_at`), at most 3 times for the same days. A start that fails for a short reason, such as a token that could not be renewed, a network error or a Shopify 503, is not counted and is tried again on the next run. After 3 counted tries the cron leaves the read, and the app asks the merchant to contact support when they open Settings or choose those days again. `backfills_failed` counts only reads that started and then finished failed, so a start Shopify refused is not in it. Choosing an earlier date starts a new read with its own 3 tries. Support can give a store a fresh set of tries from the Shopify page of the admin (read-me/Shopify-app.md).
+
+### Logs
+
+No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.

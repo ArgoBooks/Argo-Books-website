@@ -1,0 +1,11 @@
+/* Shopify admin page */
+
+.shopify-flash {
+    margin: 0 24px 16px;
+}
+
+.shopify-empty {
+    text-align: center;
+    color: var(--admin-text);
+    padding: 2rem;
+}

@@ -11,6 +11,9 @@ $plans = get_plan_features();
 $monthlyPrice = $pricing['premium_monthly_price'];
 $yearlyPrice = $pricing['premium_yearly_price'];
 $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
+$payrollMonthlyPrice = premium_plan_price('premium_payroll', 'monthly');
+$payrollYearlyPrice = premium_plan_price('premium_payroll', 'yearly');
+$metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPrice, 0) . ' CAD/month for unlimited invoices, forecasts and biometric login. Premium with payroll is $' . number_format($payrollMonthlyPrice, 0) . ' CAD/month and adds payroll for Canada and the US with no per-employee fees.';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -23,14 +26,14 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
 
     <!-- SEO Meta Tags -->
     <meta name="description"
-        content="Argo Books Pricing. Subscribe to Premium for $<?php echo number_format($monthlyPrice, 0); ?>/month. Unlimited invoices, biometric login, AI-powered insights, and more.">
+        content="<?= htmlspecialchars($metaDescription) ?>">
     <meta name="keywords"
         content="argo books pricing, buy full version, unlimited invoices, business software pricing, finance tracker, premium subscription">
 
     <!-- Open Graph Meta Tags -->
     <meta property="og:title" content="Argo Books Pricing: Free Plan and Affordable Premium">
     <meta property="og:description"
-        content="Argo Books Pricing. Subscribe to Premium for $<?php echo number_format($monthlyPrice, 0); ?>/month. Unlimited invoices, AI-powered insights, and more.">
+        content="<?= htmlspecialchars($metaDescription) ?>">
     <meta property="og:url" content="https://argorobots.com/pricing/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Argo Books">
@@ -40,7 +43,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Argo Books Pricing: Free Plan and Affordable Premium">
     <meta name="twitter:description"
-        content="Argo Books Pricing. Subscribe to Premium for $<?php echo number_format($monthlyPrice, 0); ?>/month. Unlimited invoices, AI-powered insights, and more.">
+        content="<?= htmlspecialchars($metaDescription) ?>">
     <meta property="og:image" content="https://argorobots.com/resources/images/og/og-home.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -68,7 +71,15 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
                     "name": "What does Premium include?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "Premium includes Canadian payroll with T4 slips, unlimited invoicing, <?= (int) $pricing['receipt_scan_monthly_limit'] ?> AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support. Premium is available at $<?php echo number_format($monthlyPrice, 0); ?> CAD/month or $<?php echo number_format($yearlyPrice, 0); ?> CAD/year. The annual plan saves you $<?php echo number_format($yearlySavings, 0); ?> per year."
+                        "text": "Premium includes unlimited invoicing, <?= (int) $pricing['receipt_scan_monthly_limit'] ?> AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support. Premium is available at $<?php echo number_format($monthlyPrice, 0); ?> CAD/month or $<?php echo number_format($yearlyPrice, 0); ?> CAD/year. The annual plan saves you $<?php echo number_format($yearlySavings, 0); ?> per year."
+                    }
+                },
+                {
+                    "@type": "Question",
+                    "name": "What is the difference between Premium and Premium with payroll?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Premium with payroll is everything in Premium, plus payroll for Canada and the US. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file. Premium is $<?= number_format($monthlyPrice, 0) ?> CAD/month or $<?= number_format($yearlyPrice, 0) ?> CAD/year, and Premium with payroll is $<?= number_format($payrollMonthlyPrice, 0) ?> CAD/month or $<?= number_format($payrollYearlyPrice, 0) ?> CAD/year."
                     }
                 },
                 {
@@ -84,7 +95,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
                     "name": "Can I cancel or change my plan anytime?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "Yes. You can cancel your Premium subscription at any time from your account. No phone calls, no hoops to jump through. Your Premium features stay active until the end of your current billing period. You can also switch between monthly and yearly billing whenever it suits you."
+                        "text": "Yes. You can cancel your Premium subscription at any time from your account. No phone calls, no hoops to jump through. Your Premium features stay active until the end of your current billing period. You can also switch plans, or between monthly and yearly billing, whenever it suits you."
                     }
                 },
                 {
@@ -151,7 +162,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
     <section class="hero">
         <div class="container">
             <h1>Find a plan that's right for you</h1>
-            <p class="hero-subtitle">Premium adds unlimited invoices, more AI receipt scans, predictive analytics and biometric login.</p>
+            <p class="hero-subtitle">Premium adds unlimited invoices, more AI receipt scans, predictive analytics and biometric login. Premium with payroll adds payroll for Canada and the US.</p>
         </div>
     </section>
 
@@ -166,7 +177,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
             ?>
 
             <?php
-            // true is a tick, false a dash, and a string is shown as written, for the monthly limits.
+            // true is a tick, false a dash, and a string is shown as written, for the monthly limits; a row without a payroll column matches Premium.
             $perMonth = fn(string $key) => number_format((int) $pricing[$key]) . ' a month';
             $planComparison = [
                 'Everyday bookkeeping' => [
@@ -177,7 +188,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
                     ['Rentals and security deposits', true, true],
                     ['Companies', 'Unlimited', 'Unlimited'],
                     ['Automatic backups', true, true],
-                    ['54 languages and 55 currencies', true, true],
+                    ['54 languages and 59 currencies', true, true],
                 ],
                 'Invoicing' => [
                     ['Invoices sent', $perMonth('free_invoice_monthly_limit'), 'Unlimited'],
@@ -194,10 +205,13 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
                     ['Revenue forecasting', false, true],
                 ],
                 'Premium' => [
-                    ['Canadian payroll with T4 slips', false, true],
                     ['API for your store and apps', false, true],
                     ['Sign in with your fingerprint or face', false, true],
                     ['Priority support', false, true],
+                ],
+                'Payroll' => [
+                    ['Payroll for Canada and the US, with T4s or W-2s', false, false, true],
+                    ['Employees', false, false, 'Unlimited'],
                 ],
             ];
             $planCell = fn($value) => match (true) {
@@ -215,18 +229,21 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
                                 <th scope="col"><span class="visually-hidden">Feature</span></th>
                                 <th scope="col">Free</th>
                                 <th scope="col">Premium</th>
+                                <th scope="col">Premium with payroll</th>
                             </tr>
                         </thead>
                         <?php foreach ($planComparison as $group => $rows): ?>
                             <tbody>
                                 <tr class="plan-compare-group">
-                                    <th scope="colgroup" colspan="3"><?= htmlspecialchars($group) ?></th>
+                                    <th scope="colgroup" colspan="4"><?= htmlspecialchars($group) ?></th>
                                 </tr>
-                                <?php foreach ($rows as [$feature, $free, $premium]): ?>
+                                <?php foreach ($rows as $row): ?>
+                                    <?php [$feature, $free, $premium] = $row; ?>
                                     <tr>
                                         <th scope="row"><?= htmlspecialchars($feature) ?></th>
                                         <td><?= $planCell($free) ?></td>
                                         <td><?= $planCell($premium) ?></td>
+                                        <td><?= $planCell($row[3] ?? $premium) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
@@ -243,25 +260,26 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
     <section class="premium-intro">
         <div class="container">
             <div class="premium-intro-inner animate-on-scroll">
-                <h2>What Premium adds</h2>
-                <p>Canadian payroll, receipt scanning and unlimited invoicing with online payments, each explained below.</p>
+                <h2>What the paid plans add</h2>
+                <p>Premium adds more receipt scanning and unlimited invoicing with online payments. Premium with payroll adds payroll for Canada and the US on top of everything in Premium.</p>
             </div>
         </div>
     </section>
 
     <!-- =============================================
-         DETAIL: Canadian Payroll
+         DETAIL: Payroll
          Text left, image right
          ============================================= -->
     <section class="feature-detail-section">
         <div class="container">
             <div class="feature-detail animate-on-scroll">
                 <div class="feature-detail-text">
-                    <h2>Run Canadian payroll in the same app as your books</h2>
-                    <p>Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. Pay salaried and hourly staff on any schedule, then print pay stubs and get your year-end slips ready to file.</p>
+                    <span class="section-label">Included in Premium with payroll</span>
+                    <h2>Run payroll in the same app as your books</h2>
+                    <p>In Canada, Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. In the US, it works out federal, state and local taxes for every state. Pay salaried and hourly staff on any schedule, then print pay stubs and get your year-end forms ready to file.</p>
                     <ul class="feature-checklist">
-                        <li><?= svg_icon('check', 20) ?><span>Rates from the CRA's published payroll formulas</span></li>
-                        <li><?= svg_icon('check', 20) ?><span>Pay stubs, T4 slips and the T4 summary file</span></li>
+                        <li><?= svg_icon('check', 20) ?><span>Rates from the CRA's published payroll formulas, and from the IRS and each state</span></li>
+                        <li><?= svg_icon('check', 20) ?><span>Pay stubs, T4 slips and the T4 summary file, or W-2s and the SSA file</span></li>
                         <li><?= svg_icon('check', 20) ?><span>No charge per employee or per pay run</span></li>
                     </ul>
                 </div>
@@ -374,9 +392,16 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
             ob_start(); ?>What does Premium include?<?php $q = ob_get_clean();
             ob_start(); ?>
 
-                            <p>Premium includes Canadian payroll with T4 slips, unlimited invoicing, <?= (int) $pricing['receipt_scan_monthly_limit'] ?> AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support.</p>
+                            <p>Premium includes unlimited invoicing, <?= (int) $pricing['receipt_scan_monthly_limit'] ?> AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support.</p>
                             <p>Premium is available at <strong>$<?php echo number_format($monthlyPrice, 0); ?> CAD/month</strong> or <strong>$<?php echo number_format($yearlyPrice, 0); ?> CAD/year</strong>. The annual plan saves you $<?php echo number_format($yearlySavings, 0); ?> per year.</p>
                         
+            <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];
+            ob_start(); ?>What is the difference between Premium and Premium with payroll?<?php $q = ob_get_clean();
+            ob_start(); ?>
+
+                            <p>Premium with payroll is everything in Premium, plus payroll for Canada and the US. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file.</p>
+                            <p>Premium is <strong>$<?= number_format($monthlyPrice, 0) ?> CAD/month</strong> or <strong>$<?= number_format($yearlyPrice, 0) ?> CAD/year</strong>. Premium with payroll is <strong>$<?= number_format($payrollMonthlyPrice, 0) ?> CAD/month</strong> or <strong>$<?= number_format($payrollYearlyPrice, 0) ?> CAD/year</strong>. <a href="#premium-payroll">See the plans</a></p>
+
             <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];
             ob_start(); ?>I have multiple companies. Do I need to pay extra?<?php $q = ob_get_clean();
             ob_start(); ?>
@@ -389,7 +414,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
             ob_start(); ?>
 
                             <p>Yes. You can cancel your Premium subscription at any time from your <a href="../community/users/subscription.php">account</a>. No phone calls, no hoops to jump through. Your Premium features stay active until the end of your current billing period.</p>
-                            <p>You can also switch between monthly and yearly billing whenever it suits you. If you believe you're entitled to a refund, <a href="../contact-us/">get in touch</a> and we'll review your request. <a href="../legal/refund.php">View full refund policy</a></p>
+                            <p>You can also switch plans, or between monthly and yearly billing, whenever it suits you. If you believe you're entitled to a refund, <a href="../contact-us/">get in touch</a> and we'll review your request. <a href="../legal/refund.php">View full refund policy</a></p>
                         
             <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];
             ob_start(); ?>Do I need to install anything?<?php $q = ob_get_clean();
@@ -423,40 +448,6 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
             echo argo_faq_grid($faqs); ?>
         </div>
     </section>
-
-    <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Pricing cycle toggle
-        document.querySelectorAll('.pcards-cycle-btn').forEach(btn => {
-            btn.addEventListener('click', function(e) {
-                e.preventDefault();
-                const cycle = this.dataset.cycle;
-                document.querySelectorAll('.pcards-cycle-btn').forEach(b => {
-                    const isActive = b === this;
-                    b.classList.toggle('active', isActive);
-                    b.setAttribute('aria-selected', isActive ? 'true' : 'false');
-                });
-                document.querySelectorAll('[data-active-cycle]').forEach(c => {
-                    c.dataset.activeCycle = cycle;
-                });
-                // Carry the chosen cycle through so /pricing/premium/ can hand it
-                // straight to checkout instead of asking a second time.
-                document.querySelectorAll('[data-premium-cta]').forEach(a => {
-                    a.href = a.dataset.baseUrl + '?billing=' + cycle;
-                });
-                // Slide the new price in from the side the toggle moved toward.
-                // Only the Premium card animates; the free card's $0 doesn't change.
-                const from = cycle === 'yearly' ? 'price-swap-right' : 'price-swap-left';
-                document.querySelectorAll('.pcard-premium .pcard-price').forEach(p => {
-                    p.classList.remove('price-swap-right', 'price-swap-left');
-                    void p.offsetWidth; // reflow, so the animation restarts on repeat switches
-                    p.classList.add(from);
-                });
-            });
-        });
-
-    });
-    </script>
 
     </main>
 

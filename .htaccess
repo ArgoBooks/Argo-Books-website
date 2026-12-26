@@ -71,6 +71,9 @@ Deny from all
     # pages (via the filesystem), never served as static files. The endpoints
     # write here over the filesystem too, so blocking web access is safe.
     RewriteRule ^admin/data-logs/ - [F,L]
+    # The Shopify app's library runs only when an endpoint includes it, and its Shopify CLI config is for deploys, not visitors.
+    RewriteRule ^shopify/lib/ - [F,L]
+    RewriteRule ^shopify-app/ - [F,L]
 </IfModule>
 
 # Prevent directory listing
@@ -93,7 +96,9 @@ AddDefaultCharset UTF-8
         Header always set X-Robots-Tag "noindex, nofollow" env=ARGO_STAGING_HOST
     </IfModule>
 
-    # Content Security Policy
+    # Every page but the embedded Shopify app's, which send their own policy so the Shopify admin can frame them; the server ignores env=!, so the test is positive.
+    SetEnvIf Request_URI "." ARGO_SITE_CSP
+    SetEnvIf Request_URI "^/(argo-books-website/)?shopify/" !ARGO_SITE_CSP
     Header set Content-Security-Policy "default-src 'self'; \
         script-src 'self' 'unsafe-inline' 'unsafe-eval' \
             https://challenges.cloudflare.com \
@@ -207,7 +212,7 @@ AddDefaultCharset UTF-8
             https://www.google.com/pagead/1p-conversion \
             https://www.google.com/pagead/viewthroughconversion \
             https://googleleads.g.doubleclick.net/pagead/viewthroughconversion \
-            https://www.google.com/pagead/1p-conversion;"
+            https://www.google.com/pagead/1p-conversion;" env=ARGO_SITE_CSP
     
     # Add Cache Control for better performance
     <FilesMatch "\.(html|htm|js|css)$">

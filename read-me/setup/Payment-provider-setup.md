@@ -88,7 +88,12 @@ Stripe sells Premium as the merchant of record: it runs the checkout page, colle
    ```
 3. **Failed renewals.** Search "Revenue recovery" and set how long Stripe retries a declined card, then set the subscription to be **cancelled** once every retry has failed. A cancelled subscription ends Premium on the site; one left unpaid keeps the row in "Payment due" for good. Turn on the customer emails for failed payments and expiring cards in the same place.
 
-Nothing else to create by hand. The first checkout creates the `argo_books_premium` product, the monthly and yearly prices (lookup keys `argo_premium_monthly` and `argo_premium_yearly`, at the prices in `config/pricing.php`), and the settings for the customer billing page. When a price in `config/pricing.php` changes, the next checkout creates a new price and moves the lookup key to it; existing subscribers stay on the price they signed up at.
+Nothing else to create by hand. The first checkout of each plan creates its product and its monthly and yearly prices, at the prices in `config/pricing.php`:
+
+- Premium: product `argo_books_premium`, lookup keys `argo_premium_monthly` and `argo_premium_yearly`.
+- Premium with payroll: product `argo_books_premium_payroll`, lookup keys `argo_premium_payroll_monthly` and `argo_premium_payroll_yearly`. `PREMIUM_PAYROLL_MONTHLY_PRICE` and `PREMIUM_PAYROLL_YEARLY_PRICE` in `.env` set its amounts (\$30 and \$300 CAD when unset).
+
+The first visit to the customer billing page creates its settings, which offer both plans so a subscriber can switch between them. When a price in `config/pricing.php` changes, the next checkout creates a new price and moves the lookup key to it; existing subscribers stay on the price they signed up at.
 
 ---
 

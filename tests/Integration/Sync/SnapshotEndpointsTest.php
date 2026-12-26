@@ -13,8 +13,8 @@ final class SnapshotEndpointsTest extends DatabaseTestCase
     {
         // Mirrors the UPSERT in put.php.
         $this->pdo->prepare(
-            'INSERT INTO mobile_sync_snapshots (company_uid, owner_identity_hash, ciphertext)
-             VALUES (?, ?, ?)
+            'INSERT INTO mobile_sync_snapshots (environment, company_uid, owner_identity_hash, ciphertext)
+             VALUES (\'sandbox\', ?, ?, ?)
              ON DUPLICATE KEY UPDATE ciphertext = VALUES(ciphertext)'
         )->execute([$companyUid, $owner, $ciphertext]);
     }

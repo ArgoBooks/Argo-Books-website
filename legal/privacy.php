@@ -260,13 +260,21 @@
                 terms</a>. We use Gemini's paid service, so under those terms Google does not use what we send to improve its products. All three are optional, and anything they produce can be typed in by hand
                 instead.</p>
 
+            <h3>Finding a US Employee's Local Tax Area</h3>
+            <p>For US payroll, the employee window has a "Find from address" button. When you click it, the
+                employee's street address, city, state and ZIP code are sent from your computer to the US Census
+                Bureau's free geocoder, which returns
+                the town and school district so Argo Books can choose the right local tax area. Nothing is sent
+                unless you click the button, it does not pass through our server, and the rest of the employee's
+                record stays on your computer. Without it, you pick the area from a list.</p>
+
             <h3>What Stays On Your Computer</h3>
             <p>Your company file lives on your own computer. Your ledger, invoices, customers, suppliers and
-                payroll records, including employee names, social insurance numbers and pay history, are written
+                payroll records, including employee names, social insurance or Social Security numbers and pay history, are written
                 there and are never uploaded to us. Backups are written to a folder you choose on your own
                 machine. When you set a password on a company file, that file is encrypted with AES-256. The
-                only exception is the one described above: files you hand to receipt scanning, bank statement
-                import or spreadsheet import. If you connect a phone, a copy of your books also passes through our
+                only exceptions are the ones described above: files you hand to receipt scanning, bank statement
+                import or spreadsheet import, and an address you look up with "Find from address". If you connect a phone, a copy of your books also passes through our
                 server, end-to-end encrypted so that we cannot read it, as described under "Argo Books Mobile App".</p>
 
             <h3>What We Never Collect</h3>
@@ -430,6 +438,61 @@
             <p>Our use of information received from Google APIs adheres to the <a class="link" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
             <p>The first time you use the Google Sheets export feature, you will be prompted to sign in to your Google account and grant permission to the application. You can revoke this access at any time through your <a class="link" href="https://myaccount.google.com/permissions" target="_blank">Google Account permissions page</a>.</p>
           
+            <h2>Shopify App</h2>
+            <p>When a store installs the Argo Books app from the Shopify App Store, the app reads that store's
+                data with the access the store owner approves. It only reads: it cannot change the store or
+                move money.</p>
+
+            <h3>What the App Reads</h3>
+            <ul>
+                <li>Orders, with their products, prices, discounts, shipping and tax.</li>
+                <li>Refunds.</li>
+                <li>Transactions, with their Shopify Payments fees.</li>
+                <li>Payouts to the store's bank account.</li>
+                <li>The customer's name and address on each order. Customers' email addresses and phone
+                    numbers are not requested.</li>
+            </ul>
+
+            <h3>What We Keep</h3>
+            <p>Our server keeps what the app needs to show the store's numbers inside Shopify and to know what
+                has already been brought into Argo Books:</p>
+            <ul>
+                <li>Each order's name, such as #1001, and its totals: subtotal, discounts, shipping, tax,
+                    refunds and fees.</li>
+                <li>Each order's tax lines, by name and rate.</li>
+                <li>The country and province or state each order was sent to, used to work out where its
+                    tax is owed.</li>
+                <li>Each refund's amount and tax, and each payout's amount, date and status.</li>
+                <li>The store's name, Shopify address, country, currency, time zone and plan, and its
+                    Shopify access keys, which are encrypted.</li>
+                <li>The name of the Argo Books company the store is connected to, an identifier for that
+                    computer, and the summary of sales tax and matched payouts that Argo Books sends so the
+                    app can show it.</li>
+            </ul>
+            <p>Customer names and addresses are not stored by our website. When Argo Books on the store
+                owner's computer asks for new orders, they are read from Shopify at that moment and passed
+                straight through to that computer. There, Argo Books records the customer's name on the sale
+                and the country and province or state its tax is owed to.</p>
+
+            <h3>How Long We Keep It</h3>
+            <p>We keep this data while the app is installed. When the store uninstalls the app, Shopify asks
+                us 48 hours later to delete the store's data, and we delete it then. If that request does not
+                arrive, we delete the data 30 days after the uninstall. When a store's customer asks Shopify
+                to delete their data, we clear the country and province or state of that customer's
+                orders. A record that a paid plan existed stays in our billing records, without an email
+                address or a link to the store.</p>
+            <p>A Premium key issued through a paid Shopify plan, and the identifier of the computer it was
+                activated on, are kept as a licence record after the store's data is deleted. Argo Books on
+                that computer checks its key against this record, which is how it learns that the plan has
+                ended. The record is not deleted on a schedule; email us to have it removed.</p>
+
+            <h3>Asking for Deletion</h3>
+            <p>Uninstalling the app from the store's Shopify admin deletes the store's data as described
+                above. To ask for it to be deleted sooner, or to ask what we hold, email
+                <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a> with the
+                store's Shopify address. Records already brought into Argo Books stay in the company file on
+                the store owner's computer, which we cannot reach.</p>
+
             <h2>Who Else Handles Your Data</h2>
             <p>We use the services below to run Argo Books. Each one receives only what it needs for the job
                 named beside it, and none of them receives your company file.</p>
@@ -441,10 +504,14 @@
                     subscription afterwards.</li>
                 <li><strong>Stripe and Square</strong>: invoice payments your own customers make through the
                     payment portal.</li>
+                <li><strong>Shopify</strong>: billing for the Shopify app's paid plans, and the store data
+                    described under "Shopify App".</li>
                 <li><strong>Resend</strong>: sending email, such as invoices, account notices and license keys.</li>
                 <li><strong>Cloudflare</strong>: checking that form and scanner submissions come from a person.</li>
                 <li><strong>Open Exchange Rates</strong>: currency rates, requested without sending anything
                     that describes you.</li>
+                <li><strong>US Census Bureau</strong>: a street address, city, state and ZIP code, only when you
+                    click "Find from address" for a US employee, to find its local tax area.</li>
             </ul>
             <p>We do not sell your data and we do not share it with advertisers.</p>
 

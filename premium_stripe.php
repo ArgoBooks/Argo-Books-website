@@ -10,7 +10,10 @@ require_once __DIR__ . '/track_referral_event.php';
 require_once __DIR__ . '/community/affiliate/affiliate_functions.php';
 
 const PREMIUM_STRIPE_PRODUCT_ID = 'argo_books_premium';
+const PREMIUM_PAYROLL_STRIPE_PRODUCT_ID = 'argo_books_premium_payroll';
 const PREMIUM_STRIPE_TAX_CODE = 'txcd_10103001';
+// Raise this when the billing page's settings change, so Stripe gets a page setup with the new settings.
+const PREMIUM_PORTAL_VERSION = '3';
 
 /** Stripe could not be reached or refused the call. */
 class PremiumStripeUnavailable extends RuntimeException
@@ -89,12 +92,12 @@ function premium_stripe(string $op, mixed $arg = null): array
             'subscription.retrieve' => $client->subscriptions->retrieve($arg, ['expand' => ['latest_invoice']]),
             'subscription.tag' => $client->subscriptions->update($arg['id'], ['metadata' => $arg['metadata']]),
             'subscription.cancel' => $client->subscriptions->cancel($arg),
-            'subscription.cancel_at_period_end' => $client->subscriptions->update($arg, ['cancel_at_period_end' => true]),
+            'subscription.cancel_at_period_end' => premium_stripe_cancel_at_period_end($client, $arg),
             'invoice_payments.for_payment_intent' => $client->invoicePayments->all([
                 'payment' => ['type' => 'payment_intent', 'payment_intent' => $arg],
                 'limit' => 1,
             ]),
-            'price.for_cycle' => premium_stripe_price_for_cycle($client, $arg),
+            'price.for' => premium_stripe_price_for($client, $arg['plan'], $arg['cycle']),
             'portal.create' => premium_stripe_portal_session($client, $arg),
             default => throw new InvalidArgumentException("Unknown Stripe call $op"),
         };
@@ -105,14 +108,26 @@ function premium_stripe(string $op, mixed $arg = null): array
     }
 }
 
-/** The active price for a billing cycle at the amount in config/pricing.php, made on first use and again whenever that amount changes. */
-function premium_stripe_price_for_cycle(\Stripe\StripeClient $client, string $cycle): \Stripe\Price
+/** Stop a subscription from renewing, dropping a plan change still waiting for the period end. */
+function premium_stripe_cancel_at_period_end(\Stripe\StripeClient $client, string $subscriptionId): \Stripe\Subscription
 {
-    $pricing = get_pricing_config();
+    $scheduleId = premium_stripe_id($client->subscriptions->retrieve($subscriptionId)->toArray()['schedule'] ?? '');
+    // Stripe refuses to change the cancel setting of a subscription that a schedule manages.
+    if ($scheduleId !== '') {
+        $client->subscriptionSchedules->release($scheduleId);
+    }
+    return $client->subscriptions->update($subscriptionId, ['cancel_at_period_end' => true]);
+}
+
+/** The active price for a plan and billing cycle at the amount in config/pricing.php, made on first use and again whenever that amount changes. */
+function premium_stripe_price_for(\Stripe\StripeClient $client, string $plan, string $cycle): \Stripe\Price
+{
+    $payroll = $plan === 'premium_payroll';
     $yearly = $cycle === 'yearly';
-    $amount = (int) round(($yearly ? $pricing['premium_yearly_price'] : $pricing['premium_monthly_price']) * 100);
+    $amount = (int) round(premium_plan_price($payroll ? 'premium_payroll' : 'premium', $yearly ? 'yearly' : 'monthly') * 100);
     $interval = $yearly ? 'year' : 'month';
-    $lookupKey = $yearly ? 'argo_premium_yearly' : 'argo_premium_monthly';
+    $lookupKey = 'argo_premium_' . ($payroll ? 'payroll_' : '') . ($yearly ? 'yearly' : 'monthly');
+    $productId = $payroll ? PREMIUM_PAYROLL_STRIPE_PRODUCT_ID : PREMIUM_STRIPE_PRODUCT_ID;
 
     $found = $client->prices->all(['lookup_keys' => [$lookupKey], 'active' => true, 'limit' => 1]);
     $price = $found->data[0] ?? null;
@@ -122,21 +137,21 @@ function premium_stripe_price_for_cycle(\Stripe\StripeClient $client, string $cy
     }
 
     try {
-        $client->products->retrieve(PREMIUM_STRIPE_PRODUCT_ID);
+        $client->products->retrieve($productId);
     } catch (\Stripe\Exception\InvalidRequestException $e) {
         if ($e->getStripeCode() !== 'resource_missing') {
             throw $e;
         }
         $client->products->create([
-            'id' => PREMIUM_STRIPE_PRODUCT_ID,
-            'name' => 'Argo Books Premium',
+            'id' => $productId,
+            'name' => 'Argo Books ' . premium_plan_name($payroll ? 'premium_payroll' : 'premium'),
             'tax_code' => PREMIUM_STRIPE_TAX_CODE,
         ]);
     }
 
     // Moving the lookup key leaves existing subscribers on the price they signed up at.
     return $client->prices->create([
-        'product' => PREMIUM_STRIPE_PRODUCT_ID,
+        'product' => $productId,
         'currency' => 'cad',
         'unit_amount' => $amount,
         'recurring' => ['interval' => $interval],
@@ -146,16 +161,37 @@ function premium_stripe_price_for_cycle(\Stripe\StripeClient $client, string $cy
     ]);
 }
 
-/** A Stripe billing page session for a customer, using a page setup that offers both current prices. */
+/** A Stripe billing page session for a customer, using a page setup that offers both plans at their current prices, opened at the confirm step of a plan switch when $arg['switch'] is given; $arg['current_price'] names the price the subscription is on. */
 function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg): \Stripe\BillingPortal\Session
 {
-    $monthly = premium_stripe_price_for_cycle($client, 'monthly')->id;
-    $yearly = premium_stripe_price_for_cycle($client, 'yearly')->id;
-    $prices = "$monthly,$yearly";
+    $priceIds = [];
+    foreach (['premium', 'premium_payroll'] as $plan) {
+        foreach (['monthly', 'yearly'] as $cycle) {
+            $priceIds[$plan][$cycle] = premium_stripe_price_for($client, $plan, $cycle)->id;
+        }
+    }
+    // Stripe lets a subscription change plan only from a price the page setup lists, so a subscriber kept on an older price gets it in place of the current one.
+    $current = $arg['current_price'] ?? [];
+    $currentPlan = match ($current['product'] ?? '') {
+        PREMIUM_STRIPE_PRODUCT_ID => 'premium',
+        PREMIUM_PAYROLL_STRIPE_PRODUCT_ID => 'premium_payroll',
+        default => null,
+    };
+    $currentCycle = match ($current['interval'] ?? '') {
+        'month' => 'monthly',
+        'year' => 'yearly',
+        default => null,
+    };
+    if ($currentPlan !== null && $currentCycle !== null && ($current['id'] ?? '') !== '') {
+        $priceIds[$currentPlan][$currentCycle] = $current['id'];
+    }
+    $prices = implode(',', [$priceIds['premium']['monthly'], $priceIds['premium']['yearly'], $priceIds['premium_payroll']['monthly'], $priceIds['premium_payroll']['yearly']]);
 
     $configurationId = null;
     foreach ($client->billingPortal->configurations->all(['active' => true, 'limit' => 100])->data as $configuration) {
-        if (($configuration->metadata['argo_premium_prices'] ?? '') === $prices) {
+        // A page setup made before the settings below last changed has an older version, so a fresh one replaces it.
+        if (($configuration->metadata['argo_premium_prices'] ?? '') === $prices
+            && ($configuration->metadata['argo_portal_version'] ?? '') === PREMIUM_PORTAL_VERSION) {
             $configurationId = $configuration->id;
             break;
         }
@@ -170,19 +206,61 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
                 'subscription_update' => [
                     'enabled' => true,
                     'default_allowed_updates' => ['price'],
-                    'products' => [['product' => PREMIUM_STRIPE_PRODUCT_ID, 'prices' => [$monthly, $yearly]]],
+                    'products' => [
+                        ['product' => PREMIUM_STRIPE_PRODUCT_ID, 'prices' => array_values($priceIds['premium'])],
+                        ['product' => PREMIUM_PAYROLL_STRIPE_PRODUCT_ID, 'prices' => array_values($priceIds['premium_payroll'])],
+                    ],
                     'proration_behavior' => 'always_invoice',
+                    // A move down keeps payroll to the end of the period already paid for, so switching up and straight back can't buy payroll for a few cents.
+                    'schedule_at_period_end' => ['conditions' => [['type' => 'decreasing_item_amount']]],
+                    // A plan switch during an affiliate's free month keeps the rest of the free days instead of charging at once.
+                    'trial_update_behavior' => 'continue_trial',
                 ],
             ],
-            'metadata' => ['argo_premium_prices' => $prices],
-        ])->id;
+            'metadata' => ['argo_premium_prices' => $prices, 'argo_portal_version' => PREMIUM_PORTAL_VERSION],
+        // Stripe accepts trial_update_behavior only from this API version, which is newer than the one the SDK sends.
+        ], ['stripe_version' => '2025-09-30.clover'])->id;
     }
 
-    return $client->billingPortal->sessions->create([
+    $params = [
         'customer' => $arg['customer'],
         'return_url' => $arg['return_url'],
         'configuration' => $configurationId,
-    ]);
+    ];
+    if (isset($arg['switch'])) {
+        $switch = $arg['switch'];
+        $params['flow_data'] = [
+            'type' => 'subscription_update_confirm',
+            'subscription_update_confirm' => [
+                'subscription' => $switch['subscription'],
+                'items' => [[
+                    'id' => $switch['item'],
+                    'price' => $priceIds[$switch['plan'] === 'premium_payroll' ? 'premium_payroll' : 'premium'][$switch['cycle'] === 'yearly' ? 'yearly' : 'monthly'],
+                    'quantity' => 1,
+                ]],
+            ],
+            'after_completion' => [
+                'type' => 'redirect',
+                'redirect' => ['return_url' => site_url('community/users/subscription.php')],
+            ],
+        ];
+    }
+    return $client->billingPortal->sessions->create($params);
+}
+
+/** The plan a subscription is on, from the Stripe product of its price; Premium bought before payroll had its own plan keeps Canadian payroll, which its row or its key records. */
+function premium_stripe_tier(array $price, string $currentTier, string $keyTier = 'premium'): string
+{
+    if (premium_stripe_id($price['product'] ?? '') === PREMIUM_PAYROLL_STRIPE_PRODUCT_ID) {
+        return 'premium_payroll';
+    }
+    return in_array('premium_payroll_ca', [$currentTier, $keyTier], true) ? 'premium_payroll_ca' : 'premium';
+}
+
+/** The plan a checkout request asks for; anything but the payroll plan's exact id buys Premium. */
+function premium_checkout_plan(?string $param): string
+{
+    return $param === 'premium_payroll' ? 'premium_payroll' : 'premium';
 }
 
 /** Free days for a first-time subscriber who arrived through an approved affiliate's link; 0 for everyone else, including the affiliate themselves. */
@@ -205,16 +283,18 @@ function premium_affiliate_trial_days(PDO $pdo, int $userId, string $sourceCode)
 }
 
 /** Start a Stripe checkout for a logged-in user and return the address of Stripe's page; $attribution carries what only the buyer's browser knows (visitor_id, source_code, ip). */
-function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cycle, array $attribution): string
+function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cycle, array $attribution, string $plan = 'premium'): string
 {
     $cycle = $cycle === 'yearly' ? 'yearly' : 'monthly';
-    $price = premium_stripe('price.for_cycle', $cycle);
+    $plan = premium_checkout_plan($plan);
+    $price = premium_stripe('price.for', ['plan' => $plan, 'cycle' => $cycle]);
 
     $metadata = array_filter([
         'argo_product' => 'premium',
         'argo_user_id' => (string) $userId,
         'environment' => current_environment(),
         'billing_cycle' => $cycle,
+        'argo_plan' => $plan,
         'visitor_id' => (string) ($attribution['visitor_id'] ?? ''),
         'source_code' => (string) ($attribution['source_code'] ?? ''),
         'buyer_ip' => (string) ($attribution['ip'] ?? ''),
@@ -300,9 +380,10 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
     $cycle = ($item['price']['recurring']['interval'] ?? 'month') === 'year' ? 'yearly' : 'monthly';
     $price = ((int) ($item['price']['unit_amount'] ?? 0)) / 100;
     $periodEnd = (int) ($item['current_period_end'] ?? 0);
+    $planTier = premium_stripe_tier($item['price'] ?? [], 'premium');
     $invoice = is_array($subscription['latest_invoice'] ?? null) ? $subscription['latest_invoice'] : [];
     $invoiceId = (string) ($invoice['id'] ?? '');
-    $paidAmount = ((int) ($invoice['total_excluding_tax'] ?? 0)) / 100;
+    $paidAmount = premium_invoice_collected_before_tax($invoice);
     $currency = strtoupper((string) ($invoice['currency'] ?? $session['currency'] ?? 'cad'));
     $customerId = premium_stripe_id($session['customer'] ?? '');
 
@@ -315,11 +396,11 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
             INSERT INTO premium_subscriptions (
                 subscription_id, user_id, email, billing_cycle, amount, currency,
                 start_date, end_date, status, payment_method, transaction_id,
-                stripe_customer_id, stripe_subscription_id, auto_renew, environment, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, NOW(), FROM_UNIXTIME(?), 'active', 'stripe', ?, ?, ?, 1, ?, NOW())
+                stripe_customer_id, stripe_subscription_id, auto_renew, plan_tier, environment, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, NOW(), FROM_UNIXTIME(?), 'active', 'stripe', ?, ?, ?, 1, ?, ?, NOW())
         ")->execute([
             $licenseKey, $user['id'] ?? null, $email, $cycle, $price, $currency,
-            $periodEnd, $invoiceId ?: null, $customerId ?: null, $stripeSubscriptionId, current_environment(),
+            $periodEnd, $invoiceId ?: null, $customerId ?: null, $stripeSubscriptionId, $planTier, current_environment(),
         ]);
 
         if ($invoiceId !== '' && $paidAmount > 0) {
@@ -333,9 +414,9 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
         // The desktop app redeems against premium_subscription_keys, so a paid key is refused without this row; device_id stays NULL so the first redemption binds to it.
         $pdo->prepare("
             INSERT INTO premium_subscription_keys (
-                subscription_key, email, duration_months, redeemed_at, device_id, subscription_id, notes
-            ) VALUES (?, ?, ?, NOW(), NULL, ?, 'Auto-created for paid subscription')
-        ")->execute([$licenseKey, $email, $cycle === 'yearly' ? 12 : 1, $licenseKey]);
+                subscription_key, email, duration_months, plan_tier, redeemed_at, device_id, subscription_id, notes
+            ) VALUES (?, ?, ?, ?, NOW(), NULL, ?, 'Auto-created for paid subscription')
+        ")->execute([$licenseKey, $email, $cycle === 'yearly' ? 12 : 1, $planTier, $licenseKey]);
 
         $pdo->commit();
     } catch (PDOException $e) {
@@ -395,7 +476,7 @@ function premium_after_signup(PDO $pdo, array $row, array $meta, float $paidAmou
             'page_url' => '/pricing/premium/checkout/',
         ];
         track_referral_event('premium_signup', $common + [
-            'event_data' => ['amount' => (float) $row['amount'], 'currency' => $currency, 'billing_cycle' => $row['billing_cycle']],
+            'event_data' => ['amount' => (float) $row['amount'], 'currency' => $currency, 'billing_cycle' => $row['billing_cycle'], 'plan' => $row['plan_tier']],
         ]);
         // A free trial starts with nothing paid, so its first payment is tracked when the trial ends.
         if ($paidAmount > 0) {
@@ -411,7 +492,7 @@ function premium_after_signup(PDO $pdo, array $row, array $meta, float $paidAmou
     }
 
     try {
-        premium_mail('send_premium_welcome_email', $row['email'], $licenseKey, $row['billing_cycle'], $row['end_date']);
+        premium_mail('send_premium_welcome_email', $row['email'], $licenseKey, $row['billing_cycle'], $row['end_date'], $row['plan_tier']);
     } catch (Throwable $e) {
         error_log("premium: could not send the license key email for $licenseKey: " . $e->getMessage());
     }
@@ -436,6 +517,16 @@ function premium_invoice_period_end(array $invoice): int
     return $end;
 }
 
+/** The pre-tax share of what Stripe collected for an invoice, in dollars; customer credit can pay part or all of an invoice, and that part is no new money. */
+function premium_invoice_collected_before_tax(array $invoice): float
+{
+    $total = (int) ($invoice['total'] ?? 0);
+    if ($total <= 0) {
+        return 0.0;
+    }
+    return round(((int) ($invoice['total_excluding_tax'] ?? 0)) * ((int) ($invoice['amount_paid'] ?? 0)) / $total) / 100;
+}
+
 /** Record a paid renewal or plan change, which moves end_date to the end of the paid period. */
 function premium_record_invoice_paid(PDO $pdo, array $invoice): void
 {
@@ -453,11 +544,12 @@ function premium_record_invoice_paid(PDO $pdo, array $invoice): void
     }
 
     $invoiceId = (string) ($invoice['id'] ?? '');
-    $amount = ((int) ($invoice['total_excluding_tax'] ?? 0)) / 100;
+    $amount = premium_invoice_collected_before_tax($invoice);
     $currency = strtoupper((string) ($invoice['currency'] ?? 'cad'));
-    $paymentType = ($invoice['billing_reason'] ?? '') === 'subscription_update' ? 'cycle_change' : 'renewal';
-    // The first charge after a free trial is the customer's first payment, which the funnel and affiliate counts look for as 'initial'.
-    if ($paymentType === 'renewal' && $amount > 0) {
+    $planChange = ($invoice['billing_reason'] ?? '') === 'subscription_update';
+    $paymentType = $planChange ? 'cycle_change' : 'renewal';
+    // A subscription's first collected payment, such as the first charge after a free trial or a plan switch that ended one, is what the funnel and affiliate counts look for as 'initial'.
+    if ($amount > 0) {
         $paidBefore = $pdo->prepare('SELECT 1 FROM premium_subscription_payments WHERE subscription_id = ? AND environment = ? AND amount > 0 LIMIT 1');
         $paidBefore->execute([$row['subscription_id'], current_environment()]);
         if (!$paidBefore->fetchColumn()) {
@@ -485,13 +577,13 @@ function premium_record_invoice_paid(PDO $pdo, array $invoice): void
             UPDATE premium_subscriptions
             SET end_date = CASE
                     WHEN ? = 0 THEN end_date
-                    WHEN ? = 'cycle_change' THEN FROM_UNIXTIME(?)
+                    WHEN ? = 1 THEN FROM_UNIXTIME(?)
                     ELSE GREATEST(end_date, FROM_UNIXTIME(?))
                 END,
                 status = IF(status IN ('past_due', 'expired'), 'active', status),
                 updated_at = NOW()
             WHERE id = ?
-        ")->execute([$periodEnd, $paymentType, $periodEnd, $periodEnd, $row['id']]);
+        ")->execute([$periodEnd, $planChange ? 1 : 0, $periodEnd, $periodEnd, $row['id']]);
 
         $pdo->commit();
     } catch (Throwable $e) {
@@ -507,6 +599,21 @@ function premium_record_invoice_paid(PDO $pdo, array $invoice): void
             'payment_method' => 'stripe',
         ]);
     }
+}
+
+/** Bring a row in line with the subscription as Stripe holds it now, since Stripe's notices can arrive late and out of order; the notice's own copy stands in when Stripe can't be reached. */
+function premium_sync_latest_subscription(PDO $pdo, array $subscription): void
+{
+    $id = (string) ($subscription['id'] ?? '');
+    if ($id === '' || !premium_stripe_mode_matches($subscription) || premium_row_for_stripe_subscription($pdo, $id) === null) {
+        return;
+    }
+    try {
+        $subscription = premium_stripe('subscription.retrieve', $id);
+    } catch (PremiumStripeUnavailable $e) {
+        error_log("premium: subscription $id not fetched from Stripe, syncing from the notice instead: " . $e->getMessage());
+    }
+    premium_sync_subscription($pdo, $subscription);
 }
 
 /** Bring a premium_subscriptions row in line with Stripe's subscription, and send the emails a change of state calls for. */
@@ -526,6 +633,10 @@ function premium_sync_subscription(PDO $pdo, array $subscription): void
     $cycle = ($item['price']['recurring']['interval'] ?? null) === 'year' ? 'yearly'
         : (isset($item['price']['recurring']['interval']) ? 'monthly' : $row['billing_cycle']);
     $amount = isset($item['price']['unit_amount']) ? ((int) $item['price']['unit_amount']) / 100 : (float) $row['amount'];
+    // The key keeps the tier it was issued with through every plan switch, so it still shows Canadian payroll when the row moves to Premium with payroll and back.
+    $keyTier = $pdo->prepare('SELECT plan_tier FROM premium_subscription_keys WHERE subscription_key = ?');
+    $keyTier->execute([$row['subscription_id']]);
+    $planTier = isset($item['price']) ? premium_stripe_tier($item['price'], $row['plan_tier'], (string) $keyTier->fetchColumn()) : $row['plan_tier'];
     $cancelling = !empty($subscription['cancel_at_period_end']) || !empty($subscription['cancel_at']);
 
     if (in_array($stripeStatus, ['canceled', 'incomplete_expired'], true)) {
@@ -541,12 +652,12 @@ function premium_sync_subscription(PDO $pdo, array $subscription): void
 
     $pdo->prepare("
         UPDATE premium_subscriptions
-        SET status = ?, auto_renew = ?, billing_cycle = ?, amount = ?,
+        SET status = ?, auto_renew = ?, billing_cycle = ?, amount = ?, plan_tier = ?,
             end_date = IF(? IS NULL, end_date, LEAST(end_date, FROM_UNIXTIME(?))),
             cancelled_at = IF(? IN ('cancelled', 'expired'), COALESCE(cancelled_at, NOW()), NULL),
             updated_at = NOW()
         WHERE id = ?
-    ")->execute([$status, $autoRenew, $cycle, $amount, $endedAt, $endedAt, $status, $row['id']]);
+    ")->execute([$status, $autoRenew, $cycle, $amount, $planTier, $endedAt, $endedAt, $status, $row['id']]);
 
     $old = $row['status'];
     if ($old === $status) {
@@ -627,12 +738,52 @@ function premium_record_refund(PDO $pdo, array $charge): void
     }
 }
 
-/** The address of Stripe's billing page for a subscription's customer. */
-function premium_billing_portal_url(array $row): string
+/** Whether a subscription can move to Premium with payroll on Stripe's billing page. */
+function premium_can_add_payroll(array $row): bool
 {
-    $session = premium_stripe('portal.create', [
+    return ($row['payment_method'] ?? '') === 'stripe'
+        && !empty($row['stripe_customer_id'])
+        && ($row['status'] ?? '') !== 'expired'
+        && in_array($row['plan_tier'] ?? 'premium', ['premium', 'premium_payroll_ca'], true);
+}
+
+/** The address of Stripe's billing page for a subscription's customer, opened at the confirm step of a switch to Premium with payroll when $switchTo asks for it. */
+function premium_billing_portal_url(array $row, ?string $switchTo = null): string
+{
+    $arg = [
         'customer' => $row['stripe_customer_id'],
         'return_url' => site_url('community/users/subscription.php'),
-    ]);
+    ];
+    $item = [];
+    if (!empty($row['stripe_subscription_id'])) {
+        try {
+            $item = premium_stripe('subscription.retrieve', $row['stripe_subscription_id'])['items']['data'][0] ?? [];
+        } catch (PremiumStripeUnavailable $e) {
+            error_log("premium: subscription {$row['stripe_subscription_id']} not fetched for the billing page: " . $e->getMessage());
+        }
+    }
+    if (isset($item['price']['id'])) {
+        $arg['current_price'] = [
+            'id' => (string) $item['price']['id'],
+            'product' => premium_stripe_id($item['price']['product'] ?? ''),
+            'interval' => (string) ($item['price']['recurring']['interval'] ?? ''),
+        ];
+    }
+    $itemId = (string) ($item['id'] ?? '');
+    if ($switchTo === 'premium_payroll' && premium_can_add_payroll($row) && $itemId !== '') {
+        try {
+            $session = premium_stripe('portal.create', $arg + ['switch' => [
+                'subscription' => $row['stripe_subscription_id'],
+                'item' => $itemId,
+                'plan' => 'premium_payroll',
+                'cycle' => $row['billing_cycle'] === 'yearly' ? 'yearly' : 'monthly',
+            ]]);
+            return (string) $session['url'];
+        } catch (PremiumStripeUnavailable $e) {
+            // The plain billing page still lets the customer switch plans when Stripe refuses to open the confirm step.
+            error_log("premium: payroll switch page for {$row['subscription_id']} failed, opening the plain billing page: " . $e->getMessage());
+        }
+    }
+    $session = premium_stripe('portal.create', $arg);
     return (string) $session['url'];
 }

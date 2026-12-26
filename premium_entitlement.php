@@ -7,6 +7,23 @@ const PREMIUM_ENTITLED_STATUSES = ['active', 'cancelled'];
 /** Days an auto-renewing subscription keeps Premium past end_date while Stripe collects the renewal or retries a declined card. */
 const PREMIUM_RENEWAL_GRACE_DAYS = 3;
 
+/** The plan ids premium_subscriptions.plan_tier and premium_subscription_keys.plan_tier hold. */
+const PREMIUM_PLAN_TIERS = ['premium', 'premium_payroll', 'premium_payroll_ca'];
+
+function premium_plan_tier(?string $tier): string
+{
+    return in_array($tier, PREMIUM_PLAN_TIERS, true) ? $tier : 'premium';
+}
+
+function premium_plan_name(string $tier): string
+{
+    return match (premium_plan_tier($tier)) {
+        'premium_payroll' => 'Premium with payroll',
+        'premium_payroll_ca' => 'Premium with Canadian payroll',
+        default => 'Premium',
+    };
+}
+
 /** The rule as a SQL condition over premium_subscriptions; $alias is a table prefix such as 's.'. */
 function premium_entitled_sql(string $alias = ''): string
 {

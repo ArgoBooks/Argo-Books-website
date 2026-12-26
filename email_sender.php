@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/smtp_mailer.php';
 require_once __DIR__ . '/config/pricing.php';
+require_once __DIR__ . '/premium_entitlement.php';
 
 /**
  * Strip CR/LF and the rest of the ASCII control range from any value that
@@ -806,20 +807,26 @@ function send_new_report_notification($email, $report_id, $content_type, $violat
 /**
  * Welcome a new Premium subscriber with their license key; Stripe sends the payment receipt itself.
  */
-function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate)
+function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate, string $plan = 'premium')
 {
     $billingText = $billing === 'yearly' ? 'Yearly' : 'Monthly';
     $renewalDate = date('F j, Y', strtotime($endDate));
     $site_url = site_url();
+    $planName = premium_plan_name($plan);
     $featureList = _premium_feature_list_items('✓ ');
+    if (premium_plan_tier($plan) === 'premium_payroll') {
+        foreach (get_plan_features()['premium_payroll']['features'] as $feature) {
+            $featureList .= '<li>✓ ' . render_feature_label($feature) . '</li>';
+        }
+    }
 
     $body = <<<HTML
-        <h1>Welcome to Argo Books Premium</h1>
+        <h1>Welcome to Argo Books {$planName}</h1>
         <p>Thank you for subscribing! Here is your license key:</p>
 
         <div class="license-key">{$subscriptionId}</div>
 
-        <h2>How to turn on Premium</h2>
+        <h2>How to turn on {$planName}</h2>
         <ol>
             <li>Open Argo Books on your computer</li>
             <li>Click the blue <strong>Upgrade</strong> button in the top right corner</li>
@@ -830,7 +837,7 @@ function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate)
         <table class="details-table">
             <tr>
                 <td><strong>Plan</strong></td>
-                <td>{$billingText}</td>
+                <td>{$planName}, {$billingText}</td>
             </tr>
             <tr>
                 <td><strong>Next renewal</strong></td>
@@ -848,7 +855,7 @@ function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate)
         <p>Have a question or some feedback? Just reply to this email or reach me at <a href="mailto:contact@argorobots.com">contact@argorobots.com</a>. I read every message, and I'm always looking for ways to make Argo Books better.</p>
         HTML;
 
-    return send_styled_email($email, 'Your Argo Books Premium License Key', $body, 'premium');
+    return send_styled_email($email, "Your Argo Books {$planName} License Key", $body, 'premium');
 }
 
 /**

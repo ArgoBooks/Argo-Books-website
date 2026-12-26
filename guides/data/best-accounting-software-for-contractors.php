@@ -50,7 +50,7 @@ HTML,
 <tr><td><strong>Xero</strong></td><td>${xero_starter} Starter (20 invoices a month), ${xero_standard} Standard. No free plan</td><td>With the Projects add-on, from ${xero_projects_addon} a month</td><td>No built-in billing of an estimate in stages</td><td>Wants unlimited users and solid bank feeds</td></tr>
 <tr><td><strong>FreshBooks</strong></td><td>${freshbooks_lite} Lite (5 clients), ${freshbooks_plus} Plus, ${freshbooks_premium} Premium</td><td>Project profitability on Premium</td><td>Deposits on invoices, but no built-in billing of an estimate in stages</td><td>Bills mostly by time and wants simple invoicing</td></tr>
 <tr><td><strong>Jobber</strong> (field service)</td><td>${jobber_core} Core, ${jobber_connect} Connect, ${jobber_grow} Grow</td><td>Grow plan and up</td><td>Yes, on every plan</td><td>Needs scheduling, quoting and dispatch, with books kept in QuickBooks or Xero</td></tr>
-<tr><td><strong>Argo Books</strong></td><td>Free with no time limit, ${argo_premium_monthly} Premium</td><td>No per-job report; you note the job on each cost</td><td>Deposits and several payments per invoice; each stage is its own invoice</td><td>Wants offline desktop books, receipt scanning and Canadian payroll for a small crew</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>Free with no time limit, ${argo_premium_monthly} Premium,<br>${argo_premium_payroll_monthly} Premium with payroll</td><td>No per-job report; you note the job on each cost</td><td>Deposits and several payments per invoice; each stage is its own invoice</td><td>Wants offline desktop books, receipt scanning and payroll for a small crew in Canada or the US</td></tr>
 </tbody>
 </table>
 <h3>Which accounting software is best for small general contractors who need job costing and progress invoicing?</h3>
@@ -190,7 +190,7 @@ HTML,
 <li><strong>Quotes, deposits and partial payments.</strong> Send a quote your customer accepts online, turn it into an invoice in one click, take a deposit, and record several payments as the job progresses. The balance due stays correct the whole way through, and the status moves through Partial to Paid as the money lands.</li>
 <li><strong>Receipt scanning.</strong> Photograph a materials receipt, import it, and the AI pulls the vendor, date, amount, and tax. {argo_free_receipt_scan_limit} scans a month on the free tier, {argo_receipt_scan_limit} on Premium. When the card statement arrives, drop the CSV or PDF in and every line comes back categorized.</li>
 <li><strong>Subcontractors and suppliers.</strong> Add each subcontractor as a supplier and every payment you record builds a history on their profile, so the year-end total for each one is in one place.</li>
-<li><strong>Payroll for a Canadian crew.</strong> Premium works out CPP, EI and income tax, prints pay stubs, and prepares T4 slips at year-end.</li>
+<li><strong>Payroll for a crew in Canada or the US.</strong> Premium with payroll works out CPP, EI and income tax with T4 slips at year-end in Canada, or federal, state and local taxes with W-2s in the US, and prints pay stubs.</li>
 <li><strong>Reports.</strong> The free Report Builder produces an Income Statement, a Balance Sheet, and tax summaries as a clean PDF.</li>
 <li><strong>Works offline.</strong> Your data is stored on your own computer, so it keeps working in a basement, a new build, or anywhere the signal drops.</li>
 </ul>
@@ -229,7 +229,7 @@ HTML,
     ],
     [
       'q' => 'Is a free tool enough, or should I pay?',
-      'a' => 'A free tool or a spreadsheet is fine for your first handful of invoices. The trouble starts once you\'re juggling deposits, progress bills, holdbacks and a steady stream of receipts, which is where a spreadsheet quietly starts dropping things. A free app that handles invoicing and some receipt scanning is a good middle step, and you can move to a paid plan with job costing once your jobs are big enough to need it. Argo Books has a free tier that stays free, and Premium raises the receipt limit and adds payroll and forecasting.',
+      'a' => 'A free tool or a spreadsheet is fine for your first handful of invoices. The trouble starts once you\'re juggling deposits, progress bills, holdbacks and a steady stream of receipts, which is where a spreadsheet quietly starts dropping things. A free app that handles invoicing and some receipt scanning is a good middle step, and you can move to a paid plan with job costing once your jobs are big enough to need it. Argo Books has a free tier that stays free, and Premium raises the receipt limit and adds forecasting, with payroll on Premium with payroll.',
     ],
   ],
 

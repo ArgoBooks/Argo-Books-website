@@ -67,8 +67,8 @@ function appsumo_event_is_current(int $createdAt, int $rank, ?int $lastCreatedAt
 function appsumo_mint_key(PDO $pdo, string $licenseKey, bool $test): string
 {
     $insert = $pdo->prepare("
-        INSERT INTO premium_subscription_keys (subscription_key, duration_months, notes, batch_label)
-        VALUES (?, 0, ?, ?)
+        INSERT INTO premium_subscription_keys (subscription_key, duration_months, plan_tier, notes, batch_label)
+        VALUES (?, 0, 'premium_payroll_ca', ?, ?)
     ");
     for ($attempt = 0; $attempt < 5; $attempt++) {
         $key = generate_license_key();

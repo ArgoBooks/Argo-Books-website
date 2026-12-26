@@ -151,6 +151,8 @@ function sitemap_build_urls(): array
     }
 
     // --- Free profit analyzer tool ---
+    sitemap_add_url($urls, site_url('/catch-up-bookkeeping/'), $root . '/catch-up-bookkeeping/index.php', '0.9', 'monthly');
+    sitemap_add_url($urls, site_url('/catch-up-bookkeeping/for-accountants/'), $root . '/catch-up-bookkeeping/for-accountants/index.php', '0.7', 'monthly');
     sitemap_add_url($urls, site_url('/profit-analyzer/'), $root . '/profit-analyzer/index.php', '0.9', 'monthly');
     sitemap_add_url($urls, site_url('/profit-analyzer/for-accountants/'), $root . '/profit-analyzer/for-accountants/index.php', '0.7', 'monthly');
     sitemap_add_url($urls, site_url('/profit-analyzer/legal/privacy.php'), $root . '/profit-analyzer/legal/privacy.php', '0.3', 'yearly');

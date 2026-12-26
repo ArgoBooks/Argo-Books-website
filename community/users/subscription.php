@@ -4,12 +4,12 @@ require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../community_functions.php';
 require_once __DIR__ . '/user_functions.php';
 require_once __DIR__ . '/../../config/pricing.php';
+require_once __DIR__ . '/../../premium_stripe.php';
 require_once __DIR__ . '/../../resources/icons.php';
 
-$pricing = get_pricing_config();
-$monthlyPrice = $pricing['premium_monthly_price'];
-$yearlyPrice = $pricing['premium_yearly_price'];
-$yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
+$payrollMonthlyPrice = premium_plan_price('premium_payroll', 'monthly');
+$payrollYearlyPrice = premium_plan_price('premium_payroll', 'yearly');
+$payrollYearlySavings = ($payrollMonthlyPrice * 12) - $payrollYearlyPrice;
 
 require_login();
 
@@ -47,6 +47,19 @@ $hasBillingPage = $premium_subscription
     && ($premium_subscription['payment_method'] ?? '') === 'stripe'
     && !empty($premium_subscription['stripe_customer_id'])
     && $status !== 'expired';
+$canAddPayroll = $premium_subscription && premium_can_add_payroll($premium_subscription);
+$planTier = premium_plan_tier($premium_subscription['plan_tier'] ?? null);
+$planFeatures = get_plan_features()['premium']['features'];
+if ($planTier === 'premium_payroll') {
+    $planFeatures = array_merge($planFeatures, get_plan_features()['premium_payroll']['features']);
+} elseif ($planTier === 'premium_payroll_ca') {
+    $planFeatures[] = ['label' => 'Canadian payroll: pay runs, remittances, T4s and ROEs'];
+}
+// A Canadian payroll holder already runs payroll, so what the switch adds for them is the US.
+$addPayrollLabel = $planTier === 'premium_payroll_ca' ? 'Add US payroll' : 'Add payroll';
+$isYearly = ($premium_subscription['billing_cycle'] ?? '') === 'yearly';
+$payrollCycle = $isYearly ? 'yearly' : 'monthly';
+$payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - premium_plan_price('premium', $payrollCycle);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -103,8 +116,8 @@ $hasBillingPage = $premium_subscription
                 <div class="subscription-card">
                     <div class="subscription-header">
                         <div class="subscription-plan">
-                            <span class="plan-name">Argo Books Premium</span>
-                            <span class="billing-cycle"><?php echo ucfirst($premium_subscription['billing_cycle']); ?> Plan</span>
+                            <span class="plan-name"><?= htmlspecialchars(premium_plan_name($planTier)) ?></span>
+                            <span class="billing-cycle"><?= $isYearly ? 'Yearly' : 'Monthly' ?></span>
                         </div>
                         <div class="subscription-status <?php echo htmlspecialchars($status); ?>">
                             <span class="status-badge"><?php echo htmlspecialchars($statusLabels[$status] ?? ucfirst($status)); ?></span>
@@ -167,18 +180,30 @@ $hasBillingPage = $premium_subscription
                     <?php endif; ?>
 
                     <?php if ($hasBillingPage): ?>
-                        <form method="post" action="billing-portal.php" class="subscription-actions">
-                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
-                            <button type="submit" class="btn btn-premium">Manage Billing</button>
-                        </form>
-                        <p class="billing-hint">Update your card, switch between monthly and yearly, download invoices or cancel.</p>
+                        <div class="subscription-actions">
+                            <form method="post" action="billing-portal.php">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                <button type="submit" class="btn btn-premium">Manage Billing</button>
+                            </form>
+                            <?php if ($canAddPayroll): ?>
+                                <form method="post" action="billing-portal.php">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                    <input type="hidden" name="switch" value="premium_payroll">
+                                    <button type="submit" class="btn btn-outline-premium"><?= $addPayrollLabel ?></button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+                        <p class="billing-hint">Update your card, switch plans or between monthly and yearly, download invoices or cancel.</p>
+                        <?php if ($canAddPayroll): ?>
+                            <p class="billing-hint"><?= $addPayrollLabel ?> for CA$<?= number_format($payrollDifference, 0) ?> more a <?= $isYearly ? 'year' : 'month' ?>. You pay the difference for the rest of this period today.</p>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
 
                 <div class="features-section">
                     <h3>Features Included</h3>
                     <div class="features-grid">
-                        <?php foreach (get_plan_features()['premium']['features'] as $feature): ?>
+                        <?php foreach ($planFeatures as $feature): ?>
                             <div class="feature-item">
                                 <?= svg_icon('check-rounded') ?>
                                 <span><?= render_feature_label($feature) ?></span>
@@ -188,20 +213,22 @@ $hasBillingPage = $premium_subscription
                 </div>
 
             <?php else: ?>
+                <?php // The app's Add payroll button brings Premium holders here, and a license key, lifetime deal or Shopify plan has no subscription on this account to change. ?>
                 <div class="no-subscription-card">
                     <div class="no-subscription-icon">
                         <?= svg_icon('subscription', 48, '', 1.5) ?>
                     </div>
-                    <h3>No Active Subscription</h3>
-                    <p>Get unlimited invoices & payments and AI-powered features like receipt scanning, and predictive analytics.</p>
+                    <h3>No Subscription on This Account</h3>
+                    <p>Premium with payroll includes everything in Premium and adds payroll for Canada and the US. It is a separate subscription from a license key or lifetime deal.</p>
+                    <p>If you pay for Argo Books through the Shopify app, change your plan in your Shopify admin.</p>
                     <div class="pricing-preview">
-                        <span class="price">$<?php echo number_format($monthlyPrice, 0); ?></span>
+                        <span class="price">$<?php echo number_format($payrollMonthlyPrice, 0); ?></span>
                         <span class="period">CAD/month</span>
                         <span class="divider">or</span>
-                        <span class="price">$<?php echo number_format($yearlyPrice, 0); ?></span>
-                        <span class="period">CAD/year (save $<?php echo number_format($yearlySavings, 0); ?>)</span>
+                        <span class="price">$<?php echo number_format($payrollYearlyPrice, 0); ?></span>
+                        <span class="period">CAD/year (save $<?php echo number_format($payrollYearlySavings, 0); ?>)</span>
                     </div>
-                    <a href="../../pricing/#plans" class="btn btn-premium btn-subscribe">Subscribe to Premium</a>
+                    <a href="../../pricing/?plan=premium_payroll#premium-payroll" class="btn btn-premium btn-subscribe">Get the payroll plan</a>
                 </div>
             <?php endif; ?>
         </div>

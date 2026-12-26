@@ -119,7 +119,8 @@
             <h2>Argo Books Premium Subscription</h2>
             <p>Argo Books Premium is an optional subscription that raises the monthly usage limits of the free version,
                 including invoicing, receipt scanning, and spreadsheet and bank statement imports, and unlocks
-                additional features such as revenue forecasting, biometric sign-in, and priority support. The current
+                additional features such as revenue forecasting, biometric sign-in, and priority support. Argo Books
+                Premium with payroll is a second subscription plan that includes everything in Premium and adds payroll. The current
                 limits and full feature list for each plan are published on our <a href="../pricing/">pricing page</a>.
                 By subscribing, you agree to the following:</p>
             <ul>
@@ -127,11 +128,13 @@
                     require_once __DIR__ . '/../config/pricing.php';
                     $pricing = get_pricing_config();
                 ?>
-                <li><strong>Billing</strong>: Subscriptions are billed monthly ($<?php echo number_format($pricing['premium_monthly_price'], 0); ?> CAD) or yearly ($<?php echo number_format($pricing['premium_yearly_price'], 0); ?> CAD), plus any sales tax that applies where you live.</li>
+                <li><strong>Billing</strong>: Subscriptions are billed monthly or yearly, plus any sales tax that applies where you live. Premium is $<?php echo number_format($pricing['premium_monthly_price'], 0); ?> CAD a month or $<?php echo number_format($pricing['premium_yearly_price'], 0); ?> CAD a year. Premium with payroll is $<?php echo number_format($pricing['premium_payroll_monthly_price'], 0); ?> CAD a month or $<?php echo number_format($pricing['premium_payroll_yearly_price'], 0); ?> CAD a year.</li>
                 <li><strong>Auto-Renewal</strong>: Subscriptions automatically renew unless cancelled before the billing date.</li>
                 <li><strong>Cancellation</strong>: You may cancel at any time from the Manage Billing page in your account. Access continues until the end of your billing period.</li>
                 <li><strong>Plan Changes</strong>: You may switch between monthly and yearly billing from the Manage Billing page. The switch takes effect right away: the unused value of your current billing period is credited toward the new plan, any difference is charged immediately, and the new billing period begins on the day you switch.</li>
+                <li><strong>Switching Plans</strong>: You may also switch between Premium and Premium with payroll from the Manage Billing page. A move up to Premium with payroll takes effect right away: the unused value of your current plan is credited toward the new one, and the difference is charged right away. A move from Premium with payroll to Premium takes effect at the end of the billing period you have already paid for, and payroll stays available until then. If you keep the same monthly or yearly billing, your billing date stays the same.</li>
                 <li><strong>Payments</strong>: Premium payments are processed by Stripe, which acts as the merchant of record for your purchase, collects any sales tax that applies, and sends your receipts and invoices.</li>
+                <li><strong>Shopify App Plans</strong>: Plans bought in the Argo Books app from the Shopify App Store are billed by Shopify at the prices shown there, and are changed, cancelled and refunded through Shopify. The Billing, Cancellation, Plan Changes, Switching Plans and Payments terms above apply to plans bought on argorobots.com.</li>
             </ul>
             <p>We reserve the right to modify subscription pricing with 30 days notice to existing subscribers.</p>
 

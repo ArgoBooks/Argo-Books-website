@@ -11,7 +11,13 @@
  * remembers the credentials for the rest of the browser session.
  */
 
-if (($_SERVER['HTTP_HOST'] ?? '') === 'dev.argorobots.com') {
+// The Shopify app's pages, webhook and desktop endpoints check their own session token, HMAC or bearer token, and Shopify cannot answer a password prompt.
+$devGateScript = (string) ($_SERVER['SCRIPT_NAME'] ?? '');
+$devGateSelfAuthenticated = str_starts_with($devGateScript, '/shopify/')
+    || $devGateScript === '/webhooks/shopify.php'
+    || str_starts_with($devGateScript, '/api/shopify/');
+
+if (($_SERVER['HTTP_HOST'] ?? '') === 'dev.argorobots.com' && !$devGateSelfAuthenticated) {
 
     $expected_user = 'Admin';
     // bcrypt hash of the staging password (verified, never stored as plaintext).
@@ -44,3 +50,5 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'dev.argorobots.com') {
         exit;
     }
 }
+
+unset($devGateScript, $devGateSelfAuthenticated);

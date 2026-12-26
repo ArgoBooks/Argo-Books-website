@@ -89,6 +89,54 @@ $pricing = get_pricing_config();
     <div class="container">
         <div class="version-grid">
 
+            <!-- Version 2.0.28 -->
+            <div class="version-card">
+                <div class="version-header">
+                    <div class="version-info">
+                        <span class="version-tag">Version 2.0.28</span>
+                        <span class="date-tag">December 18 2026</span>
+                    </div>
+                    <?= svg_icon('chevron-down', 24, 'dropdown-arrow', null, 'stroke-linecap="round" stroke-linejoin="round"') ?>
+                </div>
+
+                <div class="version-content">
+                    <div class="changelog">
+                        <div class="changelog-section">
+                            <h4 class="section-label feature">New Features</h4>
+                            <ul class="changelog-list">
+                                <li><strong>US payroll in every state:</strong> Pay your employees in all 50 states and Washington, DC. Federal, state and local taxes are worked out for you, and new rates arrive without an app update.</li>
+                                <li><strong>Premium with payroll:</strong> Everything in Premium, plus payroll for Canada and the US with no per-employee fees, for $30 CAD a month or $300 CAD a year. Choose it under Upgrade in Argo Books.</li>
+                                <li><strong>US year-end and quarterly forms:</strong> Print W-2s, create the file for the Social Security Administration, and copy your Form 941, Form 940 and state return figures from ready-made worksheets.</li>
+                                <li><strong>Tips in US payroll:</strong> Enter each employee's cash and card tips on a pay run, and the taxes on them are worked out for you.</li>
+                                <li><strong>Deductions before tax and paid sick leave:</strong> Take 401(k), SIMPLE IRA, HSA and Section 125 deductions before tax, and see paid sick leave hours on every pay stub.</li>
+                                <li><strong>Start payroll partway through the year:</strong> Enter what each employee was already paid this year, and it counts toward their yearly limits and their T4s or W-2s.</li>
+                                <li><strong>Bring your Shopify store into your books:</strong> Install Argo Books from the Shopify App Store to bring in your orders, refunds, fees and payouts, with the sales tax split by agency. A paid plan in Shopify also unlocks Premium.</li>
+                                <li><strong>Sales tax for over 60 countries:</strong> Argo Books knows each country's sales tax rules and picks the right tax for every line, whether that's GST and QST, VAT or a US state's sales tax.</li>
+                                <li><strong>A Sales Tax page for each registration:</strong> See what you collected, can claim back and owe for each tax agency, with its due date.</li>
+                                <li><strong>Four more currencies:</strong> Keep your books in the Trinidad and Tobago dollar, Jamaican dollar, Botswana pula or Zimbabwe gold.</li>
+                                <li><strong>Zoom:</strong> Make everything in Argo Books larger or smaller under Settings, Appearance, or with Ctrl+Plus and Ctrl+Minus.</li>
+                                <li><strong>Set aside for taxes:</strong> Sole proprietors in Canada and the US see how much income tax to put aside on the profit so far this year, right on the dashboard.</li>
+                                <li><strong>Invoices that follow local rules:</strong> Invoices show your customer's tax number, the tax rate on each line, and the title and wording your country asks for.</li>
+                                <li><strong>Your financial year and mileage rates:</strong> Choose the month your financial year starts, and log trips at the official mileage rates for the UK, Australia, New Zealand and more.</li>
+                                <li><strong>Reports in one list:</strong> Find every report grouped by topic, search them, and star the ones you use most.</li>
+                            </ul>
+                        </div>
+
+                        <div class="changelog-section">
+                            <h4 class="section-label enhancement">Enhancements</h4>
+                            <ul class="changelog-list">
+                                <li>More Excel workbooks import, including ones saved by other programs.</li>
+                                <li>A receipt you attach to an expense or revenue is read as soon as you pick it.</li>
+                                <li>If Windows Security holds back a file Argo Books is saving, such as an invoice PDF, Argo Books shows you how to allow it.</li>
+                                <li>More accurate payroll and sales tax figures across US states and other countries.</li>
+                                <li>Clearer translations of buttons and labels in every language.</li>
+                                <li>Small text is a little larger and easier to read.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Version 2.0.27 -->
             <div class="version-card">
                 <div class="version-header">

@@ -57,8 +57,18 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Date:</strong> Transaction date</li>
                 <li><strong>Line Items:</strong> Individual items with quantities and prices</li>
                 <li><strong>Subtotal, Tax, & Total:</strong> All totals are captured</li>
+                <li><strong>Each tax:</strong> Every tax printed on the receipt is kept with its amount, such as GST and PST, or TPS and TVQ</li>
                 <li><strong>Payment Method:</strong> If shown on the receipt</li>
             </ul>
+
+            <h2>Sales Tax on Scanned Receipts</h2>
+            <p>Argo Books picks the tax code whose taxes match the ones printed, and keeps the printed amounts:</p>
+            <ul>
+                <li>A BC receipt with GST CA$5.00 and PST CA$7.00 on CA$100.00 gets <strong>GST 5% + PST 7%</strong>, with CA$5.00 and CA$7.00.</li>
+                <li>A receipt with TPS CA$2.50 and TVQ CA$4.99 gets <strong>GST 5% + QST 9.975%</strong>, since TPS and TVQ are the French names of the GST and QST.</li>
+                <li>A receipt with one line called "TAX" gets the code Argo Books would choose for the supplier, with the whole tax on it. On an Ontario receipt, CA$13.00 of tax becomes <strong>HST 13% (ON)</strong>.</li>
+            </ul>
+            <p>If you change the tax in the review, the taxes are shared out to match it. You can change the code on the saved sale or purchase like any other. See <a class="link" href="tax-codes.php">Tax Codes</a>.</p>
 
             <h2>Tips for Best Results</h2>
             <ul>

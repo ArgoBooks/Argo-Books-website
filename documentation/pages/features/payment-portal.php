@@ -79,9 +79,9 @@ include __DIR__ . '/../../docs-header.php';
             </ul>
 
             <div class="page-navigation">
-                <a href="sales-tax.php" class="nav-button prev">
+                <a href="prices-include-tax.php" class="nav-button prev">
                     <span class="nav-label">Previous</span>
-                    <span class="nav-title">&larr; Sales Tax</span>
+                    <span class="nav-title">&larr; Prices That Include Tax</span>
                 </a>
                 <a href="quotes.php" class="nav-button next">
                     <span class="nav-label">Next</span>
