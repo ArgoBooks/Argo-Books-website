@@ -247,7 +247,7 @@
                 will delete what has already been collected for your installation.</p>
 
             <h3>Setup Tips by Email</h3>
-            <p>When you create a company, the first step has an optional Email field. If you fill it in, we
+            <p>When you create a company, the setup steps include an optional Email field. If you fill it in, we
                 store that address with the company's country, the language Argo Books is set to, the version of
                 the app, whether you use Windows, macOS or Linux, and the date you signed up. Over the following
                 two weeks we send five short emails with setup tips: getting your records in, sending invoices,
