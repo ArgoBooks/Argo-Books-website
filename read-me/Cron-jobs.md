@@ -643,15 +643,24 @@ No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log
 
 ### What It Does
 
-Emails a reminder to check the CRA's automobile allowance rates and the IRS standard mileage rates, which the desktop app uses to price trips and to pay staff back for driving their own car. The app reads them from `resources/downloads/mileage/mileage.json`, and only replaces its own copy with a file whose `revision` is higher.
+Reads `resources/downloads/mileage/mileage.json`, the rates the desktop app uses to price trips and to pay staff back for driving their own car, and emails the admin when any country's latest period ends within 30 days or has already ended. The email lists each such country with the end date of its latest period. Canada and the United States are read from their own `canada` and `unitedStates` lists, and every other country from `countries`; a country's latest period is the one with the last `to` date, so a country split by fuel type counts once.
 
-Runs daily but does nothing outside the 10th to the 20th of December and June, the same windows as the CCA Rate Reminder, so all the rate files are done in one sitting. The IRS announces the next year's rate in December and the Department of Finance announces the CRA's around the same time. The June window catches a mid-year IRS change.
+After a country's last period ends, the app has no rate for trips there, so the reminder is driven by the dates in the file rather than by a fixed month.
 
 ### Behaviour Worth Knowing
 
-Goes quiet as soon as the server's `mileage.json` has a `reviewedOn` date in the current month. When nothing changed, raising `revision` and setting `reviewedOn` is the whole job.
+Each country is mentioned **once per period end**. Every country in an email is recorded in `owner_reminders_sent` under `mileage:<country>:<end date>`, so the next email goes out only when another country comes due. Adding a later period moves the end date, which is what stops it for good; when a rate has not changed, extending the period's `to` date or adding a period with the same rate does the same.
 
-Sends **once per window**: it checks `cron_runs` for a successful send naming the same month in the last 30 days.
+Sends from production only, because the dev host shares the database. Elsewhere a run records "Not production, nothing sent".
+
+A missing or unreadable `mileage.json` is an error on `/admin/crons/`.
+
+### CLI Flags
+
+```bash
+php mileage_rate_reminder.php            # Normal run
+php mileage_rate_reminder.php --dry-run  # Work out what would be sent; send nothing, record nothing in owner_reminders_sent
+```
 
 ### Logs
 
@@ -760,3 +769,122 @@ A dry run is still recorded on `/admin/crons/`, with a summary line beginning `[
 `/cron/logs/onboarding_emails_YYYY-MM-DD.log`
 
 A lock file (`/cron/logs/onboarding_emails.lock`) prevents overlapping runs.
+
+---
+
+## 23. Year-End Forms Reminder
+
+**Script:** `cron/year_end_forms_reminder.php` **Schedule:** Daily at 8:10 AM
+
+```bash
+10 8 * * * /usr/bin/php /home/argorobots/public_html/cron/year_end_forms_reminder.php
+```
+
+### What It Does
+
+Once a year, on the first run on or after September 1, emails the admin a checklist of the year-end filing specs to check for that tax year, with the official pages and the desktop app files each one affects:
+
+1. SSA EFW2 and EFW2C, the W-2 and W-2c electronic files: `Efw2Writer.cs` and `Efw2cWriter.cs` in `ArgoBooks.Core/Services/Payroll/Us/Efw2/`.
+2. CRA's T4 and T4A XML schema: `T4XmlWriter.cs`, `T4AXmlWriter.cs` and `PayrollXml.cs` in `ArgoBooks.Core/Services/Payroll/`, and the schemas in `ArgoBooks.Tests/Schemas/Cra/`.
+3. Revenu Québec's RL-1 guide: `Rl1Service.cs` and `Rl1PdfRenderer.cs`, which produce worksheets rather than a filable RL-1.
+4. The IRS 941, 940, 944, W-2 and W-3 revisions: `UsFormFigures.cs`, `W2PdfRenderer.cs` and `W2cPdfRenderer.cs` in `ArgoBooks.Core/Services/Payroll/Us/`.
+
+Every other run does nothing.
+
+### Behaviour Worth Knowing
+
+Sends **once a year**, recorded in `owner_reminders_sent` under `year_end_forms:<year>`. From January to August it is idle. A first run late in the year, for example in December, still sends that year's checklist, since the returns are filed in January.
+
+Sends from production only, because the dev host shares the database.
+
+### CLI Flags
+
+```bash
+php year_end_forms_reminder.php            # Normal run
+php year_end_forms_reminder.php --dry-run  # Say whether it would send; send nothing, record nothing
+```
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 24. Expiry Reminders
+
+**Script:** `cron/expiry_reminders.php` **Schedule:** Daily at 8:15 AM
+
+```bash
+15 8 * * * /usr/bin/php /home/argorobots/public_html/cron/expiry_reminders.php
+```
+
+### What It Does
+
+Reads `config/expiry_reminders.php`, the certificates, provisioning profiles, domains and memberships that expire, each with its date and one line on what to do. Emails the admin 30 days before each date and again 7 days before, one email per entry.
+
+| Entry | Expires |
+|---|---|
+| Apple Developer ID Application certificate (Mac app signing; update the `MACOS_CERTIFICATE_*` GitHub secrets after renewing) | 2027-02-01 |
+| Apple Distribution certificate (iPhone apps) | 2027-11-28 |
+| The four Slow Sunday game iOS provisioning profiles | 2027-11-28 |
+| Domain argorobots.com | 2027-04-05 |
+| Domain slowsundaygames.com | 2027-12-11 |
+| Apple Developer Program membership | not known yet |
+
+### Behaviour Worth Knowing
+
+- **Each reminder goes once.** It is recorded in `owner_reminders_sent` under `expiry:<id>:<date>:<30 or 7>`. After renewing, put the new date in the config file: the date is part of the key, so the new one gets its own two reminders.
+- **A missed window is passed over.** If the cron first sees an entry 5 days out, only the 7 day reminder goes. A date already past still gets the 7 day reminder once.
+- **No date, no reminder.** An entry with a `null` date is skipped. The run's summary line and the "No date" metric say how many there are.
+- Sends from production only, because the dev host shares the database.
+
+### CLI Flags
+
+```bash
+php expiry_reminders.php            # Normal run
+php expiry_reminders.php --dry-run  # List what would be sent; send nothing, record nothing
+```
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 25. Cron Problem Alert
+
+**Script:** `cron/cron_problem_alert.php` **Schedule:** Daily at 11:00 AM
+
+```bash
+0 11 * * * /usr/bin/php /home/argorobots/public_html/cron/cron_problem_alert.php
+```
+
+### What It Does
+
+Reads `cron_runs` for every cron in `config/crons.php`, the same list the admin Crons page shows, and emails the admin one list of everything wrong:
+
+- **Failed:** the cron's latest run, skips aside, ended with `error`. The email includes the start of its message.
+- **Overdue:** the cron has not started for longer than its `expected_interval_hours`.
+- **Never ran:** there is no run of it at all, usually a missing line in cPanel > Cron Jobs.
+- **Never finished:** a run is still marked `running` after its expected interval (at least an hour). Each such run is reported for two days after that, then dropped.
+
+When nothing is wrong it sends nothing.
+
+### Behaviour Worth Knowing
+
+- **The same list waits 3 days.** The list is identified by which crons have which kind of problem, recorded in `owner_reminders_sent` under `cron_alert:<hash>`. The same list is sent again only after 3 days, while a list that changes, such as a new cron failing or one recovering, is sent at once. Keys older than 30 days are deleted.
+- **`expected_interval_hours`** in `config/crons.php` is the longest healthy gap: 1 for crons that run every few minutes, 2 for hourly ones, 36 for the nightly baseline recompute and 48 for daily ones. A new cron needs an entry there, or it is neither shown nor watched.
+- **The dev host's Shopify sync is watched too**, under `shopify_sync_sandbox`, so its line in cPanel must be in place or it reads as never ran.
+- It cannot report its own absence, but its own failures show on `/admin/crons/` like any other cron's.
+- Sends from production only, because the dev host shares the database.
+
+### CLI Flags
+
+```bash
+php cron_problem_alert.php            # Normal run
+php cron_problem_alert.php --dry-run  # Work out the problem list; send nothing, record nothing
+```
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.

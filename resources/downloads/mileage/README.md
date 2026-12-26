@@ -18,4 +18,4 @@ The app ignores a file that fails its check, and nothing tells the customer, so 
 
 The full process, including where the figures come from, is in `docs/MileageRateUpdates.md` in the desktop repository. Commit the file there as well as uploading it here: the upload reaches existing installs, the commit means a fresh install has it offline.
 
-The reminder email (`cron/mileage_rate_reminder.php`) goes quiet once this file's `reviewedOn` date falls in the current month.
+The reminder email (`cron/mileage_rate_reminder.php`) goes out when a country's latest period ends within 30 days, once per period end, so adding the next period is what stops it.

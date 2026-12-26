@@ -1300,6 +1300,14 @@ CREATE TABLE IF NOT EXISTS cron_runs (
     INDEX idx_cron_started (cron_name, started_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Which owner reminder emails have gone out, so each is sent once (mileage periods, expiry dates, the year-end checklist)
+-- or no more often than its own limit (the cron problem alert). No environment column: only production sends these.
+CREATE TABLE IF NOT EXISTS owner_reminders_sent (
+    reminder_key VARCHAR(191) NOT NULL PRIMARY KEY,
+    sent_at DATETIME NOT NULL,
+    detail VARCHAR(255) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Per-visitor funnel event log. Captures every step of the referral funnel
 -- (landing -> downloads_page -> download_click -> app_first_run ->
 -- premium_signup -> premium_paid -> premium_churned). The argo_visitor_id
