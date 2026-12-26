@@ -998,6 +998,7 @@ CREATE TABLE IF NOT EXISTS outreach_leads (
 --   'promotions'         - discount codes / upsells
 --   'community_digest'   - replies / activity digest
 --   'newsletter'         - opt-in list for no-account subscribers (marketing_subscribers)
+--   'onboarding'         - setup emails to an address typed into the app's Create Company wizard (marketing_subscribers)
 --   'all_marketing'      - blanket suppression of all marketing contexts
 --   'slowsunday_news'    - unsubscribed from Slow Sunday Games news (slowsunday_subscribers)
 --   'portal'             - a merchant's customer, suppressed from overdue-invoice
@@ -1033,23 +1034,34 @@ CREATE TABLE IF NOT EXISTS email_marketing_log (
 -- marketing still lives in community_users.email_pref_* (this table is for people
 -- with no account). The send-time gate (should_send_marketing_email) treats the
 -- 'newsletter' context as: confirmed row here AND not in email_suppressions.
+-- The 'onboarding' context is the app's Create Company email field: typing the
+-- address there is express consent, so those rows start 'confirmed' and
+-- cron/onboarding_emails.php sends the series to them (read-me/Cron-jobs.md).
 CREATE TABLE IF NOT EXISTS marketing_subscribers (
     id INT PRIMARY KEY AUTO_INCREMENT,
     email VARCHAR(255) NOT NULL,
     context VARCHAR(50) NOT NULL DEFAULT 'newsletter',
+    environment ENUM('production','sandbox') NOT NULL DEFAULT 'production' COMMENT 'The environment whose app signed the address up; the onboarding cron sends only to its own.',
     status ENUM('pending','confirmed','unsubscribed') NOT NULL DEFAULT 'pending',
     source VARCHAR(50) NOT NULL DEFAULT 'profit_analyzer',
     confirm_token VARCHAR(64) DEFAULT NULL,
     unsubscribe_token VARCHAR(64) DEFAULT NULL,
     ip VARCHAR(45) DEFAULT NULL,
+    country CHAR(2) DEFAULT NULL COMMENT 'The company''s ISO country code from the app, which picks the onboarding payroll and sales tax emails.',
+    language VARCHAR(10) DEFAULT NULL COMMENT 'The app language the address was given in, such as en or fr.',
+    app_version VARCHAR(30) DEFAULT NULL,
+    platform ENUM('windows','macos','linux') DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     confirmed_at DATETIME DEFAULT NULL,
     unsubscribed_at DATETIME DEFAULT NULL,
     UNIQUE KEY unique_email_context (email, context),
     INDEX idx_confirm_token (confirm_token),
     INDEX idx_unsubscribe_token (unsubscribe_token),
-    INDEX idx_status_context (status, context)
+    INDEX idx_status_context (status, context),
+    INDEX idx_context_env_status (context, environment, status, confirmed_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- For existing installs:
+-- ALTER TABLE marketing_subscribers ADD environment ENUM('production','sandbox') NOT NULL DEFAULT 'production' COMMENT 'The environment whose app signed the address up; the onboarding cron sends only to its own.' AFTER context, ADD country CHAR(2) DEFAULT NULL COMMENT 'The company''s ISO country code from the app, which picks the onboarding payroll and sales tax emails.' AFTER ip, ADD language VARCHAR(10) DEFAULT NULL COMMENT 'The app language the address was given in, such as en or fr.' AFTER country, ADD app_version VARCHAR(30) DEFAULT NULL AFTER language, ADD platform ENUM('windows','macos','linux') DEFAULT NULL AFTER app_version, ADD INDEX idx_context_env_status (context, environment, status, confirmed_at);
 
 -- Admin-composed one-off broadcasts (the "email my list" tool). One row per send.
 -- audience names which list this went to: 'newsletter' (marketing_subscribers), a

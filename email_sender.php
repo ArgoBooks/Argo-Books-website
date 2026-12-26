@@ -116,9 +116,10 @@ function _premium_feature_list_items($prefix = '')
  * @param array       $extra_headers Optional associative array of additional headers (added to the SMTP message via addCustomHeader, and to the mail() fallback's header block)
  * @param string|null $preheader     Optional inbox-preview snippet; rendered as a hidden element so it appears next to the subject in most mail clients without being visible in the body.
  * @param string|null &$message_id   Out-parameter: receives the RFC 822 Message-ID of the sent email (with angle brackets), or null if the send failed. Pass an existing variable to capture; ignore otherwise. Used by the outreach follow-up sender so a follow-up can thread to the original via In-Reply-To / References.
+ * @param string|null $text_body     Optional plain-text alternative, sent beside the HTML on the SMTP path only, as argo_send_html_email() does.
  * @return bool                      True if successful, false otherwise
  */
-function send_styled_email($to_email, $subject, $body_content, $header_style = '', $from_email = null, $from_name = null, $reply_to = null, $extra_headers = [], $preheader = null, &$message_id = null)
+function send_styled_email($to_email, $subject, $body_content, $header_style = '', $from_email = null, $from_name = null, $reply_to = null, $extra_headers = [], $preheader = null, &$message_id = null, $text_body = null)
 {
     // sanitize_header_value() strips CR/LF and ASCII control chars so user-controlled fields can't inject Bcc/Cc/etc into the mail() fallback's concatenated header string.
     $to_email = sanitize_header_value($to_email);
@@ -185,6 +186,9 @@ function send_styled_email($to_email, $subject, $body_content, $header_style = '
             $mailer->addReplyTo($reply_to ?? 'support@argorobots.com');
             $mailer->Subject = $subject;
             $mailer->Body = $email_body;
+            if ($text_body !== null && trim((string) $text_body) !== '') {
+                $mailer->AltBody = (string) $text_body;
+            }
             $mailer->MessageID = $generated_message_id;
             if (!empty($extra_headers) && is_array($extra_headers)) {
                 foreach ($extra_headers as $name => $value) {

@@ -189,6 +189,9 @@ function rate_limits(): array
         // Shared by every free tool's "email me these results" box (api/tool-email.php).
         'tool_email' => [_rl_env('RL_TOOL_EMAIL_MAX', 5), _rl_env('RL_TOOL_EMAIL_WINDOW', 3600)],
 
+        // The app's Create Company email field, which subscribes with no confirmation email, so a script cannot fill the list from one address.
+        'onboarding_subscribe_ip' => [_rl_env('RL_ONBOARDING_SUBSCRIBE_IP_MAX', 10), _rl_env('RL_ONBOARDING_SUBSCRIBE_IP_WINDOW', 3600)],
+
         // Sign in and anything that emails a code. Five wrong tries in fifteen minutes.
         'admin_login' => [_rl_env('RL_ADMIN_LOGIN_MAX', 5), _rl_env('RL_ADMIN_LOGIN_WINDOW', 900)],
         'admin_2fa' => [_rl_env('RL_ADMIN_2FA_MAX', 5), _rl_env('RL_ADMIN_2FA_WINDOW', 900)],

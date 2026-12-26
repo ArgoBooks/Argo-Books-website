@@ -147,6 +147,9 @@ try {
         $sub = $stmt->fetch();
 
         if ($sub) {
+            if ($sub['context'] === 'onboarding') {
+                $category_label = 'setup tips';
+            }
             $email = strtolower(trim($sub['email']));
             $resubscribeUrl = '/unsubscribe/marketing.php?s=' . urlencode($tokenSubscriber);
 

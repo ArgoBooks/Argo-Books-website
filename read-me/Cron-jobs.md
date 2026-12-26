@@ -709,3 +709,54 @@ A backfill that failed, or that Shopify refused to start, is started again 6 hou
 ### Logs
 
 No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 22. Onboarding Emails
+
+**Script:** `cron/onboarding_emails.php` **Schedule:** Daily at 10:00 AM
+
+```bash
+0 10 * * * /usr/bin/php /home/argorobots/public_html/cron/onboarding_emails.php
+```
+
+### What It Does
+
+Sends the setup series to people who typed their address into the optional Email field of the app's Create Company wizard. The app posts it to `api/onboarding/subscribe.php`, which adds a `marketing_subscribers` row with context `onboarding`, source `app` and status `confirmed`. Typing the address there is the consent, so there is no confirmation email.
+
+| Step | Day | Email |
+|---|---|---|
+| `day0` | 0 | Welcome, and the three quickest ways to get records in: QuickBooks import, a bank statement, receipt scanning |
+| `day2` | 2 | Sending the first invoice and taking payment online through the payment portal |
+| `day5` | 5 | Payroll for a company in Canada or the US; the dashboard and reports for any other country |
+| `day9` | 9 | Sales tax: for a country in `resources/downloads/sales-tax/index.json`, that its rates and due dates are built in; otherwise, adding your own tax codes |
+| `day14` | 14 | What Premium adds, read from `config/plans.json` and `config/pricing.php`, and the free 14-day trial |
+
+Days count from `confirmed_at`. Each run sends a person at most one email: the latest step they have reached, if it has not gone out. Each send is logged in `email_marketing_log` as `onboarding_<step>`, which is what stops a step going out twice.
+
+### Behaviour Worth Knowing
+
+- **A missed run passes steps over.** If the cron did not run for a few days, the person gets the step that is due now and the earlier ones are skipped, so nobody receives a welcome a week late. They count under "Steps skipped".
+- **The series stops for Premium.** Before sending, the run looks for any row in `premium_subscriptions` with that email in the current environment, active or not. If there is one, it logs `onboarding_stopped` and never looks at that address again.
+- **Unsubscribing stops it.** Every email links to `/unsubscribe/marketing.php?s=<token>` and carries a one-click `List-Unsubscribe` header. Only `confirmed` rows are read, and anyone suppressed under `onboarding` or `all_marketing` is left out. A repeat sign-up from the app never changes an existing row, so it cannot undo an unsubscribe.
+- **Environment is filtered.** Rows carry the `environment` of the app that signed them up, and the run reads only `current_environment()`.
+- **Window.** A subscriber whose sign-up is more than 30 days old is no longer read, so a long outage cannot send a two-week email months late.
+- **Cap.** 200 emails per run. Anyone left over is first in line on the next run, since rows are read oldest first.
+- **A failed send is not logged**, so the same step is tried again on the next run.
+- Emails are written in English whatever the app language; `language` is stored for later.
+- Links carry `?source=onboarding-<step>`. `/pricing/` records the visit, and `track_referral.php` adds the source to the referral links admin the first time it arrives.
+
+### CLI Flags
+
+```bash
+php onboarding_emails.php            # Normal run
+php onboarding_emails.php --dry-run  # Work out what would be sent; send nothing, log nothing to email_marketing_log
+```
+
+A dry run is still recorded on `/admin/crons/`, with a summary line beginning `[DRY RUN]` and no sent counts.
+
+### Logs
+
+`/cron/logs/onboarding_emails_YYYY-MM-DD.log`
+
+A lock file (`/cron/logs/onboarding_emails.lock`) prevents overlapping runs.
