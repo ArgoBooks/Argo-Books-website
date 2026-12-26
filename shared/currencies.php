@@ -149,3 +149,25 @@ function argo_currency_options(): string
     }
     return $html . '</optgroup>';
 }
+
+/** The currency a country uses, keyed by its two-letter code; it mirrors CurrencyCountryMatcher.cs in the desktop app. */
+function argo_country_currency(string $countryCode): ?string
+{
+    static $map = [
+        'US' => 'USD', 'PR' => 'USD', 'CA' => 'CAD', 'GB' => 'GBP', 'AU' => 'AUD', 'CH' => 'CHF',
+        'LI' => 'CHF', 'CN' => 'CNY', 'JP' => 'JPY', 'KR' => 'KRW', 'TW' => 'TWD', 'BR' => 'BRL',
+        'RU' => 'RUB', 'UA' => 'UAH', 'TR' => 'TRY', 'PL' => 'PLN', 'CZ' => 'CZK', 'HU' => 'HUF',
+        'RO' => 'RON', 'RS' => 'RSD', 'BA' => 'BAM', 'MK' => 'MKD', 'BY' => 'BYN', 'AL' => 'ALL',
+        'IS' => 'ISK', 'NO' => 'NOK', 'SE' => 'SEK', 'DK' => 'DKK', 'IN' => 'INR', 'AE' => 'AED',
+        'AR' => 'ARS', 'BD' => 'BDT', 'BW' => 'BWP', 'JM' => 'JMD', 'TT' => 'TTD', 'CL' => 'CLP',
+        'CO' => 'COP', 'EG' => 'EGP', 'GH' => 'GHS', 'HK' => 'HKD', 'ID' => 'IDR', 'IL' => 'ILS',
+        'KE' => 'KES', 'LK' => 'LKR', 'MA' => 'MAD', 'MX' => 'MXN', 'MY' => 'MYR', 'NG' => 'NGN',
+        'NZ' => 'NZD', 'PE' => 'PEN', 'PH' => 'PHP', 'PK' => 'PKR', 'QA' => 'QAR', 'SA' => 'SAR',
+        'SG' => 'SGD', 'TH' => 'THB', 'VN' => 'VND', 'ZA' => 'ZAR', 'AT' => 'EUR', 'BE' => 'EUR',
+        'BG' => 'EUR', 'HR' => 'EUR', 'CY' => 'EUR', 'EE' => 'EUR', 'FI' => 'EUR', 'FR' => 'EUR',
+        'DE' => 'EUR', 'GR' => 'EUR', 'IE' => 'EUR', 'IT' => 'EUR', 'LV' => 'EUR', 'LT' => 'EUR',
+        'LU' => 'EUR', 'MT' => 'EUR', 'NL' => 'EUR', 'PT' => 'EUR', 'SK' => 'EUR', 'SI' => 'EUR',
+        'ES' => 'EUR', 'AD' => 'EUR', 'MC' => 'EUR', 'SM' => 'EUR', 'ME' => 'EUR', 'ZW' => 'ZWG',
+    ];
+    return $map[strtoupper($countryCode)] ?? null;
+}

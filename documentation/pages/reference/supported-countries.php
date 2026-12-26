@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../../../resources/icons.php';
+require_once __DIR__ . '/../../../shared/currencies.php';
 $pageTitle = 'Supported Countries';
 $pageDescription = 'Argo Books works in every country. See which countries have their sales tax rules, payroll and official mileage rates built in, with each country\'s rates, schemes and filing frequencies.';
 $currentPage = 'supported-countries';
@@ -88,6 +89,7 @@ include __DIR__ . '/../../docs-header.php';
             <div class="country-list">
                 <div class="country-list-head" aria-hidden="true">
                     <span>Country</span>
+                    <span>Currency</span>
                     <span>Sales tax</span>
                     <span>Payroll</span>
                     <span>Mileage rates</span>
@@ -95,6 +97,8 @@ include __DIR__ . '/../../docs-header.php';
                 <?php foreach ($salesTaxCountries as $country): ?>
                 <?php
                     $code = strtoupper((string) ($country['code'] ?? ''));
+                    $currencyCode = argo_country_currency($code);
+                    $currencyName = $currencyCode ? (argo_currencies_all()[$currencyCode]['name'] ?? null) : null;
                     $countryFrequencies = (array) ($country['frequencies'] ?? []);
                     $frequencies = array_merge(
                         array_values(array_intersect_key($frequencyNames, array_flip($countryFrequencies))),
@@ -104,11 +108,16 @@ include __DIR__ . '/../../docs-header.php';
                 <details class="country-row">
                     <summary>
                         <span class="country-name"><?php echo svg_icon('chevron-right', 16, 'country-chevron'); ?><?php echo htmlspecialchars($country['name']); ?></span>
+                        <span class="country-cell" data-label="Currency"><?php echo $currencyCode ? '<abbr title="' . htmlspecialchars((string) $currencyName) . '">' . htmlspecialchars($currencyCode) . '</abbr>' : '&ndash;'; ?></span>
                         <span class="country-cell" data-label="Sales tax"><?php echo country_tick(true); ?></span>
                         <span class="country-cell" data-label="Payroll"><?php echo country_tick(isset($payrollCountries[$code])); ?></span>
                         <span class="country-cell" data-label="Mileage rates"><?php echo country_tick(isset($mileageCountries[$code])); ?></span>
                     </summary>
                     <dl class="country-details">
+                        <?php if ($currencyName): ?>
+                        <dt>Currency</dt>
+                        <dd><?php echo htmlspecialchars($currencyName . ' (' . $currencyCode . ')'); ?></dd>
+                        <?php endif; ?>
                         <dt>Taxes and rates</dt>
                         <dd><?php echo sales_tax_list((array) ($country['parts'] ?? [])); ?></dd>
                         <dt>Partly claimable</dt>
@@ -119,8 +128,10 @@ include __DIR__ . '/../../docs-header.php';
                         <dd><?php echo !empty($country['reverseCharge']) ? 'Yes' : 'No'; ?></dd>
                         <dt>How often you can file</dt>
                         <dd><?php echo sales_tax_list($frequencies); ?></dd>
+                        <?php if (!empty($country['oss'])): ?>
                         <dt>One Stop Shop</dt>
-                        <dd><?php echo !empty($country['oss']) ? 'Yes' : 'No'; ?></dd>
+                        <dd>Yes</dd>
+                        <?php endif; ?>
                     </dl>
                 </details>
                 <?php endforeach; ?>
@@ -134,6 +145,7 @@ include __DIR__ . '/../../docs-header.php';
 
             <h2>What Each Column Means</h2>
             <ul>
+                <li><strong>Currency:</strong> the currency the country uses. A company can keep its books in any currency, and Argo Books checks with you if it doesn't match the company's country.</li>
                 <li><strong>Sales tax:</strong> Argo Books knows the country's sales tax rules and files each period with its due date. See <a class="link" href="../features/sales-tax.php">Sales Tax</a>.</li>
                 <li><strong>Payroll:</strong> pay runs with the country's tax deductions, pay stubs and year-end forms. Payroll is available in Canada and the United States. See <a class="link" href="../features/payroll.php">Payroll</a>.</li>
                 <li><strong>Mileage rates:</strong> trips are logged at the country's official rate per mile or kilometre. See <a class="link" href="../features/mileage-log.php">Mileage Log</a>.</li>
@@ -144,9 +156,9 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Taxes and rates:</strong> each tax the country charges, such as GST 5% or VAT 20%. Argo Books uses the rate in force on each sale's own date.</li>
                 <li><strong>Partly claimable:</strong> the tax codes for purchases where only part of the tax can be claimed back, such as meals. See <a class="link" href="../features/reverse-charge-and-partly-claimable.php">Reverse Charge and Partly Claimable Purchases</a>.</li>
                 <li><strong>Simplified schemes:</strong> the filing methods that set what you owe from your sales, and Cash basis where tax can be counted when money is paid. See <a class="link" href="../features/simplified-tax-schemes.php">Simplified Tax Schemes</a>.</li>
-                <li><strong>Reverse charge:</strong> whether some purchases or sales have the customer account for the tax rather than the seller.</li>
+                <li><strong>Reverse charge:</strong> on some sales between businesses, often across borders, the customer works out and pays the tax instead of the seller. Where a country has this, Argo Books puts those amounts on the right lines of the return.</li>
                 <li><strong>How often you can file:</strong> the frequencies you can choose for a registration in that country. Each one comes with its due date.</li>
-                <li><strong>One Stop Shop:</strong> whether a business there can report sales to customers in other member countries on one return. See <a class="link" href="../features/tax-registrations.php">Tax Registrations</a>.</li>
+                <li><strong>One Stop Shop:</strong> shown for European Union countries. A business there that sells to consumers in other EU countries can report the tax on all those sales on one return at home, instead of registering in each country. See <a class="link" href="../features/tax-registrations.php">Tax Registrations</a>.</li>
             </ul>
 
             <div class="page-navigation">

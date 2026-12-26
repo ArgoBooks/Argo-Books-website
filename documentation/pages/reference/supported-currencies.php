@@ -14,7 +14,7 @@ include __DIR__ . '/../../docs-header.php';
 ?>
 
         <div class="docs-content">
-            <p>Argo Books supports <?php echo $currencyCount; ?> currencies with exchange rate conversion. You can set your company's default currency when creating a company, and the system will handle conversions automatically when importing, exporting, or displaying data in other currencies.</p>
+            <p>Argo Books supports <?php echo $currencyCount; ?> currencies with exchange rate conversion. You can set your company's default currency when creating a company, and the system will handle conversions automatically when importing, exporting, or displaying data in other currencies. Exchange rates are downloaded as you work and kept on your computer, so the ones you have used work offline too. A date whose rate hasn't been downloaded yet is converted once you are back online.</p>
 
             <h2>Supported Currencies</h2>
             <div class="comparison-table-wrapper">
@@ -46,10 +46,6 @@ include __DIR__ . '/../../docs-header.php';
             </ul>
 
             <p>If the rate for a transaction's date isn't available yet, the transaction is saved and marked <strong>Pending</strong> rather than converted at the wrong rate. See <a class="link" href="how-numbers-are-calculated.php#pending-conversion">How Numbers Are Calculated</a> for what that means for your totals.</p>
-
-            <div class="warning-box">
-                <strong>Internet Connection Required:</strong> Currency conversion requires an internet connection to fetch current and historical exchange rates. Cached rates are used when offline, but a date that has never been fetched cannot be converted until you reconnect.
-            </div>
 
             <div class="page-navigation">
                 <a href="how-numbers-are-calculated.php" class="nav-button prev">

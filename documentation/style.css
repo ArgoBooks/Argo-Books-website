@@ -945,7 +945,7 @@ body.docs-page .account-avatar {
 .country-list-head,
 .country-row > summary {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr));
   align-items: center;
   gap: 8px;
   padding: 12px 16px;
@@ -1004,6 +1004,11 @@ body.docs-page .account-avatar {
   color: var(--green-600);
 }
 
+.country-cell abbr {
+  text-decoration: none;
+  font-weight: 500;
+}
+
 .country-none {
   color: var(--gray-400);
 }
@@ -1035,7 +1040,7 @@ body.docs-page .account-avatar {
   }
 
   .country-row > summary {
-    grid-template-columns: repeat(3, auto);
+    grid-template-columns: repeat(4, auto);
     justify-content: start;
     column-gap: 16px;
   }
