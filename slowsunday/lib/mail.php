@@ -202,6 +202,19 @@ function slowsunday_send_restore_code(string $email, string $code): bool
     return slowsunday_send_mail($email, 'Your restore code: ' . $code, $html, $text);
 }
 
+function slowsunday_send_creator_code_email(string $email, string $code): bool
+{
+    $html = slowsunday_mail_html(
+        '<p>Here is your code to sign in to your creator dashboard:</p>'
+        . '<p style="font-size:30px;letter-spacing:6px;font-weight:bold;margin:16px 0;">' . slowsunday_h($code) . '</p>'
+        . '<p>It works for 15 minutes. If you did not ask for it, you can ignore this email.</p>'
+    );
+    $text = "Here is your code to sign in to your creator dashboard: $code\n\n"
+        . "It works for 15 minutes. If you did not ask for it, you can ignore this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+
+    return slowsunday_send_mail($email, 'Your Slow Sunday Games sign-in code', $html, $text);
+}
+
 /**
  * @param array<int, array> $purchases paid purchases of the same email
  */

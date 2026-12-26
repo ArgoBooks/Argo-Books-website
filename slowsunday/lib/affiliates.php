@@ -310,3 +310,112 @@ function slowsunday_mark_paid(PDO $pdo, int $affiliateId, string $note, ?int $ex
         throw $e;
     }
 }
+
+function slowsunday_send_creator_code(PDO $pdo, string $email): void
+{
+    $email = slowsunday_normalize_email($email);
+    if ($email === null || slowsunday_creator_by_email($pdo, $email) === null) {
+        return;
+    }
+    require_once __DIR__ . '/restore.php';
+    require_once __DIR__ . '/mail.php';
+    slowsunday_send_creator_code_email($email, slowsunday_new_code($pdo, $email, 'creator'));
+}
+
+/**
+ * The affiliate's id when this is their live sign-in code, which then stops working.
+ */
+function slowsunday_creator_sign_in(PDO $pdo, string $email, string $code): ?int
+{
+    require_once __DIR__ . '/restore.php';
+    $email = slowsunday_normalize_email($email);
+    $codeId = $email === null ? null : slowsunday_check_restore_code($pdo, $email, $code, 'creator');
+    if ($codeId === null) {
+        return null;
+    }
+    $affiliate = slowsunday_creator_by_email($pdo, $email);
+    return $affiliate !== null && slowsunday_use_code($pdo, $codeId) ? (int) $affiliate['id'] : null;
+}
+
+/**
+ * The active affiliate with this lowercased email, or null.
+ */
+function slowsunday_creator_by_email(PDO $pdo, string $email): ?array
+{
+    $stmt = $pdo->prepare("SELECT * FROM slowsunday_affiliates WHERE environment = ? AND email = ? AND status = 'active'");
+    $stmt->execute([current_environment(), $email]);
+    return $stmt->fetch() ?: null;
+}
+
+/**
+ * The active affiliate with this id, or null.
+ */
+function slowsunday_creator_affiliate(PDO $pdo, int $id): ?array
+{
+    $stmt = $pdo->prepare("SELECT * FROM slowsunday_affiliates WHERE environment = ? AND id = ? AND status = 'active'");
+    $stmt->execute([current_environment(), $id]);
+    return $stmt->fetch() ?: null;
+}
+
+/**
+ * What the affiliate's link brought over the last $days days or, with 0, ever. Earned is in CAD cents.
+ *
+ * @return array{clicks:int, downloads:int, sales:int, earned:int}
+ */
+function slowsunday_affiliate_stats(PDO $pdo, array $affiliate, int $days): array
+{
+    $since = $days > 0 ? ' AND created_at >= NOW() - INTERVAL ' . $days . ' DAY' : '';
+
+    $downloads = $pdo->prepare('SELECT COUNT(*) FROM slowsunday_downloads WHERE environment = ? AND source = ?' . $since);
+    $downloads->execute([current_environment(), 'ref-' . $affiliate['code']]);
+
+    $sales = $pdo->prepare(
+        "SELECT COUNT(*) AS sales, COALESCE(SUM(amount_cents), 0) AS earned FROM slowsunday_commissions
+         WHERE environment = ? AND affiliate_id = ? AND status IN ('earned', 'paid')" . $since
+    );
+    $sales->execute([current_environment(), $affiliate['id']]);
+    $row = $sales->fetch();
+
+    return [
+        'clicks' => slowsunday_affiliate_clicks($pdo, $affiliate['code'], $days),
+        'downloads' => (int) $downloads->fetchColumn(),
+        'sales' => (int) $row['sales'],
+        'earned' => (int) $row['earned'],
+    ];
+}
+
+/**
+ * The newest sales, without anything about the buyer.
+ *
+ * @return array<int, array{date:string, product:string, amount_cents:int, state:string}> state is pending, payable, paid or void
+ */
+function slowsunday_affiliate_sales(PDO $pdo, int $affiliateId, int $limit = 50): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT created_at, product, amount_cents,
+                IF(status <> 'earned', status, IF(created_at > NOW() - INTERVAL " . SLOWSUNDAY_PAYOUT_WAIT_DAYS . " DAY, 'pending', 'payable')) AS state
+         FROM slowsunday_commissions WHERE environment = ? AND affiliate_id = ?
+         ORDER BY created_at DESC, id DESC LIMIT " . max(0, $limit)
+    );
+    $stmt->execute([current_environment(), $affiliateId]);
+    return array_map(fn (array $row): array => [
+        'date' => $row['created_at'],
+        'product' => $row['product'] === SLOWSUNDAY_BUNDLE['id'] ? SLOWSUNDAY_BUNDLE['name'] : (SLOWSUNDAY_GAMES[$row['product']]['name'] ?? $row['product']),
+        'amount_cents' => (int) $row['amount_cents'],
+        'state' => $row['state'],
+    ], $stmt->fetchAll());
+}
+
+/**
+ * @return bool false when that is not an email address, which leaves the saved one as it is
+ */
+function slowsunday_set_paypal(PDO $pdo, int $affiliateId, mixed $email): bool
+{
+    $email = slowsunday_normalize_email($email);
+    if ($email === null) {
+        return false;
+    }
+    $pdo->prepare('UPDATE slowsunday_affiliates SET paypal_email = ? WHERE id = ? AND environment = ?')
+        ->execute([$email, $affiliateId, current_environment()]);
+    return true;
+}

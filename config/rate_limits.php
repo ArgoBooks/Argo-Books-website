@@ -136,6 +136,8 @@ function rate_limits(): array
         'slowsunday_redeem_ip' => [_rl_env('RL_SLOWSUNDAY_REDEEM_IP_MAX', 20), _rl_env('RL_SLOWSUNDAY_REDEEM_IP_WINDOW', 3600)],
         'slowsunday_redeem_install' => [_rl_env('RL_SLOWSUNDAY_REDEEM_INSTALL_MAX', 10), _rl_env('RL_SLOWSUNDAY_REDEEM_INSTALL_WINDOW', 3600)],
         'slowsunday_creator_apply_ip' => [_rl_env('RL_SLOWSUNDAY_CREATOR_APPLY_IP_MAX', 5), _rl_env('RL_SLOWSUNDAY_CREATOR_APPLY_IP_WINDOW', 3600)],
+        'slowsunday_creator_code_ip' => [_rl_env('RL_SLOWSUNDAY_CREATOR_CODE_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_CREATOR_CODE_IP_WINDOW', 900)],
+        'slowsunday_creator_code_email' => [_rl_env('RL_SLOWSUNDAY_CREATOR_CODE_EMAIL_MAX', 3), _rl_env('RL_SLOWSUNDAY_CREATOR_CODE_EMAIL_WINDOW', 900)],
         'slowsunday_links_ip' => [_rl_env('RL_SLOWSUNDAY_LINKS_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_LINKS_IP_WINDOW', 3600)],
         'slowsunday_links_email' => [_rl_env('RL_SLOWSUNDAY_LINKS_EMAIL_MAX', 3), _rl_env('RL_SLOWSUNDAY_LINKS_EMAIL_WINDOW', 3600)],
         'slowsunday_send_link_ip' => [_rl_env('RL_SLOWSUNDAY_SEND_LINK_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_SEND_LINK_IP_WINDOW', 3600)],
