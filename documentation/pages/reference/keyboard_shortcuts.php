@@ -30,6 +30,9 @@ include __DIR__ . '/../../docs-header.php';
                         <tr><td><strong>Ctrl + F</strong></td><td><strong>&#8984; + F</strong></td><td>Jump to the search box on the page you are on</td></tr>
                         <tr><td><strong>Ctrl + N</strong></td><td><strong>&#8984; + N</strong></td><td>Create a new one of whatever the page lists, such as an invoice on the Invoices page</td></tr>
                         <tr><td><strong>Ctrl + Shift + S</strong></td><td><strong>&#8984; + &#8679; + S</strong></td><td>Save your company under a new name or in a new place (Save As)</td></tr>
+                        <tr><td><strong>Ctrl + Plus</strong></td><td><strong>&#8984; + Plus</strong></td><td>Make everything in Argo Books larger</td></tr>
+                        <tr><td><strong>Ctrl + Minus</strong></td><td><strong>&#8984; + Minus</strong></td><td>Make everything in Argo Books smaller</td></tr>
+                        <tr><td><strong>Ctrl + 0</strong></td><td><strong>&#8984; + 0</strong></td><td>Reset the zoom to 100%</td></tr>
                         <tr><td><strong>Ctrl + Scroll</strong></td><td><strong>&#8984; + Scroll</strong>, or pinch on the trackpad</td><td>Zoom a chart or an invoice preview</td></tr>
                         <tr><td><strong>F11</strong></td><td>The green button at the top left of the window</td><td>Enter or leave full screen</td></tr>
                         <tr><td><strong>Esc</strong></td><td><strong>Esc</strong></td><td>Close the open dialog or panel, or leave full screen</td></tr>
@@ -41,8 +44,30 @@ include __DIR__ . '/../../docs-header.php';
                 <strong>In the quick actions panel:</strong> type to search, use <strong><?= svg_icon('arrow-right', 15, 'key-arrow up', '2.5') ?></strong> and <strong><?= svg_icon('arrow-right', 15, 'key-arrow down', '2.5') ?></strong> to move through the results, <strong>Enter</strong> to run the highlighted one, and <strong>Esc</strong> to close.
             </div>
 
+            <p>On a Mac, the menu bar also gives you <strong>&#8984; + ,</strong> to open Settings and <strong>&#8984; + O</strong> to open a company.</p>
+
             <div class="info-box">
                 <strong>Full screen:</strong> <strong>F11</strong> hides the title bar and fills the screen, and pressing it again returns you. <strong>Esc</strong> also leaves full screen, but only when nothing else is using it: if a dialog is open, Esc closes the dialog and you stay full screen. If you would rather use the mouse, the restore button in the top right corner also brings the window back. On a Mac, the F11 key belongs to macOS, which uses it to show the desktop, so use the green button at the top left of the window instead.
+            </div>
+
+            <h2>Receipt Viewer</h2>
+            <p>These work while a receipt is open in the viewer.</p>
+            <div class="comparison-table-wrapper">
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Shortcut</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>+</strong></td><td>Zoom in</td></tr>
+                        <tr><td><strong>-</strong></td><td>Zoom out</td></tr>
+                        <tr><td><strong>0</strong></td><td>Reset the zoom</td></tr>
+                        <tr><td><strong>W</strong></td><td>Fit the receipt to the window</td></tr>
+                        <tr><td><strong>F</strong></td><td>Enter or leave full screen</td></tr>
+                    </tbody>
+                </table>
             </div>
 
             <h2>Report Generator Layout Designer</h2>

@@ -17,8 +17,9 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Select the "General" tab</li>
                 <li>Find the "Language" dropdown menu</li>
                 <li>Select your preferred language from the list</li>
+                <li>Click "Save"</li>
             </ol>
-            <p>The interface will update immediately after selecting a new language.</p>
+            <p>The interface switches to the new language as soon as you save.</p>
 
             <h2>Available Languages</h2>
             <p>The following languages are supported:</p>

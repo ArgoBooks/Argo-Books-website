@@ -24,7 +24,7 @@ include __DIR__ . '/../../docs-header.php';
             payroll for Canada and the US with Premium with payroll.</p>
 
             <p>Not sure which version is right for you? <a href="../../../downloads/" class="link">Try our free
-                version first</a> – you can always <a href="../../../pricing/" class="link">upgrade
+                version first</a>. You can always <a href="../../../pricing/" class="link">upgrade
                 later</a> when you need more features.</p>
 
             <p>The free version costs nothing and never expires. Premium is
@@ -38,6 +38,9 @@ include __DIR__ . '/../../docs-header.php';
                 $<?php echo number_format($payrollMonthlyPrice, 0); ?> CAD/month, or
                 $<?php echo number_format($payrollYearlyPrice, 0); ?> CAD/year which saves you
                 $<?php echo number_format($payrollYearlySavings, 0); ?>.</p>
+
+            <p>Every free copy of Argo Books can try Premium, payroll included, free for 14 days. It starts
+                on its own, with no card or sign up needed, and the app shows how many days are left.</p>
 
             <h2>Feature Comparison</h2>
             <div class="comparison-table-wrapper">
@@ -112,11 +115,9 @@ include __DIR__ . '/../../docs-header.php';
                             <td>Unlimited</td>
                             <td>Unlimited</td>
                             <td>Unlimited</td>
-                            <td>Unlimited</td>
                         </tr>
                         <tr>
                             <td>Works Offline</td>
-                            <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
@@ -126,11 +127,15 @@ include __DIR__ . '/../../docs-header.php';
                             <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
-                            <td>✓</td>
                         </tr>
                         <tr>
                             <td>Customer Management</td>
                             <td>✓</td>
+                            <td>✓</td>
+                            <td>✓</td>
+                        </tr>
+                        <tr>
+                            <td>Card Payments on Invoices</td>
                             <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
@@ -140,11 +145,9 @@ include __DIR__ . '/../../docs-header.php';
                             <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
-                            <td>✓</td>
                         </tr>
                         <tr>
                             <td>Rental Management</td>
-                            <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
@@ -154,11 +157,9 @@ include __DIR__ . '/../../docs-header.php';
                             <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
-                            <td>✓</td>
                         </tr>
                         <tr>
                             <td>Receipt Management</td>
-                            <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
@@ -168,18 +169,15 @@ include __DIR__ . '/../../docs-header.php';
                             <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
-                            <td>✓</td>
                         </tr>
                         <tr>
                             <td>Report Builder</td>
                             <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
-                            <td>✓</td>
                         </tr>
                         <tr>
                             <td>Excel Import/Export</td>
-                            <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>
                             <td>✓</td>

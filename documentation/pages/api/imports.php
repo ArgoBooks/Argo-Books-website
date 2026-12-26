@@ -150,13 +150,17 @@ CODE, 'json') ?>
 
             <h2>Imports Can Be Undone</h2>
             <p>The merchant can undo an import in Argo Books like any other action. When they do, the batch is reverted and its objects go back to <code>pending</code>.</p>
+            <p>If they redo it, Argo Books claims the same objects again in a new batch, so they go back to <code>imported</code> with a different <code>import.batch</code>.</p>
             <p>So <code>imported</code> is not necessarily permanent, and an object you saw as imported yesterday can legitimately be pending today. If you mirror status on your side, re-read it rather than assuming it only moves forward.</p>
+
+            <h2>Filed Sales Tax Periods</h2>
+            <p>Once a merchant files a sales tax return, the period it covers is locked in their books. Expenses, revenue and refunds whose <code>occurred_on</code> falls in a filed period are left out of the import and stay <code>pending</code>. They come in if the merchant unlocks that period, so do not treat a long wait on an old date as a failure.</p>
 
             <h2>Rejection Is Not Deletion</h2>
             <p>Two different things, and the difference is who acted:</p>
             <ul>
                 <li><code>DELETE /v1/&lt;resource&gt;/&lt;id&gt;</code> is <strong>you</strong> withdrawing something you sent. Use it when you pushed by mistake.</li>
-                <li><code>POST /v1/&lt;resource&gt;/&lt;id&gt;/reject</code> records that <strong>the merchant</strong> saw it and said no.</li>
+                <li><code>POST /v1/&lt;resource&gt;/&lt;id&gt;/reject</code> records that <strong>the merchant</strong> saw it and said no. Argo Books calls it for every object waiting in an import when the merchant chooses <strong>Discard</strong> rather than <strong>Import</strong>. Choosing <strong>Cancel</strong> leaves everything <code>pending</code>.</li>
             </ul>
             <p>A rejection is worth surfacing to your user. It usually means your mapping is producing something they do not want, and it is the only signal you get.</p>
 
@@ -164,7 +168,7 @@ CODE, 'json') ?>
             <p>Some practical advice, learned from the shape of the system rather than invented:</p>
             <ul>
                 <li><strong>Do not block on import.</strong> There is no timeline. A merchant might open Argo Books once a week.</li>
-                <li><strong>Set <code>reference</code> to your own document number.</strong> It is shown to the merchant during review and carried into their books, so it is how a human connects a row in their accounts to a row in your system.</li>
+                <li><strong>Set <code>reference</code> to your own document number.</strong> It becomes the reference number on the record in their books, so it is how a human connects a row in their accounts to a row in your system.</li>
                 <li><strong>Push referenced objects first.</strong> Create the customer, then the revenue that points at it. A dangling reference is rejected immediately.</li>
                 <li><strong>Correct with a new object, not an edit.</strong> Once something is imported it is frozen, so build for that from the start rather than discovering it at <code>409</code>.</li>
                 <li><strong>Use a stable <code>Idempotency-Key</code>.</strong> Deriving it from your own order id means a retry after a timeout cannot create a second copy of a sale.</li>

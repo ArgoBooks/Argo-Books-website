@@ -27,7 +27,7 @@ include __DIR__ . '/../../docs-header.php';
 
             <ol class="steps-list">
                 <li><strong>Biometric login, if you enabled it.</strong> If biometric login (Windows Hello, Touch ID or your Linux login) is still set up for this file, on this computer, under the same user account, open the file with it. Then go straight to Settings &gt; Security and change the password to something you'll keep.</li>
-                <li><strong>A backup made before you set the password.</strong> A backup from before the password existed isn't encrypted and will open normally. Backups made afterwards use the same password as the file, so those won't help.</li>
+                <li><strong>A backup file you saved before you set the password.</strong> A backup you exported yourself before the password existed isn't encrypted and will open normally. Backups made afterwards use the same password as the file, and so do the copies kept by automatic backups, which Argo Books locks with your new password when you add or change it, so those won't help.</li>
                 <li><strong>Ask us to recover it.</strong> Send us a message through the <a class="link" href="../../../contact-us/?subject=support#contact">contact form</a> and we'll walk you through it.</li>
             </ol>
 
@@ -45,6 +45,9 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Click the "Change" button next to the Password section</li>
                 <li>Enter your current password, then set a new one</li>
             </ol>
+
+            <h2>Removing Your Password</h2>
+            <p>To stop using a password, go to Settings &gt; Security, click the "Remove" button next to the Password section, and enter your current password. The company file is then stored without encryption, and biometric login and auto-lock turn off with it.</p>
 
             <h2 id="biometric-login">Biometric Login (Premium)</h2>
             <div class="info-box">

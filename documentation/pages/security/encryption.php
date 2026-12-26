@@ -38,6 +38,8 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Your settings, reports, and everything else stored in the file</li>
             </ul>
 
+            <p>Backups are encrypted the same way. When your company has a password, a backup file you export, and every copy kept by <a href="backups.php" class="link">automatic backups</a>, is locked with it.</p>
+
             <h2>Who can decrypt your file</h2>
             <p>Your password is the everyday way in, and it's the only one that works on your own computer. Nobody can work it out from the file: it isn't stored, it's used to build the encryption key and then discarded.</p>
 

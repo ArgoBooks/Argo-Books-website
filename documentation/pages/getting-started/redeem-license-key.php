@@ -35,6 +35,9 @@ include __DIR__ . '/../../docs-header.php';
             <h3 id="bought-elsewhere">If you bought a key from a retailer, or were given a key</h3>
             <p>Your key comes from wherever you bought it, usually in the order confirmation or on the order page of that retailer's website. We do not have a copy, because the purchase did not go through us. If you cannot find it, the retailer is the right place to ask.</p>
 
+            <h3 id="shopify">If you pay through Shopify</h3>
+            <p>There is no key to enter. A paid plan in the Argo Books Shopify app unlocks the same plan in Argo Books on the connected computer. See <a class="link" href="../integrations/shopify-integration.php">Shopify Integration</a>.</p>
+
             <h2>Activating your key</h2>
             <ol class="steps-list">
                 <li>Open Argo Books.</li>
@@ -45,6 +48,8 @@ include __DIR__ . '/../../docs-header.php';
             </ol>
 
             <p>You will see <strong>License Activated!</strong> and your Premium features unlock straight away.</p>
+
+            <p>If we do not have an email address for your key yet, for example because you bought it from a retailer, Argo Books first asks where to send your receipt. Enter your email and click <strong>Continue</strong>, or close it with <strong>Maybe later</strong>. Either way, Premium is already active.</p>
 
             <h2>Moving Argo Books to another computer</h2>
             <p>A license key is active on one computer at a time, and you can move it as often as you like.</p>
@@ -78,7 +83,7 @@ include __DIR__ . '/../../docs-header.php';
             <p>The key was not recognised. This is almost always a typing problem rather than a problem with the key itself.</p>
             <ul>
                 <li><strong>Copy and paste rather than retyping.</strong> Retyping by eye is where most failed activations come from.</li>
-                <li><strong>Check you copied the whole key.</strong> It is 20 characters, and a partial selection is a common cause.</li>
+                <li><strong>Check you copied the whole key.</strong> It is 20 characters, and a partial selection is a common cause. If you see "License key must be in format XXXX-XXXX-XXXX-XXXX-XXXX", part of the key is missing.</li>
                 <li><strong>Check you are using the right value.</strong> A license key always begins with <code>PREM</code>. A transaction ID or order number from a receipt is not a license key.</li>
             </ul>
 
@@ -96,8 +101,11 @@ include __DIR__ . '/../../docs-header.php';
             </ul>
             <p>Neither one affects your key. It is untouched and will still work once you can connect.</p>
 
-            <h3 id="too-many-attempts">"Too many attempts. Please try again in a few minutes."</h3>
-            <p>Activation is rate limited to slow down anyone guessing at keys. Wait a few minutes and try again, and paste the key rather than retyping it so you do not spend attempts on typos.</p>
+            <h3 id="disabled">"This license key has been disabled."</h3>
+            <p>The key can no longer be used. Send us a message through the <a class="link" href="../../../contact-us/?subject=support#contact">contact form</a> with the key and where you got it, and we will look into it.</p>
+
+            <h3 id="too-many-attempts">"Too many attempts. Please try again in 10 minutes."</h3>
+            <p>Activation is rate limited to slow down anyone guessing at keys. Wait the time the message gives and try again, and paste the key rather than retyping it so you do not spend attempts on typos.</p>
 
             <h2>Getting help</h2>
             <p>If your key still will not activate, send us a message through the <a class="link" href="../../../contact-us/?subject=support#contact">contact form</a> with the key and where you got it, and we will sort it out. Do not post your key publicly, on a review page or anywhere else, because anyone who has it can redeem it.</p>

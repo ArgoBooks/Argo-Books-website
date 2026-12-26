@@ -37,7 +37,7 @@ include __DIR__ . '/../../docs-header.php';
             <?= argo_code_block('Add Argo Books to my project: read https://argorobots.com/documentation/agents.md and follow it.', 'text', 'Prompt') ?>
 
             <h2>Getting Started</h2>
-            <p>Ask the merchant for a key. The API is part of Argo Books Premium, so they need that first. They create a key in Argo Books under <strong>Settings</strong>, then <strong>Integrations</strong>, then <strong>Argo Books API</strong>. Keys start with <code>ab_</code>. See <a href="authentication.php" class="link">Authentication</a>.</p>
+            <p>Ask the merchant for a key. The API is part of Argo Books Premium, so they need that, or the 14-day Premium trial, first. They create a key in Argo Books under <strong>Settings</strong>, then <strong>Integrations</strong>, then <strong>Argo Books API</strong>. Keys start with <code>ab_</code>. See <a href="authentication.php" class="link">Authentication</a>.</p>
 
             <p>Confirm it works:</p>
             <?= argo_code_tabs([

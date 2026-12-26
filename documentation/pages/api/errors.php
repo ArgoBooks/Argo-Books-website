@@ -22,15 +22,15 @@ $errorGroups = [
         'codes' => [
             'missing_api_key' => ['status' => 401, 'cause' => 'No key on the request.', 'fix' => 'Send <code>Authorization: Bearer ab_...</code> or <code>X-Api-Key</code>.'],
             'invalid_api_key' => ['status' => 401, 'cause' => 'The key is not one of ours, or does not exist.', 'fix' => 'Check for a truncated or whitespace-padded copy and paste. Ask the merchant for a fresh key.'],
-            'api_key_revoked' => ['status' => 401, 'cause' => 'The merchant revoked this key.', 'fix' => 'Treat as permanent. Prompt your user to reconnect rather than retrying.'],
+            'api_key_revoked' => ['status' => 401, 'cause' => 'The merchant deleted this key, or disconnected the API in Argo Books.', 'fix' => 'Treat as permanent. Prompt your user to reconnect rather than retrying.'],
         ],
     ],
     'invalid_request_error' => [
         'blurb' => 'Something about the request itself is wrong. The <code>param</code> field names the offending parameter whenever one is to blame.',
         'codes' => [
-            'account_inactive' => ['status' => 403, 'cause' => 'The Argo Books account behind the key is not active.', 'fix' => 'The merchant needs to re-enable the API in Settings.'],
+            'account_inactive' => ['status' => 403, 'cause' => 'The Argo Books account behind the key is not active.', 'fix' => 'Ask the merchant to contact Argo Books support.'],
             'premium_required' => ['status' => 403, 'cause' => 'The merchant behind the key does not have Argo Books Premium, or it has ended.', 'fix' => 'Ask the merchant to upgrade or renew. The key starts working again as soon as they do.'],
-            'insufficient_scope' => ['status' => 403, 'cause' => 'The key lacks <code>read</code> or <code>write</code> for this call.', 'fix' => 'Ask the merchant for a key with the scope you need.'],
+            'insufficient_scope' => ['status' => 403, 'cause' => 'The key lacks <code>read</code> or <code>write</code> for this call.', 'fix' => 'Ask the merchant for a new key. Keys created in Argo Books carry both scopes.'],
             'unknown_route' => ['status' => 404, 'cause' => 'No such path.', 'fix' => 'Check the resource name against the list in Resources.'],
             'resource_missing' => ['status' => 404, 'cause' => 'No object with that id on this account.', 'fix' => 'Confirm the id, and that it belongs to the same merchant as the key.'],
             'method_not_allowed' => ['status' => 405, 'cause' => 'Wrong verb for a valid path.', 'fix' => 'Read the <code>Allow</code> header. Note updates are <code>POST</code>, not <code>PUT</code> or <code>PATCH</code>.'],
@@ -75,7 +75,7 @@ $errorGroups = [
     'rate_limit_error' => [
         'blurb' => 'Too many requests on one key, or too many new objects on one company.',
         'codes' => [
-            'rate_limit_exceeded' => ['status' => 429, 'cause' => 'Over ' . rate_limit_max('api_v1_per_minute') . ' requests in a ' . api_rate_limit_window_phrase() . '.', 'fix' => 'Wait for <code>Retry-After</code>. Watch <code>X-RateLimit-Remaining</code> and slow down before you hit this.'],
+            'rate_limit_exceeded' => ['status' => 429, 'cause' => 'Over ' . rate_limit_max('api_v1_per_minute') . ' requests in a ' . api_rate_limit_window_phrase() . ', or too many requests with a wrong key from one address.', 'fix' => 'Wait for <code>Retry-After</code>. Watch <code>X-RateLimit-Remaining</code> and slow down before you hit this.'],
             'daily_create_limit_exceeded' => ['status' => 429, 'cause' => 'The company has created ' . rate_limit_max('api_v1_creates_per_day') . ' objects in a ' . api_rate_limit_window_phrase('api_v1_creates_per_day') . ', counting line items and webhook endpoints, across all of its keys.', 'fix' => 'Wait for <code>Retry-After</code>. If a real business needs more, contact us.'],
         ],
     ],

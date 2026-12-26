@@ -275,7 +275,7 @@ CODE],
             <h2>Retries</h2>
             <p>Any 2xx is success. Anything else is retried up to six times over about 15 hours: immediately, then after 1 minute, 5 minutes, 30 minutes, 2 hours, and 12 hours.</p>
             <p>An endpoint whose last 20 deliveries all failed is disabled automatically. Re-enable it with <code>POST /v1/webhook_endpoints/&lt;id&gt;</code> and <code>{"status":"enabled"}</code> once your receiver is fixed.</p>
-            <p>Redirects are never followed. The signature belongs to the URL the merchant approved.</p>
+            <p>Redirects are never followed. The signature belongs to the URL you registered.</p>
 
             <h2>Writing a Receiver That Behaves</h2>
             <ul>
