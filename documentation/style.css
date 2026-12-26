@@ -939,7 +939,6 @@ body.docs-page .account-avatar {
   margin: 24px 0;
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-sm);
-  overflow: hidden;
 }
 
 .country-list-head,
@@ -952,11 +951,16 @@ body.docs-page .account-avatar {
   font-size: var(--text-sm);
 }
 
+/* The headings stay in view below the 50px site header while the long list scrolls. */
 .country-list-head {
+  position: sticky;
+  top: 50px;
+  z-index: 1;
   background: var(--gray-50);
   font-weight: 600;
   color: var(--black);
   border-bottom: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 
 .country-list-head span:not(:first-child),
