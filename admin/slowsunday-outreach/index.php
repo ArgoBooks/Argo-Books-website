@@ -63,6 +63,10 @@ try {
 $sendNow = min($canSend, max(0, $dailyLimit - $sentToday));
 $followupDue = fn (array $c): bool => $c['status'] === 'sent' && $c['followed_up_at'] === null && strtotime((string) $c['sent_at']) <= strtotime('-' . SLOWSUNDAY_FOLLOWUP_DAYS . ' days');
 $canFollowUp = count(array_filter($sent, $followupDue));
+// Gemini writes around the creator's link, so only a creator whose link earns can have a follow-up written.
+$canWrite = fn (array $c): bool => $c['status'] === 'sent' && $c['followed_up_at'] === null && ($affiliates[$c['id']]['status'] ?? '') === 'active'
+    && slowsunday_creator_audience($c['audience'] ?? '') !== 'classroom';
+$writeCount = count(array_filter($sent, fn (array $c): bool => $followupDue($c) && $canWrite($c)));
 $tab = ($_GET['tab'] ?? '') === 'creators-sent' ? 'creators-sent' : 'creators-new';
 
 function sso_h(mixed $value): string
@@ -121,6 +125,7 @@ include __DIR__ . '/../admin_header.php';
     <?php if ($tabId === 'creators-sent' && $sent): ?>
     <div class="sso-actions sso-bulk">
         <span class="sso-today">Follow up anyone who has not answered in <?= SLOWSUNDAY_FOLLOWUP_DAYS ?> days.</span>
+        <button type="button" class="btn sso-btn" data-bulk="write" data-ask="Write <?= $writeCount ?> follow-ups? The drafts they have now are replaced, edits included." <?= $writeCount === 0 ? 'disabled' : '' ?>>Write all follow-ups (<?= $writeCount ?>)</button>
         <button type="button" class="btn sso-btn" data-bulk="follow_up" data-ask="Send <?= $canFollowUp ?> follow-ups, 15 seconds apart?" <?= $canFollowUp === 0 ? 'disabled' : '' ?>>Follow up all (<?= $canFollowUp ?>)</button>
     </div>
     <?php endif; ?>
@@ -141,7 +146,7 @@ include __DIR__ . '/../admin_header.php';
                 <tr><td colspan="5" class="sso-empty"><?= $tabId === 'creators-new' ? 'No unsent creators. Add one from the channels found below, or by hand.' : 'No emails sent yet.' ?></td></tr>
             <?php endif; ?>
             <?php foreach ($list as $c): ?>
-                <tr class="sso-row" data-status="<?= sso_h($c['status']) ?>" data-due="<?= $followupDue($c) ? '1' : '0' ?>" data-drafted="<?= $c['draft_body'] !== null ? '1' : '0' ?>" data-id="<?= (int) $c['id'] ?>" tabindex="0" aria-expanded="false" aria-controls="panel-<?= (int) $c['id'] ?>">
+                <tr class="sso-row" data-status="<?= sso_h($c['status']) ?>" data-due="<?= $followupDue($c) ? '1' : '0' ?>" data-write="<?= $followupDue($c) && $canWrite($c) ? '1' : '0' ?>" data-drafted="<?= $c['draft_body'] !== null ? '1' : '0' ?>" data-id="<?= (int) $c['id'] ?>" tabindex="0" aria-expanded="false" aria-controls="panel-<?= (int) $c['id'] ?>">
                     <td class="sso-name"><span class="sso-caret" aria-hidden="true">&#9656;</span><strong><?= sso_h($c['name']) ?></strong><?= sso_audience_badge($c) ?><div class="sso-sub"><?= sso_h($c['email']) ?></div></td>
                     <td><?= sso_h(sso_game_name($c['game'])) ?></td>
                     <td><span class="badge <?= sso_status_badge($c['status']) ?>"><?= sso_h($statusLabels[$c['status']] ?? $c['status']) ?></span></td>
@@ -180,13 +185,16 @@ include __DIR__ . '/../admin_header.php';
                             <?php endif; ?>
 
                             <?php if ($c['followed_up_at'] !== null || $c['status'] === 'sent'): ?>
-                            <?php $fu = $c['followed_up_at'] !== null ? ['subject' => $c['followup_subject'], 'body' => $c['followup_body']] : slowsunday_followup_text($c, $affiliate); ?>
+                            <?php $fu = slowsunday_followup_shown($c, $affiliate); ?>
                             <h3>Follow-up</h3>
                             <p class="sso-hint"><?= $c['followed_up_at'] !== null ? sso_h('Sent on ' . date('M j, Y', strtotime($c['followed_up_at'])) . '.') : sso_h('First email sent ' . date('M j', strtotime($c['sent_at'])) . '. It goes as a reply in the same thread.') ?></p>
                             <div class="form-group"><label>Subject</label><input type="text" class="sso-fu-subject" value="<?= sso_h($fu['subject']) ?>" maxlength="255" <?= $c['followed_up_at'] !== null ? 'disabled' : '' ?>></div>
                             <div class="form-group"><label>Message</label><textarea class="sso-fu-body" rows="6" <?= $c['followed_up_at'] !== null ? 'disabled' : '' ?>><?= sso_h($fu['body']) ?></textarea></div>
                             <?php if ($c['followed_up_at'] === null): ?>
-                            <div class="sso-actions"><button type="button" class="btn sso-btn" data-do="follow_up" data-ask="Send this follow-up?">Send follow-up</button></div>
+                            <div class="sso-actions">
+                                <?php if ($canWrite($c)): ?><button type="button" class="btn sso-btn" data-do="write_followup">Write follow-up</button><?php endif; ?>
+                                <button type="button" class="btn sso-btn" data-do="follow_up" data-ask="Send this follow-up?">Send follow-up</button>
+                            </div>
                             <?php endif; ?>
                             <?php endif; ?>
 

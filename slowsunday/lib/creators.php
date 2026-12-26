@@ -528,6 +528,19 @@ function slowsunday_followup_text(array $creator, ?array $affiliate = null): arr
 }
 
 /**
+ * What the follow-up box holds: the stored draft or sent email, else the fixed text.
+ *
+ * @return array{subject:string, body:string}
+ */
+function slowsunday_followup_shown(array $creator, ?array $affiliate = null): array
+{
+    if (($creator['followed_up_at'] ?? null) !== null || trim((string) ($creator['followup_body'] ?? '')) !== '') {
+        return ['subject' => (string) $creator['followup_subject'], 'body' => (string) $creator['followup_body']];
+    }
+    return slowsunday_followup_text($creator, $affiliate);
+}
+
+/**
  * Sends one follow-up, as a reply to the first email, to a creator who has not answered it.
  *
  * @return array{ok:true}|array{ok:false, error:string}

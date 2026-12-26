@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../slowsunday/lib/games.php';
 require_once __DIR__ . '/../../slowsunday/lib/creators.php';
 require_once __DIR__ . '/../../slowsunday/lib/creator_finder.php';
+require_once __DIR__ . '/../../slowsunday/lib/followup_writer.php';
 
 header('Content-Type: application/json');
 
@@ -49,6 +50,10 @@ const SSO_ERRORS = [
     'no_email' => 'Open the channel, copy its email and paste it in first.',
     'send_failed' => 'The email could not be sent. Nothing was recorded, so you can try again.',
     'not_sent' => 'Send the first email before making their giveaway codes.',
+    'no_affiliate' => 'They have no affiliate link, so no follow-up was written.',
+    'no_channel' => 'Their channel link does not lead to a YouTube channel, so no follow-up was written.',
+    'youtube' => 'Could not read this channel from YouTube.',
+    'gemini' => 'Gemini did not answer. Try again in a minute.',
 ];
 
 function sso_reply(bool $success, string $message = '', array $extra = []): never
@@ -134,6 +139,14 @@ try {
                 sso_reply(false, sso_error($result['error']), ['error' => $result['error']]);
             }
             sso_reply(true, 'Follow-up sent.');
+
+        case 'write_followup':
+            $result = slowsunday_write_followup($pdo, sso_creator_id($input));
+            if (!$result['ok']) {
+                $error = $result['error'];
+                sso_reply(false, str_starts_with($error, 'rules: ') ? 'Gemini\'s draft broke a rule (' . substr($error, 7) . '), try again.' : sso_error($error), ['error' => $error]);
+            }
+            sso_reply(true, 'Follow-up written. Read it before sending.', ['subject' => $result['subject'], 'body' => $result['body']]);
 
         case 'make_codes':
             $result = slowsunday_make_giveaway_codes($pdo, sso_creator_id($input));
