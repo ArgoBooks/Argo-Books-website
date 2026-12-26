@@ -86,9 +86,9 @@ include __DIR__ . '/../../docs-header.php';
             </div>
 
             <div class="page-navigation">
-                <a href="sales-tax-by-country.php" class="nav-button prev">
+                <a href="supported-countries.php" class="nav-button prev">
                     <span class="nav-label">Previous</span>
-                    <span class="nav-title">&larr; Sales Tax by Country</span>
+                    <span class="nav-title">&larr; Supported Countries</span>
                 </a>
                 <a href="keyboard_shortcuts.php" class="nav-button next">
                     <span class="nav-label">Next</span>

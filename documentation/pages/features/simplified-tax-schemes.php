@@ -62,7 +62,7 @@ include __DIR__ . '/../../docs-header.php';
             <p>Where the filing method allows it, tick <strong>Count tax when it is paid (cash basis)</strong> on the registration. Tax on an invoice then counts in the period each payment arrives, in proportion to what was paid, and tax on a purchase counts in the period you paid it. A bill you have not paid yet waits until you pay it.</p>
             <p>A UK business on cash basis, whose tax year starts in January, invoices £1,000.00 plus £200.00 VAT in January. The customer pays £600.00 in February and £600.00 in April. The January to March quarter collects £100.00 of VAT, and the April to June quarter collects the other £100.00.</p>
             <p>Cash basis changes only which period the tax goes on your return, not your profit, since the tax you collect is never profit. Under a scheme, the tax you keep counts on the dates the payments arrive.</p>
-            <p>Cash basis works with the regular method and with schemes that allow it, such as the Flat Rate Scheme. <a class="link" href="../reference/sales-tax-by-country.php">Sales Tax by Country</a> shows where it is offered.</p>
+            <p>Cash basis works with the regular method and with schemes that allow it, such as the Flat Rate Scheme. <a class="link" href="../reference/supported-countries.php">Supported Countries</a> shows where it is offered.</p>
 
             <h2>Japan: Simplified Tax</h2>
             <p>Choose <strong>Simplified tax (base-period taxable sales up to JPY 50,000,000)</strong> and your business type, from <strong>Type 1: wholesale</strong> to <strong>Type 6: real estate</strong>. Each type sets the share of your sales tax treated as already paid on purchases, and you owe the rest.</p>

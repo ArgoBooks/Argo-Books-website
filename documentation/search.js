@@ -65,7 +65,7 @@
             // Reference
             { id: 'how-numbers-are-calculated', title: 'How Numbers Are Calculated', category: 'Reference', folder: 'reference', keywords: 'revenue profit net tax sales tax shipping refund refunds cash basis accrual currency calculations formula gross subtotal total discount fee invoice status pending conversion sales by product' },
             { id: 'supported-currencies', title: 'Supported Currencies', category: 'Reference', folder: 'reference', keywords: 'currency currencies usd eur gbp cad aud exchange rate convert historical pending' },
-            { id: 'sales-tax-by-country', title: 'Sales Tax by Country', category: 'Reference', folder: 'reference', keywords: 'sales tax by country countries checked supported rates vat gst schemes reverse charge one stop shop filing frequency payroll countries canada united states' },
+            { id: 'supported-countries', title: 'Supported Countries', category: 'Reference', folder: 'reference', keywords: 'supported countries country sales tax by country checked rates vat gst schemes reverse charge one stop shop filing frequency payroll mileage rates canada united states uk australia' },
             { id: 'supported-languages', title: 'Supported Languages', category: 'Reference', folder: 'reference', keywords: 'language languages english spanish french german chinese arabic localization translation' },
             { id: 'keyboard_shortcuts', title: 'Keyboard Shortcuts', category: 'Reference', folder: 'reference', keywords: 'keyboard shortcuts hotkeys ctrl cmd command mac k save as quick actions full screen fullscreen f11 escape esc title bar report designer undo redo duplicate delete move align' },
 

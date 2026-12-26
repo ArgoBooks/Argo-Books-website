@@ -579,12 +579,12 @@ $isDocsLanding = true;
                     <h3>Supported Currencies</h3>
                     <p><?= count(argo_currencies_all()) ?> currencies available</p>
                 </a>
-                <a href="pages/reference/sales-tax-by-country.php" class="doc-card">
+                <a href="pages/reference/supported-countries.php" class="doc-card">
                     <div class="card-icon">
                         <?= svg_icon('globe', 20) ?>
                     </div>
-                    <h3>Sales Tax by Country</h3>
-                    <p>Countries whose sales tax rules are checked</p>
+                    <h3>Supported Countries</h3>
+                    <p>Sales tax, payroll and mileage rates by country</p>
                 </a>
                 <a href="pages/reference/supported-languages.php" class="doc-card">
                     <div class="card-icon">

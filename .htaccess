@@ -456,6 +456,7 @@ php_value upload_max_filesize 10M
     # instead of returning 404 and getting dropped from the index.
     RewriteRule ^documentation/api/errors/?$ /documentation/pages/api/errors.php [R=301,L]
     RewriteRule ^documentation/pages/security/anonymous-data\.php$ /legal/privacy.php [R=301,L]
+    RewriteRule ^documentation/pages/reference/sales-tax-by-country\.php$ /documentation/pages/reference/supported-countries.php [R=301,L]
     RewriteRule ^download\.php$ /downloads/ [R=301,L]
     RewriteRule ^download/?$ /downloads/ [R=301,L]
     RewriteRule ^contact\.php$ /contact-us/ [R=301,L]

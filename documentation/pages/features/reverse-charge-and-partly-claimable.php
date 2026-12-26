@@ -34,7 +34,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Germany:</strong> VAT on gifts above €50 is not claimable.</li>
                 <li><strong>Japan:</strong> consumption tax charged by a supplier that is not invoice-registered is 70% claimable.</li>
             </ul>
-            <p><a class="link" href="../reference/sales-tax-by-country.php">Sales Tax by Country</a> lists the partly claimable codes for each country.</p>
+            <p><a class="link" href="../reference/supported-countries.php">Supported Countries</a> lists the partly claimable codes for each country.</p>
 
             <h3>Tax you can't claim at all</h3>
             <ul>

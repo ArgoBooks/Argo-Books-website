@@ -94,7 +94,7 @@ include __DIR__ . '/../../docs-header.php';
             <p>In the United States, a code for a state starts from the state's own tax and rate. Change the rate to the combined state and local rate you charge in that city, and save one code for each city. For a customer in a state, Argo Books then uses the code you last used for that customer there.</p>
 
             <h2>Codes in Countries Not Yet Checked</h2>
-            <p>If your company is in a country Argo Books hasn't checked, your codes are your own, named by their rate, such as <strong>Tax at 15%</strong>. Add more with <strong>Add a code</strong>. See <a class="link" href="../reference/sales-tax-by-country.php">Sales Tax by Country</a> for the countries that are checked.</p>
+            <p>If your company is in a country Argo Books hasn't checked, your codes are your own, named by their rate, such as <strong>Tax at 15%</strong>. Add more with <strong>Add a code</strong>. See <a class="link" href="../reference/supported-countries.php">Supported Countries</a> for the countries that are checked.</p>
 
             <h2>Sales and Purchases You Already Recorded</h2>
             <p>When you open your company, each sale, purchase, invoice and quote that has no code yet is given the one that matches its tax. Every amount stays exactly as you saved it. A tax that matches no code gets a code named by its rate, such as <strong>Tax at 12.5%</strong>.</p>

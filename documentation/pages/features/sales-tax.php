@@ -56,7 +56,7 @@ include __DIR__ . '/../../docs-header.php';
             <p>A year that starts after January is named by both its years, such as 2024-25, and a period that is not a calendar month, quarter or year is named by its months. If you change how often you file, returns you already filed stay in the list, and a period that a filed return covers only part of is listed for the rest of its dates.</p>
 
             <h2>When a Return Is Due</h2>
-            <p>Each period's due date comes from its agency's rules for how often you file. With the Canada Revenue Agency, a quarter ending 31 March 2027 is due 30 April 2027. <a class="link" href="../reference/sales-tax-by-country.php">Sales Tax by Country</a> lists the countries whose rules Argo Books knows.</p>
+            <p>Each period's due date comes from its agency's rules for how often you file. With the Canada Revenue Agency, a quarter ending 31 March 2027 is due 30 April 2027. <a class="link" href="../reference/supported-countries.php">Supported Countries</a> lists the countries whose rules Argo Books knows.</p>
 
             <h2>Filing a Return</h2>
             <p>Each registration files its own return. Filing the Canada Revenue Agency's quarter leaves the British Columbia Ministry of Finance's quarter open until you file that one too.</p>

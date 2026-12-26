@@ -93,7 +93,7 @@ $sidebarSections = [
         'pages' => [
             'how-numbers-are-calculated' => ['title' => 'How Numbers Are Calculated'],
             'supported-currencies' => ['title' => 'Supported Currencies'],
-            'sales-tax-by-country' => ['title' => 'Sales Tax by Country'],
+            'supported-countries' => ['title' => 'Supported Countries'],
             'supported-languages' => ['title' => 'Supported Languages'],
             'keyboard_shortcuts' => ['title' => 'Keyboard Shortcuts']
         ]

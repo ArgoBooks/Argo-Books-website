@@ -1,0 +1,164 @@
+<?php
+require_once __DIR__ . '/../../../resources/icons.php';
+$pageTitle = 'Supported Countries';
+$pageDescription = 'Argo Books works in every country. See which countries have their sales tax rules, payroll and official mileage rates built in, with each country\'s rates, schemes and filing frequencies.';
+$currentPage = 'supported-countries';
+$pageCategory = 'reference';
+
+// The list is written by the same build that publishes the rules files, so this page and the app always name the same countries.
+$salesTaxIndexPath = __DIR__ . '/../../../resources/downloads/sales-tax/index.json';
+$salesTaxIndex = is_file($salesTaxIndexPath) ? json_decode((string) file_get_contents($salesTaxIndexPath), true) : null;
+$salesTaxCountries = [];
+$salesTaxBlocs = [];
+if (is_array($salesTaxIndex) && isset($salesTaxIndex['countries']) && is_array($salesTaxIndex['countries'])) {
+    foreach ($salesTaxIndex['countries'] as $entry) {
+        if (!is_array($entry) || !is_string($entry['name'] ?? null) || $entry['name'] === '') {
+            continue;
+        }
+        // A list holding anything other than plain values is read as holding only its plain values, so one bad entry can't break the table.
+        foreach (['parts', 'partlyClaimable', 'schemes', 'frequencies'] as $field) {
+            $entry[$field] = array_values(array_map('strval', array_filter((array) ($entry[$field] ?? []), 'is_scalar')));
+        }
+        // A bloc's file, such as the European Union's, holds the One Stop Shop rules and no rates or agencies of its own.
+        if (empty($entry['parts']) && empty($entry['frequencies'])) {
+            $salesTaxBlocs[] = $entry;
+        } else {
+            $salesTaxCountries[] = $entry;
+        }
+    }
+    usort($salesTaxCountries, fn($a, $b) => strcmp($a['name'], $b['name']));
+}
+
+// The mileage file is the one the app downloads, so the ticks follow the rates it actually has.
+$mileageCountries = ['CA' => true, 'US' => true];
+$mileagePath = __DIR__ . '/../../../resources/downloads/mileage/mileage.json';
+$mileage = is_file($mileagePath) ? json_decode((string) file_get_contents($mileagePath), true) : null;
+if (is_array($mileage) && isset($mileage['countries']) && is_array($mileage['countries'])) {
+    foreach ($mileage['countries'] as $entry) {
+        if (is_array($entry) && is_string($entry['country'] ?? null)) {
+            $mileageCountries[strtoupper($entry['country'])] = true;
+        }
+    }
+}
+$payrollCountries = ['CA' => true, 'US' => true];
+
+$frequencyNames = [
+    'Monthly' => 'Monthly',
+    'TwoMonthly' => 'Every two months',
+    'Quarterly' => 'Quarterly',
+    'FourMonthly' => 'Every four months',
+    'HalfYearly' => 'Every six months',
+    'Yearly' => 'Yearly',
+];
+
+function sales_tax_list(array $items): string
+{
+    $items = array_values(array_unique(array_filter(array_map('strval', $items), 'strlen')));
+    return $items ? htmlspecialchars(implode(', ', $items)) : 'None';
+}
+
+function country_tick(bool $has): string
+{
+    return $has
+        ? '<span class="country-tick" role="img" aria-label="Yes">' . svg_icon('check', 16) . '</span>'
+        : '<span class="country-none" role="img" aria-label="No">&ndash;</span>';
+}
+
+$generatedOn = null;
+if (is_array($salesTaxIndex) && !empty($salesTaxIndex['generatedOn'])) {
+    $generatedTime = strtotime((string) $salesTaxIndex['generatedOn']);
+    $generatedOn = $generatedTime ? date('j F Y', $generatedTime) : null;
+}
+
+include __DIR__ . '/../../docs-header.php';
+?>
+
+        <div class="docs-content">
+            <p>Argo Books works in every country. Invoicing, expenses, receipt scanning, reports and the rest of the app work the same wherever your business is.</p>
+
+            <p>For the countries below, Argo Books also knows the country's own rules. A tick under <strong>Sales tax</strong> means the right tax code is filled in for you, every period shows its due date, and the dashboard reminds you before a return is due. Open a country to see its rates, schemes and how often you can file. Argo Books downloads updated rules on its own, so a rate change reaches you without installing an update.</p>
+
+            <div class="info-box">
+                <strong>Every other country:</strong> add the rates you charge as your own tax codes, and confirm the amounts on the Sales Tax page before you file. See <a class="link" href="../features/tax-codes.php">Tax Codes</a>. Any currency and language can be used in any country: see <a class="link" href="supported-currencies.php">Supported Currencies</a> and <a class="link" href="supported-languages.php">Supported Languages</a>.
+            </div>
+
+            <h2>Countries</h2>
+            <?php if ($salesTaxCountries): ?>
+            <p><?php echo count($salesTaxCountries); ?> countries<?php echo $generatedOn ? ', last updated ' . htmlspecialchars($generatedOn) : ''; ?>. Rates are the ones in force when the list was last updated.</p>
+            <div class="country-list">
+                <div class="country-list-head" aria-hidden="true">
+                    <span>Country</span>
+                    <span>Sales tax</span>
+                    <span>Payroll</span>
+                    <span>Mileage rates</span>
+                </div>
+                <?php foreach ($salesTaxCountries as $country): ?>
+                <?php
+                    $code = strtoupper((string) ($country['code'] ?? ''));
+                    $countryFrequencies = (array) ($country['frequencies'] ?? []);
+                    $frequencies = array_merge(
+                        array_values(array_intersect_key($frequencyNames, array_flip($countryFrequencies))),
+                        array_diff($countryFrequencies, array_keys($frequencyNames))
+                    );
+                ?>
+                <details class="country-row">
+                    <summary>
+                        <span class="country-name"><?php echo svg_icon('chevron-right', 16, 'country-chevron'); ?><?php echo htmlspecialchars($country['name']); ?></span>
+                        <span class="country-cell" data-label="Sales tax"><?php echo country_tick(true); ?></span>
+                        <span class="country-cell" data-label="Payroll"><?php echo country_tick(isset($payrollCountries[$code])); ?></span>
+                        <span class="country-cell" data-label="Mileage rates"><?php echo country_tick(isset($mileageCountries[$code])); ?></span>
+                    </summary>
+                    <dl class="country-details">
+                        <dt>Taxes and rates</dt>
+                        <dd><?php echo sales_tax_list((array) ($country['parts'] ?? [])); ?></dd>
+                        <dt>Partly claimable</dt>
+                        <dd><?php echo sales_tax_list((array) ($country['partlyClaimable'] ?? [])); ?></dd>
+                        <dt>Simplified schemes</dt>
+                        <dd><?php echo sales_tax_list((array) ($country['schemes'] ?? [])); ?></dd>
+                        <dt>Reverse charge</dt>
+                        <dd><?php echo !empty($country['reverseCharge']) ? 'Yes' : 'No'; ?></dd>
+                        <dt>How often you can file</dt>
+                        <dd><?php echo sales_tax_list($frequencies); ?></dd>
+                        <dt>One Stop Shop</dt>
+                        <dd><?php echo !empty($country['oss']) ? 'Yes' : 'No'; ?></dd>
+                    </dl>
+                </details>
+                <?php endforeach; ?>
+            </div>
+            <?php if ($salesTaxBlocs): ?>
+            <p>Also checked: the One Stop Shop rules of the <?php echo sales_tax_list(array_column($salesTaxBlocs, 'name')); ?>, for selling to customers in other member countries.</p>
+            <?php endif; ?>
+            <?php else: ?>
+            <p>The list of countries will be shown here shortly.</p>
+            <?php endif; ?>
+
+            <h2>What Each Column Means</h2>
+            <ul>
+                <li><strong>Sales tax:</strong> Argo Books knows the country's sales tax rules and files each period with its due date. See <a class="link" href="../features/sales-tax.php">Sales Tax</a>.</li>
+                <li><strong>Payroll:</strong> pay runs with the country's tax deductions, pay stubs and year-end forms. Payroll is available in Canada and the United States. See <a class="link" href="../features/payroll.php">Payroll</a>.</li>
+                <li><strong>Mileage rates:</strong> trips are logged at the country's official rate per mile or kilometre. See <a class="link" href="../features/mileage-log.php">Mileage Log</a>.</li>
+            </ul>
+
+            <h2>What the Sales Tax Details Mean</h2>
+            <ul>
+                <li><strong>Taxes and rates:</strong> each tax the country charges, such as GST 5% or VAT 20%. Argo Books uses the rate in force on each sale's own date.</li>
+                <li><strong>Partly claimable:</strong> the tax codes for purchases where only part of the tax can be claimed back, such as meals. See <a class="link" href="../features/reverse-charge-and-partly-claimable.php">Reverse Charge and Partly Claimable Purchases</a>.</li>
+                <li><strong>Simplified schemes:</strong> the filing methods that set what you owe from your sales, and Cash basis where tax can be counted when money is paid. See <a class="link" href="../features/simplified-tax-schemes.php">Simplified Tax Schemes</a>.</li>
+                <li><strong>Reverse charge:</strong> whether some purchases or sales have the customer account for the tax rather than the seller.</li>
+                <li><strong>How often you can file:</strong> the frequencies you can choose for a registration in that country. Each one comes with its due date.</li>
+                <li><strong>One Stop Shop:</strong> whether a business there can report sales to customers in other member countries on one return. See <a class="link" href="../features/tax-registrations.php">Tax Registrations</a>.</li>
+            </ul>
+
+            <div class="page-navigation">
+                <a href="supported-currencies.php" class="nav-button prev">
+                    <span class="nav-label">Previous</span>
+                    <span class="nav-title">&larr; Supported Currencies</span>
+                </a>
+                <a href="supported-languages.php" class="nav-button next">
+                    <span class="nav-label">Next</span>
+                    <span class="nav-title">Supported Languages &rarr;</span>
+                </a>
+            </div>
+        </div>
+
+<?php include __DIR__ . '/../../docs-footer.php'; ?>

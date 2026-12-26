@@ -56,9 +56,9 @@ include __DIR__ . '/../../docs-header.php';
                     <span class="nav-label">Previous</span>
                     <span class="nav-title">&larr; How Numbers Are Calculated</span>
                 </a>
-                <a href="sales-tax-by-country.php" class="nav-button next">
+                <a href="supported-countries.php" class="nav-button next">
                     <span class="nav-label">Next</span>
-                    <span class="nav-title">Sales Tax by Country &rarr;</span>
+                    <span class="nav-title">Supported Countries &rarr;</span>
                 </a>
             </div>
         </div>
