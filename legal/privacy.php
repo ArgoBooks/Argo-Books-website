@@ -246,6 +246,19 @@
                 email us at <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a> and we
                 will delete what has already been collected for your installation.</p>
 
+            <h3>Setup Tips by Email</h3>
+            <p>When you create a company, the first step has an optional Email field. If you fill it in, we
+                store that address with the company's country, the language Argo Books is set to, the version of
+                the app, whether you use Windows, macOS or Linux, and the date you signed up. Over the following
+                two weeks we send five short emails with setup tips: getting your records in, sending invoices,
+                payroll or reports, sales tax and what Premium adds. The country decides which payroll and sales
+                tax emails you get. Every email has an unsubscribe link, and the emails stop on their own once
+                that address buys Premium, which we check against our Premium records. Leave the field empty and
+                nothing is stored or sent. We do not share the address or use it for anything else. If you
+                unsubscribe, we keep the address only as a record that it must not be emailed again, and you can
+                ask us at <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a> to
+                delete it.</p>
+
             <h3>Receipt Scanning, Bank Statements and Spreadsheet Import</h3>
             <p>These features cannot run on your computer alone, so the file you give them leaves your
                 device. When you scan a receipt, the image is sent to our server, which passes it to Google
@@ -510,7 +523,7 @@
                     payment portal.</li>
                 <li><strong>Shopify</strong>: billing for the Shopify app's paid plans, and the store data
                     described under "Shopify App".</li>
-                <li><strong>Resend</strong>: sending email, such as invoices, account notices and license keys.</li>
+                <li><strong>Resend</strong>: sending email, such as invoices, account notices, license keys and setup tips.</li>
                 <li><strong>Cloudflare</strong>: checking that form and scanner submissions come from a person.</li>
                 <li><strong>Open Exchange Rates</strong>: currency rates, requested without sending anything
                     that describes you.</li>
