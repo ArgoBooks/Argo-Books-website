@@ -497,7 +497,7 @@ if (!function_exists('ua_fmt')) {
 /* How much is in the file. Its own type rather than 'company': that one is claimed by the
    CompanyCreated merge, which would otherwise fold the creation into a scale row. */
 .ua-evt.scale .ua-evt-text { color:#0f766e; font-family:monospace; }
-.ua-title-bits { font-size:.8rem; font-weight:400; color:var(--gray-500); margin-left:.5rem; }
+.ua-title-bits { font-size:.8rem; font-weight:400; color:inherit; margin-left:.5rem; }
 [data-theme="dark"] .ua-card { background:var(--gray-800); border-color:var(--gray-700); }
 [data-theme="dark"] .ua-card h3, [data-theme="dark"] .ua-meta, [data-theme="dark"] .ua-row, [data-theme="dark"] .ua-row b, [data-theme="dark"] .ua-evt-text { color:var(--white); }
 [data-theme="dark"] .ua-timeline { border-color:var(--gray-700); }
@@ -517,7 +517,6 @@ if (!function_exists('ua_fmt')) {
 [data-theme="dark"] .ua-evt.scale .ua-evt-text { color:#5eead4; }
 [data-theme="dark"] .ua-key { background:var(--gray-700); border-color:var(--gray-600); color:var(--white); }
 [data-theme="dark"] .ua-evt.company .ua-evt-text { color:#c4b5fd; }
-[data-theme="dark"] .ua-title-bits { color:var(--gray-500); }
 
 /* Filter controls. Pagination itself is the shared admin TablePaginator. */
 .ua-controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:1rem; }
