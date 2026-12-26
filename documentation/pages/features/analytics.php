@@ -16,26 +16,26 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Global Controls</h2>
             <p>Two controls at the top of the page apply across all tabs:</p>
             <ul>
-                <li><strong>Date Range:</strong> Filter all data by a preset period or select a custom date range with start and end dates</li>
-                <li><strong>Chart Type:</strong> Switch between Column, Line, Step Line, Area, and Scatter chart styles</li>
+                <li><strong>Date Range:</strong> Filter all data by a preset period or select a custom date range with start and end dates. Argo Books remembers a custom range the next time you open it</li>
+                <li><strong>Chart Type:</strong> Switch between Area, Column, Line, Step Line, and Scatter chart styles. The Geographic tab has no chart type, since its charts are pies and a map</li>
             </ul>
 
             <h2>Dashboard Tab</h2>
             <p>A high-level summary of your financial performance. Four cards across the top show <strong>Total Expenses</strong>, <strong>Total Revenue</strong>, <strong>Net Profit</strong> and <strong>Profit Margin</strong>, followed by:</p>
             <ul>
-                <li><strong>Profits:</strong> Track net profit over time</li>
+                <li><strong>Total Profits:</strong> Track net profit over time</li>
                 <li><strong>Expenses vs Revenue:</strong> Compare expense and revenue totals side by side</li>
-                <li><strong>Revenue Trends:</strong> Visualize revenue changes over time</li>
+                <li><strong>Total Revenue:</strong> Visualize revenue changes over time</li>
                 <li><strong>Revenue Distribution:</strong> Breakdown of revenue by category</li>
-                <li><strong>Expense Trends:</strong> Visualize expense changes over time</li>
+                <li><strong>Total Expenses:</strong> Visualize expense changes over time</li>
                 <li><strong>Expense Distribution:</strong> Breakdown of expenses by category</li>
             </ul>
 
             <h2>Products Tab</h2>
-            <p>Sales performance one product at a time. Cards show <strong>Product Revenue</strong>, <strong>Units Sold</strong>, <strong>Avg Sale Price</strong> and <strong>Products Sold</strong>.</p>
+            <p>Sales performance one product at a time. Cards show <strong>Product Revenue</strong>, <strong>Units sold</strong>, <strong>Avg sale price</strong> and <strong>Products Sold</strong>.</p>
             <ul>
                 <li><strong>Product picker:</strong> search for a product, or step through your catalog with the previous and next arrows</li>
-                <li><strong>Revenue trend:</strong> a chart of the selected product's revenue over the date range</li>
+                <li><strong>Revenue Over Time:</strong> a chart of the selected product's revenue over the date range</li>
                 <li><strong>Per-product figures:</strong> units sold, revenue, and average sale price for the selected product</li>
             </ul>
 
@@ -44,7 +44,7 @@ include __DIR__ . '/../../docs-header.php';
             </div>
 
             <h2>Geographic Tab</h2>
-            <p>Visualize where your business activity is concentrated:</p>
+            <p>Visualize where your business activity is concentrated. Use the <strong>Country</strong>, <strong>Region</strong> and <strong>City</strong> buttons at the top of the tab to group suppliers and customers by country, by state or province, or by city. The world map always shows countries.</p>
             <ul>
                 <li><strong>Countries of Origin:</strong> Breakdown of supplier countries based on your purchases</li>
                 <li><strong>Companies of Origin:</strong> Breakdown of individual suppliers by transaction volume</li>
@@ -79,9 +79,9 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Taxes Tab</h2>
             <p>Monitor tax collection, liabilities, and rates across your business. Cards show <strong>Tax Collected</strong>, <strong>Tax Paid</strong>, <strong>Net Tax Liability</strong> and <strong>Effective Tax Rate</strong>, alongside:</p>
             <ul>
-                <li><strong>Tax Collected vs Paid:</strong> Chart comparing tax collected and tax paid over time</li>
+                <li><strong>Tax Collected vs Paid:</strong> Chart comparing tax collected and tax paid over time. If you collect tax for more than one tax agency, tick <strong>By agency</strong> to split the tax collected by agency</li>
                 <li><strong>Tax Rate Distribution:</strong> Breakdown of transactions by tax rate bracket</li>
-                <li><strong>Tax Liability Trend:</strong> Chart tracking net tax liability over time</li>
+                <li><strong>Net Tax Liability:</strong> Chart tracking net tax liability over time</li>
                 <li><strong>Tax by Category:</strong> See which product categories generate the most tax</li>
                 <li><strong>Tax by Product:</strong> Drill down to individual product-level tax amounts</li>
                 <li><strong>Expense vs Revenue Tax:</strong> Compare tax amounts against expense and revenue totals</li>
@@ -116,7 +116,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Top refunded items:</strong> which products are being refunded</li>
                 <li><strong>Top reasons:</strong> why refunds were issued</li>
                 <li><strong>By channel:</strong> how the refunds were made</li>
-                <li><strong>Refunds by month:</strong> the last twelve months, for longer-term context</li>
+                <li><strong>Refunds by month (last 12):</strong> the last twelve months, for longer-term context</li>
             </ul>
             <p>If you have not issued any refunds in the past 90 days, the tab says so rather than showing empty charts.</p>
 

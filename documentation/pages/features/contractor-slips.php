@@ -20,7 +20,7 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Who Needs Slips</h2>
             <ul>
                 <li><strong>Canada:</strong> A T4A slip (box 048, fees for services) for each contractor you paid more than $500 in a calendar year. Slips are due the last day of February, which is March 1, 2027 for 2026 slips.</li>
-                <li><strong>US:</strong> A 1099-NEC for each contractor you paid $2,000 or more in a calendar year. Forms are due January 31, which is February 1, 2027 for 2026. Corporations are generally left out.</li>
+                <li><strong>US:</strong> A 1099-NEC for each contractor you paid $2,000 or more in a calendar year, or $2,100 or more from 2027. Forms are due January 31, which is February 1, 2027 for 2026. Corporations are generally left out.</li>
             </ul>
 
             <h2>Marking a Contractor</h2>

@@ -34,16 +34,17 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Reorder Points</h2>
             <p>Set stock thresholds to stay on top of your inventory:</p>
             <ul>
-                <li><strong>Reorder Point:</strong> Get alerted when stock falls below this quantity</li>
-                <li><strong>Overstock Threshold:</strong> Get notified when stock exceeds this level</li>
+                <li><strong>Reorder Point:</strong> When stock falls to this quantity, the product shows as Low Stock and you get a low stock alert</li>
+                <li><strong>Overstock Threshold:</strong> When stock reaches this level, the product shows as Overstock on Stock Levels</li>
             </ul>
 
             <h2>Low Stock Alerts</h2>
             <p>Argo Books automatically monitors your inventory and notifies you when action is needed:</p>
             <ul>
-                <li><strong>Dashboard Alerts:</strong> Low stock items appear on your main dashboard</li>
+                <li><strong>Dashboard Alerts:</strong> add the Low Stock Alerts widget to your <a class="link" href="dashboard.php">Dashboard</a> to see low stock items there</li>
                 <li><strong>Notification Center:</strong> View all inventory alerts in one place</li>
             </ul>
+            <p>Turn the alerts on or off under <strong>Settings &gt; Notifications</strong>, with <strong>Low Stock Alert</strong> and <strong>Out of Stock Alert</strong>.</p>
 
             <h2>Inventory Adjustments</h2>
             <p>To change stock by hand, click "New Adjustment" on the "Adjustments" page, or the adjust button on a row in Stock Levels. Pick one of three types:</p>
@@ -63,10 +64,11 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Record a revenue transaction (stock decreases)</li>
                 <li>Record an expense transaction (stock increases)</li>
                 <li>Receive a purchase order (stock increases)</li>
-                <li>Bring in revenue or purchases from Stripe or the Argo Books API</li>
+                <li>Bring in revenue or purchases from Stripe, Shopify or the Argo Books API</li>
                 <li>Rent items out or take them back (see <a class="link" href="rental.php">Rental Management</a>)</li>
+                <li>Record a <a class="link" href="returns.php">return</a>, when "Put the returned items back in stock" is ticked (or "Take the returned items out of stock" for a return to a supplier)</li>
             </ul>
-            <p><a class="link" href="returns.php">Returns</a> and <a class="link" href="lost-damaged.php">lost or damaged</a> records don't change stock. Record an adjustment if the items should come off or go back on the shelf.</p>
+            <p><a class="link" href="lost-damaged.php">Lost or damaged</a> records don't change stock. Record an adjustment if the items should come off the shelf.</p>
 
             <h2>Inventory Dashboard</h2>
             <p>Monitor your inventory at a glance with key metrics:</p>
@@ -74,7 +76,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Total Units:</strong> Total inventory across all products</li>
                 <li><strong>In Stock:</strong> Products with healthy stock levels</li>
                 <li><strong>Low Stock:</strong> Products below their reorder point</li>
-                <li><strong>Out of Stock:</strong> Products with zero inventory</li>
+                <li><strong>Out of Stock:</strong> Products with zero inventory, or below zero</li>
                 <li><strong>Overstock:</strong> Products above their overstock threshold</li>
             </ul>
 

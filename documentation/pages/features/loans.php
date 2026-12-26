@@ -59,7 +59,7 @@ include __DIR__ . '/../../docs-header.php';
             <h2>History</h2>
             <p>Click the history button on a loan to open its History window. It lists every entry, newest first, with the date, type (<strong>Opening balance</strong>, <strong>Borrowed</strong> or <strong>Payment</strong>), amount, interest, principal, what was owed after it and a check when it is matched to a bank line. From here you can click <strong>Record Payment</strong> or <strong>Borrow More</strong>, and edit or delete any entry. The first entry can be edited but not deleted. A change that would leave later payments paying more than is owed is not saved.</p>
             <p>To change a loan's name, lender, rate or notes, use the edit button on its row. To change an amount, edit the entry in History.</p>
-            <p>When a loan owes nothing after at least one payment, its status changes to <strong>Paid off</strong>. It stays in the list so you can still open its History. Deleting a loan removes it and all its entries, and asks you to confirm first. Every add, edit and delete can be undone, and appears under Loans in <a href="history-modal.php" class="link">Version History</a>.</p>
+            <p>When a loan owes nothing after at least one payment, its status changes to <strong>Paid off</strong>. It stays in the list so you can still open its History. Deleting a loan removes it and all its entries, and asks you to confirm first. Every add, edit and delete can be undone, and appears under Loan in <a href="history-modal.php" class="link">Version History</a>.</p>
 
             <h2>In Your Reports</h2>
             <ul>

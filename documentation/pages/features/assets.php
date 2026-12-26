@@ -52,7 +52,7 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>By calendar year:</strong> each year takes the class's rate of what's left.</li>
                 <li><strong>A different first year:</strong> CRA only allows part of the rate, or sometimes more, in the year you buy an asset. The half-year rule allows half; recent budgets have allowed one and a half times the rate for a few years to encourage investment. Argo Books uses the rule for the date you bought it, and the form says which.</li>
-                <li><strong>Nothing in the year it's sold:</strong> the year an asset leaves the business has no depreciation.</li>
+                <li><strong>Nothing in the year it's sold:</strong> the year an asset leaves the business has no depreciation. The exception is a Class 10.1 passenger vehicle you owned at the start of that year, which gets half a year's depreciation, as CRA allows.</li>
             </ul>
             <p>Argo Books keeps the rates up to date, so a budget's change reaches you without installing an update. On the expense form, the type you pick under "This is an asset" carries its CRA class the same way, so a Canadian company isn't asked for a number of years.</p>
             <p>A few things CRA handles that Argo Books doesn't: the cost limit on class 10.1 passenger vehicles, tax years that don't end on December 31, and depreciating a whole class as one pool. Your accountant takes care of these when filing.</p>
@@ -60,7 +60,7 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Selling or Disposing of an Asset</h2>
             <p>When an asset leaves the business, click the "Sell or dispose" button on its row on the Assets page. Choose whether it was sold or scrapped or given away, the date, and the sale price if it was sold.</p>
             <p>The window shows what the asset was worth on your books on that date, and whether the sale is a gain or a loss: the difference between what you got for it and that book value. Depreciation stops from the month it left.</p>
-            <p>The sale price counts as money coming into the business, so there's no need to also record the sale as revenue. If you recorded a sale by mistake, the "Undo sale" button on the row puts the asset back on your books.</p>
+            <p>The sale price counts as money coming into the business, so there's no need to also record the sale as revenue. If you recorded a sale by mistake, the "Undo sale or disposal" button on the row puts the asset back on your books.</p>
 
             <h2>Assets in Your Reports</h2>
             <ul>

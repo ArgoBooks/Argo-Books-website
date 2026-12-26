@@ -14,7 +14,7 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Lost & Damaged Dashboard</h2>
             <p>The Lost / Damaged page (under Tracking in the sidebar) displays four summary cards at the top:</p>
             <ul>
-                <li><strong>Total Lost/Damaged:</strong> Total number of recorded loss events</li>
+                <li><strong>Total Lost / Damaged:</strong> Total number of recorded loss events</li>
                 <li><strong>Lost Items:</strong> Items recorded as lost or stolen</li>
                 <li><strong>Damaged Items:</strong> Items recorded as damaged</li>
                 <li><strong>Total Loss Value:</strong> Combined financial value of all losses</li>
@@ -38,7 +38,10 @@ include __DIR__ . '/../../docs-header.php';
             </ul>
 
             <h2>Viewing Loss History</h2>
-            <p>The table shows all recorded losses with the product name, date, reason, loss value, and action buttons. Use the search and date range filter to find specific records.</p>
+            <p>The table shows all recorded losses with the ID, product name, date, reason, loss value, and action buttons. Use the search box to find a product, and the filter to show only lost or only damaged items, or a date range. Click the view details button on a row to see the whole record.</p>
+
+            <h2>Undoing a Loss</h2>
+            <p>If an item turns up again, or was marked by mistake, click the undo button on its row on the Lost / Damaged page, or "Undo Lost / Damaged" on the transaction's row on the Expenses or Revenue page, and confirm. The record is removed. Undoing from the transaction's row also asks for a reason and a note, which are kept in <a class="link" href="history-modal.php">Version History</a>.</p>
 
             <div class="page-navigation">
                 <a href="returns.php" class="nav-button prev">

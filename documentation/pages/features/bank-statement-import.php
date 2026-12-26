@@ -19,9 +19,9 @@ include __DIR__ . '/../../docs-header.php';
 
             <h2>How It Works</h2>
             <ol class="steps-list">
-                <li>Open the <strong>Import</strong> menu, from the File menu or the Import button on the Expenses or Revenue page, and choose <strong>Bank statement</strong></li>
-                <li>Select a CSV, Excel, or PDF statement from your bank</li>
-                <li>Argo Books reads the lines and prepares a transaction for each one, with a type, amount, description, and category already filled in</li>
+                <li>Click <strong>Import</strong> on the Expenses or Revenue page and choose <strong>Import bank statement</strong>, or open <strong>File &gt; Import</strong> and choose <strong>Bank Statement</strong></li>
+                <li>Click <strong>Choose statement</strong> and select the statement file from your bank</li>
+                <li>Argo Books reads the lines and prepares a transaction for each one, with the product, category, and supplier or customer already filled in where it can</li>
                 <li>Review the rows, adjust anything you want, and click <strong>Import</strong></li>
                 <li>The new transactions appear on your Expenses and Revenue pages, ready to use</li>
             </ol>
@@ -29,9 +29,9 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Automatic Categorization</h2>
             <p>Every line is sorted for you before you import:</p>
             <ul>
-                <li><strong>Rules first</strong>: if you have a rule for a merchant (for example, anything from "Shell" is "Fuel"), it is applied instantly.</li>
-                <li><strong>AI for the rest</strong>: lines without a rule are categorized by AI based on the merchant and description.</li>
-                <li><strong>It learns</strong>: when you correct a category, Argo Books remembers your choice and applies it to that merchant next time.</li>
+                <li><strong>Rules first</strong>: if you have a rule for a merchant (for example, anything from "Shell" is "Fuel"), it is applied instantly. A merchant whose name matches one of your products, suppliers or customers is filled in too.</li>
+                <li><strong>AI for the rest</strong>: lines still missing a product, or a supplier or customer, are filled in by AI based on the merchant and description. It picks from the ones you already have, or suggests new ones.</li>
+                <li><strong>It learns</strong>: when you correct a line, Argo Books remembers your choice and applies it to that merchant next time.</li>
             </ul>
             <p>If a line references a category, supplier, or customer that does not exist yet, Argo Books creates it for you, so you never have to stop and set things up first.</p>
 
@@ -41,11 +41,16 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Reviewing and Editing Rows</h2>
             <p>Before anything is imported, you get a row for each statement line so you stay in control:</p>
             <ul>
-                <li><strong>Type</strong>: switch a row between expense and revenue</li>
-                <li><strong>Details</strong>: edit the description, amount, category, and supplier or customer</li>
+                <li><strong>Amount</strong>: money out shows in red and becomes an expense, and money in shows in green and becomes revenue. The sign of the amount decides which one a line is.</li>
+                <li><strong>Product and category</strong>: pick a product, or type a new name to create it. A product you pick brings its own category, and a new one lets you pick or type a category.</li>
+                <li><strong>Supplier or customer</strong>: pick one, type a new name, or use "Create one" to fill in the full form without leaving the import. A name you type on one line is offered on the others.</li>
                 <li><strong>Include or exclude</strong>: leave out any line you do not want, such as an internal transfer</li>
-                <li><strong>Create as you go</strong>: a "Create one" option lets you add a new category, supplier, customer, or product without leaving the import</li>
+                <li><strong>Already imported</strong>: a line that matches a transaction already in your books is marked, and Argo Books asks before importing it again</li>
             </ul>
+            <h3>Card statements</h3>
+            <p>Some card statements list purchases as positive amounts, so they read as money coming in. Click <strong>Swap money in and out</strong> to turn every line around, so purchases become money out and payments become money in. The product, category, and supplier or customer are then filled in again for each line.</p>
+            <h3>Filed sales tax periods</h3>
+            <p>A sale or purchase can't be added to a sales tax period you have already filed. If some lines are dated in a filed period, Argo Books offers to skip them and import the rest.</p>
             <h3>Owner money</h3>
             <p>A deposit from your own pocket, or cash you took out for yourself, is not a sale or an expense. Click <strong>Owner money</strong> on that row to import it as <a href="owner-money.php" class="link">owner money</a> instead. The row needs no product, category, customer or supplier. It becomes Money In or Money Out depending on whether the amount is a deposit or a withdrawal, and it is left out of automatic categorization and rules. Click <strong>Not owner money</strong> to switch the row back.</p>
 
@@ -59,9 +64,12 @@ include __DIR__ . '/../../docs-header.php';
 
             <h2>Supported File Formats</h2>
             <ul>
-                <li><strong>CSV (.csv)</strong> and <strong>Excel (.xlsx)</strong>: column detection happens locally and instantly, recognizing common header names. A statement only needs a date and either a signed amount column or separate debit and credit columns.</li>
+                <li><strong>CSV, TSV or text (.csv, .tsv, .txt)</strong> and <strong>spreadsheets (.xlsx, .xlsm, .xls, .ods)</strong>: column detection happens locally and instantly, recognizing common header names. A statement only needs a date and either a signed amount column or separate debit and credit columns.</li>
+                <li><strong>Bank download files (.ofx, .qfx, .qbo)</strong>: the files most banks offer for Quicken and QuickBooks.</li>
                 <li><strong>PDF (.pdf)</strong>: statements that you only have as a PDF can be imported directly.</li>
+                <li><strong>Photos and scans (.jpg, .png, .webp, .heic, .tiff)</strong>: a photo or scan of a paper statement is read just like a PDF.</li>
             </ul>
+            <p>In the sample company, <strong>Use a sample statement</strong> lets you try the import without a file of your own.</p>
             <p>If a statement uses unusual or cryptic headers that cannot be recognized automatically, the AI importer is used as a backup to read the columns.</p>
 
             <h2>Usage</h2>

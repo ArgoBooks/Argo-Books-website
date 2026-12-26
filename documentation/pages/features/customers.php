@@ -10,7 +10,7 @@ include __DIR__ . '/../../docs-header.php';
 
         <div class="docs-content">
             <p>Build lasting relationships with your customers using Argo Books' customer management features.
-            Keep track of customer information, expense history, and preferences to deliver personalized
+            Keep track of customer information, purchase history, and preferences to deliver personalized
             service that keeps them coming back.</p>
 
             <p>Customers live under the <strong>Revenue</strong> section of the sidebar, alongside Revenue, Invoices, and your revenue categories and products.</p>
@@ -23,7 +23,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Address:</strong> Street, city, state or province, postal code, and country. The country and province or state decide the tax code your sales to the customer get (see <a class="link" href="tax-codes.php">Tax Codes</a>)</li>
                 <li><strong>Tax number (VAT, GST or similar):</strong> For business customers. A customer with a tax number counts as a business for sales tax, such as for the reverse charge on services sold abroad</li>
                 <li><strong>Photo:</strong> An optional profile photo, shown in lists so you can pick people out at a glance</li>
-                <li><strong>Status:</strong> Track whether customers are Active or Inactive</li>
+                <li><strong>Status:</strong> Active or Inactive. New customers are Active, and the Status column of a <a class="link" href="spreadsheet-import.php">spreadsheet import</a> can mark a customer Inactive. Filter Customers can show either</li>
                 <li><strong>Tags:</strong> Labels you choose, such as "Top customer" or "Do not serve" (see below)</li>
                 <li><strong>Notes:</strong> Add personal notes about preferences or special requirements</li>
             </ul>
@@ -33,13 +33,16 @@ include __DIR__ . '/../../docs-header.php';
             <ol class="steps-list">
                 <li>Add or edit a customer</li>
                 <li>In the <strong>Tags</strong> field, below Phone, click the <strong>Add a tag</strong> box</li>
-                <li>Pick one of your existing tags, or type a new one and click <strong>Add tag</strong></li>
+                <li>Pick one of your existing tags, or type a new one and choose <strong>Create new tag</strong>. In the <strong>Add Tag</strong> window, pick its color and click <strong>Add Tag</strong></li>
                 <li>Click <strong>Save</strong></li>
             </ol>
             <p>Tags can be up to 30 characters. Capital letters don't matter, so typing "red flag" adds "Red Flag" if you already have it. Click the x on a tag to remove it. Tag changes take effect when you save, and Cancel discards them.</p>
 
             <h3>Tag colors</h3>
             <p>Click a tag in the customer form to choose its color: <strong>Gray</strong>, <strong>Red</strong>, <strong>Yellow</strong>, <strong>Green</strong> or <strong>Blue</strong>. A tag with no color chosen is gray. A tag has one color across your whole company, so changing it changes it on every customer who has that tag.</p>
+
+            <h3>Managing tags</h3>
+            <p>Click <strong>Manage Tags</strong> on the Customers page to see every tag with how many customers have it. From there you can add a tag, change its color, rename it or delete it. Renaming a tag to the name of another tag combines the two, and deleting a tag removes it from every customer who has it. Each change can be undone.</p>
 
             <h3>Seeing tags and finding customers</h3>
             <ul>
@@ -59,13 +62,14 @@ include __DIR__ . '/../../docs-header.php';
             <p>The Customers sheet has a <strong>Tags</strong> column after Notes. When you export, a customer's tags are joined with commas. When you import, separate tags with commas or semicolons. Colors are not in the sheet: an imported tag takes the color your company already uses for it, or gray. When an import updates an existing customer, its tags are only replaced if the sheet has a Tags column. See <a class="link" href="spreadsheet-import.php">Spreadsheet Import</a>.</p>
 
             <h2>Transaction History</h2>
-            <p>View a complete history of all transactions with each customer:</p>
+            <p>Click <strong>View History</strong> on a customer's row to open <strong>Customer History</strong>, a list of everything you have recorded with that customer:</p>
             <ul>
-                <li>All past purchases and sales linked to the customer</li>
-                <li>Total purchases to date, and the date of their most recent transaction</li>
-                <li>Last rental date for rental customers</li>
-                <li>Complete transaction records with dates and amounts</li>
+                <li>Invoices, payments, refunds and credit notes</li>
+                <li>Invoices you have written off</li>
+                <li>Rentals and returns</li>
+                <li>The date, type, description, amount and status of each one</li>
             </ul>
+            <p>Click <strong>Filter</strong> to narrow the list by transaction type, status, date range or amount. On the Customers page itself, <strong>Filter Customers</strong> can also find customers by payment status, outstanding amount or last rental date.</p>
 
             <div class="info-box">
                 <strong>Tip:</strong> The Customers tab in <a class="link" href="analytics.php">Analytics</a> turns these profiles into retention, lifetime value and top-customer figures, and a customer counts as active only if they bought something inside the selected date range.
