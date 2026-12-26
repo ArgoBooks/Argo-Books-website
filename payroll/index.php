@@ -486,6 +486,10 @@ $faqs = [
                         <h3>QuickBooks Payroll alternatives (US) <?= svg_icon('arrow-top-right', 15) ?></h3>
                         <p>A fee per employee and per extra state, against one flat price.</p>
                     </a>
+                    <a class="pr-compare-card" href="../compare/quickbooks-desktop-payroll-alternatives/">
+                        <h3>QuickBooks Desktop Payroll alternatives <?= svg_icon('arrow-top-right', 15) ?></h3>
+                        <p>Payroll that stays on your computer, with no Desktop version to keep in support.</p>
+                    </a>
                     <a class="pr-compare-card" href="../features/payroll/">
                         <h3>How payroll works <?= svg_icon('arrow-right-sm', 15) ?></h3>
                         <p>The full feature walkthrough: pay runs, deductions, stubs and year end.</p>

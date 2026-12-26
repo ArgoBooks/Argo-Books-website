@@ -25,6 +25,7 @@ function argo_compare_index(): array
         'gusto-alternatives'               => 'Gusto alternatives',
         'adp-alternatives'                 => 'ADP alternatives',
         'quickbooks-payroll-alternatives-us' => 'QuickBooks Payroll alternatives (US)',
+        'quickbooks-desktop-payroll-alternatives' => 'QuickBooks Desktop Payroll alternatives',
         'bonsai-alternatives'          => 'Bonsai alternatives',
         'gnucash-alternatives'         => 'GnuCash alternatives',
         'honeybook-alternatives'       => 'HoneyBook alternatives',

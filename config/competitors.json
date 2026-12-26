@@ -486,6 +486,29 @@
     "rate_checked": "2026-12-24",
     "rate_source": "Bank of Canada"
   },
+  "quickbooks-desktop-payroll": {
+    "name": "QuickBooks Desktop Payroll",
+    "currency": "CAD",
+    "category": "payroll-us",
+    "_note": "US edition. Checked on 2026-12-26 against quickbooks.intuit.com/payroll/desktop/, /payroll/desktop/enhanced/ and /desktop/enterprise/pricing/: Enhanced Payroll is included with QuickBooks Enterprise Gold and Platinum, at up to US$3 per employee a month (US$3 for 1 to 9 employees, falling to US$0 at 220 or more), and you file the taxes yourself, with e-file and e-pay in selected states. Assisted Payroll is included with Enterprise Diamond, which is monthly only, at US$2.50 per employee per pay period; Intuit files and pays the taxes, with next-day direct deposit, and it is not available in Indiana or Wyoming. Contractor direct deposits are US$1.75 each. The Enterprise subscription itself is not recorded, because the pricing page shows only a 'starting at' figure. The stop-sell notice (updated 2026-10-16) says Enhanced Payroll, Pro Plus, Premier Plus and Mac Plus were not sold to new subscribers after 2024-09-30 and existing subscribers can renew. The help article on Basic and Standard (updated 2026-08-05) says both are no longer offered and subscribers are moved to Enhanced at renewal. The discontinuation policy (updated 2026-08-05) and payroll FAQ (updated 2026-11-05) say payroll stops calculating taxes when a version loses support; 2023 ended after 2026-05-31 and no date is published for 2024. Converted at the Bank of Canada rate of 1 USD = 1.4339 CAD (2026-12-24), per-employee fees to the cent.",
+    "plans": {
+      "enhanced": {
+        "label": "Enhanced Payroll, in Enterprise Gold or Platinum, 1 to 9 employees",
+        "monthly": 0,
+        "per_employee": 4.30,
+        "usd_per_employee": 3
+      },
+      "assisted": {
+        "label": "Assisted Payroll, in Enterprise Diamond, per employee per pay period",
+        "per_pay_period": 3.58,
+        "usd_per_pay_period": 2.5
+      }
+    },
+    "converted_from": "USD",
+    "exchange_rate": 1.4339,
+    "rate_checked": "2026-12-24",
+    "rate_source": "Bank of Canada"
+  },
   "onpay": {
     "name": "OnPay",
     "currency": "CAD",

@@ -121,7 +121,7 @@ HTML,
       'html' => <<<'HTML'
 <p>Intuit's policy describes what you lose when a version is discontinued, not a shutdown of the program. Your data file is still on your computer. What goes is everything that depends on Intuit's servers:</p>
 <ul>
-<li><strong>Payroll.</strong> Basic and Enhanced payroll stop calculating payroll taxes and stop providing tax forms, and Assisted Payroll subscriptions are deactivated. This is the one that bites first for businesses with staff.</li>
+<li><strong>Payroll.</strong> Basic and Enhanced payroll stop calculating payroll taxes and stop providing tax forms, and Assisted Payroll subscriptions are deactivated. This is the one that bites first for businesses with staff, and our comparison of <a href="/compare/quickbooks-desktop-payroll-alternatives/">QuickBooks Desktop Payroll alternatives</a> covers it on its own.</li>
 <li><strong>Bank feeds.</strong> The automatic download of transactions from your bank stops.</li>
 <li><strong>Payments.</strong> QuickBooks Desktop Payments stops processing card and cheque transactions.</li>
 <li><strong>Security updates.</strong> Intuit stops sending critical security updates and says this may expose your data to security risks. For software that holds your financial records, that is a real consideration.</li>
@@ -181,7 +181,7 @@ HTML,
 <ul>
 <li><strong>Keep renewing</strong> if you are on the 2024 version with an active subscription, it does everything you need, and the renewal price still feels fair. Just keep an eye on Intuit's policy page for an end date.</li>
 <li><strong>Move to QuickBooks Online</strong> if your accountant works inside your QuickBooks file, you run payroll through Intuit, or you need several people in the books from different places. The monthly cost buys real things in that case.</li>
-<li><strong>Move to a free desktop tool like Argo Books</strong> if your day-to-day is invoicing, expenses, receipts, inventory and basic reports, you either have no staff or pay them in Canada, and you would rather keep your books on your own machine than rent cloud access forever.</li>
+<li><strong>Move to a free desktop tool like Argo Books</strong> if your day-to-day is invoicing, expenses, receipts, inventory and basic reports, you either have no staff or pay them in Canada or the US, and you would rather keep your books on your own machine than rent cloud access forever.</li>
 </ul>
 <p>The end of QuickBooks Desktop sales is a genuine nuisance, but it's also a clean moment to ask what you actually need. Most small businesses use a fraction of what QuickBooks offers. If that is you, being pushed off the old software might be the nudge to land somewhere simpler and cheaper, with your records safely in your own hands either way.</p>
 HTML,

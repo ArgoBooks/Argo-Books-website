@@ -139,6 +139,7 @@ return [
     'related' => [
         'gusto-alternatives',
         'adp-alternatives',
+        'quickbooks-desktop-payroll-alternatives',
         'argo-books-vs-quickbooks',
         'quickbooks-payroll-alternatives',
         'zipbooks-alternatives',

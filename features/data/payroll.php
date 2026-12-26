@@ -130,7 +130,7 @@ return [
     ],
     [
         'q' => 'Is payroll included in the Free plan?',
-        'a_html' => '<p>No, payroll is on Premium with payroll. It is $' . $argo_payroll_monthly . ' CAD a month, or $' . $argo_payroll_yearly . ' a year, with everything in Premium included, and it is not priced per employee or per pay run. Most payroll services charge a monthly base fee plus a few dollars per person on top, so the comparison is worth doing with your own headcount.</p><p>In the US, <a href="../../compare/gusto-alternatives/">Gusto alternatives</a>, <a href="../../compare/adp-alternatives/">ADP alternatives</a> and <a href="../../compare/quickbooks-payroll-alternatives-us/">QuickBooks Payroll alternatives (US)</a> compare it with the main US providers.</p>',
+        'a_html' => '<p>No, payroll is on Premium with payroll. It is $' . $argo_payroll_monthly . ' CAD a month, or $' . $argo_payroll_yearly . ' a year, with everything in Premium included, and it is not priced per employee or per pay run. Most payroll services charge a monthly base fee plus a few dollars per person on top, so the comparison is worth doing with your own headcount.</p><p>In the US, <a href="../../compare/gusto-alternatives/">Gusto alternatives</a>, <a href="../../compare/adp-alternatives/">ADP alternatives</a> and <a href="../../compare/quickbooks-payroll-alternatives-us/">QuickBooks Payroll alternatives (US)</a> compare it with the main US providers, and <a href="../../compare/quickbooks-desktop-payroll-alternatives/">QuickBooks Desktop Payroll alternatives</a> with the payroll add-on for QuickBooks Desktop.</p>',
     ],
     [
         'q' => 'Where do the tax figures come from?',
