@@ -12,12 +12,13 @@ include __DIR__ . '/../../docs-header.php';
             <p>Track all your business transactions with Argo Books. The Expenses and Revenue pages let you record, organize, and review every financial transaction in your business.</p>
 
             <h2>Expenses Overview</h2>
-            <p>The Expenses page displays four summary cards at the top:</p>
+            <p>The Expenses page displays five summary cards at the top:</p>
             <ul>
                 <li><strong>Monthly Expenses:</strong> Total spending for the current month</li>
                 <li><strong>Transactions:</strong> Number of expense transactions</li>
                 <li><strong>Receipts on File:</strong> Number of receipts attached to expenses</li>
                 <li><strong>Returns:</strong> Number of expense returns</li>
+                <li><strong>Bills to Pay:</strong> How much you owe on unpaid bills, and how much of it is overdue</li>
             </ul>
 
             <h2>Revenue Overview</h2>
@@ -36,7 +37,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li>On each line, pick an item or type a new one, pick or type its category, then enter the quantity and price</li>
                 <li>Choose the date, and optionally assign a customer or supplier</li>
                 <li>Attach a receipt if available (optional)</li>
-                <li>Click "Save" to record the transaction</li>
+                <li>Click "Add Expense" or "Add Revenue" to record the transaction</li>
             </ol>
 
             <div class="info-box">
@@ -52,7 +53,7 @@ include __DIR__ . '/../../docs-header.php';
             </div>
 
             <h2>Multi-Item Transactions</h2>
-            <p>A single transaction can include multiple products. Click the "Add item" button to add additional line items to the same transaction. This is useful for recording orders or invoices that contain several products at once.</p>
+            <p>A single transaction can include multiple products. Click the "Add Item" button to add additional line items to the same transaction. This is useful for recording orders or invoices that contain several products at once.</p>
 
             <h2>Bills</h2>
             <p>A bill is an expense you pay after it arrives, such as a supplier invoice. To record one, untick <strong>Paid</strong> on the expense form. A <strong>Due date</strong> field appears, set to 30 days after the expense date. Change it if the bill is due on another day.</p>
@@ -73,14 +74,14 @@ include __DIR__ . '/../../docs-header.php';
 
             <h3>How bills show in your numbers</h3>
             <ul>
-                <li>An unpaid bill counts as a cost on its own date in the Income Statement, General Ledger and Tax Summary</li>
+                <li>An unpaid bill counts as a cost on its own date in the Income Statement, General Ledger and Sales Tax Summary</li>
                 <li>It counts as money out in the Cash Flow statement and in Balance Sheet cash only once you pay it, on the day you paid it</li>
                 <li>Until then it shows as <strong>Accounts Payable</strong> on the Balance Sheet, and in the <strong>AP Aging</strong> report, which shows which bills you owe and how overdue they are. The <strong>Unpaid Bills</strong> report lists every bill you still have to pay</li>
                 <li>The Dashboard and Analytics leave an unpaid bill out until it is paid</li>
             </ul>
 
             <h2>Editing and Deleting Transactions</h2>
-            <p>To modify an existing transaction, click the edit button in the actions column on the Expenses or Revenue page. You can update any field, add or remove line items, and attach or replace receipts. To delete a transaction, click the delete button and confirm.</p>
+            <p>To modify an existing transaction, click the edit button in the actions column on the Expenses or Revenue page. You can update any field, add or remove line items, and attach or replace receipts, then click "Save Changes". To delete a transaction, click the delete button and confirm.</p>
 
             <h2>Filtering and Searching</h2>
             <p>Use the date range filter at the top of the page to view transactions within a specific period. You can also search by product name, category, or customer to quickly find the records you need.</p>

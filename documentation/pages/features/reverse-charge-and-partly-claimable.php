@@ -32,7 +32,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Canada:</strong> meals and entertainment claim back half of the GST, HST and QST. PST in British Columbia and Saskatchewan and RST in Manitoba are never claimed back, so a BC purchase of CA$100.00 with CA$5.00 GST and CA$7.00 PST claims back the CA$5.00 GST.</li>
                 <li><strong>United Kingdom:</strong> VAT on business entertainment and on buying a car is not claimable, and VAT on leasing a car is 50% claimable.</li>
                 <li><strong>Germany:</strong> VAT on gifts above €50 is not claimable.</li>
-                <li><strong>Japan:</strong> consumption tax charged by a supplier that is not invoice-registered is 70% claimable.</li>
+                <li><strong>Japan:</strong> consumption tax charged by a supplier that is not invoice-registered is 70% claimable on purchases up to 30 September 2028, and less after that.</li>
             </ul>
             <p><a class="link" href="../reference/supported-countries.php">Supported Countries</a> lists the partly claimable codes for each country.</p>
 

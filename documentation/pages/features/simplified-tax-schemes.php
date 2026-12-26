@@ -13,7 +13,7 @@ include __DIR__ . '/../../docs-header.php';
 
             <h2>Choosing a Scheme</h2>
             <p>Open <strong>Edit Company</strong>, edit your registration under <strong>Sales Tax</strong>, and choose the scheme in <strong>Filing method</strong>. Then choose your <strong>Scheme rate</strong>, which is the kind of business you run. See <a class="link" href="tax-registrations.php">Tax Registrations</a>.</p>
-            <p>Your customers are still charged the normal tax on every sale. Only what you send to the government changes.</p>
+            <p>Under most schemes, your customers are still charged the normal tax on every sale, and only what you send to the government changes. Small business schemes, where no tax is charged at all, work differently. See <a class="link" href="#small-business">Small Business Schemes</a> below.</p>
 
             <h2>What Changes Under a Scheme</h2>
             <ul>
@@ -78,6 +78,12 @@ include __DIR__ . '/../../docs-header.php';
             </div>
             <p>A business that registered to issue qualified invoices can choose the <strong>Special rule for businesses that registered for invoices (owe 20% or 30% of sales tax)</strong> instead. A sole proprietor on it owes 30% of the tax on sales in 2027 and 2028, so the same sale owes ¥3,000 and keeps ¥7,000.</p>
             <p>Consumption tax you account for under the reverse charge is still claimed back under both.</p>
+
+            <h2 id="small-business">Small Business Schemes</h2>
+            <p>In several countries a small business can choose not to charge sales tax at all, such as Germany's <strong>Small business (Kleinunternehmer, &sect; 19 UStG, no VAT charged or claimed)</strong> or the Netherlands' <strong>Small business scheme (KOR, no BTW charged or claimed)</strong>. On one of these, every sale starts with a code that charges no tax, such as <strong>Small business, no VAT</strong>, and your invoices print the wording your country asks for, such as "Steuerbefreiung f&uuml;r Kleinunternehmer (&sect; 19 UStG)". Tax on your purchases is not claimed back, so it counts as part of what each purchase cost you.</p>
+
+            <h2>Schemes in Other Countries</h2>
+            <p>Argo Books knows the schemes of many more countries, such as Switzerland's net tax rate method, India's composition levy, Kenya's Turnover Tax and the Philippines' percentage tax. Each one works as this page describes: choose it in <strong>Filing method</strong>, then its <strong>Scheme rate</strong> where it has one. <a class="link" href="../reference/supported-countries.php">Supported Countries</a> lists the schemes for each country.</p>
 
             <div class="page-navigation">
                 <a href="tax-registrations.php" class="nav-button prev">

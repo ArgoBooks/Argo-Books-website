@@ -104,6 +104,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Spreadsheet import:</strong> a <strong>Tax Code</strong> column picks the code it names. Rows without one get the code Argo Books would choose. See <a class="link" href="spreadsheet-import.php">Spreadsheet Import</a>.</li>
                 <li><strong>Scanned receipts:</strong> each tax printed on the receipt is kept, and the code that matches them is picked. See <a class="link" href="receipt-scanning.php">AI Receipt Scanning</a>.</li>
                 <li><strong>Stripe:</strong> each charge keeps the tax Stripe recorded, on the code for its place. See <a class="link" href="../integrations/stripe-integration.php">Stripe Integration</a>.</li>
+                <li><strong>Shopify:</strong> the tax on each order is split by the agency it is owed to, such as GST and PST on a sale to British Columbia, using the amounts Shopify charged. See <a class="link" href="../integrations/shopify-integration.php">Shopify Integration</a>.</li>
             </ul>
             <p>In every case the tax amount that came in is kept, and the code's parts are shared out to match it.</p>
 

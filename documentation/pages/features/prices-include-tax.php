@@ -40,7 +40,7 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Good to Know</h2>
             <ul>
                 <li>Ticking or unticking the box works the tax out again from the amounts on the page.</li>
-                <li>The Amount column on the Revenue and Expenses pages shows each record's amount before tax, so records with and without tax in their prices compare evenly.</li>
+                <li>The Unit Price column on the Revenue and Expenses pages shows each record's price before tax, so records with and without tax in their prices compare evenly.</li>
                 <li>A reverse charge is never inside the price, since the supplier doesn't charge it. See <a class="link" href="reverse-charge-and-partly-claimable.php">Reverse Charge and Partly Claimable Purchases</a>.</li>
                 <li>A spreadsheet row with a total but no tax column, in a country where prices include tax, is saved with the box ticked and its tax worked out from inside the total. A UK row of £120.00 comes in as £100.00 plus £20.00 VAT. See <a class="link" href="spreadsheet-import.php">Spreadsheet Import</a>.</li>
             </ul>

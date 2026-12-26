@@ -20,6 +20,7 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Before You Start</h2>
             <p>The page lists a group of periods for each agency you are registered with, such as the Canada Revenue Agency, or the Canada Revenue Agency and the British Columbia Ministry of Finance for a BC business. Your registrations, how often you file with each, and when your tax year starts are set in Edit Company. See <a class="link" href="tax-registrations.php">Tax Registrations</a>.</p>
             <p>Each sale and purchase carries a tax code that says which taxes it holds and which agency each is owed to. See <a class="link" href="tax-codes.php">Tax Codes</a>.</p>
+            <p>A US company with no state set sees "Add your state in Edit Company so Argo Books can work out your sales tax and when each return is due." at the top of the page. Click <strong>Add your state</strong> to set it.</p>
 
             <h2>The Sales Tax Page</h2>
             <p>Four cards at the top show:</p>
@@ -39,7 +40,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Reverse charge:</strong> the tax you account for yourself on purchases under the reverse charge. See <a class="link" href="reverse-charge-and-partly-claimable.php">Reverse Charge and Partly Claimable Purchases</a></li>
                 <li><strong>Owed:</strong> what the period owes: collected, plus reverse charge, less refunded, less claimable</li>
             </ul>
-            <p>When a period holds more than one tax, a line for each one follows under the row, such as the GST and QST of a Quebec business, so you can copy each figure onto its own line of the return. Under a simplified scheme, one more line shows what your sales owe under the scheme. See <a class="link" href="simplified-tax-schemes.php">Simplified Tax Schemes</a>.</p>
+            <p>When a period holds more than one tax, a line for each one follows under the row, such as the GST and QST of a Quebec business, so you can copy each figure onto its own line of the return. Where the agency adds surcharges on top of the tax, such as in China, each surcharge has its own line too. Tax typed on a sale or purchase without a tax code shows on a line of its own, <strong>Tax without a tax code</strong>. Under a simplified scheme, one more line shows what your sales owe under the scheme. See <a class="link" href="simplified-tax-schemes.php">Simplified Tax Schemes</a>.</p>
             <p>Every amount is converted at the rate on its own date. If a sale, purchase or refund in the period is waiting for its exchange rate, the period shows <strong>Pending</strong> and can be filed once it converts.</p>
 
             <h3>Example</h3>
@@ -56,26 +57,26 @@ include __DIR__ . '/../../docs-header.php';
             <p>A year that starts after January is named by both its years, such as 2024-25, and a period that is not a calendar month, quarter or year is named by its months. If you change how often you file, returns you already filed stay in the list, and a period that a filed return covers only part of is listed for the rest of its dates.</p>
 
             <h2>When a Return Is Due</h2>
-            <p>Each period's due date comes from its agency's rules for how often you file. With the Canada Revenue Agency, a quarter ending 31 March 2027 is due 30 April 2027. <a class="link" href="../reference/supported-countries.php">Supported Countries</a> lists the countries whose rules Argo Books knows.</p>
+            <p>Each period's due date comes from its agency's rules for how often you file. With the Canada Revenue Agency, a quarter ending 31 March 2027 is due 30 April 2027. Where the agency asks for the tax to be paid each month ahead of the return, such as in Sri Lanka, the period shows <strong>Paid monthly</strong> under its due date. Point to it to see each month's payment date, and <strong>Next filing due</strong> shows the next payment. <a class="link" href="../reference/supported-countries.php">Supported Countries</a> lists the countries whose rules Argo Books knows.</p>
 
             <h2>Filing a Return</h2>
             <p>Each registration files its own return. Filing the Canada Revenue Agency's quarter leaves the British Columbia Ministry of Finance's quarter open until you file that one too.</p>
             <ol class="steps-list">
                 <li>Click <strong>File and pay</strong> on a Due or Overdue period</li>
-                <li>Check the amounts: <strong>Tax collected on sales</strong>, <strong>Less tax on refunds</strong>, <strong>Plus tax you account for under the reverse charge</strong> when there is any, and <strong>Less tax paid on purchases</strong>. Under a simplified scheme the first line is <strong>Owed on sales under the</strong> scheme's name. The total shows as <strong>Amount to pay</strong></li>
+                <li>Check the amounts: <strong>Tax collected on sales</strong>, <strong>Less tax on refunds</strong>, <strong>Plus tax you account for under the reverse charge</strong> when there is any, and <strong>Less tax paid on purchases</strong>. Under a simplified scheme the first line is <strong>Owed on sales under the</strong> scheme's name. The year's last return can also show <strong>Less the advance already paid for the year</strong>, and in Italy a quarterly return adds <strong>Plus interest the agency adds for this frequency</strong>. See <a class="link" href="tax-registrations.php">Tax Registrations</a>. The total shows as <strong>Amount to pay</strong></li>
                 <li>Enter the date in <strong>Paid on</strong>. It has to be after the period ends</li>
                 <li>Choose <strong>Paid by</strong>: Bank transfer, Cheque, Credit card or Cash</li>
                 <li>Add your <strong>Confirmation number</strong> if you have one</li>
-                <li>Click <strong>Record payment</strong></li>
+                <li>Click <strong>Record Payment</strong></li>
             </ol>
-            <p>The return records what each tax collected, refunded, claimed back and owed under the reverse charge, in the registration's currency, with the filing method and what the return owed. The paid date and method are saved with it, and the row shows Filed.</p>
+            <p>The return records what each tax collected, refunded, claimed back and owed under the reverse charge, in the registration's currency, with the filing method and what the return owed. The paid date and method are saved with it, and the row shows Filed. A return that covers more than one registration says so under the period, such as "Filed as one return with" the other agency.</p>
 
             <h2>Taking a Return Back</h2>
             <p>Click <strong>Undo filing</strong> on a filed period to remove the return. If you had matched its payment to a bank statement line, that line becomes unmatched. Filing and taking back a return can both be undone with Undo.</p>
 
             <h2>Nothing to Pay, and Refunds</h2>
             <p>A period that owes nothing shows <strong>Nothing to pay</strong> and is not chased, but you can still record a nil return for it with <strong>File and pay</strong>.</p>
-            <p>If your purchases carried more tax than your sales, the government owes you the difference. The period shows <strong>Refund due</strong>, and the form says <strong>Refund due to you</strong>. Enter the date in <strong>Received on</strong> and click <strong>Record refund</strong> when it arrives.</p>
+            <p>If your purchases carried more tax than your sales, the government owes you the difference. The period shows <strong>Refund due</strong>, and its button becomes <strong>File and claim refund</strong>. The form says <strong>Refund due to you</strong>. Enter the date in <strong>Received on</strong> and click <strong>Record Refund</strong> when it arrives.</p>
 
             <h2>Filed Periods Stay as You Filed Them</h2>
             <p>A filed return locks the sales, purchases and refunds it reported, so your books keep matching what you sent. A sale is locked by the first return that reported any of its taxes, so a BC sale with GST and PST is locked once either return is filed.</p>
@@ -95,7 +96,7 @@ include __DIR__ . '/../../docs-header.php';
 
             <h2>In Your Reports</h2>
             <ul>
-                <li><strong>Tax Summary:</strong> groups your tax by agency, then by each tax, with what was collected, refunded, claimable and owed under the reverse charge, and what each agency is owed.</li>
+                <li><strong>Sales Tax Summary:</strong> groups your tax by agency, then by each tax, with what was collected, refunded, claimable and owed under the reverse charge, and what each agency is owed.</li>
                 <li><strong>Sales Tax Liability report:</strong> in Reports, it lists each filing period with what it owes and what its return paid, named by agency when you have more than one registration. Periods that ended before the date range are brought forward as one line. The total matches the Sales Tax Payable on the Balance Sheet.</li>
                 <li><strong>Balance Sheet:</strong> Sales Tax Payable goes down by each return you paid, and Cash goes down by the same amount on the day you paid. A refund you received does the opposite.</li>
                 <li><strong>Cash Flow statement:</strong> the payment appears as <strong>Sales Tax Paid</strong> under operating activities.</li>

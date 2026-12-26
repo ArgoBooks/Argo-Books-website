@@ -24,9 +24,17 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Choose the month your <strong>Tax year starts in</strong>. Quarters and years count from it.</li>
                 <li>Choose your <strong>Filing method</strong>. Most businesses use the regular method. For a simplified scheme, also choose its <strong>Scheme rate</strong>, and for the UK Flat Rate Scheme the <strong>Date you registered for VAT</strong>. See <a class="link" href="simplified-tax-schemes.php">Simplified Tax Schemes</a>.</li>
                 <li>Tick <strong>Count tax when it is paid (cash basis)</strong> if you account for tax when money is paid rather than when you invoice. It is offered only where the filing method allows it.</li>
-                <li>Optionally enter your <strong>Registration number</strong>. It prints under your address on invoices, quotes and purchase orders, as the agency's name and the number.</li>
-                <li>Click <strong>Save</strong>, then save Edit Company.</li>
+                <li>Optionally enter your <strong>Registration number</strong>. It prints under your address on invoices, quotes and purchase orders, as the agency's name and the number. If it doesn't look like the agency's usual format, Argo Books tells you so you can check it.</li>
+                <li>Click <strong>Save</strong>, then click <strong>Save Changes</strong> in Edit Company.</li>
             </ol>
+
+            <h3>Settings Some Agencies Add</h3>
+            <p>A few agencies have rules of their own, and the form shows a setting for them only when you choose that agency:</p>
+            <ul>
+                <li><strong>Surcharge rate:</strong> where the agency adds surcharges on top of the tax, such as China's urban maintenance and construction tax, choose the rate for where your business is. A tick box below asks about anything that lowers them, such as being a small low-profit enterprise.</li>
+                <li><strong>A longer time to file:</strong> where the agency can give you extra time, such as Germany's one-month extension, tick it when you have it. Each return is then due a month later.</li>
+                <li><strong>Advance payments:</strong> where you pay part of the year's tax ahead, such as Germany's special prepayment, Spain's payments on account or Italy's advance payment, enter the amount for the year. The year's last return takes it off what you owe.</li>
+            </ul>
             <p>Each registration is listed with its country, frequency, tax year start, filing method and number. Click <strong>Edit</strong> to change one or <strong>Remove</strong> to take it off.</p>
 
             <div class="info-box">

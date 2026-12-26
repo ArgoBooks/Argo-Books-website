@@ -18,10 +18,12 @@ include __DIR__ . '/../../docs-header.php';
                 <p><strong>Note:</strong> Argo Books does not file the form or work out the tax you owe. It gives you the figures. You enter them with your personal return. If your business is a corporation, you file a T2 instead of these forms.</p>
             </div>
 
+            <p>The form follows the business type in Edit Company. A corporation, co-operative or non-profit, or a US partnership, files a different return, so the window names that return instead and points you to the Income Statement for your accountant.</p>
+
             <h2>Opening the Window</h2>
             <ol class="steps-list">
-                <li>Go to "Reports" and click the "Tax Return Summary" button next to "Send to Accountant"</li>
-                <li>Pick the "Tax year". The window opens on the latest year that has ended</li>
+                <li>Go to "Reports" and choose "Tax Return Summary" under Taxes in the report list</li>
+                <li>Pick the "Tax year". The window opens on the latest year that has ended. If your financial year starts in a month other than January, each tax year runs from that month and is named by the year it ends in</li>
                 <li>Check the Summary tab</li>
                 <li>Choose a line for each category on the Categories tab if any are missing one</li>
                 <li>Fill in the "Business use" boxes if they show</li>
@@ -37,6 +39,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Totals:</strong> Gross profit, total expenses and your net income, with the home office amount taken off</li>
             </ul>
             <p>Your figures match the Income Statement for the same year, apart from the form's own rules, such as meals at 50%. Anything left out or reduced is named under "Worth knowing" at the bottom. The figures are on the accrual basis, the same as the Income Statement.</p>
+            <p>Amounts are in Canadian dollars on the T2125 and US dollars on Schedule C. If your books are kept in another currency, each amount is converted at its own day's rate.</p>
 
             <h2>The Categories Tab</h2>
             <p>The Categories tab lists every expense category that has spending in the year, with a line to put it on. Each category goes on one line of the form.</p>
