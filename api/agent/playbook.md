@@ -78,6 +78,16 @@ This is the main outreach job. One bookkeeper who recommends Argo Books to their
 - Do not ask a roundup's author to change their list. Say Argo Books might fit it and offer to send whatever they would need.
 - Give these emails the `experiment_key` `audience-outreach`. Their measure is replies, in `numbers`, and later installs through an affiliate's link.
 
+### AppSumo deal reviewers
+
+Argo Books is on AppSumo at https://appsumo.com/products/argo-books/. Open that page before the first of these emails in a run; if it does not load, write none and say so in the journal. AppSumo pays its own affiliates for sales they send, so creators who review AppSumo deals have their own reason to cover it.
+
+- Look for YouTube channels, blogs and newsletters that review AppSumo or lifetime deals and have covered one in the last three months. Read that review before writing.
+- Point them only at the AppSumo page. Never offer them a deal, price or discount of Argo Books' own, and never mention any other deal site.
+- Do not state AppSumo's commission. If they ask, they can read appsumo.com/p/affiliates.
+- Write at most two a day, from the creator share of the outreach emails. Set `category` to `affiliate: appsumo reviewer` and `experiment_key` to `appsumo-reviewers`.
+- Ask whether a bookkeeping app for small businesses fits their audience, and offer a Premium key so they can try it. Evan answers replies himself.
+
 ### Groups
 
 A group is an organisation whose members run small businesses or work for themselves. It joins the affiliate program like anyone else: it gets its own link, its members get what the program page gives referred customers, and the commission goes to the group. So a group can offer its members a perk at no cost and earn from it. You are inviting it to do that. This is the same program on the same terms, never a special deal.
