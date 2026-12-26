@@ -58,6 +58,8 @@ Deny from all
 # Protect database directory and vendor/cron internals
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # The deploy leaves .well-known to cPanel, so the iPhone app links file is kept elsewhere and served at the address Apple reads.
+    RewriteRule ^\.well-known/apple-app-site-association$ resources/app-links/apple-app-site-association.json [T=application/json,L]
     RewriteRule ^database/ - [F,L]
     RewriteRule ^vendor/ - [F,L]
     RewriteRule ^cron/logs/ - [F,L]

@@ -325,7 +325,7 @@
             </ul>
 
             <h2>Argo Books Mobile App</h2>
-            <p>The Argo Books app for Android works alongside Argo Books on your computer. It shows your books,
+            <p>The Argo Books app for Android and iPhone works alongside Argo Books on your computer. It shows your books,
                 scans receipts, and records expenses, income, trips, invoices and payments that are then added to
                 the company file on your computer. It shows your own books only once it is paired with a company
                 in Argo Books on your computer, and it has no account of its own.</p>
@@ -342,8 +342,9 @@
             <ul>
                 <li>Your computer sends our server the company's name, so the phone can show which company it
                     joined.</li>
-                <li>The phone sends our server its device name, the name Android gives the phone such as
-                    "Pixel 9a", so that your computer can list the phones that are connected.</li>
+                <li>The phone sends our server its device name, the name the phone gives itself such as
+                    "Pixel 9a" on Android or "iPhone" on an iPhone, so that your computer can list the phones that
+                    are connected.</li>
                 <li>The key that encrypts your books reaches the phone either inside the QR code or encrypted for
                     that phone alone, so our server never holds it in a form it can use.</li>
             </ul>
@@ -383,8 +384,10 @@
                 terms</a>. We use Gemini's paid service, so under those terms Google does not use what we send to improve its products. Reading is optional, and the details can be typed in by hand instead. A receipt picture
                 you keep with an expense reaches your computer end-to-end encrypted, as described above.</p>
 
-            <h3>Google's Scanners</h3>
-            <p>The receipt scanner, and the QR code scanner used for pairing, are Google's ML Kit scanners,
+            <h3>Scanners</h3>
+            <p>On iPhone, receipts are scanned with Apple's document camera and the pairing QR code is read with
+                the iPhone's camera. Both run on the phone, and the app sends Apple nothing about them.</p>
+            <p>On Android, the receipt scanner, and the QR code scanner used for pairing, are Google's ML Kit scanners,
                 provided through Google Play services. The scanning runs on the phone. Google says ML Kit may send
                 Google diagnostic and usage information, such as the phone's model and Android version, the app's
                 name and version, an identifier for the installation that is not meant to identify you, and
@@ -396,29 +399,32 @@
 
             <h3>Permissions</h3>
             <ul>
-                <li><strong>Camera</strong>: used only to take a plain photo of a receipt on phones where Google's
-                    scanner cannot run.</li>
-                <li><strong>Photos and files</strong>: the app uses Android's own photo and file pickers, so it
+                <li><strong>Camera</strong>: on iPhone, used to scan receipts and the pairing code. On Android,
+                    used only to take a plain photo of a receipt on phones where Google's scanner cannot run.</li>
+                <li><strong>Photos and files</strong>: the app uses the phone's own photo and file pickers, so it
                     sees only the pictures and files you pick, or the ones you share to it from another app. It
                     does not ask for access to your photo library or storage.</li>
-                <li><strong>Fingerprint and screen lock</strong>: used only for the app lock described below.</li>
+                <li><strong>Fingerprint, Face ID and screen lock</strong>: used only for the app lock described
+                    below.</li>
                 <li><strong>Network and background work</strong>: used to sync, and to send what you made offline
                     once the phone is connected again.</li>
             </ul>
             <p>The app does not ask for your location, your contacts or your advertising ID.</p>
 
             <h3>What Stays On Your Phone</h3>
-            <p>The books on your phone are stored encrypted, with a key kept in the phone's secure storage. The
-                app lock uses Android's own lock prompt, which checks your fingerprint or screen lock on the phone
-                and tells the app only whether it matched. Android backups carry only the app's display settings:
-                the books, unsent items, files and pairing keys stay on the phone. The home screen widgets show a
-                short summary that the app saves for them on the phone. The app also keeps its screens out of
-                screenshots and the recent apps view.</p>
+            <p>The books on your phone are stored encrypted, with a key kept in the phone's secure storage (the
+                Keychain on iPhone). The app lock uses the phone's own lock prompt, which checks your fingerprint,
+                face or screen lock on the phone and tells the app only whether it matched. Phone backups carry
+                only the app's display settings: on Android the books, unsent items, files and pairing keys stay on
+                the phone, and on iPhone the app's books and files are kept out of iCloud and computer backups.
+                The home screen widgets show a short summary that the app saves for them on the phone. On Android
+                the app keeps its screens out of screenshots and the recent apps view; on iPhone the app switcher
+                shows a cover instead of your books.</p>
 
             <h3>No Analytics or Ads</h3>
             <p>The phone app has no analytics, no crash reporting and no ads, and it does not collect the usage
                 data described above for the desktop application. Apart from Google's ML Kit information described
-                above, the app connects only to our server.</p>
+                above for Android, the app connects only to our server.</p>
 
             <h3>Removing a Phone and Deleting Data</h3>
             <p>Removing a company from the phone deletes its books, and anything not yet sent, from the phone,
