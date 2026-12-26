@@ -91,11 +91,18 @@ function slowsunday_buy_link(string $token): string
 {
     $base = slowsunday_site_url();
     $host = $_SERVER['HTTP_HOST'] ?? '';
-    if ($host !== '') {
-        $https = !in_array($_SERVER['HTTPS'] ?? '', ['', 'off'], true) || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
-        $base = ($https ? 'https://' : 'http://') . $host;
+    // The Host header is the caller's to choose, so only the store's own hosts go into a link.
+    $name = strtolower((string) preg_replace('/:\d+\z/', '', $host));
+    $ours = ['slowsundaygames.com', 'dev.argorobots.com', 'argorobots.com', 'localhost', parse_url($base, PHP_URL_HOST)];
+    if (in_array($name, $ours, true) || preg_match('/^[a-z0-9.-]+\.test\z/', $name) === 1) {
+        $base = (slowsunday_request_is_https() ? 'https://' : 'http://') . $host;
     }
     return $base . '/api/slowsunday/buy.php?c=' . $token;
+}
+
+function slowsunday_request_is_https(): bool
+{
+    return !in_array($_SERVER['HTTPS'] ?? '', ['', 'off'], true) || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
 }
 
 /**

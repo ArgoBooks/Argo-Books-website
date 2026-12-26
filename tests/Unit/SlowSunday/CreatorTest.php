@@ -294,9 +294,9 @@ final class CreatorTest extends StoreTestCase
         $link = slowsunday_site_url() . '/fishus-maximus/?ref=maker';
         $dashboard = slowsunday_site_url() . '/creators/dashboard/';
         $text = $this->mails[0]['text'];
-        $this->assertStringContainsString("Your own link: $link. You get half of what anyone pays through it, for 30 days after they click. Your sales and earnings: $dashboard", $text);
+        $this->assertStringContainsString("Your own link: $link. You get half the price of every game sold through it, for 30 days after they click. Your sales and earnings: $dashboard", $text);
         $this->assertLessThan(strpos($text, 'To unlock your free copy:'), strpos($text, 'Your own link:'));
-        $this->assertStringContainsString('half of', $this->mails[0]['html']);
+        $this->assertStringContainsString('half the price', $this->mails[0]['html']);
         $this->assertStringContainsString('<a href="' . $link . '"', $this->mails[0]['html']);
         $this->assertStringContainsString('<a href="' . $dashboard . '"', $this->mails[0]['html']);
     }

@@ -123,4 +123,25 @@ class AffiliateTest extends StoreTestCase
         $this->assertSame(slowsunday_site_url() . '/?ref=cozycorner', slowsunday_affiliate_link($affiliate));
         $this->assertSame(slowsunday_site_url() . '/legionus-maximus/?ref=cozycorner', slowsunday_affiliate_link($affiliate, '/legionus-maximus/'));
     }
+
+    public function test_only_an_active_creators_link_sets_the_cookie(): void
+    {
+        $saved = $_SERVER;
+        $_SERVER['HTTPS'] = 'on';
+        slowsunday_add_affiliate($this->pdo, ['name' => 'Live', 'email' => 'live@x.com'], 'active');
+        slowsunday_add_affiliate($this->pdo, ['name' => 'Waiting', 'email' => 'wait@x.com'], 'pending');
+        $header = 'Set-Cookie: ssg_ref=live; Max-Age=2592000; Path=/; Secure; SameSite=Lax; HttpOnly';
+
+        $this->assertSame($header, slowsunday_ref_cookie_header($this->pdo, 'ref-live'));
+        $this->assertSame($header, slowsunday_ref_cookie_header($this->pdo, 'emailed', 'live'));
+        foreach (['ref-nobody', 'ref-waiting', 'live', 'youtube', null] as $from) {
+            $this->assertNull(slowsunday_ref_cookie_header($this->pdo, $from, 'live'), var_export($from, true));
+        }
+        $this->assertSame('live', slowsunday_active_ref($this->pdo, 'nobody', 'live'));
+        $this->assertSame('', slowsunday_active_ref($this->pdo, null, 'waiting'));
+
+        unset($_SERVER['HTTPS'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
+        $this->assertStringNotContainsString('Secure', slowsunday_ref_cookie_header($this->pdo, 'ref-live'));
+        $_SERVER = $saved;
+    }
 }

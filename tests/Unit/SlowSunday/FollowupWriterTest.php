@@ -98,7 +98,7 @@ final class FollowupWriterTest extends StoreTestCase
         $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM slowsunday_creator_log WHERE creator_id = ? AND action = 'followup_written'", [$id]));
         $this->assertStringContainsString('forHandle=maker', $this->urls[0]);
         $this->assertStringContainsString('playlistId=UUmaker', $this->urls[1]);
-        $this->assertStringContainsString('/models/gemini-3.5-flash:generateContent?key=dummy-gemini', $this->urls[2]);
+        $this->assertStringContainsString('/models/gemini-3.6-flash:generateContent?key=dummy-gemini', $this->urls[2]);
     }
 
     public function test_the_prompt_holds_the_facts_the_offer_and_no_examples_yet(): void
@@ -217,6 +217,9 @@ final class FollowupWriterTest extends StoreTestCase
         $this->assertSame(['list'], slowsunday_followup_problems($clean . "\n2. two", $link));
         $this->assertSame(['more than 160 words'], slowsunday_followup_problems($clean . str_repeat(' more', 80), $link));
         $this->assertSame(['banned phrase "I\'d love to"'], slowsunday_followup_problems($clean . " I\u{2019}d LOVE to hear.", $link));
+        $this->assertSame(['en dash'], slowsunday_followup_problems($clean . " \u{2013} really", $link));
+        $this->assertSame(['markdown'], slowsunday_followup_problems($clean . ' **bold**', $link));
+        $this->assertSame(['markdown'], slowsunday_followup_problems($clean . ' [here](there)', $link));
         foreach (['I came across your channel', 'I wanted to reach out', 'excited', 'amazing content', 'resonate', 'elevate', 'seamless'] as $phrase) {
             $this->assertSame(['banned phrase "' . $phrase . '"'], slowsunday_followup_problems($clean . ' ' . strtoupper($phrase), $link));
         }

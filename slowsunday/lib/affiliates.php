@@ -70,6 +70,35 @@ function slowsunday_active_affiliate(PDO $pdo, mixed $code): ?array
 }
 
 /**
+ * The first of the codes that belongs to an active affiliate, or an empty string.
+ */
+function slowsunday_active_ref(PDO $pdo, mixed ...$codes): string
+{
+    foreach ($codes as $code) {
+        $affiliate = slowsunday_active_affiliate($pdo, $code);
+        if ($affiliate !== null) {
+            return $affiliate['code'];
+        }
+    }
+    return '';
+}
+
+/**
+ * The header that remembers a creator's link for 30 days, or null when the visit came through no active creator's link.
+ */
+function slowsunday_ref_cookie_header(PDO $pdo, mixed $from, mixed $ref = null): ?string
+{
+    // The emailed download link is tagged "emailed", so its creator code arrives apart from the tag.
+    $code = $from === 'emailed' ? $ref : (is_string($from) && str_starts_with($from, 'ref-') ? substr($from, 4) : null);
+    $code = slowsunday_active_ref($pdo, $code);
+    if ($code === '') {
+        return null;
+    }
+    $secure = slowsunday_request_is_https() ? ' Secure;' : '';
+    return "Set-Cookie: ssg_ref=$code; Max-Age=2592000; Path=/;$secure SameSite=Lax; HttpOnly";
+}
+
+/**
  * Adds an affiliate, or gives back the one already on that email, unchanged.
  *
  * @param array{name:string, email:string, channel_url?:?string, pitch?:?string, creator_id?:?int} $fields

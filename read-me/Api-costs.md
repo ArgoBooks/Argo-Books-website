@@ -59,6 +59,10 @@ Searches the web for the marketing agent through `/api/agent/?action=research`, 
 
 Calls Gemini once for every photo a player submits at `/api/pixeltwin/check.php`, and for a photo sent again with `draw`. It sends the photo and gets back a short structured answer (real animal, which of the 23 kinds, person visible, number of pets, clear enough, and a description). The model comes from `PIXELTWIN_VISION_MODEL` and defaults to `gemini-3.5-flash`, at low thinking. About \$0.01 CAD a check. Rejected photos cost the same as passed ones, so the check is limited per Steam ID, per IP and site-wide each day.
 
+### Slow Sunday follow-up writer
+
+Writes follow-up emails to creators at `/admin/slowsunday-outreach/`, one call per draft and a second when the first breaks a rule. The model comes from `SLOWSUNDAY_FOLLOWUP_MODEL` and defaults to `gemini-3.6-flash`, at low thinking.
+
 ## Anthropic (Claude)
 
 - **Marketing agent:** runs on a schedule in Anthropic's cloud, not from the website. Billed on the Anthropic account.
@@ -93,7 +97,7 @@ Sends every email the website sends.
 - **Payment portal:** receipts, reminders and refund codes.
 - **Website:** contact form, tool results, Profit Analyzer results, account and license key emails.
 - **Crons:** outreach, marketing broadcasts, invoice reminders and rate reminders.
-- **Slow Sunday Games:** store receipts, restore codes and the creator outreach first email, sent only when the owner clicks Send.
+- **Slow Sunday Games:** store receipts, restore codes, the creator outreach first email and follow-ups (sent only when the owner clicks Send), affiliate approval and turn-down emails, and creator dashboard sign-in codes.
 
 ### Open Exchange Rates
 
@@ -109,6 +113,7 @@ Reads YouTube for the marketing agent and for the Slow Sunday creator finder, wi
 
 - **Marketing agent:** a search costs 100 units and reading a video's comments 1, limited to 40 searches and reads a day.
 - **Creator finder:** one Find under Find more creators at `/admin/slowsunday-outreach/` runs six searches at 100 units each (four for gaming channels and two for Roman history channels), plus a few 1 unit reads of channels and videos and one 1 unit read of each channel's recent uploads, about 700 units in all.
+- **Follow-up writer:** each draft reads the creator's channel and recent uploads, about 2 units, from the same 10,000 daily units.
 
 ### Azure Translator
 

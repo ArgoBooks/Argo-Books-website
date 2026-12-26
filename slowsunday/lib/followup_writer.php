@@ -2,7 +2,7 @@
 require_once __DIR__ . '/creators.php';
 require_once __DIR__ . '/creator_finder.php';
 
-const SLOWSUNDAY_FOLLOWUP_DEFAULT_MODEL = 'gemini-3.5-flash';
+const SLOWSUNDAY_FOLLOWUP_DEFAULT_MODEL = 'gemini-3.6-flash';
 const SLOWSUNDAY_FOLLOWUP_MAX_WORDS = 160;
 const SLOWSUNDAY_FOLLOWUP_EXAMPLES = 5;
 // Phrases that mark an email as written by a machine or sent to everyone.
@@ -62,11 +62,18 @@ function slowsunday_channel_lookup(PDO $pdo, array $creator): ?array
 function slowsunday_channel_facts(PDO $pdo, array $creator, callable $http): ?array
 {
     $lookup = slowsunday_channel_lookup($pdo, $creator);
-    if ($lookup === null || (string) ($_ENV['YOUTUBE_API_KEY'] ?? '') === '') {
+    if ($lookup === null) {
+        return null;
+    }
+    if ((string) ($_ENV['YOUTUBE_API_KEY'] ?? '') === '') {
+        error_log('slowsunday follow-up: YOUTUBE_API_KEY is empty');
         return null;
     }
     $res = slowsunday_finder_get('channels', ['part' => 'snippet,statistics,contentDetails'] + $lookup['params'], $http);
     $channel = $res['ok'] ? ($res['data']['items'][0] ?? null) : null;
+    if ($res['ok'] && $channel === null) {
+        error_log('slowsunday follow-up: YouTube found no channel for creator ' . (int) $creator['id']);
+    }
     $uploads = (string) ($channel['contentDetails']['relatedPlaylists']['uploads'] ?? '');
     if ($uploads === '') {
         return null;
@@ -78,7 +85,8 @@ function slowsunday_channel_facts(PDO $pdo, array $creator, callable $http): ?ar
     $videos = [];
     foreach (array_slice($res['data']['items'] ?? [], 0, 10) as $item) {
         $title = slowsunday_finder_text($item['snippet']['title'] ?? '');
-        if ($title !== '') {
+        // YouTube lists a hidden upload under one of these placeholder titles.
+        if (!in_array($title, ['', 'Private video', 'Deleted video'], true)) {
             $videos[] = $title;
         }
     }
@@ -138,7 +146,7 @@ function slowsunday_followup_prompt(array $creator, array $facts, array $affilia
         . "- Under 120 words. Short plain sentences. No sign-off and no name at the end.\n\n"
         . "Never do any of these:\n"
         . '- Never write ' . implode(', ', array_map(fn ($p) => '"' . $p . '"', SLOWSUNDAY_FOLLOWUP_BANNED)) . ".\n"
-        . "- No em dashes, no lists and no exclamation marks, even inside a video title.\n"
+        . "- No em or en dashes, no markdown, no lists and no exclamation marks, even inside a video title.\n"
         . "- No praise that could fit any channel.\n"
         . "- Make nothing up about the game or the channel.\n\n"
         . "The game: {$game['name']}, $about.\n\n"
@@ -170,6 +178,12 @@ function slowsunday_followup_problems(string $body, ?string $link = null): array
     if (str_contains($body, '—')) {
         $problems[] = 'em dash';
     }
+    if (str_contains($body, '–')) {
+        $problems[] = 'en dash';
+    }
+    if (str_contains($body, '**') || str_contains($body, '](')) {
+        $problems[] = 'markdown';
+    }
     foreach (SLOWSUNDAY_FOLLOWUP_BANNED as $phrase) {
         if (preg_match('/\b' . preg_quote($phrase, '/') . '/iu', $words) === 1) {
             $problems[] = 'banned phrase "' . $phrase . '"';
@@ -197,6 +211,7 @@ function slowsunday_followup_gemini(string $prompt, callable $http): ?string
 {
     $key = (string) ($_ENV['GEMINI_API_KEY'] ?? '');
     if ($key === '') {
+        error_log('slowsunday follow-up: GEMINI_API_KEY is empty');
         return null;
     }
     $model = (string) ($_ENV['SLOWSUNDAY_FOLLOWUP_MODEL'] ?? '') ?: SLOWSUNDAY_FOLLOWUP_DEFAULT_MODEL;
@@ -205,7 +220,7 @@ function slowsunday_followup_gemini(string $prompt, callable $http): ?string
         "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . rawurlencode($key),
         json_encode([
             'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
-            'generationConfig' => ['temperature' => 0.9, 'maxOutputTokens' => 4000],
+            'generationConfig' => ['temperature' => 1.0, 'maxOutputTokens' => 8192, 'thinkingConfig' => ['thinkingLevel' => 'low']],
         ], JSON_INVALID_UTF8_SUBSTITUTE)
     );
     $data = json_decode($body, true);

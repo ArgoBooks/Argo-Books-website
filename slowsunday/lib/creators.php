@@ -355,7 +355,7 @@ function slowsunday_affiliate_paragraph(array $creator, array $game, ?array $aff
     }
     $link = slowsunday_creator_link($affiliate, $game);
     $dashboard = slowsunday_site_url() . '/creators/dashboard/';
-    $sentence = 'Your own link: %s. You get half of what anyone pays through it, for 30 days after they click. Your sales and earnings: %s';
+    $sentence = 'Your own link: %s. You get half the price of every game sold through it, for 30 days after they click. Your sales and earnings: %s';
     $anchor = fn (string $url): string => '<a href="' . slowsunday_h($url) . '" style="color:#8a5a2b;">' . slowsunday_h($url) . '</a>';
     return [
         'html' => '<p>' . sprintf($sentence, $anchor($link), $anchor($dashboard)) . '</p>',
