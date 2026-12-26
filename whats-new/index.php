@@ -115,6 +115,10 @@ $pricing = get_pricing_config();
                                 <li><strong>A Sales Tax page for each registration:</strong> See what you collected, can claim back and owe for each tax agency, with its due date.</li>
                                 <li><strong>Four more currencies:</strong> Keep your books in the Trinidad and Tobago dollar, Jamaican dollar, Botswana pula or Zimbabwe gold.</li>
                                 <li><strong>Zoom:</strong> Make everything in Argo Books larger or smaller under Settings, Appearance, or with Ctrl+Plus and Ctrl+Minus.</li>
+                                <li><strong>Set aside for taxes:</strong> Sole proprietors in Canada and the US see how much income tax to put aside on the profit so far this year, right on the dashboard.</li>
+                                <li><strong>Invoices that follow local rules:</strong> Invoices show your customer's tax number, the tax rate on each line, and the title and wording your country asks for.</li>
+                                <li><strong>Your financial year and mileage rates:</strong> Choose the month your financial year starts, and log trips at the official mileage rates for the UK, Australia, New Zealand and more.</li>
+                                <li><strong>Reports in one list:</strong> Find every report grouped by topic, search them, and star the ones you use most.</li>
                             </ul>
                         </div>
 
