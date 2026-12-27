@@ -63,6 +63,26 @@ final class PremiumTrialTest extends TestCase
         $this->assertFalse(premium_trial_active($this->pdo, $this->deviceHash));
     }
 
+    public function testAComputerOnTrialGetsPremiumReceiptScans(): void
+    {
+        require_once PROJECT_ROOT . '/api/receipt/scan_quota.php';
+        premium_trial_start($this->pdo, $this->deviceHash);
+
+        $identity = receipt_scan_quota_identity($this->pdo, '', $this->deviceHash);
+        $this->assertSame('premium', $identity['tier']);
+        $this->assertSame((int) get_pricing_config()['receipt_scan_monthly_limit'], $identity['limit']);
+    }
+
+    public function testAComputerWhoseTrialEndedGetsFreeReceiptScans(): void
+    {
+        require_once PROJECT_ROOT . '/api/receipt/scan_quota.php';
+        premium_trial_start($this->pdo, $this->deviceHash);
+        $this->endTrial();
+
+        $identity = receipt_scan_quota_identity($this->pdo, '', $this->deviceHash);
+        $this->assertSame('free', $identity['tier']);
+    }
+
     public function testAnApiKeyWorksDuringTheTrial(): void
     {
         premium_trial_start($this->pdo, $this->deviceHash);

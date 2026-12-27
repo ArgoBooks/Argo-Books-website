@@ -23,6 +23,7 @@
 
 require_once __DIR__ . '/../../config/pricing.php';
 require_once __DIR__ . '/../../premium_entitlement.php';
+require_once __DIR__ . '/../../premium_trial.php';
 require_once __DIR__ . '/../../appsumo/appsumo_limits.php';
 
 if (!function_exists('receipt_scan_quota_identity')) {
@@ -90,9 +91,10 @@ if (!function_exists('receipt_scan_quota_identity')) {
         if ($deviceIdHash !== null && $deviceIdHash !== '') {
             // usage.php receives the raw device id and hashes it; callers that already
             // hold the hash (completions.php authenticates from the header) pass it in.
+            $onTrial = premium_trial_active($pdo, $deviceIdHash);
             return [
-                'tier'       => 'free',
-                'limit'      => (int)$config['free_receipt_scan_monthly_limit'],
+                'tier'       => $onTrial ? 'premium' : 'free',
+                'limit'      => (int)$config[$onTrial ? 'receipt_scan_monthly_limit' : 'free_receipt_scan_monthly_limit'],
                 'identifier' => 'device_' . $deviceIdHash,
             ];
         }
