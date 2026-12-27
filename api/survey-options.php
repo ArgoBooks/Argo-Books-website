@@ -17,6 +17,8 @@
  *     "options": [
  *       { "key": "google", "label": "Google" },
  *       ...
+ *       { "key": "ai", "label": "An AI assistant like ChatGPT", "freeform": true,
+ *         "placeholder": "Which one, and what did you ask it?" },
  *       { "key": "other", "label": "Other", "freeform": true }
  *     ],
  *     "goals": [

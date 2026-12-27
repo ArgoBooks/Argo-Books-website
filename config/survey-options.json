@@ -3,6 +3,7 @@
         { "key": "google",      "label": "Google" },
         { "key": "bing",        "label": "Bing" },
         { "key": "youtube",     "label": "YouTube" },
+        { "key": "ai",          "label": "An AI assistant like ChatGPT", "freeform": true, "placeholder": "Which one, and what did you ask it?" },
         { "key": "reddit",      "label": "Reddit" },
         { "key": "friend",      "label": "A friend" },
         { "key": "email",       "label": "Email" },

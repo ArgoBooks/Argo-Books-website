@@ -302,7 +302,8 @@ function get_active_referral_links(): array
 /**
  * Counts of survey answers among unattributed (visitor_id IS NULL) app_first_run
  * rows. Returns ordered list of [answer => count] plus an "unanswered" count for
- * the same period. Used by the source-survey breakdown section on the funnel tab.
+ * the same period, the freeform "Other" answers, and what people said they asked
+ * an AI assistant, newest first. Used by the source-survey breakdown section on the funnel tab.
  */
 function get_unattributed_survey_breakdown(?string $period_start, string $environment): array
 {
@@ -362,10 +363,30 @@ function get_unattributed_survey_breakdown(?string $period_start, string $enviro
         $other_texts[] = ['text' => (string)$row['text'], 'count' => (int)$row['count']];
     }
 
+    // Each AI answer is kept whole and dated, because the words someone typed into the assistant matter more than how often they repeat.
+    $ai_where = ['environment = ?', "event_type = 'app_first_run'", 'visitor_id IS NULL', "source_survey_answer = 'ai'", 'source_survey_other_text IS NOT NULL', "source_survey_other_text <> ''"];
+    $ai_params = [$environment];
+    if ($period_start !== null) {
+        $ai_where[] = 'source_survey_answered_at >= ?';
+        $ai_params[] = $period_start;
+    }
+    $stmt = $pdo->prepare("
+        SELECT source_survey_other_text AS text, source_survey_answered_at AS answered_at
+          FROM referral_events
+         WHERE " . implode(' AND ', $ai_where) . "
+         ORDER BY source_survey_answered_at DESC
+         LIMIT 100");
+    $stmt->execute($ai_params);
+    $ai_texts = [];
+    while ($row = $stmt->fetch()) {
+        $ai_texts[] = ['text' => (string)$row['text'], 'answered_at' => (string)$row['answered_at']];
+    }
+
     return [
         'by_answer'   => $by_answer,
         'unanswered'  => $unanswered,
         'other_texts' => $other_texts,
+        'ai_texts'    => $ai_texts,
     ];
 }
 
@@ -1035,6 +1056,21 @@ include __DIR__ . '/../admin_header.php';
                                 <li>
                                     <span class="lbl"><?php echo htmlspecialchars($row['text']); ?></span>
                                     <span class="count">×<?php echo number_format($row['count']); ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </details>
+                <?php endif; ?>
+
+                <?php $ai_texts = $survey_breakdown['ai_texts'] ?? []; ?>
+                <?php if (!empty($ai_texts)): ?>
+                    <details class="survey-other-details" open>
+                        <summary>Which AI, and what people asked it (<?php echo count($ai_texts); ?>)</summary>
+                        <ul class="survey-other-list">
+                            <?php foreach ($ai_texts as $row): ?>
+                                <li>
+                                    <span class="lbl"><?php echo htmlspecialchars($row['text']); ?></span>
+                                    <span class="count"><?php echo htmlspecialchars(date('M j, Y', strtotime($row['answered_at']))); ?></span>
                                 </li>
                             <?php endforeach; ?>
                         </ul>

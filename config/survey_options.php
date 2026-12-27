@@ -29,10 +29,10 @@ const SURVEY_KEY_PATTERN = '/^[a-z0-9_-]{2,40}$/';
 
 /**
  * Returns one list from config/survey-options.json as an array of
- * {key, label, freeform?} maps, or null if the file is missing or malformed or
+ * {key, label, freeform?, placeholder?} maps, or null if the file is missing or malformed or
  * the list is absent or empty. Cached per request.
  *
- * @return array<int, array{key:string,label:string,freeform?:bool}>|null
+ * @return array<int, array{key:string,label:string,freeform?:bool,placeholder?:string}>|null
  */
 function survey_choice_list(string $list) {
     static $lists = [];
@@ -82,6 +82,10 @@ function survey_choice_list(string $list) {
         $entry = ['key' => $key, 'label' => (string)$o['label']];
         if (!empty($o['freeform'])) {
             $entry['freeform'] = true;
+            // The app shows this in the text box in place of its usual hint.
+            if (isset($o['placeholder']) && trim((string)$o['placeholder']) !== '') {
+                $entry['placeholder'] = trim((string)$o['placeholder']);
+            }
         }
         $parsed[] = $entry;
     }
