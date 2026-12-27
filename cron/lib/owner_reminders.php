@@ -42,7 +42,7 @@ const MILEAGE_COUNTRY_NAMES = [
     'FI' => 'Finland', 'DK' => 'Denmark', 'NL' => 'Netherlands', 'BE' => 'Belgium', 'LU' => 'Luxembourg',
     'PT' => 'Portugal', 'CH' => 'Switzerland', 'NO' => 'Norway', 'MT' => 'Malta', 'CY' => 'Cyprus',
     'EE' => 'Estonia', 'HR' => 'Croatia', 'SI' => 'Slovenia', 'ZA' => 'South Africa', 'TH' => 'Thailand',
-    'PR' => 'Puerto Rico', 'IE' => 'Ireland', 'FR' => 'France',
+    'PR' => 'Puerto Rico', 'IE' => 'Ireland', 'FR' => 'France', 'PL' => 'Poland',
 ];
 
 /** The last day of each country's latest period in mileage.json by country code, reading Canada and the US from their own top-level arrays. */
