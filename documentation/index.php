@@ -301,7 +301,7 @@ $isDocsLanding = true;
                         <?= svg_icon('clipboard-check', 20) ?>
                     </div>
                     <h3>Contractor Slips</h3>
-                    <p>Make T4A and 1099-NEC slips for contractors</p>
+                    <p>T4A and 1099-NEC slips, and Australia's taxable payments report</p>
                 </a>
                 <a href="pages/features/tax-return-summary.php" class="doc-card">
                     <div class="card-icon">
