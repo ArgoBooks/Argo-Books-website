@@ -20,7 +20,7 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Finding your license key</h2>
 
             <h3 id="subscribed-here">If you subscribed on argorobots.com</h3>
-            <p>Your license key is in the payment receipt we emailed you when the subscription started. It is at the bottom of that email, labelled <strong>License Key</strong>.</p>
+            <p>Your license key is shown on the page you land on right after paying, and we email it to you at the same time, in an email whose subject starts with <strong>Your Argo Books Premium</strong>. Your payment receipt is a separate email from Stripe and does not include the key.</p>
             <p>If you cannot find the email, sign in and open your <a class="link" href="../../../community/users/subscription.php">subscription page</a>, then use <strong>Send to Email</strong> next to License Key. We will send it to the address on your account. The key is not shown on the page itself, so that a shared screen or a browser someone else is signed into never exposes it.</p>
 
             <h3 id="bought-elsewhere">If you bought a key from a retailer, or were given a key</h3>
