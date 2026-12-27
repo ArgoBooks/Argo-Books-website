@@ -11,6 +11,8 @@ require_once __DIR__ . '/../partials/fonts.php';
 // "Argo Books vs X" form. Anchor text and page target have to agree, so don't
 // re-add a hardcoded "Argo Books vs" prefix to the template below.
 $comparisons = [
+    // A roundup guide rather than a comparison page, so it carries its own address.
+    ['slug' => 'best-free-accounting-software-for-small-business', 'href' => '../best-free-accounting-software-for-small-business/', 'title' => 'Best free accounting software', 'hook' => 'Nine free plans side by side: real limits, where your data lives, and who each one suits.'],
     ['slug' => 'argo-books-vs-quickbooks',        'title' => 'QuickBooks alternative',           'hook' => 'Simpler and far more affordable, with none of the price creep.'],
     ['slug' => 'argo-books-vs-freshbooks',        'title' => 'Argo Books vs FreshBooks',         'hook' => 'Your actual books, not just invoicing, and no per-client limits.'],
     ['slug' => 'argo-books-vs-wave',              'title' => 'Argo Books vs Wave',               'hook' => 'Both free to start, but Argo does more, including inventory and offline.'],
@@ -103,7 +105,7 @@ $comparisons = [
         <div class="container">
             <div class="hub-grid">
                 <?php foreach ($comparisons as $c): ?>
-                <a class="hub-card animate-on-scroll" href="<?= $c['slug'] ?>/">
+                <a class="hub-card animate-on-scroll" href="<?= $c['href'] ?? $c['slug'] . '/' ?>">
                     <span class="hub-card-title"><?= $c['title'] ?></span>
                     <span class="hub-card-hook"><?= $c['hook'] ?></span>
                     <span class="hub-card-cta">Compare <?= svg_icon('arrow-right', 16) ?></span>

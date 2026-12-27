@@ -31,6 +31,7 @@
     <h3>Compare</h3>
     <ul class="footer-links">
       <li><a href="<?= $base ?>compare/">Compare Argo Books</a></li>
+      <li><a href="<?= $base ?>best-free-accounting-software-for-small-business/">Best Free Accounting Software</a></li>
       <li><a href="<?= $base ?>best-quickbooks-alternatives/">Best QuickBooks Alternatives</a></li>
       <li><a href="<?= $base ?>xero-alternatives/">Xero Alternatives</a></li>
       <li><a href="<?= $base ?>accounting-software-for-mac/">Accounting Software for Mac</a></li>
