@@ -51,7 +51,6 @@
             { id: 'spreadsheet-import', title: 'Spreadsheet Import', category: 'Core Features', folder: 'features', keywords: 'import excel spreadsheet xlsx csv column mapping confidence validation customers suppliers products expenses revenue' },
             { id: 'quickbooks-import', title: 'Import from QuickBooks', category: 'Core Features', folder: 'features', keywords: 'quickbooks import move switch migrate qbo export reports customers suppliers products employees transactions' },
             { id: 'spreadsheet-export', title: 'Spreadsheet Export', category: 'Core Features', folder: 'features', keywords: 'export excel spreadsheet xlsx backup data currency conversion chart google sheets' },
-            { id: 'history-modal', title: 'Version History', category: 'Core Features', folder: 'features', keywords: 'version history audit log timeline changes added modified deleted undone redone search filter' },
 
             // Integrations
             { id: 'stripe-integration', title: 'Stripe Integration', category: 'Integrations', folder: 'integrations', keywords: 'stripe integration connect restricted key read only sync charges payouts fees refunds customers import revenue' },
