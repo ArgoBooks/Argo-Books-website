@@ -170,11 +170,40 @@ if (!empty($data['faqs'])) {
     }
 }
 
+// A roundup lists its products in order, each pointing at its own heading on the page, so search engines and AI assistants can read the list as a list.
+$item_list_schema_json = null;
+if (!empty($data['item_list']) && is_array($data['item_list'])) {
+    $list_items = [];
+    foreach (array_values($data['item_list']) as $i => $item) {
+        if (empty($item['name']) || empty($item['anchor'])) {
+            continue;
+        }
+        $list_items[] = [
+            '@type' => 'ListItem',
+            'position' => $i + 1,
+            'name' => $item['name'],
+            'url' => $canonical_url . '#' . $item['anchor'],
+        ];
+    }
+    if (!empty($list_items)) {
+        $item_list_schema_json = json_encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'ItemList',
+            'name' => $data['h1'],
+            'numberOfItems' => count($list_items),
+            'itemListElement' => $list_items,
+        ], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    }
+}
+
 // Layout has dedicated slots only for the primary + breadcrumb schema, so the
-// FAQ block rides along in $extra_head (echoed inside <head>).
+// FAQ and ItemList blocks ride along in $extra_head (echoed inside <head>).
 $extra_head = $extra_head ?? '';
 if ($faq_schema_json !== null) {
     $extra_head .= "\n<script type=\"application/ld+json\">" . $faq_schema_json . "</script>";
+}
+if ($item_list_schema_json !== null) {
+    $extra_head .= "\n<script type=\"application/ld+json\">" . $item_list_schema_json . "</script>";
 }
 
 // An article built around code blocks or comparison panels brings its own rules rather than pushing them into the sheet every other article loads. A filename only, never a URL.

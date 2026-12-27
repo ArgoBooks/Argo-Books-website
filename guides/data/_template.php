@@ -64,6 +64,11 @@ return [
   // Optional. One extra stylesheet from guides/styles/, a filename only, since most articles are prose and need none.
   'stylesheet' => null,
 
+  // Optional. For a roundup: each product in order, with the id of its heading in the body, rendered as ItemList JSON-LD.
+  'item_list' => [
+    ['name' => 'Wave', 'anchor' => 'wave'],
+  ],
+
   // Optional. ISO 8601 duration. Only used when schema_type is 'HowTo'.
   // Example: 'PT15M' for fifteen minutes.
   'total_time_iso8601' => null,

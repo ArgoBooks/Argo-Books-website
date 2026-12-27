@@ -9,6 +9,10 @@
 - [Resources](https://argorobots.com/documentation/pages/api/resources.php): every object and field
 - [Errors](https://argorobots.com/documentation/pages/api/errors.php): every error code
 
+## Guides
+
+- [Best free accounting software for small business](https://argorobots.com/best-free-accounting-software-for-small-business/): nine free plans compared, with limits, platforms, offline use, data storage and payroll, checked December 2026
+
 ## Product
 
 - [Features](https://argorobots.com/features/)
