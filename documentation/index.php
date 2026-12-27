@@ -594,7 +594,7 @@ $isDocsLanding = true;
                         </svg>
                     </div>
                     <h3>Keyboard Shortcuts</h3>
-                    <p>Report Generator shortcuts</p>
+                    <p>Shortcuts across the app</p>
                 </a>
             </div>
         </section>
