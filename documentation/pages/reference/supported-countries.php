@@ -34,8 +34,9 @@ if (is_array($salesTaxIndex) && isset($salesTaxIndex['countries']) && is_array($
 $mileageCountries = ['CA' => true, 'US' => true];
 $mileagePath = __DIR__ . '/../../../resources/downloads/mileage/mileage.json';
 $mileage = is_file($mileagePath) ? json_decode((string) file_get_contents($mileagePath), true) : null;
-if (is_array($mileage) && isset($mileage['countries']) && is_array($mileage['countries'])) {
-    foreach ($mileage['countries'] as $entry) {
+if (is_array($mileage)) {
+    $mileageLists = array_filter([$mileage['countries'] ?? null, $mileage['bandedCountries'] ?? null], 'is_array');
+    foreach (array_merge(...array_values($mileageLists)) as $entry) {
         if (is_array($entry) && is_string($entry['country'] ?? null)) {
             $mileageCountries[strtoupper($entry['country'])] = true;
         }

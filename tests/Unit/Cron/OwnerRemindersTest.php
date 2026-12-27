@@ -29,6 +29,9 @@ final class OwnerRemindersTest extends TestCase
                 ]],
                 ['country' => 'ZA', 'unit' => 'km', 'periods' => [['from' => '2025-03-01', 'to' => '2026-02-28']]],
             ],
+            'bandedCountries' => [
+                ['country' => 'IE', 'unit' => 'km', 'periods' => [['from' => '2022-09-01', 'to' => '2027-12-31', 'sizes' => []]]],
+            ],
         ];
     }
 
@@ -36,7 +39,7 @@ final class OwnerRemindersTest extends TestCase
     {
         $ends = mileage_latest_period_ends($this->mileage());
 
-        $this->assertSame(['CA' => '2027-12-31', 'US' => '2026-12-31', 'GB' => '2027-04-05', 'NZ' => '2027-01-20', 'ZA' => '2026-02-28'], $ends);
+        $this->assertSame(['CA' => '2027-12-31', 'US' => '2026-12-31', 'GB' => '2027-04-05', 'NZ' => '2027-01-20', 'ZA' => '2026-02-28', 'IE' => '2027-12-31'], $ends);
     }
 
     public function test_countries_ending_within_30_days_or_already_ended_are_due_soonest_first(): void

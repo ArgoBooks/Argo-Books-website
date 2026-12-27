@@ -1,6 +1,6 @@
 # Mileage rates
 
-CRA's automobile allowance rates and the IRS standard mileage rates, served as plain static JSON.
+CRA's automobile allowance rates, the IRS standard mileage rates and the rates other countries' tax authorities publish, served as plain static JSON. Countries whose rate depends on the car's size and the distance driven in the year, Ireland and France, are under `bandedCountries`, a key older versions of the app skip.
 
 The desktop app fetches `{host}/resources/downloads/mileage/mileage.json` once per run, the first time the Mileage page, the Pay back window or the pay run window opens. It prices each trip at the rate for its date from this file. Uploading a new file here is what makes a new year's rate reach customers without an app release.
 
