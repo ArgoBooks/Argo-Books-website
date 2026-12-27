@@ -59,6 +59,16 @@ include __DIR__ . '/../../docs-header.php';
             <h2>When a Return Is Due</h2>
             <p>Each period's due date comes from its agency's rules for how often you file. With the Canada Revenue Agency, a quarter ending 31 March 2027 is due 30 April 2027. Where the agency asks for the tax to be paid each month ahead of the return, such as in Sri Lanka, the period shows <strong>Paid monthly</strong> under its due date. Point to it to see each month's payment date, and <strong>Next filing due</strong> shows the next payment. <a class="link" href="../reference/supported-countries.php">Supported Countries</a> lists the countries whose rules Argo Books knows.</p>
 
+            <h2>Seeing the Return Form</h2>
+            <p>If you are registered for sales tax in Canada, Australia or New Zealand, each period has a <strong>See the form</strong> button. It opens the period's figures laid out like the government's return, with the same line numbers and names, so you can copy each amount into your return when you file online.</p>
+            <ul>
+                <li><strong>Canada:</strong> the GST/HST return. If you use the Quick Method, the lines follow it, including the 1% credit.</li>
+                <li><strong>Quebec:</strong> the GST/HST and QST return, with the QST lines in their own section. Check the QST line names against the Revenu Québec return before you copy them.</li>
+                <li><strong>Australia:</strong> the business activity statement, with G1, 1A and 1B in whole dollars as the ATO asks. If you use full reporting, fill in G2, G3, G10 and G11 yourself. PAYG amounts on the same statement are not covered.</li>
+                <li><strong>New Zealand:</strong> the GST return, boxes 5 to 15. Add any adjustments beyond the ones listed in boxes 9 and 13 yourself.</li>
+            </ul>
+            <p>Each line has a copy button that puts its amount on your clipboard. Click a line to see where its amount comes from, such as your sales, refunds or purchases with each tax code. The bottom of the form shows what you owe or the refund due to you, and <strong>Download PDF</strong> saves the return to keep with your records.</p>
+            <p>The form shows your books as they are now. Once you have filed online, click <strong>File and pay</strong> to record the return.</p>
             <h2>Filing a Return</h2>
             <p>Each registration files its own return. Filing the Canada Revenue Agency's quarter leaves the British Columbia Ministry of Finance's quarter open until you file that one too.</p>
             <ol class="steps-list">
