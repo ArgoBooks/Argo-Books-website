@@ -15,7 +15,6 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>Install Argo Books first.</strong> Keys are entered inside the app, not on this website. See the <a class="link" href="installation.php">Installation Guide</a> if you have not installed it yet.</li>
                 <li><strong>You need an internet connection to activate.</strong> Argo Books checks the key with our server the moment you enter it.</li>
-                <li><strong>You do not need an account on this website.</strong> A key activates the copy of Argo Books already on your computer. Subscribers do have an account here, because that is where the subscription is managed, but the app itself never asks you to sign in.</li>
             </ul>
 
             <h2>Finding your license key</h2>
