@@ -137,7 +137,7 @@ HTML,
 <li><strong>Free plan:</strong> {argo_free_invoice_limit} invoices and {argo_free_receipt_scan_limit} AI receipt scans a month, card payments on invoices, and no limit on products, customers or sales. No time limit and no card needed.</li>
 <li><strong>Where it runs:</strong> a desktop app for Windows, macOS and Linux. Your data stays on your computer and the app works without internet.</li>
 <li><strong>Paid plan:</strong> Premium is ${argo_premium_monthly} CAD a month or ${argo_premium_yearly} CAD a year. It adds unlimited invoices, {argo_receipt_scan_limit} receipt scans a month, and revenue forecasts. Premium with payroll, at ${argo_premium_payroll_monthly} CAD a month, adds payroll for Canada and the US. You can try Premium free for 14 days without a card.</li>
-<li><strong>Payroll:</strong> Canada (CPP, EI and T4s) and the US (federal and state withholding and W-2s), on Premium with payroll.</li>
+<li><strong>Payroll:</strong> Canada (CPP, EI and T4s) and the US (tax withholding and W-2s), on Premium with payroll.</li>
 <li><strong>Pick something else if:</strong> you need a live bank feed, a phone app, or payroll outside Canada and the US. Bank data comes in by importing a statement.</li>
 </ul>
 <p>Argo Books is our product, so weigh this entry with that in mind. The <a href="/compare/argo-books-vs-wave/">Argo Books vs Wave</a> comparison goes into more detail.</p>
