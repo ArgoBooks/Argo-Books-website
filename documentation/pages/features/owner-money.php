@@ -41,7 +41,7 @@ include __DIR__ . '/../../docs-header.php';
             </div>
 
             <h2>Editing, Deleting and Undo</h2>
-            <p>Use the edit and delete buttons in the Actions column to change or remove an entry. Every add, edit and delete is one step you can undo and redo, and each one is listed under Owner in <a href="history-modal.php" class="link">Version History</a>. Deleting an entry that was matched to a bank statement line frees that line again, and undoing the delete matches it again.</p>
+            <p>Use the edit and delete buttons in the Actions column to change or remove an entry. Every add, edit and delete is one step you can undo and redo, and each one is listed under Owner in Version History. Deleting an entry that was matched to a bank statement line frees that line again, and undoing the delete matches it again.</p>
 
             <h2>Search and Filter</h2>
             <p>The search box finds entries by ID, description or notes. Click the filter button to open <strong>Filter Owner Money</strong>, where you can narrow the list by:</p>

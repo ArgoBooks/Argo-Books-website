@@ -61,8 +61,7 @@ $sidebarSections = [
             'spreadsheet-import' => ['title' => 'Spreadsheet Import'],
             'quickbooks-import' => ['title' => 'Import from QuickBooks'],
             'spreadsheet-export' => ['title' => 'Spreadsheet Export'],
-            'send-to-accountant' => ['title' => 'Send to Accountant'],
-            'history-modal' => ['title' => 'Version History']
+            'send-to-accountant' => ['title' => 'Send to Accountant']
         ]
     ],
     'Integrations' => [

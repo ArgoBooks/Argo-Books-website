@@ -422,13 +422,6 @@ $isDocsLanding = true;
                     <h3>Send to Accountant</h3>
                     <p>A year of books as one package, saved or emailed</p>
                 </a>
-                <a href="pages/features/history-modal.php" class="doc-card">
-                    <div class="card-icon">
-                        <?= svg_icon('clock', 20) ?>
-                    </div>
-                    <h3>Version History</h3>
-                    <p>Review, undo, and redo changes</p>
-                </a>
             </div>
         </section>
 
