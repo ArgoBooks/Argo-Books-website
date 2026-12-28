@@ -24,6 +24,8 @@ final class StripePremiumTest extends IntegrationTestCase
     private string $email;
     private ?int $affiliateUserId = null;
     private ?string $savedTrialDays = null;
+    private bool $ratesSet = false;
+    private array|false $savedRates = false;
 
     protected function setUp(): void
     {
@@ -72,6 +74,14 @@ final class StripePremiumTest extends IntegrationTestCase
         if ($this->affiliateUserId !== null) {
             $this->pdo->prepare('DELETE FROM affiliates WHERE user_id = ?')->execute([$this->affiliateUserId]);
             $this->pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$this->affiliateUserId]);
+        }
+        if ($this->ratesSet) {
+            if ($this->savedRates === false) {
+                $this->pdo->exec('DELETE FROM exchange_rates WHERE rate_date = CURDATE()');
+            } else {
+                $this->pdo->prepare('REPLACE INTO exchange_rates (rate_date, rates, source) VALUES (CURDATE(), ?, ?)')
+                    ->execute([$this->savedRates['rates'], $this->savedRates['source']]);
+            }
         }
         if ($this->savedTrialDays === null) {
             unset($_ENV['AFFILIATE_CUSTOMER_TRIAL_DAYS']);
@@ -780,5 +790,167 @@ final class StripePremiumTest extends IntegrationTestCase
         $exists = $this->pdo->prepare('SELECT COUNT(*) FROM community_users WHERE id = ?');
         $exists->execute([$this->userId]);
         $this->assertSame(1, (int) $exists->fetchColumn());
+    }
+
+    /** Today's rates against the US dollar: one Canadian dollar buys 85 / 1.37 rupees. */
+    private function useRates(): void
+    {
+        $this->savedRates = $this->pdo->query('SELECT rates, source FROM exchange_rates WHERE rate_date = CURDATE()')->fetch(\PDO::FETCH_ASSOC);
+        $this->ratesSet = true;
+        $this->pdo->prepare("REPLACE INTO exchange_rates (rate_date, rates, source) VALUES (CURDATE(), ?, 'openexchangerates')")
+            ->execute([json_encode(['USD' => 1, 'CAD' => 1.37, 'INR' => 85])]);
+    }
+
+    /** A subscription Stripe bills in rupees from the CAD price's INR option, with its first invoice paid and GST inside the total. */
+    private function rupeeSubscription(string $id, string $interval = 'month', int $rupees = 39900, string $product = 'argo_books_premium'): array
+    {
+        $subscription = $this->stripeSubscription($id, $interval, $interval === 'year' ? 15000 : 1500, product: $product);
+        $subscription['currency'] = 'inr';
+        $subscription['items']['data'][0]['price']['currency'] = 'cad';
+        $subscription['items']['data'][0]['price']['currency_options'] = [
+            'cad' => ['unit_amount' => $interval === 'year' ? 15000 : 1500, 'tax_behavior' => 'exclusive'],
+            'inr' => ['unit_amount' => $rupees, 'tax_behavior' => 'inclusive'],
+        ];
+        $subscription['latest_invoice'] = ['id' => "in_first_$id", 'total_excluding_tax' => (int) round($rupees / 1.18), 'total' => $rupees, 'amount_paid' => $rupees, 'currency' => 'inr'];
+        return $subscription;
+    }
+
+    private function buyInRupees(string $subscriptionId): array
+    {
+        $this->useRates();
+        $this->stripeSubscriptions[$subscriptionId] = $this->rupeeSubscription($subscriptionId);
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession($subscriptionId));
+        $this->assertNotNull($row);
+        return $row;
+    }
+
+    public function test_a_checkout_from_india_is_charged_in_rupees_and_others_in_the_currency_stripe_picks(): void
+    {
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'IN']);
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'US']);
+
+        $calls = array_values(array_filter($this->stripeCalls, fn($call) => $call[0] === 'checkout.create'));
+        $this->assertSame('inr', $calls[0][1]['currency']);
+        $this->assertArrayNotHasKey('currency', $calls[1][1]);
+    }
+
+    public function test_a_paid_rupee_checkout_stores_the_cad_value_and_the_rupees_charged(): void
+    {
+        $row = $this->buyInRupees('sub_inr_paid');
+
+        $this->assertSame('6.43', $row['amount']);
+        $this->assertSame('CAD', $row['currency']);
+        $this->assertSame('399.00', $row['charged_amount']);
+        $this->assertSame('INR', $row['charged_currency']);
+        $payment = $this->payments($row['subscription_id'])[0];
+        $this->assertSame('initial', $payment['payment_type']);
+        $this->assertSame('5.45', $payment['amount']);
+        $this->assertSame('CAD', $payment['currency']);
+        $this->assertSame('338.14', $payment['charged_amount']);
+        $this->assertSame('INR', $payment['charged_currency']);
+    }
+
+    public function test_a_rupee_renewal_records_the_rupees_collected_before_gst(): void
+    {
+        $row = $this->buyInRupees('sub_inr_renew');
+
+        premium_record_invoice_paid($this->pdo, [
+            'id' => 'in_inr_renewal',
+            'livemode' => false,
+            'billing_reason' => 'subscription_cycle',
+            'total_excluding_tax' => 33814,
+            'total' => 39900,
+            'amount_paid' => 39900,
+            'currency' => 'inr',
+            'parent' => ['subscription_details' => ['subscription' => 'sub_inr_renew']],
+            'lines' => ['data' => [['period' => ['end' => strtotime('+2 months')]]]],
+        ]);
+
+        $renewal = $this->payments($row['subscription_id'])[1];
+        $this->assertSame('renewal', $renewal['payment_type']);
+        $this->assertSame('5.45', $renewal['amount']);
+        $this->assertSame('338.14', $renewal['charged_amount']);
+        $this->assertSame('INR', $renewal['charged_currency']);
+    }
+
+    public function test_a_rupee_subscription_keeps_its_rupee_price_through_a_sync(): void
+    {
+        $row = $this->buyInRupees('sub_inr_sync');
+        $subscription = $this->stripeSubscriptions['sub_inr_sync'];
+        $subscription['cancel_at_period_end'] = true;
+
+        premium_sync_subscription($this->pdo, $subscription);
+
+        $synced = $this->row($row['subscription_id']);
+        $this->assertSame('cancelled', $synced['status']);
+        $this->assertSame('6.43', $synced['amount']);
+        $this->assertSame('399.00', $synced['charged_amount']);
+        $this->assertSame('INR', $synced['charged_currency']);
+    }
+
+    public function test_a_rupee_subscriber_changes_plan_through_a_new_checkout_in_rupees(): void
+    {
+        $row = $this->buyInRupees('sub_inr_change');
+
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['country' => 'US'], 'premium_payroll', $row);
+
+        $params = $this->checkoutParams();
+        $this->assertSame('inr', $params['currency']);
+        $this->assertSame([['price' => 'price_premium_payroll_yearly', 'quantity' => 1]], $params['line_items']);
+        $this->assertSame($row['subscription_id'], $params['metadata']['argo_replaces']);
+        $this->assertSame('sub_inr_change', $params['metadata']['argo_replaces_subscription']);
+        $this->assertSame('cus_test_1', $params['customer']);
+        $this->assertArrayNotHasKey('trial_period_days', $params['subscription_data']);
+    }
+
+    public function test_a_paid_plan_change_moves_the_key_to_the_new_subscription_and_ends_the_old_one(): void
+    {
+        $row = $this->buyInRupees('sub_inr_old');
+        $this->stripeSubscriptions['sub_inr_new'] = $this->rupeeSubscription('sub_inr_new', 'year', 799900, 'argo_books_premium_payroll');
+        $session = $this->checkoutSession('sub_inr_new', ['argo_replaces' => $row['subscription_id'], 'argo_replaces_subscription' => 'sub_inr_old']);
+
+        $moved = premium_fulfil_checkout($this->pdo, $session);
+        $again = premium_fulfil_checkout($this->pdo, $session);
+
+        $this->assertSame($row['subscription_id'], $moved['subscription_id']);
+        $this->assertSame($moved['id'], $again['id']);
+        $this->assertSame('sub_inr_new', $moved['stripe_subscription_id']);
+        $this->assertSame('premium_payroll', $moved['plan_tier']);
+        $this->assertSame('yearly', $moved['billing_cycle']);
+        $this->assertSame('7999.00', $moved['charged_amount']);
+        $this->assertSame('active', $moved['status']);
+        $rows = $this->pdo->prepare('SELECT COUNT(*) FROM premium_subscriptions WHERE user_id = ?');
+        $rows->execute([$this->userId]);
+        $this->assertSame(1, (int) $rows->fetchColumn());
+        $this->assertSame(['initial', 'cycle_change'], array_column($this->payments($row['subscription_id']), 'payment_type'));
+        $ended = array_values(array_filter($this->stripeCalls, fn($call) => $call[0] === 'subscription.end_replaced'));
+        $this->assertCount(2, $ended);
+        $this->assertSame(['id' => 'sub_inr_old', 'replaced_by' => 'sub_inr_new'], $ended[0][1]);
+        $this->assertSame(1, count(array_keys($this->mailNames(), 'send_premium_welcome_email')));
+    }
+
+    public function test_a_plan_change_whose_row_is_gone_gets_a_new_key(): void
+    {
+        $this->useRates();
+        $this->stripeSubscriptions['sub_inr_orphan'] = $this->rupeeSubscription('sub_inr_orphan');
+
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_inr_orphan', ['argo_replaces' => 'PREM-NO-SUCH-KEY', 'argo_replaces_subscription' => 'sub_gone']));
+
+        $this->assertNotSame('PREM-NO-SUCH-KEY', $row['subscription_id']);
+        $this->assertSame('sub_inr_orphan', $row['stripe_subscription_id']);
+    }
+
+    public function test_a_rupee_subscriber_cannot_switch_plans_on_the_billing_page(): void
+    {
+        $row = $this->buyInRupees('sub_inr_portal');
+
+        $this->assertFalse(premium_can_add_payroll($row));
+        $this->assertTrue(premium_changes_by_checkout($row));
+        $this->assertFalse(premium_changes_by_checkout(['status' => 'past_due'] + $row));
+        premium_billing_portal_url($row, 'premium_payroll');
+        $calls = $this->portalCalls();
+        $this->assertCount(1, $calls);
+        $this->assertFalse($calls[0]['plan_switching']);
+        $this->assertArrayNotHasKey('switch', $calls[0]);
     }
 }
