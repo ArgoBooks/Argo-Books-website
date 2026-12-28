@@ -13,6 +13,25 @@ $yearlyPrice = $pricing['premium_yearly_price'];
 $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
 $payrollMonthlyPrice = premium_plan_price('premium_payroll', 'monthly');
 $payrollYearlyPrice = premium_plan_price('premium_payroll', 'yearly');
+// The visible prices follow the visitor's country, while the meta description and FAQ schema stay in CAD for search engines.
+$localPrices = premium_display_prices(visitor_country());
+$localAmount = fn(float $amount) => htmlspecialchars(premium_display_amount($localPrices, $amount));
+$localPlanPrices = function (string $plan) use ($localPrices, $localAmount): string {
+    $monthly = $localPrices[$plan . '_monthly_price'];
+    $yearly = $localPrices[$plan . '_yearly_price'];
+    if ($localPrices['exact']) {
+        $code = htmlspecialchars($localPrices['currency']);
+        return '<strong>' . $localAmount($monthly) . " $code/month</strong> or <strong>" . $localAmount($yearly) . " $code/year</strong>";
+    }
+    return '<strong>' . premium_cad_amount($localPrices['cad'][$plan . '_monthly_price']) . '/month</strong> or <strong>'
+        . premium_cad_amount($localPrices['cad'][$plan . '_yearly_price']) . '/year</strong> (about ' . $localAmount($monthly)
+        . ' and ' . $localAmount($yearly) . ' ' . htmlspecialchars($localPrices['currency']) . ')';
+};
+$localPremiumSavings = $localPrices['exact']
+    ? $localAmount($localPrices['premium_monthly_price'] * 12 - $localPrices['premium_yearly_price'])
+    : premium_cad_amount($localPrices['cad']['premium_monthly_price'] * 12 - $localPrices['cad']['premium_yearly_price']);
+$localPriceNote = $localPrices['tax_included'] ? ' GST is included.'
+    : ($localPrices['exact'] ? '' : " Stripe charges it in your currency at its rate on the day, plus any sales tax.");
 $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPrice, 0) . ' CAD/month for unlimited invoices, forecasts and biometric login. Premium with payroll is $' . number_format($payrollMonthlyPrice, 0) . ' CAD/month and adds payroll for Canada and the US with no per-employee fees.';
 ?>
 <!DOCTYPE html>
@@ -393,14 +412,14 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
             ob_start(); ?>
 
                             <p>Premium includes unlimited invoicing, <?= (int) $pricing['receipt_scan_monthly_limit'] ?> AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support.</p>
-                            <p>Premium is available at <strong>$<?php echo number_format($monthlyPrice, 0); ?> CAD/month</strong> or <strong>$<?php echo number_format($yearlyPrice, 0); ?> CAD/year</strong>. The annual plan saves you $<?php echo number_format($yearlySavings, 0); ?> per year.</p>
+                            <p>Premium is available at <?= $localPlanPrices('premium') ?>. The annual plan saves you <?= $localPremiumSavings ?> per year.<?= htmlspecialchars($localPriceNote) ?></p>
                         
             <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];
             ob_start(); ?>What is the difference between Premium and Premium with payroll?<?php $q = ob_get_clean();
             ob_start(); ?>
 
                             <p>Premium with payroll is everything in Premium, plus payroll for Canada and the US. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file.</p>
-                            <p>Premium is <strong>$<?= number_format($monthlyPrice, 0) ?> CAD/month</strong> or <strong>$<?= number_format($yearlyPrice, 0) ?> CAD/year</strong>. Premium with payroll is <strong>$<?= number_format($payrollMonthlyPrice, 0) ?> CAD/month</strong> or <strong>$<?= number_format($payrollYearlyPrice, 0) ?> CAD/year</strong>. <a href="#premium-payroll">See the plans</a></p>
+                            <p>Premium is <?= $localPlanPrices('premium') ?>. Premium with payroll is <?= $localPlanPrices('premium_payroll') ?>.<?= htmlspecialchars($localPriceNote) ?> <a href="#premium-payroll">See the plans</a></p>
 
             <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];
             ob_start(); ?>I have multiple companies. Do I need to pay extra?<?php $q = ob_get_clean();
@@ -455,7 +474,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
         <section class="cta-section">
             <div class="container">
                 <div class="cta-card animate-on-scroll">
-                    <h2>Premium for $<?php echo number_format($monthlyPrice, 0); ?>/month</h2>
+                    <h2>Premium for <?= $localPrices['exact'] ? $localAmount($localPrices['premium_monthly_price']) : 'about ' . $localAmount($localPrices['premium_monthly_price']) . ' ' . htmlspecialchars($localPrices['currency']) ?>/month</h2>
                     <p>Everything in Free, plus AI receipt scanning, predictive analytics, unlimited invoices, and biometric login.</p>
                     <div class="cta-buttons">
                         <a href="premium/?billing=monthly" class="btn-cta btn-cta-primary" data-premium-cta data-base-url="premium/">
