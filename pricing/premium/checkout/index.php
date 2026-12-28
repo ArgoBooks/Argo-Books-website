@@ -31,9 +31,17 @@ $userId = (int) $_SESSION['user_id'];
 // A subscription whose renewal Stripe is still retrying is fixed on the billing page, since a second checkout would bill them twice.
 $stmt = $pdo->prepare("SELECT 1 FROM premium_subscriptions WHERE user_id = ? AND environment = ? AND (status = 'past_due' OR " . premium_entitled_sql() . ') LIMIT 1');
 $stmt->execute([$userId, current_environment()]);
+$replaces = null;
 if ($stmt->fetchColumn()) {
-    header('Location: ../../../community/users/subscription.php');
-    exit;
+    // A subscription billed in rupees changes plan or billing cycle through a new checkout, which ends the old subscription once it is paid.
+    $current = get_user_premium_subscription($userId);
+    $currentPlan = ($current['plan_tier'] ?? '') === 'premium_payroll' ? 'premium_payroll' : 'premium';
+    if (($_GET['change'] ?? '') !== '1' || $current === null || !premium_changes_by_checkout($current)
+        || ($currentPlan === $plan && ($current['billing_cycle'] ?? '') === $cycle)) {
+        header('Location: ../../../community/users/subscription.php');
+        exit;
+    }
+    $replaces = $current;
 }
 
 $stmt = $pdo->prepare('SELECT email FROM community_users WHERE id = ?');
@@ -56,7 +64,8 @@ try {
         'visitor_id' => $visitorId,
         'source_code' => $sourceCode,
         'ip' => $_SERVER['REMOTE_ADDR'] ?? null,
-    ], $plan);
+        'country' => visitor_country(),
+    ], $plan, $replaces);
     try {
         track_referral_event('premium_checkout', [
             'source_code' => $sourceCode,
@@ -101,7 +110,7 @@ try {
         <h1>Checkout isn't available right now</h1>
         <p class="subtitle">You haven't been charged. Please try again in a few minutes.</p>
         <div class="cta-buttons">
-            <a href="?<?= htmlspecialchars(http_build_query(['billing' => $cycle, 'plan' => $plan])) ?>" class="btn btn-premium">Try again</a>
+            <a href="?<?= htmlspecialchars(http_build_query(['billing' => $cycle, 'plan' => $plan] + ($replaces !== null ? ['change' => '1'] : []))) ?>" class="btn btn-premium">Try again</a>
             <a href="../../../contact-us/" class="btn btn-outline-premium">Contact support</a>
         </div>
     </div>
