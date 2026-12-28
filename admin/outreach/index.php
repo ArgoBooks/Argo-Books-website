@@ -478,6 +478,7 @@ if (!in_array($activeChannel, ['email', 'editorial', 'creator'], true)) {
                 </div>
                 <div class="detail-actions">
                     <button class="btn btn-red" onclick="deleteCurrentLead()">Delete Lead</button>
+                    <button class="btn btn-neutral" onclick="unsubscribeCurrentLead()">Unsubscribe</button>
                     <button class="btn btn-blue" onclick="saveLeadDetails()">Save Changes</button>
                 </div>
             </div>
