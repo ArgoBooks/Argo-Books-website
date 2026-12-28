@@ -17,7 +17,7 @@
  *   FREE_RECEIPT_SCAN_MONTHLY_LIMIT  - Monthly receipt scan limit for free tier (default: 10)
  *   AI_IMPORT_MONTHLY_LIMIT          - Monthly AI spreadsheet import limit for free tier (default: 10)
  *   PREMIUM_AI_IMPORT_MONTHLY_LIMIT  - Monthly AI spreadsheet import limit for premium tier (default: 500)
- *   BANK_IMPORT_MONTHLY_LIMIT        - Monthly AI bank statement import limit for free tier (default: 25)
+ *   BANK_IMPORT_MONTHLY_LIMIT        - Monthly AI bank statement import limit for free tier (default: 5)
  *   PREMIUM_BANK_IMPORT_MONTHLY_LIMIT- Monthly AI bank statement import limit for premium tier (default: 500)
  *   FREE_INVOICE_MONTHLY_LIMIT       - Monthly invoice send limit for free tier (default: 25)
  *   WEB_RECEIPT_SCAN_DAILY_LIMIT       - Free web scanner per-visitor daily limit (default: 10)
@@ -57,7 +57,7 @@ function get_pricing_config() {
         'free_receipt_scan_monthly_limit' => _pricing_parse_int_env('FREE_RECEIPT_SCAN_MONTHLY_LIMIT', 10),
         'ai_import_monthly_limit'         => _pricing_parse_int_env('AI_IMPORT_MONTHLY_LIMIT', 10),
         'premium_ai_import_monthly_limit' => _pricing_parse_int_env('PREMIUM_AI_IMPORT_MONTHLY_LIMIT', 500),
-        'bank_import_monthly_limit'        => _pricing_parse_int_env('BANK_IMPORT_MONTHLY_LIMIT', 25),
+        'bank_import_monthly_limit'        => _pricing_parse_int_env('BANK_IMPORT_MONTHLY_LIMIT', 5),
         'premium_bank_import_monthly_limit' => _pricing_parse_int_env('PREMIUM_BANK_IMPORT_MONTHLY_LIMIT', 500),
         'free_invoice_monthly_limit'      => _pricing_parse_int_env('FREE_INVOICE_MONTHLY_LIMIT', 25),
         'web_receipt_scan_daily_limit'      => _pricing_parse_int_env('WEB_RECEIPT_SCAN_DAILY_LIMIT', 10),
