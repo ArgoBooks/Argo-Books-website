@@ -1037,6 +1037,15 @@ body.docs-page .account-avatar {
   color: var(--gray-700);
 }
 
+.country-note-icon {
+  display: inline-flex;
+  color: var(--blue-500);
+}
+
+.info-box.country-note {
+  margin: 0 16px 16px 40px;
+}
+
 /* On a phone the four columns are too narrow for their headings, so each tick carries its own label. */
 @media (max-width: 640px) {
   .country-list-head {
@@ -1073,6 +1082,10 @@ body.docs-page .account-avatar {
 
   .country-details dd {
     margin-bottom: 8px;
+  }
+
+  .info-box.country-note {
+    margin-left: 16px;
   }
 }
 

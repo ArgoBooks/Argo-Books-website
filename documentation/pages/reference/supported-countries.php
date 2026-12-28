@@ -44,6 +44,16 @@ if (is_array($mileage)) {
 }
 $payrollCountries = ['CA' => true, 'US' => true];
 
+$countryNotes = [
+    'GB' => [
+        'title' => 'Sending returns to HMRC',
+        'paragraphs' => [
+            'Argo Books works out the figures for each VAT return, but it can\'t send them to HMRC. VAT returns must be sent from software HMRC recognises, so your return goes through your accountant or a product on HMRC\'s list.',
+            'Sole traders and landlords with income from self-employment and property over &pound;50,000 must also send HMRC quarterly updates from Making Tax Digital software, and from April 2027 the limit is &pound;30,000. HMRC has stopped accepting new software for these updates for the 2026 to 2027 tax year, so Argo Books can\'t send them. Below the limit, you file your Self Assessment return as before, and the <a class="link" href="../features/tax-return-summary.php">Tax Return Summary</a> lays out your self-employment pages for it.',
+        ],
+    ],
+];
+
 $frequencyNames = [
     'Monthly' => 'Monthly',
     'TwoMonthly' => 'Every two months',
@@ -108,7 +118,7 @@ include __DIR__ . '/../../docs-header.php';
                 ?>
                 <details class="country-row">
                     <summary>
-                        <span class="country-name"><?php echo svg_icon('chevron-right', 16, 'country-chevron'); ?><?php echo htmlspecialchars($country['name']); ?></span>
+                        <span class="country-name"><?php echo svg_icon('chevron-right', 16, 'country-chevron'); ?><?php echo htmlspecialchars($country['name']); ?><?php if (isset($countryNotes[$code])): ?><span class="country-note-icon" role="img" aria-label="Has a note" title="<?php echo htmlspecialchars($countryNotes[$code]['title']); ?>"><?php echo svg_icon('info', 15); ?></span><?php endif; ?></span>
                         <span class="country-cell" data-label="Currency"><?php echo $currencyCode ? '<abbr title="' . htmlspecialchars((string) $currencyName) . '">' . htmlspecialchars($currencyCode) . '</abbr>' : '&ndash;'; ?></span>
                         <span class="country-cell" data-label="Sales tax"><?php echo country_tick(true); ?></span>
                         <span class="country-cell" data-label="Payroll"><?php echo country_tick(isset($payrollCountries[$code])); ?></span>
@@ -134,6 +144,14 @@ include __DIR__ . '/../../docs-header.php';
                         <dd>Yes</dd>
                         <?php endif; ?>
                     </dl>
+                    <?php if (isset($countryNotes[$code])): ?>
+                    <div class="info-box country-note">
+                        <strong><?php echo htmlspecialchars($countryNotes[$code]['title']); ?></strong>
+                        <?php foreach ($countryNotes[$code]['paragraphs'] as $paragraph): ?>
+                        <p><?php echo $paragraph; ?></p>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
                 </details>
                 <?php endforeach; ?>
             </div>
