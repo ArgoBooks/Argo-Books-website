@@ -2,6 +2,7 @@
 require_once __DIR__ . '/db_connect.php';
 require_once __DIR__ . '/track_referral_event.php';
 require_once __DIR__ . '/premium_entitlement.php';
+require_once __DIR__ . '/appsumo/appsumo_limits.php';
 
 /**
  * Generate a random license key
@@ -605,7 +606,7 @@ function validate_license($key, $device_id) {
     try {
         // Look up the key
         $stmt = $pdo->prepare("
-            SELECT subscription_key, device_id, subscription_id, redeemed_at, disabled_at
+            SELECT subscription_key, device_id, subscription_id, redeemed_at, disabled_at, batch_label
             FROM premium_subscription_keys
             WHERE subscription_key = ?
         ");
@@ -665,7 +666,9 @@ function validate_license($key, $device_id) {
             'success' => true,
             'status' => 'valid',
             'message' => 'License is valid.',
-            'plan' => $subscription['plan_tier']
+            'plan' => $subscription['plan_tier'],
+            // The app asks AppSumo buyers to review it on AppSumo, and only the website knows where a key came from.
+            'appsumo' => appsumo_is_key_batch($premium_key['batch_label'])
         ];
 
     } catch (PDOException $e) {

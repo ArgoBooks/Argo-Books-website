@@ -93,6 +93,44 @@ final class ValidateLicenseTest extends DatabaseTestCase
         $this->assertSame('invalid_key', $result['status']);
     }
 
+    public function test_says_whether_the_key_was_bought_on_appsumo(): void
+    {
+        $subId = 'PREM-TEST-SUB6-JJJJ-KKKK';
+        $this->seedSubscription($subId, (new \DateTime('+100 years'))->format('Y-m-d H:i:s'));
+        $key = $this->seedRedeemedKey(self::DEVICE, $subId, 0);
+        $setBatch = $this->pdo->prepare('UPDATE premium_subscription_keys SET batch_label = ? WHERE subscription_key = ?');
+
+        $this->assertFalse(validate_license($key, self::DEVICE)['appsumo']);
+
+        $setBatch->execute(['Stack Social', $key]);
+        $this->assertFalse(validate_license($key, self::DEVICE)['appsumo']);
+
+        $setBatch->execute(['AppSumo', $key]);
+        $result = validate_license($key, self::DEVICE);
+        $this->assertTrue($result['success']);
+        $this->assertTrue($result['appsumo']);
+    }
+
+    public function test_appsumo_test_keys_count_only_off_the_live_site(): void
+    {
+        $savedEnv = $_ENV['APP_ENV'] ?? null;
+        try {
+            $_ENV['APP_ENV'] = 'sandbox';
+            $this->assertTrue(appsumo_is_key_batch('AppSumo test'));
+
+            $_ENV['APP_ENV'] = 'production';
+            $this->assertFalse(appsumo_is_key_batch('AppSumo test'));
+            $this->assertTrue(appsumo_is_key_batch('AppSumo'));
+            $this->assertFalse(appsumo_is_key_batch(null));
+        } finally {
+            if ($savedEnv === null) {
+                unset($_ENV['APP_ENV']);
+            } else {
+                $_ENV['APP_ENV'] = $savedEnv;
+            }
+        }
+    }
+
     public function test_returns_invalid_when_subscription_row_missing(): void
     {
         // Redeemed key pointing at a non-existent subscription_id

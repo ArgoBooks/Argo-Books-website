@@ -9,8 +9,6 @@ const APPSUMO_TOKEN_URL = 'https://appsumo.com/openid/token/';
 const APPSUMO_OAUTH_LICENSE_URL = 'https://appsumo.com/openid/license_key/';
 const APPSUMO_LICENSING_API_URL = 'https://api.licensing.appsumo.com/v2/';
 const APPSUMO_MAX_CLOCK_SKEW_MS = 300000;
-const APPSUMO_KEY_BATCH = 'AppSumo';
-const APPSUMO_TEST_KEY_BATCH = 'AppSumo test';
 const APPSUMO_DISABLED_REASON = 'AppSumo license deactivated';
 
 function appsumo_config(string $name): string
