@@ -461,13 +461,17 @@ function premium_subscription_plan_amount(array $subscription, bool $beforeTax =
 }
 
 /** An amount Stripe charged, as [CAD amount, amount charged, currency charged], the last two null for CAD; every total in the admin adds up the CAD amount. */
-function premium_charged_amounts(float $amount, string $currency): array
+function premium_charged_amounts(float $amount, string $currency, ?array $row = null): array
 {
     $currency = strtoupper($currency);
     if ($currency === 'CAD') {
         return [$amount, null, null];
     }
     $cad = pricing_to_cad($amount, $currency);
+    // Without today's rate the subscription's own CAD amount gives the rate it was last stored at.
+    if ($cad === null && ($row['charged_currency'] ?? null) === $currency && (float) ($row['charged_amount'] ?? 0) > 0) {
+        $cad = round($amount * (float) $row['amount'] / (float) $row['charged_amount'], 2);
+    }
     if ($cad === null) {
         error_log("premium: no exchange rate for $currency, so $amount $currency is stored as 0 CAD");
     }
@@ -594,16 +598,18 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
     $subscription = premium_stripe('subscription.retrieve', $stripeSubscriptionId);
     $item = $subscription['items']['data'][0] ?? [];
     $cycle = ($item['price']['recurring']['interval'] ?? 'month') === 'year' ? 'yearly' : 'monthly';
+    $replacedRow = $replaced === '' ? null : premium_row_for_stripe_subscription($pdo, $replaced);
     // A free trial's first invoice shows no tax, so a rupee price is stored with its GST until the first renewal syncs it.
-    [$price, $chargedPrice, $chargedCurrency] = premium_charged_amounts(...(premium_subscription_plan_amount($subscription)
-        ?? premium_subscription_plan_amount($subscription, false) ?? [0.0, 'CAD']));
+    $plan = premium_subscription_plan_amount($subscription) ?? premium_subscription_plan_amount($subscription, false) ?? [0.0, 'CAD'];
+    [$price, $chargedPrice, $chargedCurrency] = premium_charged_amounts($plan[0], $plan[1], $replacedRow);
     $periodEnd = (int) ($item['current_period_end'] ?? 0);
     $planTier = premium_stripe_tier($item['price'] ?? [], 'premium');
     $invoice = is_array($subscription['latest_invoice'] ?? null) ? $subscription['latest_invoice'] : [];
     $invoiceId = (string) ($invoice['id'] ?? '');
     [$paidAmount, $chargedPaid, $chargedPaidCurrency] = premium_charged_amounts(
         premium_invoice_collected_before_tax($invoice),
-        (string) ($invoice['currency'] ?? $session['currency'] ?? 'cad')
+        (string) ($invoice['currency'] ?? $session['currency'] ?? 'cad'),
+        $replacedRow
     );
     $currency = 'CAD';
     $customerId = premium_stripe_id($session['customer'] ?? '');
@@ -775,7 +781,7 @@ function premium_record_invoice_paid(PDO $pdo, array $invoice): void
     }
 
     $invoiceId = (string) ($invoice['id'] ?? '');
-    [$amount, $chargedAmount, $chargedCurrency] = premium_charged_amounts(premium_invoice_collected_before_tax($invoice), (string) ($invoice['currency'] ?? 'cad'));
+    [$amount, $chargedAmount, $chargedCurrency] = premium_charged_amounts(premium_invoice_collected_before_tax($invoice), (string) ($invoice['currency'] ?? 'cad'), $row);
     $collected = $chargedAmount ?? $amount;
     $currency = 'CAD';
     $planChange = ($invoice['billing_reason'] ?? '') === 'subscription_update';
@@ -866,7 +872,7 @@ function premium_sync_subscription(PDO $pdo, array $subscription): void
         : (isset($item['price']['recurring']['interval']) ? 'monthly' : $row['billing_cycle']);
     $plan = isset($item['price']) ? premium_subscription_plan_amount($subscription) : null;
     [$amount, $chargedAmount, $chargedCurrency] = $plan !== null
-        ? premium_charged_amounts(...$plan)
+        ? premium_charged_amounts($plan[0], $plan[1], $row)
         : [(float) $row['amount'], $row['charged_amount'] ?? null, $row['charged_currency'] ?? null];
     // The key keeps the tier it was issued with through every plan switch, so it still shows Canadian payroll when the row moves to Premium with payroll and back.
     $keyTier = $pdo->prepare('SELECT plan_tier FROM premium_subscription_keys WHERE subscription_key = ?');

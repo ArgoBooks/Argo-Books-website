@@ -935,6 +935,47 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertSame('338.14', $synced['charged_amount']);
     }
 
+    /** Today's rates with no rupee rate in them. */
+    private function dropRupeeRate(): void
+    {
+        $this->pdo->prepare("REPLACE INTO exchange_rates (rate_date, rates, source) VALUES (CURDATE(), ?, 'openexchangerates')")
+            ->execute([json_encode(['USD' => 1, 'CAD' => 1.37])]);
+    }
+
+    public function test_a_rupee_sync_without_a_rupee_rate_keeps_the_cad_amount(): void
+    {
+        $row = $this->buyInRupees('sub_inr_norate');
+        $this->dropRupeeRate();
+        $subscription = $this->stripeSubscriptions['sub_inr_norate'];
+        $subscription['cancel_at_period_end'] = true;
+
+        premium_sync_subscription($this->pdo, $subscription);
+
+        $synced = $this->row($row['subscription_id']);
+        $this->assertSame('5.45', $synced['amount']);
+        $this->assertSame('338.14', $synced['charged_amount']);
+    }
+
+    public function test_a_rupee_renewal_without_a_rupee_rate_uses_the_subscription_rate(): void
+    {
+        $row = $this->buyInRupees('sub_inr_norate_renew');
+        $this->dropRupeeRate();
+
+        premium_record_invoice_paid($this->pdo, [
+            'id' => 'in_inr_norate_renewal',
+            'livemode' => false,
+            'billing_reason' => 'subscription_cycle',
+            'total_excluding_tax' => 33814,
+            'total' => 39900,
+            'amount_paid' => 39900,
+            'currency' => 'inr',
+            'parent' => ['subscription_details' => ['subscription' => 'sub_inr_norate_renew']],
+            'lines' => ['data' => [['period' => ['end' => strtotime('+2 months')]]]],
+        ]);
+
+        $this->assertSame('5.45', $this->payments($row['subscription_id'])[1]['amount']);
+    }
+
     public function test_a_rupee_subscriber_changes_plan_through_a_new_checkout_in_rupees(): void
     {
         $row = $this->buyInRupees('sub_inr_change');
