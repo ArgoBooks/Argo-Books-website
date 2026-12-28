@@ -17,6 +17,8 @@ $pages = [
     '/' => '/index.php',
     '/pricing/' => '/pricing/index.php',
     '/community/users/subscription.php' => '/community/users/subscription.php',
+    '/api/pricing/plans.php' => '/api/pricing/plans.php',
+    '/legal/terms.php' => '/legal/terms.php',
 ];
 $uri = (string) parse_url((string) $_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
