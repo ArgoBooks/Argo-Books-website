@@ -324,7 +324,7 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
     billing_cycle ENUM('monthly', 'yearly') NOT NULL DEFAULT 'monthly',
     amount DECIMAL(10,2) NOT NULL,
     currency VARCHAR(3) NOT NULL DEFAULT 'CAD',
-    charged_amount DECIMAL(10,2) NULL COMMENT 'What the buyer is charged in their own currency when Stripe bills it in one other than CAD, such as rupees in India; amount holds its CAD value at the day''s rate',
+    charged_amount DECIMAL(10,2) NULL COMMENT 'The plan''s price before tax in the buyer''s own currency when Stripe bills it in one other than CAD, such as rupees in India; amount holds its CAD value at the day''s rate',
     charged_currency VARCHAR(3) NULL COMMENT 'The currency of charged_amount, such as INR; NULL when the subscription is billed in CAD',
     start_date DATETIME NOT NULL,
     end_date DATETIME NOT NULL,
@@ -357,7 +357,7 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
 -- Run once at release, right after the production deploy: Premium sold before then included Canadian payroll, in both environments, and only rows still on plain Premium change.
 -- UPDATE premium_subscriptions SET plan_tier = 'premium_payroll_ca' WHERE shopify_shop_id IS NULL AND plan_tier = 'premium';
 -- UPDATE premium_subscription_keys k LEFT JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id SET k.plan_tier = 'premium_payroll_ca' WHERE s.shopify_shop_id IS NULL AND k.plan_tier = 'premium';
--- ALTER TABLE premium_subscriptions ADD COLUMN charged_amount DECIMAL(10,2) NULL COMMENT 'What the buyer is charged in their own currency when Stripe bills it in one other than CAD, such as rupees in India; amount holds its CAD value at the day''s rate' AFTER currency, ADD COLUMN charged_currency VARCHAR(3) NULL COMMENT 'The currency of charged_amount, such as INR; NULL when the subscription is billed in CAD' AFTER charged_amount;
+-- ALTER TABLE premium_subscriptions ADD COLUMN charged_amount DECIMAL(10,2) NULL COMMENT 'The plan''s price before tax in the buyer''s own currency when Stripe bills it in one other than CAD, such as rupees in India; amount holds its CAD value at the day''s rate' AFTER currency, ADD COLUMN charged_currency VARCHAR(3) NULL COMMENT 'The currency of charged_amount, such as INR; NULL when the subscription is billed in CAD' AFTER charged_amount;
 
 -- Premium Subscription Payments table
 CREATE TABLE IF NOT EXISTS premium_subscription_payments (
