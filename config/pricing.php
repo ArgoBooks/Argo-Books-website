@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../shared/currencies.php';
 /**
  * Centralized Pricing Configuration
  *
@@ -11,6 +12,10 @@
  *   PREMIUM_YEARLY_PRICE        - Premium yearly subscription (default: 150.00)
  *   PREMIUM_PAYROLL_MONTHLY_PRICE - Premium with payroll monthly subscription (default: 30.00)
  *   PREMIUM_PAYROLL_YEARLY_PRICE  - Premium with payroll yearly subscription (default: 300.00)
+ *   PREMIUM_INR_MONTHLY_PRICE         - Premium monthly in India, in rupees with GST included (default: 399)
+ *   PREMIUM_INR_YEARLY_PRICE          - Premium yearly in India (default: 3999)
+ *   PREMIUM_PAYROLL_INR_MONTHLY_PRICE - Premium with payroll monthly in India (default: 799)
+ *   PREMIUM_PAYROLL_INR_YEARLY_PRICE  - Premium with payroll yearly in India (default: 7999)
  *   PROCESSING_FEE_PERCENT      - Processing fee percentage added to portal invoice payments (default: 2.90)
  *   PROCESSING_FEE_FIXED        - Fixed processing fee in CAD added to portal invoice payments (default: 0.30)
  *   RECEIPT_SCAN_MONTHLY_LIMIT       - Monthly receipt scan limit for premium tier (default: 500)
@@ -50,6 +55,10 @@ function get_pricing_config() {
         'premium_yearly_price'  => _pricing_parse_env('PREMIUM_YEARLY_PRICE', 150.00),
         'premium_payroll_monthly_price' => _pricing_parse_env('PREMIUM_PAYROLL_MONTHLY_PRICE', 30.00),
         'premium_payroll_yearly_price'  => _pricing_parse_env('PREMIUM_PAYROLL_YEARLY_PRICE', 300.00),
+        'premium_inr_monthly_price' => _pricing_parse_env('PREMIUM_INR_MONTHLY_PRICE', 399.00),
+        'premium_inr_yearly_price'  => _pricing_parse_env('PREMIUM_INR_YEARLY_PRICE', 3999.00),
+        'premium_payroll_inr_monthly_price' => _pricing_parse_env('PREMIUM_PAYROLL_INR_MONTHLY_PRICE', 799.00),
+        'premium_payroll_inr_yearly_price'  => _pricing_parse_env('PREMIUM_PAYROLL_INR_YEARLY_PRICE', 7999.00),
         'catchup_price' => _pricing_parse_env('CATCHUP_PRICE', 99.00),
         'processing_fee_percent' => _pricing_parse_env('PROCESSING_FEE_PERCENT', 2.90),
         'processing_fee_fixed'   => _pricing_parse_env('PROCESSING_FEE_FIXED', 0.30),
@@ -115,24 +124,137 @@ function _pricing_parse_int_env($key, $default) {
 /**
  * The price of a subscription plan for a billing cycle.
  *
- * @param string $plan  'premium_payroll' for the payroll plan; anything else prices as Premium
- * @param string $cycle 'yearly' or monthly
+ * @param string $plan     'premium_payroll' for the payroll plan; anything else prices as Premium
+ * @param string $cycle    'yearly' or monthly
+ * @param string $currency 'INR' for the price charged in India; anything else gives the CAD price
  */
-function premium_plan_price(string $plan, string $cycle): float {
+function premium_plan_price(string $plan, string $cycle, string $currency = 'CAD'): float {
     $cfg = get_pricing_config();
     $prefix = $plan === 'premium_payroll' ? 'premium_payroll' : 'premium';
+    $prefix .= strtoupper($currency) === 'INR' ? '_inr' : '';
     return (float) $cfg[$prefix . ($cycle === 'yearly' ? '_yearly_price' : '_monthly_price')];
 }
 
 /**
  * The most a customer saves by paying yearly, across both plans (twelve months less the yearly price).
  */
-function premium_max_yearly_savings(): float {
+function premium_max_yearly_savings(string $currency = 'CAD'): float {
     $savings = [];
     foreach (['premium', 'premium_payroll'] as $plan) {
-        $savings[] = premium_plan_price($plan, 'monthly') * 12 - premium_plan_price($plan, 'yearly');
+        $savings[] = premium_plan_price($plan, 'monthly', $currency) * 12 - premium_plan_price($plan, 'yearly', $currency);
     }
     return max($savings);
+}
+
+/** The latest day's exchange rates, each against the US dollar and keyed by currency code; empty when there are none. */
+function pricing_exchange_rates(): array
+{
+    global $pdo;
+    if (!$pdo instanceof PDO) {
+        return [];
+    }
+    try {
+        $row = $pdo->query('SELECT rates FROM exchange_rates WHERE rate_date <= CURDATE() ORDER BY rate_date DESC LIMIT 1')->fetch();
+    } catch (Throwable $e) {
+        error_log('pricing_exchange_rates: ' . $e->getMessage());
+        return [];
+    }
+    $rates = $row ? json_decode((string) $row['rates'], true) : null;
+    return is_array($rates) ? $rates : [];
+}
+
+/** How many units of $currency one Canadian dollar buys at mid-market, or null when either rate is missing. */
+function pricing_cad_rate(string $currency, array $rates): ?float
+{
+    $cad = (float) ($rates['CAD'] ?? 0);
+    $target = (float) ($rates[strtoupper($currency)] ?? 0);
+    return $cad > 0 && $target > 0 ? $target / $cad : null;
+}
+
+/** An amount in another currency converted to Canadian dollars at the day's rate, or null when there is no rate for it. */
+function pricing_to_cad(float $amount, string $currency, ?array $rates = null): ?float
+{
+    if (strtoupper($currency) === 'CAD') {
+        return $amount;
+    }
+    $rate = pricing_cad_rate($currency, $rates ?? pricing_exchange_rates());
+    return $rate === null ? null : round($amount / $rate, 2);
+}
+
+/** A converted price rounded the way a person would quote it: whole units, or three significant figures from 1,000 up. */
+function premium_round_local(float $amount): float
+{
+    if ($amount < 1000) {
+        return round($amount);
+    }
+    $factor = 10 ** ((int) floor(log10($amount)) - 2);
+    return round($amount / $factor) * $factor;
+}
+
+/**
+ * The Premium prices to show a visitor from $country: India's own rupee prices, the CAD prices for Canada, an unknown country or a currency with no rate, and otherwise the CAD price converted at the day's rate plus the 3% Stripe adds on average, marked as not exact.
+ *
+ * @param array|null $rates Exchange rates against the US dollar; null reads the latest day's from the database
+ */
+function premium_display_prices(?string $country, ?array $rates = null): array
+{
+    $cad = [
+        'premium_monthly_price' => premium_plan_price('premium', 'monthly'),
+        'premium_yearly_price' => premium_plan_price('premium', 'yearly'),
+        'premium_payroll_monthly_price' => premium_plan_price('premium_payroll', 'monthly'),
+        'premium_payroll_yearly_price' => premium_plan_price('premium_payroll', 'yearly'),
+        'yearly_savings' => premium_max_yearly_savings(),
+    ];
+    $country = strtoupper((string) $country);
+    $currency = $country === 'IN' ? 'INR' : (argo_country_currency($country) ?? 'CAD');
+
+    $exact = true;
+    $rate = null;
+    if ($currency === 'INR') {
+        $prices = [
+            'premium_monthly_price' => premium_plan_price('premium', 'monthly', 'INR'),
+            'premium_yearly_price' => premium_plan_price('premium', 'yearly', 'INR'),
+            'premium_payroll_monthly_price' => premium_plan_price('premium_payroll', 'monthly', 'INR'),
+            'premium_payroll_yearly_price' => premium_plan_price('premium_payroll', 'yearly', 'INR'),
+            'yearly_savings' => premium_max_yearly_savings('INR'),
+        ];
+    } else {
+        $rate = $currency === 'CAD' ? null : pricing_cad_rate($currency, $rates ?? pricing_exchange_rates());
+        if ($rate === null) {
+            $currency = 'CAD';
+            $prices = $cad;
+        } else {
+            $exact = false;
+            $prices = array_map(fn(float $amount) => premium_round_local($amount * $rate * 1.03), $cad);
+        }
+    }
+
+    $perMonth = fn(string $yearlyKey) => $exact
+        ? round($prices[$yearlyKey] / 12, 2)
+        : premium_round_local($cad[$yearlyKey] / 12 * $rate * 1.03);
+
+    return [
+        'currency' => $currency,
+        'symbol' => argo_currency_display_symbol($currency),
+        'exact' => $exact,
+        'tax_included' => $currency === 'INR',
+    ] + $prices + [
+        'premium_yearly_per_month' => $perMonth('premium_yearly_price'),
+        'premium_payroll_yearly_per_month' => $perMonth('premium_payroll_yearly_price'),
+        'cad' => $cad,
+    ];
+}
+
+/** An amount from premium_display_prices() with its symbol, e.g. "₹3,999" or "$11", in whole units unless it has cents. */
+function premium_display_amount(array $prices, float $amount, int $decimals = -1): string
+{
+    return $prices['symbol'] . ($decimals >= 0 ? number_format($amount, $decimals) : _pricing_format_amount($amount));
+}
+
+/** A CAD amount written as "CA$15", for the line that names the price Stripe actually charges. */
+function premium_cad_amount(float $amount): string
+{
+    return 'CA$' . _pricing_format_amount($amount);
 }
 
 /**
