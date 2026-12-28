@@ -76,6 +76,15 @@ final class StripePortalSetupTest extends TestCase
         $this->assertSame('price_argo_premium_payroll_monthly', $session['params']['flow_data']['subscription_update_confirm']['items'][0]['price']);
     }
 
+    public function test_a_subscription_billed_in_rupees_gets_a_page_without_plan_switching(): void
+    {
+        $this->openPage(['plan_switching' => false]);
+
+        $setup = $this->posted('/v1/billing_portal/configurations');
+        $this->assertSame(['enabled' => 'false'], $setup['params']['features']['subscription_update']);
+        $this->assertSame('0', $setup['params']['metadata']['argo_plan_switching']);
+    }
+
     public function test_a_price_from_another_product_is_left_out(): void
     {
         $this->openPage(['current_price' => ['id' => 'price_elsewhere', 'product' => 'some_other_product', 'interval' => 'month']]);
