@@ -5,11 +5,15 @@ require_once __DIR__ . '/../community_functions.php';
 require_once __DIR__ . '/user_functions.php';
 require_once __DIR__ . '/../../config/pricing.php';
 require_once __DIR__ . '/../../premium_stripe.php';
+require_once __DIR__ . '/../../shared/currencies.php';
 require_once __DIR__ . '/../../resources/icons.php';
 
-$payrollMonthlyPrice = premium_plan_price('premium_payroll', 'monthly');
-$payrollYearlyPrice = premium_plan_price('premium_payroll', 'yearly');
-$payrollYearlySavings = ($payrollMonthlyPrice * 12) - $payrollYearlyPrice;
+$localPrices = premium_display_prices(visitor_country());
+$localAmount = fn(float $amount) => htmlspecialchars(($localPrices['exact'] ? '' : '≈ ') . premium_display_amount($localPrices, $amount));
+// An amount stored for a subscription or payment, shown in the currency it was charged in.
+$chargedText = fn(array $row) => $row['charged_currency'] !== null && $row['charged_amount'] !== null
+    ? argo_currency_display_symbol($row['charged_currency']) . number_format((float) $row['charged_amount'], 2) . ' ' . $row['charged_currency']
+    : '$' . number_format((float) $row['amount'], 2) . ' ' . $row['currency'];
 
 require_login();
 
@@ -60,6 +64,22 @@ $addPayrollLabel = $planTier === 'premium_payroll_ca' ? 'Add US payroll' : 'Add 
 $isYearly = ($premium_subscription['billing_cycle'] ?? '') === 'yearly';
 $payrollCycle = $isYearly ? 'yearly' : 'monthly';
 $payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - premium_plan_price('premium', $payrollCycle);
+// A subscription billed in rupees changes plan through a new checkout, so it is offered every other plan and billing cycle at its rupee price.
+$planChanges = [];
+if ($premium_subscription && premium_changes_by_checkout($premium_subscription)) {
+    $currentPlan = $planTier === 'premium_payroll' ? 'premium_payroll' : 'premium';
+    foreach (['premium', 'premium_payroll'] as $plan) {
+        foreach (['monthly', 'yearly'] as $cycle) {
+            if ($plan === $currentPlan && $cycle === $payrollCycle) {
+                continue;
+            }
+            $planChanges[] = [
+                'url' => '../../pricing/premium/checkout/?' . http_build_query(['billing' => $cycle, 'plan' => $plan, 'change' => '1']),
+                'label' => premium_plan_name($plan) . ', ' . $cycle . ': ₹' . number_format(premium_plan_price($plan, $cycle, 'INR'), 0) . ($cycle === 'yearly' ? ' a year' : ' a month'),
+            ];
+        }
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -137,7 +157,7 @@ $payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - prem
                             </div>
                             <div class="detail-item">
                                 <span class="detail-label">Price</span>
-                                <span class="detail-value">$<?php echo number_format($premium_subscription['amount'], 2); ?> <?php echo htmlspecialchars($premium_subscription['currency']); ?>/<?php echo $premium_subscription['billing_cycle'] === 'yearly' ? 'year' : 'month'; ?></span>
+                                <span class="detail-value"><?= htmlspecialchars($chargedText($premium_subscription)) ?>/<?php echo $premium_subscription['billing_cycle'] === 'yearly' ? 'year' : 'month'; ?></span>
                             </div>
                             <div class="detail-item">
                                 <span class="detail-label">Started</span>
@@ -193,7 +213,17 @@ $payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - prem
                                 </form>
                             <?php endif; ?>
                         </div>
-                        <p class="billing-hint">Update your card, switch plans or between monthly and yearly, download invoices or cancel.</p>
+                        <?php if ($planChanges !== []): ?>
+                            <p class="billing-hint">Update your card, download invoices or cancel.</p>
+                            <div class="subscription-actions">
+                                <?php foreach ($planChanges as $change): ?>
+                                    <a href="<?= htmlspecialchars($change['url']) ?>" class="btn btn-outline-premium"><?= htmlspecialchars($change['label']) ?></a>
+                                <?php endforeach; ?>
+                            </div>
+                            <p class="billing-hint">A new plan or billing cycle starts a new subscription at its price, GST included, and the unused part of this one is refunded.</p>
+                        <?php else: ?>
+                            <p class="billing-hint">Update your card, switch plans or between monthly and yearly, download invoices or cancel.</p>
+                        <?php endif; ?>
                         <?php if ($canAddPayroll): ?>
                             <p class="billing-hint"><?= $addPayrollLabel ?> for CA$<?= number_format($payrollDifference, 0) ?> more a <?= $isYearly ? 'year' : 'month' ?>. You pay the difference for the rest of this period today.</p>
                         <?php endif; ?>
@@ -222,12 +252,17 @@ $payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - prem
                     <p>Premium with payroll includes everything in Premium and adds payroll for Canada and the US. It is a separate subscription from a license key or lifetime deal.</p>
                     <p>If you pay for Argo Books through the Shopify app, change your plan in your Shopify admin.</p>
                     <div class="pricing-preview">
-                        <span class="price">$<?php echo number_format($payrollMonthlyPrice, 0); ?></span>
-                        <span class="period">CAD/month</span>
+                        <span class="price"><?= $localAmount($localPrices['premium_payroll_monthly_price']) ?></span>
+                        <span class="period"><?= htmlspecialchars($localPrices['currency']) ?>/month</span>
                         <span class="divider">or</span>
-                        <span class="price">$<?php echo number_format($payrollYearlyPrice, 0); ?></span>
-                        <span class="period">CAD/year (save $<?php echo number_format($payrollYearlySavings, 0); ?>)</span>
+                        <span class="price"><?= $localAmount($localPrices['premium_payroll_yearly_price']) ?></span>
+                        <span class="period"><?= htmlspecialchars($localPrices['currency']) ?>/year (save <?= $localAmount($localPrices['premium_payroll_monthly_price'] * 12 - $localPrices['premium_payroll_yearly_price']) ?>)</span>
                     </div>
+                    <?php if (!$localPrices['exact']): ?>
+                        <p><?= premium_cad_amount($localPrices['cad']['premium_payroll_monthly_price']) ?> a month or <?= premium_cad_amount($localPrices['cad']['premium_payroll_yearly_price']) ?> a year, charged in your currency at Stripe's rate, plus any sales tax.</p>
+                    <?php elseif ($localPrices['tax_included']): ?>
+                        <p>GST included.</p>
+                    <?php endif; ?>
                     <a href="../../pricing/?plan=premium_payroll#premium-payroll" class="btn btn-premium btn-subscribe">Get the payroll plan</a>
                 </div>
             <?php endif; ?>
@@ -264,7 +299,7 @@ $payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - prem
                                             <?php echo htmlspecialchars($paymentTypeLabels[$paymentType] ?? ucfirst($paymentType)); ?>
                                         </span>
                                     </td>
-                                    <td>$<?php echo number_format($payment['amount'], 2); ?> <?php echo htmlspecialchars($payment['currency']); ?></td>
+                                    <td><?= htmlspecialchars($chargedText($payment)) ?></td>
                                     <td>
                                         <span class="payment-status <?php echo htmlspecialchars($payment['status']); ?>">
                                             <?php echo htmlspecialchars(ucfirst($payment['status'])); ?>
