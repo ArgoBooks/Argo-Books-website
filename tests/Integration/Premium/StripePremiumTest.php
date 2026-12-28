@@ -962,6 +962,44 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertSame(1, count(array_keys($this->mailNames(), 'send_premium_welcome_email')));
     }
 
+    /** A paid plan change from sub_inr_old to sub_inr_new, with the old subscription's first invoice findable from its payment intent pi_old. */
+    private function changedPlan(): array
+    {
+        $row = $this->buyInRupees('sub_inr_old');
+        $this->stripeSubscriptions['sub_inr_new'] = $this->rupeeSubscription('sub_inr_new', 'year', 799900, 'argo_books_premium_payroll');
+        premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_inr_new', ['argo_replaces' => $row['subscription_id'], 'argo_replaces_subscription' => 'sub_inr_old']));
+        $this->invoicePayments['pi_old'] = [['invoice' => $this->stripeSubscriptions['sub_inr_old']['latest_invoice']
+            + ['parent' => ['subscription_details' => ['subscription' => 'sub_inr_old']]]]];
+        return $row;
+    }
+
+    public function test_the_plan_change_refund_leaves_the_old_payment_at_what_was_kept(): void
+    {
+        $row = $this->changedPlan();
+
+        premium_record_refund($this->pdo, ['livemode' => false, 'amount' => 39900, 'amount_refunded' => 13300, 'payment_intent' => 'pi_old']);
+        premium_record_refund($this->pdo, ['livemode' => false, 'amount' => 39900, 'amount_refunded' => 13300, 'payment_intent' => 'pi_old']);
+
+        $first = $this->payments($row['subscription_id'])[0];
+        $this->assertSame('completed', $first['status']);
+        $this->assertSame('225.43', $first['charged_amount']);
+        $this->assertSame('3.63', $first['amount']);
+        $this->assertSame('active', $this->row($row['subscription_id'])['status']);
+    }
+
+    public function test_a_full_refund_of_a_replaced_subscription_keeps_the_license_on_its_new_one(): void
+    {
+        $row = $this->changedPlan();
+
+        premium_record_refund($this->pdo, ['livemode' => false, 'amount' => 39900, 'amount_refunded' => 39900, 'payment_intent' => 'pi_old']);
+
+        $this->assertSame('refunded', $this->payments($row['subscription_id'])[0]['status']);
+        $moved = $this->row($row['subscription_id']);
+        $this->assertSame('active', $moved['status']);
+        $this->assertTrue($this->entitled($row['subscription_id']));
+        $this->assertNotContains(['subscription.cancel', 'sub_inr_new'], $this->stripeCalls);
+    }
+
     public function test_a_plan_change_whose_row_is_gone_gets_a_new_key(): void
     {
         $this->useRates();

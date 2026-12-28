@@ -41,6 +41,15 @@ final class UnusedRefundTest extends TestCase
         $this->assertSame(39899, premium_unused_refund(self::stopped(self::START), ['amount_paid' => 39900]));
     }
 
+    public function test_an_earlier_refund_of_the_same_payment_is_taken_into_account(): void
+    {
+        $halfway = intdiv(self::START + self::END, 2);
+
+        $this->assertSame(899, premium_unused_refund(self::stopped($halfway), ['amount_paid' => 39900], 39000));
+        $this->assertSame(0, premium_unused_refund(self::stopped($halfway), ['amount_paid' => 39900], 39899));
+        $this->assertSame(0, premium_unused_refund(self::stopped($halfway), ['amount_paid' => 39900], 39900));
+    }
+
     public function test_nothing_is_refunded_for_a_free_trial_or_a_finished_period(): void
     {
         $this->assertSame(0, premium_unused_refund(self::stopped(self::START + 100), ['amount_paid' => 0]));

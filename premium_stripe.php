@@ -97,6 +97,7 @@ function premium_stripe(string $op, mixed $arg = null): array
             'invoice_payments.for_payment_intent' => $client->invoicePayments->all([
                 'payment' => ['type' => 'payment_intent', 'payment_intent' => $arg],
                 'limit' => 1,
+                'expand' => ['data.invoice'],
             ]),
             'price.for' => premium_stripe_price_for($client, $arg['plan'], $arg['cycle']),
             'portal.create' => premium_stripe_portal_session($client, $arg),
@@ -130,8 +131,7 @@ function premium_stripe_end_replaced(\Stripe\StripeClient $client, string $subsc
     }
     $data = $subscription->toArray();
     $invoice = is_array($data['latest_invoice'] ?? null) ? $data['latest_invoice'] : [];
-    $refund = premium_unused_refund($data, $invoice);
-    if ($refund <= 0 || ($invoice['id'] ?? '') === '') {
+    if (premium_unused_refund($data, $invoice) <= 0 || ($invoice['id'] ?? '') === '') {
         return $subscription;
     }
 
@@ -140,10 +140,16 @@ function premium_stripe_end_replaced(\Stripe\StripeClient $client, string $subsc
     if ($paymentIntent === '') {
         return $subscription;
     }
+    $alreadyRefunded = 0;
     foreach ($client->refunds->all(['payment_intent' => $paymentIntent, 'limit' => 100])->data as $earlier) {
         if (($earlier->metadata['argo_replaced_by'] ?? '') === $replacedBy) {
             return $subscription;
         }
+        $alreadyRefunded += in_array($earlier->status, ['failed', 'canceled'], true) ? 0 : (int) $earlier->amount;
+    }
+    $refund = premium_unused_refund($data, $invoice, $alreadyRefunded);
+    if ($refund <= 0) {
+        return $subscription;
     }
     $client->refunds->create(
         ['payment_intent' => $paymentIntent, 'amount' => $refund, 'metadata' => ['argo_replaced_by' => $replacedBy]],
@@ -152,8 +158,8 @@ function premium_stripe_end_replaced(\Stripe\StripeClient $client, string $subsc
     return $subscription;
 }
 
-/** The unused part of what a stopped subscription's last invoice collected, in the currency's smallest unit, for the time left in its period. */
-function premium_unused_refund(array $subscription, array $invoice): int
+/** The unused part of what a stopped subscription's last invoice collected, in the currency's smallest unit, for the time left in its period, less what was already refunded from that payment. */
+function premium_unused_refund(array $subscription, array $invoice, int $alreadyRefunded = 0): int
 {
     $paid = (int) ($invoice['amount_paid'] ?? 0);
     $item = $subscription['items']['data'][0] ?? [];
@@ -164,8 +170,8 @@ function premium_unused_refund(array $subscription, array $invoice): int
         return 0;
     }
     $refund = (int) floor($paid * ($end - $stoppedAt) / ($end - $start));
-    // A refund of the whole charge reads as the full refund that ends Premium, so a plan change always leaves the smallest unit charged.
-    return min($refund, $paid - 1);
+    // A refund of the whole charge reads as a full refund, and Stripe refuses more than is left, so the smallest unit always stays charged.
+    return max(0, min($refund, $paid - $alreadyRefunded - 1));
 }
 
 /** The active price for a plan and billing cycle at the CAD amount and the rupee amount in config/pricing.php, made on first use and again whenever either amount changes. */
@@ -888,7 +894,7 @@ function premium_sync_subscription(PDO $pdo, array $subscription): void
     }
 }
 
-/** A full refund of a Premium payment marks it refunded and ends Premium now, as the refund policy says. */
+/** A full refund of a Premium payment marks it refunded and ends Premium now, as the refund policy says, unless the payment belongs to a subscription a plan change has since replaced. */
 function premium_record_refund(PDO $pdo, array $charge): void
 {
     if (!premium_stripe_mode_matches($charge)) {
@@ -904,7 +910,8 @@ function premium_record_refund(PDO $pdo, array $charge): void
     }
 
     $invoicePayments = premium_stripe('invoice_payments.for_payment_intent', $paymentIntentId);
-    $invoiceId = premium_stripe_id($invoicePayments['data'][0]['invoice'] ?? '');
+    $invoice = $invoicePayments['data'][0]['invoice'] ?? '';
+    $invoiceId = premium_stripe_id($invoice);
     if ($invoiceId === '') {
         return;
     }
@@ -922,6 +929,10 @@ function premium_record_refund(PDO $pdo, array $charge): void
     $stmt->execute([$payment['subscription_id'], current_environment()]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($row === false || $row['status'] === 'expired') {
+        return;
+    }
+    $invoiceSubscription = is_array($invoice) ? premium_stripe_id($invoice['parent']['subscription_details']['subscription'] ?? '') : '';
+    if ($invoiceSubscription !== '' && $invoiceSubscription !== (string) $row['stripe_subscription_id']) {
         return;
     }
 
