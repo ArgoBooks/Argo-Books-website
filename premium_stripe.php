@@ -894,16 +894,14 @@ function premium_sync_subscription(PDO $pdo, array $subscription): void
     }
 }
 
-/** A full refund of a Premium payment marks it refunded and ends Premium now, as the refund policy says, unless the payment belongs to a subscription a plan change has since replaced. */
+/** A full refund of a Premium payment marks it refunded and ends Premium now, as the refund policy says, unless the payment belongs to a subscription a plan change has since replaced; a partial refund only lowers the payment to what was kept. */
 function premium_record_refund(PDO $pdo, array $charge): void
 {
     if (!premium_stripe_mode_matches($charge)) {
         return;
     }
-    // A partial refund is a goodwill credit, not a return of the subscription.
-    if ((int) ($charge['amount_refunded'] ?? 0) < (int) ($charge['amount'] ?? 0)) {
-        return;
-    }
+    $charged = (int) ($charge['amount'] ?? 0);
+    $refunded = (int) ($charge['amount_refunded'] ?? 0);
     $paymentIntentId = premium_stripe_id($charge['payment_intent'] ?? '');
     if ($paymentIntentId === '') {
         return;
@@ -916,10 +914,15 @@ function premium_record_refund(PDO $pdo, array $charge): void
         return;
     }
 
-    $stmt = $pdo->prepare('SELECT id, subscription_id FROM premium_subscription_payments WHERE transaction_id = ? AND environment = ?');
+    $stmt = $pdo->prepare('SELECT id, subscription_id, amount, charged_amount FROM premium_subscription_payments WHERE transaction_id = ? AND environment = ?');
     $stmt->execute([$invoiceId, current_environment()]);
     $payment = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($payment === false) {
+        return;
+    }
+    // A partial refund, such as the unused part a plan change gives back, is no return of the subscription.
+    if ($refunded < $charged) {
+        premium_record_partial_refund($pdo, $payment, is_array($invoice) ? $invoice : [], $refunded / max(1, $charged));
         return;
     }
     $pdo->prepare("UPDATE premium_subscription_payments SET status = 'refunded' WHERE id = ? AND status = 'completed'")
@@ -952,6 +955,23 @@ function premium_record_refund(PDO $pdo, array $charge): void
             error_log("premium: refund of {$row['subscription_id']}: Stripe subscription not cancelled here: " . $e->getMessage());
         }
     }
+}
+
+/** Lower a payment to the share of its invoice that was kept, worked out from the invoice each time so a repeated notice changes nothing, and keep its CAD amount at the rate it was first stored at. */
+function premium_record_partial_refund(PDO $pdo, array $payment, array $invoice, float $refundedShare): void
+{
+    if (!isset($invoice['total'], $invoice['total_excluding_tax'], $invoice['amount_paid'])) {
+        return;
+    }
+    $kept = round(premium_invoice_collected_before_tax($invoice) * (1 - $refundedShare), 2);
+    if ($payment['charged_amount'] === null) {
+        [$amount, $chargedAmount] = [$kept, null];
+    } else {
+        $rate = (float) $payment['charged_amount'] > 0 ? (float) $payment['amount'] / (float) $payment['charged_amount'] : 0.0;
+        [$amount, $chargedAmount] = [round($kept * $rate, 2), $kept];
+    }
+    $pdo->prepare('UPDATE premium_subscription_payments SET amount = ?, charged_amount = ? WHERE id = ?')
+        ->execute([$amount, $chargedAmount, $payment['id']]);
 }
 
 /** Whether a subscription can move to Premium with payroll on Stripe's billing page. */
