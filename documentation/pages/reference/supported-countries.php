@@ -49,7 +49,7 @@ $countryNotes = [
         'title' => 'Sending returns to HMRC',
         'paragraphs' => [
             'Argo Books works out the figures for each VAT return, but it can\'t send them to HMRC. VAT returns must be sent from software HMRC recognises, so your return goes through your accountant or a product on HMRC\'s list.',
-            'Sole traders and landlords with income from self-employment and property over &pound;50,000 must also send HMRC quarterly updates from Making Tax Digital software, and from April 2027 the limit is &pound;30,000. HMRC has stopped accepting new software for these updates for the 2026 to 2027 tax year, so Argo Books can\'t send them. Below the limit, you file your Self Assessment return as before, and the <a class="link" href="../features/tax-return-summary.php">Tax Return Summary</a> lays out your self-employment pages for it.',
+            'Sole traders and landlords with income from self-employment and property over &pound;50,000 must also send HMRC quarterly updates from Making Tax Digital software, and from April 2027 the limit is &pound;30,000. HMRC isn\'t taking on new software for these updates at the moment and expects to share its plans in early 2027, so Argo Books can\'t send them yet. Below the limit, you file your Self Assessment return as before, and the <a class="link" href="../features/tax-return-summary.php">Tax Return Summary</a> lays out your self-employment pages for it.',
         ],
     ],
 ];
