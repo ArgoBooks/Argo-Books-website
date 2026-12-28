@@ -420,6 +420,104 @@ function premium_stripe_id(mixed $value): string
     return is_array($value) ? (string) ($value['id'] ?? '') : (string) $value;
 }
 
+/** The plan's price as [amount, currency] in the currency Stripe bills the subscription in, which for India is the price's rupee option; null when Stripe's copy leaves it out. */
+function premium_subscription_plan_amount(array $subscription): ?array
+{
+    $price = $subscription['items']['data'][0]['price'] ?? [];
+    $priceCurrency = strtolower((string) ($price['currency'] ?? 'cad'));
+    $currency = strtolower((string) ($subscription['currency'] ?? $priceCurrency));
+    $unitAmount = $currency === $priceCurrency
+        ? ($price['unit_amount'] ?? null)
+        : ($price['currency_options'][$currency]['unit_amount'] ?? null);
+    return $unitAmount === null ? null : [((int) $unitAmount) / 100, strtoupper($currency)];
+}
+
+/** An amount Stripe charged, as [CAD amount, amount charged, currency charged], the last two null for CAD; every total in the admin adds up the CAD amount. */
+function premium_charged_amounts(float $amount, string $currency): array
+{
+    $currency = strtoupper($currency);
+    if ($currency === 'CAD') {
+        return [$amount, null, null];
+    }
+    $cad = pricing_to_cad($amount, $currency);
+    if ($cad === null) {
+        error_log("premium: no exchange rate for $currency, so $amount $currency is stored as 0 CAD");
+    }
+    return [$cad ?? 0.0, $amount, $currency];
+}
+
+/** Move a subscriber's row and license key onto the subscription their plan change bought, then end the one it replaces; null when there is no such row, so the checkout makes a new key instead. */
+function premium_move_to_new_subscription(PDO $pdo, array $meta, string $stripeSubscriptionId, array $item, array $values, array $paid): ?array
+{
+    $replaced = (string) $meta['argo_replaces_subscription'];
+    $stmt = $pdo->prepare("
+        SELECT * FROM premium_subscriptions
+        WHERE subscription_id = ? AND user_id = ? AND environment = ? AND payment_method = 'stripe' AND stripe_subscription_id = ?
+    ");
+    $stmt->execute([(string) ($meta['argo_replaces'] ?? ''), (int) ($meta['argo_user_id'] ?? 0), current_environment(), $replaced]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) {
+        return premium_row_for_stripe_subscription($pdo, $stripeSubscriptionId);
+    }
+    $keyTier = $pdo->prepare('SELECT plan_tier FROM premium_subscription_keys WHERE subscription_key = ?');
+    $keyTier->execute([$row['subscription_id']]);
+    $planTier = premium_stripe_tier($item['price'] ?? [], $row['plan_tier'], (string) $keyTier->fetchColumn());
+    [$paidAmount, $chargedPaid, $chargedPaidCurrency] = $paid;
+
+    $pdo->beginTransaction();
+    try {
+        $update = $pdo->prepare("
+            UPDATE premium_subscriptions
+            SET stripe_subscription_id = ?, stripe_customer_id = COALESCE(?, stripe_customer_id), billing_cycle = ?,
+                amount = ?, currency = 'CAD', charged_amount = ?, charged_currency = ?, plan_tier = ?,
+                end_date = FROM_UNIXTIME(?), status = 'active', auto_renew = 1, cancelled_at = NULL,
+                transaction_id = COALESCE(?, transaction_id), updated_at = NOW()
+            WHERE id = ? AND stripe_subscription_id = ?
+        ");
+        $update->execute([
+            $stripeSubscriptionId, $values['stripe_customer_id'] ?: null, $values['billing_cycle'],
+            $values['amount'], $values['charged_amount'], $values['charged_currency'], $planTier,
+            $values['end_date'], $values['transaction_id'] ?: null, $row['id'], $replaced,
+        ]);
+        // The success page and Stripe's notice can both get here, and only the first moves the row.
+        if ($update->rowCount() === 0) {
+            $pdo->rollBack();
+            return premium_row_for_stripe_subscription($pdo, $stripeSubscriptionId);
+        }
+        $recorded = false;
+        if ($values['transaction_id'] !== '' && ($chargedPaid ?? $paidAmount) > 0) {
+            $insert = $pdo->prepare("
+                INSERT INTO premium_subscription_payments (
+                    subscription_id, amount, currency, charged_amount, charged_currency, payment_method, transaction_id, status, payment_type, environment, created_at
+                ) VALUES (?, ?, 'CAD', ?, ?, 'stripe', ?, 'completed', 'cycle_change', ?, NOW())
+                ON DUPLICATE KEY UPDATE id = id
+            ");
+            $insert->execute([$row['subscription_id'], $paidAmount, $chargedPaid, $chargedPaidCurrency, $values['transaction_id'], current_environment()]);
+            $recorded = $insert->rowCount() === 1;
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+
+    try {
+        premium_stripe('subscription.tag', ['id' => $stripeSubscriptionId, 'metadata' => ['argo_license_key' => $row['subscription_id']]]);
+    } catch (Throwable $e) {
+        error_log("premium: could not tag Stripe subscription $stripeSubscriptionId: " . $e->getMessage());
+    }
+    if ($recorded) {
+        track_subscription_event('premium_paid', $row['subscription_id'], [
+            'amount' => $paidAmount, 'currency' => 'CAD', 'payment_type' => 'cycle_change', 'payment_method' => 'stripe',
+        ]);
+    }
+    // A failure here reaches Stripe's notice, whose retry ends the old subscription through the early return in premium_fulfil_checkout().
+    premium_stripe('subscription.end_replaced', ['id' => $replaced, 'replaced_by' => $stripeSubscriptionId]);
+    return premium_row_for_stripe_subscription($pdo, $stripeSubscriptionId);
+}
+
 /** Record a paid Premium checkout once and return its row, or null when it is not a paid Premium checkout for this server; the success page and Stripe's notice both call it, and only the first creates the key. */
 function premium_fulfil_checkout(PDO $pdo, array $session): ?array
 {
@@ -635,13 +733,14 @@ function premium_record_invoice_paid(PDO $pdo, array $invoice): void
     }
 
     $invoiceId = (string) ($invoice['id'] ?? '');
-    $amount = premium_invoice_collected_before_tax($invoice);
-    $currency = strtoupper((string) ($invoice['currency'] ?? 'cad'));
+    [$amount, $chargedAmount, $chargedCurrency] = premium_charged_amounts(premium_invoice_collected_before_tax($invoice), (string) ($invoice['currency'] ?? 'cad'));
+    $collected = $chargedAmount ?? $amount;
+    $currency = 'CAD';
     $planChange = ($invoice['billing_reason'] ?? '') === 'subscription_update';
     $paymentType = $planChange ? 'cycle_change' : 'renewal';
     // A subscription's first collected payment, such as the first charge after a free trial or a plan switch that ended one, is what the funnel and affiliate counts look for as 'initial'.
-    if ($amount > 0) {
-        $paidBefore = $pdo->prepare('SELECT 1 FROM premium_subscription_payments WHERE subscription_id = ? AND environment = ? AND amount > 0 LIMIT 1');
+    if ($collected > 0) {
+        $paidBefore = $pdo->prepare('SELECT 1 FROM premium_subscription_payments WHERE subscription_id = ? AND environment = ? AND (amount > 0 OR charged_amount > 0) LIMIT 1');
         $paidBefore->execute([$row['subscription_id'], current_environment()]);
         if (!$paidBefore->fetchColumn()) {
             $paymentType = 'initial';
@@ -652,14 +751,14 @@ function premium_record_invoice_paid(PDO $pdo, array $invoice): void
     $pdo->beginTransaction();
     try {
         $recorded = false;
-        if ($invoiceId !== '' && $amount > 0) {
+        if ($invoiceId !== '' && $collected > 0) {
             $stmt = $pdo->prepare("
                 INSERT INTO premium_subscription_payments (
-                    subscription_id, amount, currency, payment_method, transaction_id, status, payment_type, environment, created_at
-                ) VALUES (?, ?, ?, 'stripe', ?, 'completed', ?, ?, NOW())
+                    subscription_id, amount, currency, charged_amount, charged_currency, payment_method, transaction_id, status, payment_type, environment, created_at
+                ) VALUES (?, ?, ?, ?, ?, 'stripe', ?, 'completed', ?, ?, NOW())
                 ON DUPLICATE KEY UPDATE id = id
             ");
-            $stmt->execute([$row['subscription_id'], $amount, $currency, $invoiceId, $paymentType, current_environment()]);
+            $stmt->execute([$row['subscription_id'], $amount, $currency, $chargedAmount, $chargedCurrency, $invoiceId, $paymentType, current_environment()]);
             $recorded = $stmt->rowCount() === 1;
         }
 
@@ -723,7 +822,10 @@ function premium_sync_subscription(PDO $pdo, array $subscription): void
     $item = $subscription['items']['data'][0] ?? [];
     $cycle = ($item['price']['recurring']['interval'] ?? null) === 'year' ? 'yearly'
         : (isset($item['price']['recurring']['interval']) ? 'monthly' : $row['billing_cycle']);
-    $amount = isset($item['price']['unit_amount']) ? ((int) $item['price']['unit_amount']) / 100 : (float) $row['amount'];
+    $plan = isset($item['price']) ? premium_subscription_plan_amount($subscription) : null;
+    [$amount, $chargedAmount, $chargedCurrency] = $plan !== null
+        ? premium_charged_amounts(...$plan)
+        : [(float) $row['amount'], $row['charged_amount'] ?? null, $row['charged_currency'] ?? null];
     // The key keeps the tier it was issued with through every plan switch, so it still shows Canadian payroll when the row moves to Premium with payroll and back.
     $keyTier = $pdo->prepare('SELECT plan_tier FROM premium_subscription_keys WHERE subscription_key = ?');
     $keyTier->execute([$row['subscription_id']]);
@@ -743,12 +845,12 @@ function premium_sync_subscription(PDO $pdo, array $subscription): void
 
     $pdo->prepare("
         UPDATE premium_subscriptions
-        SET status = ?, auto_renew = ?, billing_cycle = ?, amount = ?, plan_tier = ?,
+        SET status = ?, auto_renew = ?, billing_cycle = ?, amount = ?, charged_amount = ?, charged_currency = ?, plan_tier = ?,
             end_date = IF(? IS NULL, end_date, LEAST(end_date, FROM_UNIXTIME(?))),
             cancelled_at = IF(? IN ('cancelled', 'expired'), COALESCE(cancelled_at, NOW()), NULL),
             updated_at = NOW()
         WHERE id = ?
-    ")->execute([$status, $autoRenew, $cycle, $amount, $planTier, $endedAt, $endedAt, $status, $row['id']]);
+    ")->execute([$status, $autoRenew, $cycle, $amount, $chargedAmount, $chargedCurrency, $planTier, $endedAt, $endedAt, $status, $row['id']]);
 
     $old = $row['status'];
     if ($old === $status) {
@@ -835,6 +937,7 @@ function premium_can_add_payroll(array $row): bool
     return ($row['payment_method'] ?? '') === 'stripe'
         && !empty($row['stripe_customer_id'])
         && ($row['status'] ?? '') !== 'expired'
+        && !premium_changes_by_checkout($row)
         && in_array($row['plan_tier'] ?? 'premium', ['premium', 'premium_payroll_ca'], true);
 }
 
@@ -844,6 +947,7 @@ function premium_billing_portal_url(array $row, ?string $switchTo = null): strin
     $arg = [
         'customer' => $row['stripe_customer_id'],
         'return_url' => site_url('community/users/subscription.php'),
+        'plan_switching' => !premium_changes_by_checkout($row),
     ];
     $item = [];
     if (!empty($row['stripe_subscription_id'])) {
