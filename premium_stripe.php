@@ -438,16 +438,26 @@ function premium_stripe_id(mixed $value): string
     return is_array($value) ? (string) ($value['id'] ?? '') : (string) $value;
 }
 
-/** The plan's price as [amount, currency] in the currency Stripe bills the subscription in, which for India is the price's rupee option; null when Stripe's copy leaves it out. */
-function premium_subscription_plan_amount(array $subscription): ?array
+/** The plan's price before tax as [amount, currency] in the currency Stripe bills the subscription in, which for India is the price's rupee option; null when Stripe's copy leaves it out, or leaves out the latest invoice that tells the tax inside a rupee price unless $beforeTax is false. */
+function premium_subscription_plan_amount(array $subscription, bool $beforeTax = true): ?array
 {
     $price = $subscription['items']['data'][0]['price'] ?? [];
     $priceCurrency = strtolower((string) ($price['currency'] ?? 'cad'));
     $currency = strtolower((string) ($subscription['currency'] ?? $priceCurrency));
-    $unitAmount = $currency === $priceCurrency
-        ? ($price['unit_amount'] ?? null)
-        : ($price['currency_options'][$currency]['unit_amount'] ?? null);
-    return $unitAmount === null ? null : [((int) $unitAmount) / 100, strtoupper($currency)];
+    $option = $currency === $priceCurrency ? $price : ($price['currency_options'][$currency] ?? []);
+    if (!isset($option['unit_amount'])) {
+        return null;
+    }
+    $amount = (int) $option['unit_amount'];
+    if ($beforeTax && ($option['tax_behavior'] ?? '') === 'inclusive') {
+        $invoice = is_array($subscription['latest_invoice'] ?? null) ? $subscription['latest_invoice'] : [];
+        $total = (int) ($invoice['total'] ?? 0);
+        if ($total <= 0 || !isset($invoice['total_excluding_tax'])) {
+            return null;
+        }
+        $amount = (int) round($amount * (int) $invoice['total_excluding_tax'] / $total);
+    }
+    return [$amount / 100, strtoupper($currency)];
 }
 
 /** An amount Stripe charged, as [CAD amount, amount charged, currency charged], the last two null for CAD; every total in the admin adds up the CAD amount. */
@@ -584,7 +594,9 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
     $subscription = premium_stripe('subscription.retrieve', $stripeSubscriptionId);
     $item = $subscription['items']['data'][0] ?? [];
     $cycle = ($item['price']['recurring']['interval'] ?? 'month') === 'year' ? 'yearly' : 'monthly';
-    [$price, $chargedPrice, $chargedCurrency] = premium_charged_amounts(...(premium_subscription_plan_amount($subscription) ?? [0.0, 'CAD']));
+    // A free trial's first invoice shows no tax, so a rupee price is stored with its GST until the first renewal syncs it.
+    [$price, $chargedPrice, $chargedCurrency] = premium_charged_amounts(...(premium_subscription_plan_amount($subscription)
+        ?? premium_subscription_plan_amount($subscription, false) ?? [0.0, 'CAD']));
     $periodEnd = (int) ($item['current_period_end'] ?? 0);
     $planTier = premium_stripe_tier($item['price'] ?? [], 'premium');
     $invoice = is_array($subscription['latest_invoice'] ?? null) ? $subscription['latest_invoice'] : [];

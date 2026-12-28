@@ -871,9 +871,10 @@ final class StripePremiumTest extends IntegrationTestCase
     {
         $row = $this->buyInRupees('sub_inr_paid');
 
-        $this->assertSame('6.43', $row['amount']);
+        // 399 rupees with 18% GST inside it is 338.14 before tax, 5.45 CAD at 85 / 1.37 rupees a dollar.
+        $this->assertSame('5.45', $row['amount']);
         $this->assertSame('CAD', $row['currency']);
-        $this->assertSame('399.00', $row['charged_amount']);
+        $this->assertSame('338.14', $row['charged_amount']);
         $this->assertSame('INR', $row['charged_currency']);
         $payment = $this->payments($row['subscription_id'])[0];
         $this->assertSame('initial', $payment['payment_type']);
@@ -916,9 +917,22 @@ final class StripePremiumTest extends IntegrationTestCase
 
         $synced = $this->row($row['subscription_id']);
         $this->assertSame('cancelled', $synced['status']);
-        $this->assertSame('6.43', $synced['amount']);
-        $this->assertSame('399.00', $synced['charged_amount']);
+        $this->assertSame('5.45', $synced['amount']);
+        $this->assertSame('338.14', $synced['charged_amount']);
         $this->assertSame('INR', $synced['charged_currency']);
+    }
+
+    public function test_a_sync_without_the_latest_invoice_keeps_the_rupee_price_before_tax(): void
+    {
+        $row = $this->buyInRupees('sub_inr_notice');
+        $notice = $this->stripeSubscriptions['sub_inr_notice'];
+        $notice['latest_invoice'] = 'in_first_sub_inr_notice';
+
+        premium_sync_subscription($this->pdo, $notice);
+
+        $synced = $this->row($row['subscription_id']);
+        $this->assertSame('5.45', $synced['amount']);
+        $this->assertSame('338.14', $synced['charged_amount']);
     }
 
     public function test_a_rupee_subscriber_changes_plan_through_a_new_checkout_in_rupees(): void
@@ -950,7 +964,7 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertSame('sub_inr_new', $moved['stripe_subscription_id']);
         $this->assertSame('premium_payroll', $moved['plan_tier']);
         $this->assertSame('yearly', $moved['billing_cycle']);
-        $this->assertSame('7999.00', $moved['charged_amount']);
+        $this->assertSame('6778.81', $moved['charged_amount']);
         $this->assertSame('active', $moved['status']);
         $rows = $this->pdo->prepare('SELECT COUNT(*) FROM premium_subscriptions WHERE user_id = ?');
         $rows->execute([$this->userId]);
