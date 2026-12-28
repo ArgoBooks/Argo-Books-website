@@ -191,11 +191,7 @@ function premium_round_local(float $amount): float
     return round($amount / $factor) * $factor;
 }
 
-/**
- * The Premium prices to show a visitor from $country: India's own rupee prices, the CAD prices for Canada, an unknown country or a currency with no rate, and otherwise the CAD price converted at the day's rate plus the 3% Stripe adds on average, marked as not exact.
- *
- * @param array|null $rates Exchange rates against the US dollar; null reads the latest day's from the database
- */
+/** The Premium prices to show a visitor from $country: India's own rupee prices, the CAD prices for Canada, an unknown country or a currency with no rate, and otherwise the CAD price converted at the day's rate plus the 3% Stripe adds on average, marked as not exact; $rates replaces the latest day's rates from the database. */
 function premium_display_prices(?string $country, ?array $rates = null): array
 {
     $cad = [
