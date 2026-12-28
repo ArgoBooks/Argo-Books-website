@@ -230,7 +230,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: December 13, 2026</p>
+            <p class="last-updated">Last updated: December 28, 2026</p>
         </div>
     </div>
 
