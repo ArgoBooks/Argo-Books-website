@@ -116,7 +116,7 @@ Fills in exchange rates the free sources don't have, within 1,000 requests a mon
 
 ### ipinfo
 
-Looks up the country of a visitor's IP for website statistics, referrals and app telemetry. Each IP is looked up once and kept. The desktop app also calls ipinfo.io, ipapi.co and ip-api.com directly, without keys.
+Looks up the country of a visitor's IP for website statistics, referrals, app telemetry and the currency Premium prices are shown in, on the website and through `api/pricing/plans.php` for the app. Each IP is looked up once and kept, except that the plans API looks up an address with no earlier page view each time the app asks. The desktop app also calls ipinfo.io, ipapi.co and ip-api.com directly, without keys.
 
 ### YouTube Data API
 

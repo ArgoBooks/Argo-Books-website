@@ -1,6 +1,6 @@
 # Exchange rates
 
-The desktop app converts every transaction to USD at the rate for the transaction's own date (see `docs/Calculations.md`, Rule 4, in the app repo). It gets those rates from this server, through `api/exchange-rates.php` (one date) and `api/exchange-rates-batch.php` (up to 500 dates). The profit analyzer reads the same rates.
+The desktop app converts every transaction to USD at the rate for the transaction's own date (see `docs/Calculations.md`, Rule 4, in the app repo). It gets those rates from this server, through `api/exchange-rates.php` (one date) and `api/exchange-rates-batch.php` (up to 500 dates). The profit analyzer reads the same rates. So do the Premium prices on the website and in the app's upgrade window: outside Canada and India they show the CAD price converted at the latest stored day's rates plus 3%, the middle of what Stripe adds when it charges in the buyer's currency (`premium_display_prices()` in `config/pricing.php`). Premium paid in rupees is stored in CAD at the latest stored day's rate, with the rupees kept beside it in `charged_amount`.
 
 ## Storage
 
