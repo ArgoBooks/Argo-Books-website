@@ -89,10 +89,11 @@ function premium_stripe(string $op, mixed $arg = null): array
         $result = match ($op) {
             'checkout.create' => $client->checkout->sessions->create($arg),
             'checkout.retrieve' => $client->checkout->sessions->retrieve($arg),
-            'subscription.retrieve' => $client->subscriptions->retrieve($arg, ['expand' => ['latest_invoice']]),
+            'subscription.retrieve' => $client->subscriptions->retrieve($arg, ['expand' => ['latest_invoice', 'items.data.price.currency_options']]),
             'subscription.tag' => $client->subscriptions->update($arg['id'], ['metadata' => $arg['metadata']]),
             'subscription.cancel' => $client->subscriptions->cancel($arg),
             'subscription.cancel_at_period_end' => premium_stripe_cancel_at_period_end($client, $arg),
+            'subscription.end_replaced' => premium_stripe_end_replaced($client, $arg['id'], $arg['replaced_by']),
             'invoice_payments.for_payment_intent' => $client->invoicePayments->all([
                 'payment' => ['type' => 'payment_intent', 'payment_intent' => $arg],
                 'limit' => 1,
@@ -117,6 +118,54 @@ function premium_stripe_cancel_at_period_end(\Stripe\StripeClient $client, strin
         $client->subscriptionSchedules->release($scheduleId);
     }
     return $client->subscriptions->update($subscriptionId, ['cancel_at_period_end' => true]);
+}
+
+/** End a subscription that a plan change replaced: stop it now and refund the unused part of its last payment, once however often this runs. */
+function premium_stripe_end_replaced(\Stripe\StripeClient $client, string $subscriptionId, string $replacedBy): \Stripe\Subscription
+{
+    $subscription = $client->subscriptions->retrieve($subscriptionId, ['expand' => ['latest_invoice']]);
+    if ($subscription->status !== 'canceled') {
+        $client->subscriptions->cancel($subscriptionId);
+        $subscription = $client->subscriptions->retrieve($subscriptionId, ['expand' => ['latest_invoice']]);
+    }
+    $data = $subscription->toArray();
+    $invoice = is_array($data['latest_invoice'] ?? null) ? $data['latest_invoice'] : [];
+    $refund = premium_unused_refund($data, $invoice);
+    if ($refund <= 0 || ($invoice['id'] ?? '') === '') {
+        return $subscription;
+    }
+
+    $payments = $client->invoicePayments->all(['invoice' => $invoice['id'], 'status' => 'paid', 'limit' => 1])->toArray();
+    $paymentIntent = premium_stripe_id($payments['data'][0]['payment']['payment_intent'] ?? '');
+    if ($paymentIntent === '') {
+        return $subscription;
+    }
+    foreach ($client->refunds->all(['payment_intent' => $paymentIntent, 'limit' => 100])->data as $earlier) {
+        if (($earlier->metadata['argo_replaced_by'] ?? '') === $replacedBy) {
+            return $subscription;
+        }
+    }
+    $client->refunds->create(
+        ['payment_intent' => $paymentIntent, 'amount' => $refund, 'metadata' => ['argo_replaced_by' => $replacedBy]],
+        ['idempotency_key' => 'argo-replaced-' . $subscriptionId]
+    );
+    return $subscription;
+}
+
+/** The unused part of what a stopped subscription's last invoice collected, in the currency's smallest unit, for the time left in its period. */
+function premium_unused_refund(array $subscription, array $invoice): int
+{
+    $paid = (int) ($invoice['amount_paid'] ?? 0);
+    $item = $subscription['items']['data'][0] ?? [];
+    $start = (int) ($item['current_period_start'] ?? 0);
+    $end = (int) ($item['current_period_end'] ?? 0);
+    $stoppedAt = max($start, (int) ($subscription['ended_at'] ?? 0) ?: time());
+    if ($paid <= 0 || $end <= $start || $stoppedAt >= $end) {
+        return 0;
+    }
+    $refund = (int) floor($paid * ($end - $stoppedAt) / ($end - $start));
+    // A refund of the whole charge reads as the full refund that ends Premium, so a plan change always leaves the smallest unit charged.
+    return min($refund, $paid - 1);
 }
 
 /** The active price for a plan and billing cycle at the CAD amount and the rupee amount in config/pricing.php, made on first use and again whenever either amount changes. */
@@ -167,7 +216,7 @@ function premium_stripe_price_for(\Stripe\StripeClient $client, string $plan, st
     ]);
 }
 
-/** A Stripe billing page session for a customer, using a page setup that offers both plans at their current prices, opened at the confirm step of a plan switch when $arg['switch'] is given; $arg['current_price'] names the price the subscription is on. */
+/** A Stripe billing page session for a customer, using a page setup that offers both plans at their current prices, or no plan switching when $arg['plan_switching'] is false, opened at the confirm step of a plan switch when $arg['switch'] is given; $arg['current_price'] names the price the subscription is on. */
 function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg): \Stripe\BillingPortal\Session
 {
     $priceIds = [];
@@ -192,12 +241,14 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
         $priceIds[$currentPlan][$currentCycle] = $current['id'];
     }
     $prices = implode(',', [$priceIds['premium']['monthly'], $priceIds['premium']['yearly'], $priceIds['premium_payroll']['monthly'], $priceIds['premium_payroll']['yearly']]);
+    $switching = ($arg['plan_switching'] ?? true) ? '1' : '0';
 
     $configurationId = null;
     foreach ($client->billingPortal->configurations->all(['active' => true, 'limit' => 100])->data as $configuration) {
         // A page setup made before the settings below last changed has an older version, so a fresh one replaces it.
         if (($configuration->metadata['argo_premium_prices'] ?? '') === $prices
-            && ($configuration->metadata['argo_portal_version'] ?? '') === PREMIUM_PORTAL_VERSION) {
+            && ($configuration->metadata['argo_portal_version'] ?? '') === PREMIUM_PORTAL_VERSION
+            && ($configuration->metadata['argo_plan_switching'] ?? '1') === $switching) {
             $configurationId = $configuration->id;
             break;
         }
@@ -209,7 +260,7 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
                 'invoice_history' => ['enabled' => true],
                 'payment_method_update' => ['enabled' => true],
                 'subscription_cancel' => ['enabled' => true, 'mode' => 'at_period_end'],
-                'subscription_update' => [
+                'subscription_update' => $switching === '0' ? ['enabled' => false] : [
                     'enabled' => true,
                     'default_allowed_updates' => ['price'],
                     'products' => [
@@ -223,7 +274,7 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
                     'trial_update_behavior' => 'continue_trial',
                 ],
             ],
-            'metadata' => ['argo_premium_prices' => $prices, 'argo_portal_version' => PREMIUM_PORTAL_VERSION],
+            'metadata' => ['argo_premium_prices' => $prices, 'argo_portal_version' => PREMIUM_PORTAL_VERSION, 'argo_plan_switching' => $switching],
         // Stripe accepts trial_update_behavior only from this API version, which is newer than the one the SDK sends.
         ], ['stripe_version' => '2025-09-30.clover'])->id;
     }
@@ -288,8 +339,17 @@ function premium_affiliate_trial_days(PDO $pdo, int $userId, string $sourceCode)
     return $stmt->fetchColumn() ? 0 : $days;
 }
 
-/** Start a Stripe checkout for a logged-in user and return the address of Stripe's page; $attribution carries what only the buyer's browser knows (visitor_id, source_code, ip). */
-function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cycle, array $attribution, string $plan = 'premium'): string
+/** Whether a subscription changes plan or billing cycle through a new checkout, as one charged in rupees does, because its Indian e-mandate covers only the amount it was set up for. */
+function premium_changes_by_checkout(array $row): bool
+{
+    return ($row['payment_method'] ?? '') === 'stripe'
+        && !empty($row['stripe_subscription_id'])
+        && strtoupper((string) ($row['charged_currency'] ?? '')) === 'INR'
+        && in_array($row['status'] ?? '', ['active', 'cancelled'], true);
+}
+
+/** Start a Stripe checkout for a logged-in user and return the address of Stripe's page; $attribution carries what only the buyer's browser knows (visitor_id, source_code, ip, country), and $replaces is the subscription row a plan change ends once the new one is paid. */
+function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cycle, array $attribution, string $plan = 'premium', ?array $replaces = null): string
 {
     $cycle = $cycle === 'yearly' ? 'yearly' : 'monthly';
     $plan = premium_checkout_plan($plan);
@@ -304,6 +364,8 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
         'visitor_id' => (string) ($attribution['visitor_id'] ?? ''),
         'source_code' => (string) ($attribution['source_code'] ?? ''),
         'buyer_ip' => (string) ($attribution['ip'] ?? ''),
+        'argo_replaces' => (string) ($replaces['subscription_id'] ?? ''),
+        'argo_replaces_subscription' => (string) ($replaces['stripe_subscription_id'] ?? ''),
     ], fn($value) => $value !== '');
 
     $params = [
@@ -316,8 +378,13 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
         'success_url' => site_url('pricing/premium/thank-you/') . '?session_id={CHECKOUT_SESSION_ID}',
         'cancel_url' => site_url('pricing/'),
     ];
+    // India's rupee price is charged in rupees, which also offers UPI; everyone else's checkout is in the currency Stripe picks for where they are.
+    $rupees = $replaces !== null ? premium_changes_by_checkout($replaces) : strtoupper((string) ($attribution['country'] ?? '')) === 'IN';
+    if ($rupees) {
+        $params['currency'] = 'inr';
+    }
 
-    $trialDays = premium_affiliate_trial_days($pdo, $userId, (string) ($attribution['source_code'] ?? ''));
+    $trialDays = $replaces !== null ? 0 : premium_affiliate_trial_days($pdo, $userId, (string) ($attribution['source_code'] ?? ''));
     if ($trialDays > 0) {
         $params['subscription_data']['trial_period_days'] = $trialDays;
     }
@@ -370,8 +437,13 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
         return null;
     }
 
+    $replaced = (string) ($meta['argo_replaces_subscription'] ?? '');
     $existing = premium_row_for_stripe_subscription($pdo, $stripeSubscriptionId);
     if ($existing !== null) {
+        // An earlier call that moved the row may have stopped before the old subscription ended.
+        if ($replaced !== '') {
+            premium_stripe('subscription.end_replaced', ['id' => $replaced, 'replaced_by' => $stripeSubscriptionId]);
+        }
         return $existing;
     }
 
@@ -384,14 +456,27 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
     $subscription = premium_stripe('subscription.retrieve', $stripeSubscriptionId);
     $item = $subscription['items']['data'][0] ?? [];
     $cycle = ($item['price']['recurring']['interval'] ?? 'month') === 'year' ? 'yearly' : 'monthly';
-    $price = ((int) ($item['price']['unit_amount'] ?? 0)) / 100;
+    [$price, $chargedPrice, $chargedCurrency] = premium_charged_amounts(...(premium_subscription_plan_amount($subscription) ?? [0.0, 'CAD']));
     $periodEnd = (int) ($item['current_period_end'] ?? 0);
     $planTier = premium_stripe_tier($item['price'] ?? [], 'premium');
     $invoice = is_array($subscription['latest_invoice'] ?? null) ? $subscription['latest_invoice'] : [];
     $invoiceId = (string) ($invoice['id'] ?? '');
-    $paidAmount = premium_invoice_collected_before_tax($invoice);
-    $currency = strtoupper((string) ($invoice['currency'] ?? $session['currency'] ?? 'cad'));
+    [$paidAmount, $chargedPaid, $chargedPaidCurrency] = premium_charged_amounts(
+        premium_invoice_collected_before_tax($invoice),
+        (string) ($invoice['currency'] ?? $session['currency'] ?? 'cad')
+    );
+    $currency = 'CAD';
     $customerId = premium_stripe_id($session['customer'] ?? '');
+
+    if ($replaced !== '') {
+        $moved = premium_move_to_new_subscription($pdo, $meta, $stripeSubscriptionId, $item, [
+            'billing_cycle' => $cycle, 'amount' => $price, 'charged_amount' => $chargedPrice, 'charged_currency' => $chargedCurrency,
+            'end_date' => $periodEnd, 'transaction_id' => $invoiceId, 'stripe_customer_id' => $customerId,
+        ], [$paidAmount, $chargedPaid, $chargedPaidCurrency]);
+        if ($moved !== null) {
+            return $moved;
+        }
+    }
 
     $licenseKey = generate_license_key('premium');
 
@@ -400,21 +485,21 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
 
         $pdo->prepare("
             INSERT INTO premium_subscriptions (
-                subscription_id, user_id, email, billing_cycle, amount, currency,
+                subscription_id, user_id, email, billing_cycle, amount, currency, charged_amount, charged_currency,
                 start_date, end_date, status, payment_method, transaction_id,
                 stripe_customer_id, stripe_subscription_id, auto_renew, plan_tier, environment, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, NOW(), FROM_UNIXTIME(?), 'active', 'stripe', ?, ?, ?, 1, ?, ?, NOW())
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), FROM_UNIXTIME(?), 'active', 'stripe', ?, ?, ?, 1, ?, ?, NOW())
         ")->execute([
-            $licenseKey, $user['id'] ?? null, $email, $cycle, $price, $currency,
+            $licenseKey, $user['id'] ?? null, $email, $cycle, $price, $currency, $chargedPrice, $chargedCurrency,
             $periodEnd, $invoiceId ?: null, $customerId ?: null, $stripeSubscriptionId, $planTier, current_environment(),
         ]);
 
-        if ($invoiceId !== '' && $paidAmount > 0) {
+        if ($invoiceId !== '' && ($chargedPaid ?? $paidAmount) > 0) {
             $pdo->prepare("
                 INSERT INTO premium_subscription_payments (
-                    subscription_id, amount, currency, payment_method, transaction_id, status, payment_type, environment, created_at
-                ) VALUES (?, ?, ?, 'stripe', ?, 'completed', 'initial', ?, NOW())
-            ")->execute([$licenseKey, $paidAmount, $currency, $invoiceId, current_environment()]);
+                    subscription_id, amount, currency, charged_amount, charged_currency, payment_method, transaction_id, status, payment_type, environment, created_at
+                ) VALUES (?, ?, ?, ?, ?, 'stripe', ?, 'completed', 'initial', ?, NOW())
+            ")->execute([$licenseKey, $paidAmount, $currency, $chargedPaid, $chargedPaidCurrency, $invoiceId, current_environment()]);
         }
 
         // The desktop app redeems against premium_subscription_keys, so a paid key is refused without this row; device_id stays NULL so the first redemption binds to it.
