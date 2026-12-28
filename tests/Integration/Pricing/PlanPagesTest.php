@@ -215,6 +215,15 @@ final class PlanPagesTest extends TestCase
         $this->assertEquals(15, $local['cad']['premium_monthly_price']);
     }
 
+    public function test_the_plans_api_starts_no_session_for_an_app_that_sends_no_user_agent(): void
+    {
+        $body = file_get_contents(self::$baseUrl . '/api/pricing/plans.php?country=IN', false, stream_context_create(['http' => ['user_agent' => '']]));
+        $headers = implode("\n", $http_response_header ?? []);
+
+        $this->assertStringNotContainsStringIgnoringCase('Set-Cookie', $headers);
+        $this->assertSame('INR', json_decode((string) $body, true)['pricing']['local']['currency']);
+    }
+
     public function test_the_plans_api_gives_cad_when_the_country_is_unknown(): void
     {
         $local = json_decode($this->page('/api/pricing/plans.php'), true)['pricing']['local'];

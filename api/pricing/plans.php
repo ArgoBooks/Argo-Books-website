@@ -15,7 +15,7 @@ $dotenv = Dotenv\Dotenv::createImmutable(__DIR__ . '/../../');
 $dotenv->safeLoad();
 
 require_once __DIR__ . '/../../config/pricing.php';
-require_once __DIR__ . '/../../statistics.php';
+require_once __DIR__ . '/../../country_lookup.php';
 
 $pricing = get_pricing_config();
 $plans = get_plan_features();
@@ -49,6 +49,6 @@ echo json_encode([
         'premium_payroll_yearly_price_display' => '$' . number_format($payYearly, 0) . ' ' . $currency,
         'yearly_savings_up_to_display' => '$' . number_format($maxSavings, 0),
         // Every field above stays in CAD for app versions up to 2.0.27; newer ones show these prices for where the app is, which is also where Stripe's checkout will think the buyer is.
-        'local' => premium_display_prices(visitor_country()),
+        'local' => premium_display_prices(country_from_query() ?? ipinfo_country((string) ($_SERVER['REMOTE_ADDR'] ?? ''))),
     ],
 ]);

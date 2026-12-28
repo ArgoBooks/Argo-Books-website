@@ -116,7 +116,7 @@ Fills in exchange rates the free sources don't have, within 1,000 requests a mon
 
 ### ipinfo
 
-Looks up the country of a visitor's IP for website statistics, referrals, app telemetry and the currency Premium prices are shown in, on the website and through `api/pricing/plans.php` for the app. Each IP is looked up once and kept, except that the plans API looks up an address with no earlier page view each time the app asks. The desktop app also calls ipinfo.io, ipapi.co and ip-api.com directly, without keys.
+Looks up the country of a visitor's IP for website statistics, referrals, app telemetry and the currency Premium prices are shown in, on the website and through `api/pricing/plans.php` for the app. Each website visitor's IP is looked up once and kept. The plans API keeps nothing, so every time the app opens its upgrade window it costs one ipinfo lookup, of a public address only. That is free with `IPINFO_TOKEN` set, since IPinfo Lite has no lookup limit; without the token the keyless address refuses many lookups and the app falls back to CAD. The desktop app also calls ipinfo.io, ipapi.co and ip-api.com directly, without keys.
 
 ### YouTube Data API
 
