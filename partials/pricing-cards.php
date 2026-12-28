@@ -18,17 +18,32 @@
  */
 
 require_once __DIR__ . '/../config/pricing.php';
+require_once __DIR__ . '/../statistics.php';
 require_once __DIR__ . '/../resources/icons.php';
 
-$pcPricing        = get_pricing_config();
-$pcPlans          = get_plan_features();
-$pcMonthly        = $pcPricing['premium_monthly_price'];
-$pcYearly         = $pcPricing['premium_yearly_price'];
-$pcSavings        = premium_max_yearly_savings();
-$pcYearlyPerMonth = $pcMonthly > 0 ? $pcYearly / 12 : 0;
-$pcPayMonthly     = premium_plan_price('premium_payroll', 'monthly');
-$pcPayYearly      = premium_plan_price('premium_payroll', 'yearly');
-$pcPayYearlyPerMonth = $pcPayMonthly > 0 ? $pcPayYearly / 12 : 0;
+$pcPlans  = get_plan_features();
+$pcPrices = premium_display_prices(visitor_country());
+$pcExact  = $pcPrices['exact'];
+$pcSymbol = htmlspecialchars($pcPrices['symbol']);
+$pcCode   = htmlspecialchars($pcPrices['currency']);
+$pcCad    = $pcPrices['cad'];
+$pcSavings = premium_display_amount($pcPrices, $pcPrices['yearly_savings']);
+// An exact yearly price shows its monthly share to the cent, while a converted one is only ever an estimate in whole units.
+$pcPerMonthDecimals = $pcExact ? 2 : 0;
+$pcCards = [];
+foreach (['premium', 'premium_payroll'] as $pcPlan) {
+    $pcYearlyAmount = premium_display_amount($pcPrices, $pcPrices[$pcPlan . '_yearly_price']);
+    $pcCards[$pcPlan] = [
+        'monthly' => number_format($pcPrices[$pcPlan . '_monthly_price'], 0),
+        'per_month' => number_format($pcPrices[$pcPlan . '_yearly_per_month'], $pcPerMonthDecimals),
+        'billed_monthly' => $pcExact
+            ? 'Billed monthly'
+            : premium_cad_amount($pcCad[$pcPlan . '_monthly_price']) . " a month, charged in your currency at Stripe's rate, plus any sales tax",
+        'billed_yearly' => $pcExact
+            ? 'Billed annually at ' . $pcYearlyAmount . ' ' . $pcPrices['currency']
+            : 'Billed annually at ' . premium_cad_amount($pcCad[$pcPlan . '_yearly_price']) . ', about ' . $pcYearlyAmount . ' ' . $pcPrices['currency'],
+    ];
+}
 
 $pcOpts        = $pricingCardsOptions ?? [];
 $pcFreeUrl     = $pcOpts['free_cta_url']     ?? '/downloads/';
@@ -43,7 +58,7 @@ $pcPremiumBase = $pcPremiumUrl;
     <button type="button" class="pcards-cycle-btn active" data-cycle="monthly" role="tab" aria-selected="true">Monthly</button>
     <button type="button" class="pcards-cycle-btn" data-cycle="yearly" role="tab" aria-selected="false">
         Annual
-        <span class="pcards-save">Save up to $<?= number_format($pcSavings, 0) ?></span>
+        <span class="pcards-save">Save up to <?= $pcExact ? '' : 'about ' ?><?= htmlspecialchars($pcSavings) ?></span>
     </button>
 </div>
 
@@ -60,7 +75,7 @@ $pcPremiumBase = $pcPremiumUrl;
         <div class="pcard-price-block">
             <div class="pcard-price">
                 <div class="pcard-amount-row">
-                    <span class="pcard-currency">$</span>
+                    <span class="pcard-currency"><?= $pcSymbol ?></span>
                     <span class="pcard-number">0</span>
                 </div>
                 <!-- Invisible copy of the Premium card's struck-out price line,
@@ -93,19 +108,22 @@ $pcPremiumBase = $pcPremiumUrl;
                  shifts the CTA underneath. -->
             <div class="pcard-price">
                 <div class="pcard-amount-row">
-                    <span class="pcard-currency">$</span>
-                    <span class="pcard-number" data-cycle="monthly"><?= number_format($pcMonthly, 0) ?></span>
-                    <span class="pcard-number" data-cycle="yearly"><?= number_format($pcYearlyPerMonth, 2) ?></span>
-                    <span class="pcard-period">CAD/month</span>
+                    <span class="pcard-currency"><?= $pcExact ? '' : '&asymp; ' ?><?= $pcSymbol ?></span>
+                    <span class="pcard-number" data-cycle="monthly"><?= $pcCards['premium']['monthly'] ?></span>
+                    <span class="pcard-number" data-cycle="yearly"><?= $pcCards['premium']['per_month'] ?></span>
+                    <span class="pcard-period"><?= $pcCode ?>/month</span>
                 </div>
-                <div class="pcard-strike" data-cycle="yearly">$<?= number_format($pcMonthly, 0) ?>/month</div>
-                <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true">$<?= number_format($pcMonthly, 0) ?>/month</div>
+                <div class="pcard-strike" data-cycle="yearly"><?= $pcSymbol . $pcCards['premium']['monthly'] ?>/month</div>
+                <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true"><?= $pcSymbol . $pcCards['premium']['monthly'] ?>/month</div>
             </div>
-            <p class="pcard-alt" data-cycle="monthly">Billed monthly</p>
+            <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcCards['premium']['billed_monthly']) ?></p>
             <!-- The headline figure is the per-month equivalent so it compares
                  like-for-like against the monthly plan, but the amount actually
                  charged today has to be stated or checkout comes as a surprise. -->
-            <p class="pcard-alt" data-cycle="yearly">Billed annually at $<?= number_format($pcYearly, 0) ?> <?= htmlspecialchars($pcPricing['currency']) ?></p>
+            <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcCards['premium']['billed_yearly']) ?></p>
+            <?php if ($pcPrices['tax_included']): ?>
+            <p class="pcard-alt">GST included</p>
+            <?php endif; ?>
         </div>
         <a href="<?= htmlspecialchars($pcPremiumBase) ?>?billing=monthly"
            class="pcard-cta pcard-cta-premium"
@@ -129,16 +147,19 @@ $pcPremiumBase = $pcPremiumUrl;
         <div class="pcard-price-block">
             <div class="pcard-price">
                 <div class="pcard-amount-row">
-                    <span class="pcard-currency">$</span>
-                    <span class="pcard-number" data-cycle="monthly"><?= number_format($pcPayMonthly, 0) ?></span>
-                    <span class="pcard-number" data-cycle="yearly"><?= number_format($pcPayYearlyPerMonth, 2) ?></span>
-                    <span class="pcard-period">CAD/month</span>
+                    <span class="pcard-currency"><?= $pcExact ? '' : '&asymp; ' ?><?= $pcSymbol ?></span>
+                    <span class="pcard-number" data-cycle="monthly"><?= $pcCards['premium_payroll']['monthly'] ?></span>
+                    <span class="pcard-number" data-cycle="yearly"><?= $pcCards['premium_payroll']['per_month'] ?></span>
+                    <span class="pcard-period"><?= $pcCode ?>/month</span>
                 </div>
-                <div class="pcard-strike" data-cycle="yearly">$<?= number_format($pcPayMonthly, 0) ?>/month</div>
-                <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true">$<?= number_format($pcPayMonthly, 0) ?>/month</div>
+                <div class="pcard-strike" data-cycle="yearly"><?= $pcSymbol . $pcCards['premium_payroll']['monthly'] ?>/month</div>
+                <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true"><?= $pcSymbol . $pcCards['premium_payroll']['monthly'] ?>/month</div>
             </div>
-            <p class="pcard-alt" data-cycle="monthly">Billed monthly</p>
-            <p class="pcard-alt" data-cycle="yearly">Billed annually at $<?= number_format($pcPayYearly, 0) ?> <?= htmlspecialchars($pcPricing['currency']) ?></p>
+            <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcCards['premium_payroll']['billed_monthly']) ?></p>
+            <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcCards['premium_payroll']['billed_yearly']) ?></p>
+            <?php if ($pcPrices['tax_included']): ?>
+            <p class="pcard-alt">GST included</p>
+            <?php endif; ?>
         </div>
         <a href="<?= htmlspecialchars($pcPremiumBase) ?>?billing=monthly&amp;plan=premium_payroll"
            class="pcard-cta pcard-cta-payroll"
