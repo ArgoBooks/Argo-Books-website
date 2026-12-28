@@ -1000,6 +1000,23 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertNotContains(['subscription.cancel', 'sub_inr_new'], $this->stripeCalls);
     }
 
+    public function test_a_second_paid_plan_change_for_the_same_subscription_is_ended_and_refunded(): void
+    {
+        $row = $this->changedPlan();
+        $this->stripeSubscriptions['sub_inr_dup'] = $this->rupeeSubscription('sub_inr_dup');
+
+        $result = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_inr_dup', ['argo_replaces' => $row['subscription_id'], 'argo_replaces_subscription' => 'sub_inr_old']));
+
+        $this->assertSame($row['subscription_id'], $result['subscription_id']);
+        $this->assertSame('sub_inr_new', $result['stripe_subscription_id']);
+        $rows = $this->pdo->prepare('SELECT COUNT(*) FROM premium_subscriptions WHERE user_id = ?');
+        $rows->execute([$this->userId]);
+        $this->assertSame(1, (int) $rows->fetchColumn());
+        $this->assertSame(1, count(array_keys($this->mailNames(), 'send_premium_welcome_email')));
+        $this->assertContains(['subscription.end_replaced', ['id' => 'sub_inr_dup', 'replaced_by' => 'sub_inr_new']], $this->stripeCalls);
+        $this->assertCount(2, $this->payments($row['subscription_id']));
+    }
+
     public function test_a_plan_change_whose_row_is_gone_gets_a_new_key(): void
     {
         $this->useRates();

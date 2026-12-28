@@ -475,7 +475,19 @@ function premium_move_to_new_subscription(PDO $pdo, array $meta, string $stripeS
     $stmt->execute([(string) ($meta['argo_replaces'] ?? ''), (int) ($meta['argo_user_id'] ?? 0), current_environment(), $replaced]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($row === false) {
-        return premium_row_for_stripe_subscription($pdo, $stripeSubscriptionId);
+        $moved = premium_row_for_stripe_subscription($pdo, $stripeSubscriptionId);
+        if ($moved !== null) {
+            return $moved;
+        }
+        // A second plan change paid from another open checkout finds the row already moved, so its subscription is ended and refunded instead of making a second key.
+        $stmt = $pdo->prepare("SELECT * FROM premium_subscriptions WHERE subscription_id = ? AND user_id = ? AND environment = ? AND payment_method = 'stripe'");
+        $stmt->execute([(string) ($meta['argo_replaces'] ?? ''), (int) ($meta['argo_user_id'] ?? 0), current_environment()]);
+        $current = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($current === false) {
+            return null;
+        }
+        premium_stripe('subscription.end_replaced', ['id' => $stripeSubscriptionId, 'replaced_by' => (string) $current['stripe_subscription_id']]);
+        return $current;
     }
     $keyTier = $pdo->prepare('SELECT plan_tier FROM premium_subscription_keys WHERE subscription_key = ?');
     $keyTier->execute([$row['subscription_id']]);
