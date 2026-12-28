@@ -257,6 +257,7 @@ final class PlanPagesTest extends TestCase
 
         try {
             $html = $this->page('/community/users/subscription.php', $userId);
+            $profile = $this->page('/community/users/profile.php', $userId);
         } finally {
             $pdo->prepare('DELETE FROM premium_subscriptions WHERE subscription_id = ?')->execute(["PREM-TEST-INR-$tag"]);
             $pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$userId]);
@@ -268,5 +269,6 @@ final class PlanPagesTest extends TestCase
         $this->assertStringNotContainsString('billing=monthly&amp;plan=premium&amp;change=1', $html);
         $this->assertStringNotContainsString('>Add payroll</button>', $html);
         $this->assertStringContainsString('the unused part of this one is refunded', $html);
+        $this->assertStringContainsString('Monthly, ₹399.00 INR', $profile);
     }
 }

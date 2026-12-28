@@ -1,6 +1,8 @@
 <?php
 // The app's launch check and every server-backed Premium feature read Premium through these, all on the database's clock, so they never disagree about one subscription.
 
+require_once __DIR__ . '/shared/currencies.php';
+
 /** Statuses that keep Premium until end_date: a cancelled subscription runs out the time paid for. */
 const PREMIUM_ENTITLED_STATUSES = ['active', 'cancelled'];
 
@@ -22,6 +24,15 @@ function premium_plan_name(string $tier): string
         'premium_payroll_ca' => 'Premium with Canadian payroll',
         default => 'Premium',
     };
+}
+
+/** A subscription's or payment's amount in the currency it was charged in, such as "₹338.14 INR", or in CAD when that is how it was charged. */
+function premium_amount_text(array $row): string
+{
+    if (($row['charged_currency'] ?? null) !== null && ($row['charged_amount'] ?? null) !== null) {
+        return argo_currency_display_symbol($row['charged_currency']) . number_format((float) $row['charged_amount'], 2) . ' ' . $row['charged_currency'];
+    }
+    return '$' . number_format((float) $row['amount'], 2) . ' ' . $row['currency'];
 }
 
 /** The rule as a SQL condition over premium_subscriptions; $alias is a table prefix such as 's.'. */

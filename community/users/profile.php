@@ -142,7 +142,7 @@ if ($has_applied_affiliate) {
                     <?php endif; ?>
                 </div>
                 <?php if ($has_premium): ?>
-                    <p class="account-plan-cycle"><?php echo $subscription['billing_cycle'] === 'yearly' ? 'Yearly' : 'Monthly'; ?>, $<?php echo number_format((float) $subscription['amount'], 2); ?> <?php echo htmlspecialchars($subscription['currency']); ?></p>
+                    <p class="account-plan-cycle"><?php echo $subscription['billing_cycle'] === 'yearly' ? 'Yearly' : 'Monthly'; ?>, <?= htmlspecialchars(premium_amount_text($subscription)) ?></p>
                 <?php endif; ?>
                 <p class="account-plan-note"><?php echo htmlspecialchars($plan_note); ?></p>
             </div>
