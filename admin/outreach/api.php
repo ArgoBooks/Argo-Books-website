@@ -82,6 +82,9 @@ switch ($action) {
     case 'delete_lead':
         delete_lead($pdo);
         break;
+    case 'unsubscribe_lead':
+        unsubscribe_lead($pdo);
+        break;
     case 'get_stats':
         get_stats($pdo);
         break;
@@ -877,6 +880,41 @@ function skip_followup($pdo)
         echo json_encode(['success' => false, 'message' => 'Row already sent or halted']); return;
     }
     echo json_encode(['success' => true]);
+}
+
+// Does what the email's one-click unsubscribe link does, for people who reply asking instead.
+function unsubscribe_lead($pdo)
+{
+    $data = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $id = (int) ($data['id'] ?? 0);
+
+    $stmt = $pdo->prepare("SELECT id, email FROM outreach_leads WHERE id = ?");
+    $stmt->execute([$id]);
+    $lead = $stmt->fetch();
+    if (!$lead) {
+        json_response(['success' => false, 'message' => 'Lead not found'], 404);
+    }
+    $email = strtolower(trim((string) $lead['email']));
+    if ($email === '') {
+        json_response(['success' => false, 'message' => 'This lead has no email address to unsubscribe.'], 400);
+    }
+
+    $pdo->beginTransaction();
+    $ins = $pdo->prepare("INSERT IGNORE INTO email_suppressions (email, context, reason, source_id) VALUES (?, 'outreach', 'unsubscribed from the admin page', ?)");
+    $ins->execute([$email, $id]);
+    $isNew = $ins->rowCount() > 0;
+    $upd = $pdo->prepare("UPDATE outreach_leads SET status = 'not_interested' WHERE id = ? AND status NOT IN ('not_interested','onboarded')");
+    $upd->execute([$id]);
+    $halted = halt_followups_for_lead($pdo, $id, 'unsubscribed');
+    log_activity($pdo, $id, 'unsubscribed', $isNew ? 'Unsubscribed from the admin page' : 'Already unsubscribed (admin page)');
+    $pdo->commit();
+
+    outreach_log("Unsubscribed lead $id ($email), halted $halted follow-up(s)");
+    json_response([
+        'success' => true,
+        'message' => $isNew ? "Unsubscribed $email. They won't get any more outreach emails." : "$email was already unsubscribed.",
+        'halted_count' => $halted,
+    ]);
 }
 
 function halt_followup_sequence($pdo)

@@ -716,6 +716,20 @@ async function deleteCurrentLead() {
     }
 }
 
+async function unsubscribeCurrentLead() {
+    try {
+        const result = await api('unsubscribe_lead', { method: 'POST', body: { id: currentLeadId } });
+        notify(result.message, result.success ? 'success' : 'error');
+        if (result.success) {
+            closeModal('leadDetailModal');
+            refreshLeadViews();
+            loadStats();
+        }
+    } catch (e) {
+        notify(e.message, 'error');
+    }
+}
+
 // ─── Add Lead ───
 function showAddLeadModal() {
     document.getElementById('addWebsite').value = '';
