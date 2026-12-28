@@ -339,12 +339,18 @@ function premium_affiliate_trial_days(PDO $pdo, int $userId, string $sourceCode)
     return $stmt->fetchColumn() ? 0 : $days;
 }
 
-/** Whether a subscription changes plan or billing cycle through a new checkout, as one charged in rupees does, because its Indian e-mandate covers only the amount it was set up for. */
+/** Whether Stripe bills a subscription in rupees, India's own price. */
+function premium_bills_in_rupees(array $row): bool
+{
+    return strtoupper((string) ($row['charged_currency'] ?? '')) === 'INR';
+}
+
+/** Whether a subscription can change plan or billing cycle now through a new checkout, which is how one billed in rupees changes, because its Indian e-mandate covers only the amount it was set up for. */
 function premium_changes_by_checkout(array $row): bool
 {
     return ($row['payment_method'] ?? '') === 'stripe'
         && !empty($row['stripe_subscription_id'])
-        && strtoupper((string) ($row['charged_currency'] ?? '')) === 'INR'
+        && premium_bills_in_rupees($row)
         && in_array($row['status'] ?? '', ['active', 'cancelled'], true);
 }
 
@@ -379,7 +385,7 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
         'cancel_url' => site_url('pricing/'),
     ];
     // India's rupee price is charged in rupees, which also offers UPI; everyone else's checkout is in the currency Stripe picks for where they are.
-    $rupees = $replaces !== null ? premium_changes_by_checkout($replaces) : strtoupper((string) ($attribution['country'] ?? '')) === 'IN';
+    $rupees = $replaces !== null ? premium_bills_in_rupees($replaces) : strtoupper((string) ($attribution['country'] ?? '')) === 'IN';
     if ($rupees) {
         $params['currency'] = 'inr';
     }
@@ -937,7 +943,7 @@ function premium_can_add_payroll(array $row): bool
     return ($row['payment_method'] ?? '') === 'stripe'
         && !empty($row['stripe_customer_id'])
         && ($row['status'] ?? '') !== 'expired'
-        && !premium_changes_by_checkout($row)
+        && !premium_bills_in_rupees($row)
         && in_array($row['plan_tier'] ?? 'premium', ['premium', 'premium_payroll_ca'], true);
 }
 
@@ -947,7 +953,7 @@ function premium_billing_portal_url(array $row, ?string $switchTo = null): strin
     $arg = [
         'customer' => $row['stripe_customer_id'],
         'return_url' => site_url('community/users/subscription.php'),
-        'plan_switching' => !premium_changes_by_checkout($row),
+        'plan_switching' => !premium_bills_in_rupees($row),
     ];
     $item = [];
     if (!empty($row['stripe_subscription_id'])) {
