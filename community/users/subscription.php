@@ -11,7 +11,7 @@ require_once __DIR__ . '/../../resources/icons.php';
 $localPrices = premium_display_prices(visitor_country());
 $localAmount = fn(float $amount) => htmlspecialchars(($localPrices['exact'] ? '' : '≈ ') . premium_display_amount($localPrices, $amount));
 // An amount stored for a subscription or payment, shown in the currency it was charged in.
-$chargedText = fn(array $row) => $row['charged_currency'] !== null && $row['charged_amount'] !== null
+$chargedText = fn(array $row) => ($row['charged_currency'] ?? null) !== null && ($row['charged_amount'] ?? null) !== null
     ? argo_currency_display_symbol($row['charged_currency']) . number_format((float) $row['charged_amount'], 2) . ' ' . $row['charged_currency']
     : '$' . number_format((float) $row['amount'], 2) . ' ' . $row['currency'];
 
