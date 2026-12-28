@@ -395,13 +395,19 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
         $params['subscription_data']['trial_period_days'] = $trialDays;
     }
 
-    $stmt = $pdo->prepare("
-        SELECT stripe_customer_id FROM premium_subscriptions
-        WHERE user_id = ? AND environment = ? AND payment_method = 'stripe' AND stripe_customer_id IS NOT NULL
-        ORDER BY created_at DESC LIMIT 1
-    ");
-    $stmt->execute([$userId, current_environment()]);
-    $customerId = $stmt->fetchColumn();
+    if ($replaces !== null) {
+        $customerId = $replaces['stripe_customer_id'] ?? null;
+    } else {
+        // Stripe refuses a subscription in another currency than the customer's earlier ones, so only a customer billed in this checkout's currency is reused.
+        $stmt = $pdo->prepare("
+            SELECT stripe_customer_id FROM premium_subscriptions
+            WHERE user_id = ? AND environment = ? AND payment_method = 'stripe' AND stripe_customer_id IS NOT NULL
+                AND " . ($rupees ? "charged_currency = 'INR'" : 'charged_currency IS NULL') . "
+            ORDER BY created_at DESC LIMIT 1
+        ");
+        $stmt->execute([$userId, current_environment()]);
+        $customerId = $stmt->fetchColumn();
+    }
     if ($customerId) {
         $params['customer'] = $customerId;
     } else {

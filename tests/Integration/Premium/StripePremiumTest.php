@@ -834,6 +834,39 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertArrayNotHasKey('currency', $calls[1][1]);
     }
 
+    public function test_a_past_cad_buyer_now_in_india_checks_out_as_a_new_stripe_customer(): void
+    {
+        $this->buy('sub_cad_before_india');
+
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'IN']);
+
+        $params = $this->checkoutParams();
+        $this->assertSame('inr', $params['currency']);
+        $this->assertArrayNotHasKey('customer', $params);
+        $this->assertSame($this->email, $params['customer_email']);
+    }
+
+    public function test_an_ended_rupee_subscriber_buying_from_outside_india_checks_out_as_a_new_stripe_customer(): void
+    {
+        $this->buyInRupees('sub_inr_before_us');
+
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'US']);
+
+        $params = $this->checkoutParams();
+        $this->assertArrayNotHasKey('currency', $params);
+        $this->assertArrayNotHasKey('customer', $params);
+        $this->assertSame($this->email, $params['customer_email']);
+    }
+
+    public function test_a_returning_rupee_subscriber_in_india_checks_out_as_the_same_stripe_customer(): void
+    {
+        $this->buyInRupees('sub_inr_again');
+
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'IN']);
+
+        $this->assertSame('cus_test_1', $this->checkoutParams()['customer']);
+    }
+
     public function test_a_paid_rupee_checkout_stores_the_cad_value_and_the_rupees_charged(): void
     {
         $row = $this->buyInRupees('sub_inr_paid');
