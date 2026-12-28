@@ -308,7 +308,7 @@ $isDocsLanding = true;
                         <?= svg_icon('clipboard-check', 20) ?>
                     </div>
                     <h3>Tax Return Summary</h3>
-                    <p>Your year on the lines of form T2125 or Schedule C</p>
+                    <p>Your year on the lines of your self-employment tax form</p>
                 </a>
                 <a href="pages/features/mileage-log.php" class="doc-card">
                     <div class="card-icon">
