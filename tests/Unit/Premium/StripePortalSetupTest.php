@@ -114,6 +114,7 @@ final class FakePortalStripe implements ClientInterface
             'object' => 'price',
             'unit_amount' => (int) round(premium_plan_price($plan, $cycle) * 100),
             'currency' => 'cad',
+            'currency_options' => ['inr' => ['unit_amount' => (int) round(premium_plan_price($plan, $cycle, 'INR') * 100), 'tax_behavior' => 'inclusive']],
             'recurring' => ['interval' => $cycle === 'yearly' ? 'year' : 'month'],
         ];
     }

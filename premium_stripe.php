@@ -119,20 +119,25 @@ function premium_stripe_cancel_at_period_end(\Stripe\StripeClient $client, strin
     return $client->subscriptions->update($subscriptionId, ['cancel_at_period_end' => true]);
 }
 
-/** The active price for a plan and billing cycle at the amount in config/pricing.php, made on first use and again whenever that amount changes. */
+/** The active price for a plan and billing cycle at the CAD amount and the rupee amount in config/pricing.php, made on first use and again whenever either amount changes. */
 function premium_stripe_price_for(\Stripe\StripeClient $client, string $plan, string $cycle): \Stripe\Price
 {
     $payroll = $plan === 'premium_payroll';
     $yearly = $cycle === 'yearly';
-    $amount = (int) round(premium_plan_price($payroll ? 'premium_payroll' : 'premium', $yearly ? 'yearly' : 'monthly') * 100);
+    $planKey = $payroll ? 'premium_payroll' : 'premium';
+    $cycleKey = $yearly ? 'yearly' : 'monthly';
+    $amount = (int) round(premium_plan_price($planKey, $cycleKey) * 100);
+    $inrAmount = (int) round(premium_plan_price($planKey, $cycleKey, 'INR') * 100);
     $interval = $yearly ? 'year' : 'month';
     $lookupKey = 'argo_premium_' . ($payroll ? 'payroll_' : '') . ($yearly ? 'yearly' : 'monthly');
     $productId = $payroll ? PREMIUM_PAYROLL_STRIPE_PRODUCT_ID : PREMIUM_STRIPE_PRODUCT_ID;
 
-    $found = $client->prices->all(['lookup_keys' => [$lookupKey], 'active' => true, 'limit' => 1]);
+    $found = $client->prices->all(['lookup_keys' => [$lookupKey], 'active' => true, 'limit' => 1, 'expand' => ['data.currency_options']]);
     $price = $found->data[0] ?? null;
+    $inr = $price === null ? [] : ($price->toArray()['currency_options']['inr'] ?? []);
     if ($price !== null && $price->unit_amount === $amount && $price->currency === 'cad'
-        && ($price->recurring->interval ?? null) === $interval) {
+        && ($price->recurring->interval ?? null) === $interval
+        && ($inr['unit_amount'] ?? null) === $inrAmount && ($inr['tax_behavior'] ?? null) === 'inclusive') {
         return $price;
     }
 
@@ -149,11 +154,12 @@ function premium_stripe_price_for(\Stripe\StripeClient $client, string $plan, st
         ]);
     }
 
-    // Moving the lookup key leaves existing subscribers on the price they signed up at.
+    // Moving the lookup key leaves existing subscribers on the price they signed up at; India's rupee price has GST inside it, while tax is added on top of the CAD price.
     return $client->prices->create([
         'product' => $productId,
         'currency' => 'cad',
         'unit_amount' => $amount,
+        'currency_options' => ['inr' => ['unit_amount' => $inrAmount, 'tax_behavior' => 'inclusive']],
         'recurring' => ['interval' => $interval],
         'tax_behavior' => 'exclusive',
         'lookup_key' => $lookupKey,

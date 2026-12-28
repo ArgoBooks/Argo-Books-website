@@ -1,0 +1,21 @@
+{
+  "id": "argo_books_premium",
+  "object": "product",
+  "active": true,
+  "created": 1755820800,
+  "default_price": null,
+  "description": null,
+  "images": [],
+  "livemode": false,
+  "marketing_features": [],
+  "metadata": {},
+  "name": "Argo Books Premium",
+  "package_dimensions": null,
+  "shippable": null,
+  "statement_descriptor": null,
+  "tax_code": "txcd_10103001",
+  "type": "service",
+  "unit_label": null,
+  "updated": 1755820800,
+  "url": null
+}
