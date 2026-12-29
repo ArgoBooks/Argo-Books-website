@@ -457,10 +457,9 @@ if (!function_exists('ua_business_title')) {
             $name = trim((string)($u['company']['companyName'] ?? ''));
             return $name !== '' ? [$name, false] : ['Business with no name', true];
         }
-        foreach (array_keys($u['versions']) as $version) {
-            if (version_compare((string)$version, '2.0.12', '<')) {
-                return ['Business not reported (app before 2.0.12)', true];
-            }
+        $ua_versions = array_map('strval', array_keys($u['versions']));
+        if ($ua_versions && !array_filter($ua_versions, static fn($v) => version_compare($v, '2.0.12', '>='))) {
+            return ['Business not reported (app before 2.0.12)', true];
         }
         return $u['triedSample'] ? ['Sample company only', true] : ['No business set up yet', true];
     }
