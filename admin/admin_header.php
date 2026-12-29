@@ -303,9 +303,7 @@ $admin_brand = $admin_site === 'slowsunday' ? 'Slow Sunday Games' : 'Argo Books'
             </script>
 
 <script>
-    // Timestamps are printed as UTC so the markup never depends on the server's timezone.
-    // This rewrites them to the browser's zone. With JS off the UTC text stays, which is
-    // not misleading because it still says UTC.
+    // Times are printed in the admin's timezone by admin_time_html() in admin-time.php, and this rewrites them to the browser's zone, which differs from it only while travelling.
     (function () {
         const pad = n => String(n).padStart(2, '0');
 
@@ -340,6 +338,8 @@ $admin_brand = $admin_site === 'slowsunday' ? 'Slow Sunday Games' : 'Argo Books'
         }
 
         document.addEventListener('DOMContentLoaded', () => localizeTimes());
+        // A live filter swaps in freshly rendered regions whose times have not been relabelled yet.
+        document.addEventListener('admin:live-update', () => localizeTimes());
         // Exposed so anything rendering rows after load can relabel them.
         window.adminLocalizeTimes = localizeTimes;
     })();

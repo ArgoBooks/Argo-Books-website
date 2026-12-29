@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../founder_identity.php';      // is_founder_auth_id
 require_once __DIR__ . '/../../country_names.php';         // country_name()
 require_once __DIR__ . '/../../telemetry_environment.php'; // is_other_environment_auth_id()
 require_once __DIR__ . '/../date-range.php';
+require_once __DIR__ . '/../admin-time.php';
 require_once __DIR__ . '/telemetry-dedupe.php'; // telemetry_is_duplicate_event()
 
 // Check if user is logged in
@@ -44,7 +45,7 @@ $selectedRange = selected_date_range_preset();
 $customStartRaw = $_GET['start'] ?? null;
 $customEndRaw   = $_GET['end'] ?? null;
 
-$range      = resolve_date_range($selectedRange, $customStartRaw, $customEndRaw);
+$range      = resolve_date_range($selectedRange, $customStartRaw, $customEndRaw, null, admin_timezone());
 $rangeStart = $range['start'];
 $rangeEnd   = $range['end'];
 
@@ -68,8 +69,8 @@ $aggregatedData = [
     'tierFilter' => $tierFilter,
     // Per-tier user counts computed from ALL files (independent of $tierFilter)
     'tierStats' => [
-        'free' => ['files' => 0, 'mauUsers' => 0, 'totalUsers' => 0],
-        'premium' => ['files' => 0, 'mauUsers' => 0, 'totalUsers' => 0],
+        'free' => ['files' => 0, 'dauUsers' => 0, 'mauUsers' => 0, 'totalUsers' => 0],
+        'premium' => ['files' => 0, 'dauUsers' => 0, 'mauUsers' => 0, 'totalUsers' => 0],
     ],
     // Active Users KPI cards. Respect the tier filter, ignore the date range.
     'fixedKpis' => ['totalUsers' => 0, 'dau' => 0, 'mau' => 0, 'newUsers' => 0],
@@ -258,7 +259,7 @@ if (empty($dataDirs)) {
         // Tier-filtered like the rest of the page but never date-filtered, so the Active Users cards keep measuring against today.
         $kpiLastSeen  = [];
         $kpiFirstSeen = [];
-        $dauThreshold = strtotime('today');
+        $dauThreshold = admin_today_start();
 
         // Upgrading swaps the identity an upload authenticates with, so one person sends first as a device and then as a subscription. Device id => subscription id.
         $identityLinks = [];
@@ -428,6 +429,9 @@ if (empty($dataDirs)) {
         // Finalize per-tier user counts
         foreach ($userLatest as $latest) {
             $aggregatedData['tierStats'][$latest['tier']]['totalUsers']++;
+            if ($latest['ts'] >= $dauThreshold) {
+                $aggregatedData['tierStats'][$latest['tier']]['dauUsers']++;
+            }
             if ($latest['ts'] >= $mauThreshold) {
                 $aggregatedData['tierStats'][$latest['tier']]['mauUsers']++;
             }
@@ -446,7 +450,7 @@ if (empty($dataDirs)) {
 
         // "All Time" had no lower bound during the parse; show the real oldest event.
         if ($selectedRange === 'All Time' && $earliestEventTs !== null) {
-            $rangeStart = (new DateTime())->setTimestamp($earliestEventTs)->setTime(0, 0, 0);
+            $rangeStart = (new DateTime('now', admin_timezone()))->setTimestamp($earliestEventTs)->setTime(0, 0, 0);
         }
 
         // Store file processing information
@@ -529,7 +533,7 @@ include __DIR__ . '/../admin_header.php';
 }
 
 .stat-card .subtext {
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     color: var(--black);
     margin: 0;
 }
@@ -758,12 +762,20 @@ include __DIR__ . '/../admin_header.php';
                     <div class="stat-card">
                         <h3>Total Unique Users</h3>
                         <div class="value" id="kpiTotalUsers">—</div>
-                        <p class="subtext">All time</p>
+                        <p class="subtext">
+                            <?= number_format($aggregatedData['tierStats']['free']['totalUsers']) ?> free
+                            · <?= number_format($aggregatedData['tierStats']['premium']['totalUsers']) ?> premium
+                            · all time
+                        </p>
                     </div>
                     <div class="stat-card">
                         <h3>Active Today</h3>
                         <div class="value" id="kpiDAU">—</div>
-                        <p class="subtext">Daily Active Users</p>
+                        <p class="subtext">
+                            <?= number_format($aggregatedData['tierStats']['free']['dauUsers']) ?> free
+                            · <?= number_format($aggregatedData['tierStats']['premium']['dauUsers']) ?> premium
+                            · today
+                        </p>
                     </div>
                     <div class="stat-card">
                         <h3>Active This Month</h3>

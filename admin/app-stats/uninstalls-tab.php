@@ -14,6 +14,7 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 }
 
 require_once __DIR__ . '/../../db_connect.php';
+require_once __DIR__ . '/../admin-time.php';
 
 // The labels the survey offers, so a stored value reads the same here as it did there.
 $uninstallReasons = [
@@ -158,7 +159,7 @@ $uninstallWithComment = count(array_filter($uninstallRows, static fn($r) => !emp
                 <tbody>
                     <?php foreach ($uninstallRows as $row): ?>
                         <tr>
-                            <td><?= htmlspecialchars(date('M j, Y', strtotime($row['created_at']))) ?></td>
+                            <td><?= admin_time_html(strtotime((string) $row['created_at']) ?: null) ?></td>
                             <td><?= htmlspecialchars($uninstallReasons[$row['reason']] ?? $row['reason']) ?></td>
                             <td><?= $row['comment'] ? nl2br(htmlspecialchars($row['comment'])) : '<span style="opacity:0.5;">—</span>' ?></td>
                             <td><?= htmlspecialchars($row['app_version'] ?? '—') ?></td>

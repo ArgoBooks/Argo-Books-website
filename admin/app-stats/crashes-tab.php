@@ -17,6 +17,7 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
 require_once __DIR__ . '/../../founder_identity.php';      // is_founder_auth_id()
 require_once __DIR__ . '/../../country_names.php';         // country_name()
 require_once __DIR__ . '/../../telemetry_environment.php'; // is_other_environment_auth_id()
+require_once __DIR__ . '/../admin-time.php';               // admin_time_html()
 
 // Date-range bounds come from the host page. Defaulted here so this partial
 // still renders if it's ever included somewhere that doesn't set them.
@@ -232,7 +233,7 @@ if (!function_exists('crash_fmt')) {
             return '-';
         }
         $t = strtotime($ts);
-        return $t ? date('M j, Y g:i A', $t) : htmlspecialchars($ts);
+        return $t ? admin_time_html($t) : htmlspecialchars($ts);
     }
 }
 ?>
