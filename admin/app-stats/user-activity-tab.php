@@ -106,6 +106,8 @@ foreach ($ua_files as $name => $path) {
             'errors'    => 0,
             'warnings'  => 0,    // severity=Warning events, counted apart from errors
             'company'   => null, // most recent non-sample CompanyProfile, shown on the card
+            'companyTs' => null,
+            'triedSample' => false,
             'timeline'  => [],   // every event: ['ts','type','text']
             'files'     => [],
         ];
@@ -143,6 +145,20 @@ foreach ($ua_files as $name => $path) {
 
         $ts = telemetry_ts_seconds($ev['timestamp'] ?? null);
 
+        // The business names the card whatever the date range, because the app reports it only when a company is opened.
+        $ua_type = $ev['dataType'] ?? '';
+        if ($ua_type === 'CompanyProfile' && empty($ev['isSample'])) {
+            $ua_profileTs = $ts === false ? 0 : $ts;
+            if ($u['companyTs'] === null || $ua_profileTs >= $u['companyTs']) {
+                $u['company']   = $ev;
+                $u['companyTs'] = $ua_profileTs;
+            }
+        }
+        if (($ua_type === 'FeatureUsage' && ($ev['featureName'] ?? '') === 'SampleCompanyOpened')
+            || ($ua_type === 'CompanyProfile' && !empty($ev['isSample']))) {
+            $u['triedSample'] = true;
+        }
+
         // Page-level date range. An event we can't date is kept, matching how
         // the crash tab treats undated reports.
         if ($ts !== false) {
@@ -174,7 +190,6 @@ foreach ($ua_files as $name => $path) {
                 }
                 break;
             case 'CompanyProfile':
-                $u['company'] = $ev;
                 ua_set_language($u, $ev['language'] ?? null, $ts);
                 break;
             case 'FeatureUsage':
@@ -218,9 +233,11 @@ foreach ($ua_identityLinks as $ua_deviceId => $ua_subId) {
         $ua_into['language']   = $ua_from['language'];
         $ua_into['languageTs'] = $ua_from['languageTs'];
     }
-    if ($ua_into['company'] === null) {
-        $ua_into['company'] = $ua_from['company'];
+    if ($ua_from['company'] !== null && ($ua_into['company'] === null || $ua_from['companyTs'] > $ua_into['companyTs'])) {
+        $ua_into['company']   = $ua_from['company'];
+        $ua_into['companyTs'] = $ua_from['companyTs'];
     }
+    $ua_into['triedSample'] = $ua_into['triedSample'] || $ua_from['triedSample'];
     if ($ua_from['first'] !== null && ($ua_into['first'] === null || $ua_from['first'] < $ua_into['first'])) {
         $ua_into['first'] = $ua_from['first'];
     }
@@ -441,6 +458,23 @@ if (!function_exists('ua_fmt')) {
             . gmdate($withSeconds ? 'Y-m-d g:i:s a' : 'Y-m-d g:i a', (int)$ts) . ' UTC</time>';
     }
 }
+
+if (!function_exists('ua_business_title')) {
+    // The app reports a business only from 2.0.12 and only once a company of the user's own is open, so a card without one says which case it is.
+    function ua_business_title(array $u): array
+    {
+        if ($u['company'] !== null) {
+            $name = trim((string)($u['company']['companyName'] ?? ''));
+            return $name !== '' ? [$name, false] : ['Business with no name', true];
+        }
+        foreach (array_keys($u['versions']) as $version) {
+            if (version_compare((string)$version, '2.0.12', '<')) {
+                return ['Business not reported (app before 2.0.12)', true];
+            }
+        }
+        return $u['triedSample'] ? ['Sample company only', true] : ['No business set up yet', true];
+    }
+}
 ?>
 <style>
 .ua-intro { color:var(--black); margin-bottom:1rem; }
@@ -498,6 +532,9 @@ if (!function_exists('ua_fmt')) {
    CompanyCreated merge, which would otherwise fold the creation into a scale row. */
 .ua-evt.scale .ua-evt-text { color:#0f766e; font-family:monospace; }
 .ua-title-bits { font-size:.8rem; font-weight:400; color:inherit; margin-left:.5rem; }
+/* A card with no business name says why in muted italics, so it never reads as a business called that. */
+.ua-noname { font-style:italic; font-weight:600; color:var(--gray-500); }
+[data-theme="dark"] .ua-noname { color:var(--gray-400); }
 [data-theme="dark"] .ua-card { background:var(--gray-800); border-color:var(--gray-700); }
 [data-theme="dark"] .ua-card h3, [data-theme="dark"] .ua-meta, [data-theme="dark"] .ua-row, [data-theme="dark"] .ua-row b, [data-theme="dark"] .ua-evt-text { color:var(--white); }
 [data-theme="dark"] .ua-timeline { border-color:var(--gray-700); }
@@ -577,9 +614,10 @@ if (!function_exists('ua_fmt')) {
         $ua_ref = strncmp($u['authId'], 'device:', 7) === 0
             ? ($ua_referrals[substr($u['authId'], 7)] ?? null)
             : null;
+        [$ua_title, $ua_titleIsLabel] = ua_business_title($u);
         // Searchable haystack + filter keys for the client-side filters.
         $ua_haystack = strtolower(trim(
-            $u['authId'] . ' ' . ($u['company']['companyName'] ?? '') . ' ' . $u['country'] . ' ' . $u['region'] . ' ' . ($u['language'] ?? '') . ' ' .
+            $u['authId'] . ' ' . $ua_title . ' ' . $u['country'] . ' ' . $u['region'] . ' ' . ($u['language'] ?? '') . ' ' .
             implode(' ', array_keys($u['versions'])) . ' ' .
             implode(' ', $u['platforms']) .
             // So "me" / "you" / "founder" all find your own card.
@@ -624,7 +662,7 @@ if (!function_exists('ua_fmt')) {
             ? substr($u['authId'], 13)
             : ($ua_prem['premium_paid']['subscription'] ?? $ua_prem['premium_signup']['subscription'] ?? null);
         ?>
-        <h3><?= htmlspecialchars($c['companyName'] ?? 'Unnamed business') ?><?php if ($companyBits): ?><span class="ua-title-bits"><?= implode(' &middot; ', $companyBits) ?></span><?php endif; ?><span class="ua-badge <?= $u['tier'] ?>"><?= htmlspecialchars($u['tier']) ?></span><?php if (!empty($u['isKeyUser'])): ?><span class="ua-badge keyuser" title="Premium from a redeemed key, not a paid subscription<?= $u['keyBatch'] ? ' — batch: ' . htmlspecialchars($u['keyBatch']) : '' ?>."><?= $u['keyBatch'] ? htmlspecialchars($u['keyBatch']) : 'Free key' ?></span><?php endif; ?><?php if ($u['isFounder']): ?><span class="ua-badge founder" title="Your own install. Counted nowhere else on the site.">You</span><?php endif; ?></h3>
+        <h3><?= $ua_titleIsLabel ? '<span class="ua-noname">' . htmlspecialchars($ua_title) . '</span>' : htmlspecialchars($ua_title) ?><?php if ($companyBits): ?><span class="ua-title-bits"><?= implode(' &middot; ', $companyBits) ?></span><?php endif; ?><span class="ua-badge <?= $u['tier'] ?>"><?= htmlspecialchars($u['tier']) ?></span><?php if (!empty($u['isKeyUser'])): ?><span class="ua-badge keyuser" title="Premium from a redeemed key, not a paid subscription<?= $u['keyBatch'] ? ' — batch: ' . htmlspecialchars($u['keyBatch']) : '' ?>."><?= $u['keyBatch'] ? htmlspecialchars($u['keyBatch']) : 'Free key' ?></span><?php endif; ?><?php if ($u['isFounder']): ?><span class="ua-badge founder" title="Your own install. Counted nowhere else on the site.">You</span><?php endif; ?></h3>
         <div class="ua-meta">
             <span><b>Platform:</b> <?= htmlspecialchars(implode(', ', $u['platforms']) ?: '—') ?></span>
             <span><b>Country:</b> <?= htmlspecialchars($u['country'] ?: '—') ?></span>
