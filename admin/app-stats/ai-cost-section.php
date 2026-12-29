@@ -2,6 +2,7 @@
 // Read from ai_call_timings rather than telemetry, because the server writes a row for every AI call from every app version.
 
 require_once __DIR__ . '/../../api/ai/_models.php';
+require_once __DIR__ . '/../admin-time.php';
 
 $aiCostOperationLabels = [
     'receipt_scan' => 'Receipt scans',
@@ -46,10 +47,10 @@ $aiCostError = null;
 
 try {
     $rangeWhere = $aiCostWhere . ' AND created_at <= ?';
-    $rangeParams = [...$aiCostParams, $rangeEnd->format('Y-m-d H:i:s')];
+    $rangeParams = [...$aiCostParams, admin_sql_datetime($rangeEnd)];
     if ($selectedRange !== 'All Time') {
         $rangeWhere .= ' AND created_at >= ?';
-        $rangeParams[] = $rangeStart->format('Y-m-d H:i:s');
+        $rangeParams[] = admin_sql_datetime($rangeStart);
     }
 
     $stmt = $pdo->prepare(
@@ -89,7 +90,7 @@ try {
          WHERE $aiCostWhere AND created_at >= ?
          GROUP BY caller, tier, model"
     );
-    $stmt->execute([...$aiCostParams, date('Y-m-01 00:00:00')]);
+    $stmt->execute([...$aiCostParams, admin_sql_datetime(new DateTimeImmutable('midnight first day of this month', admin_timezone()))]);
     foreach ($stmt->fetchAll() as $row) {
         $cost = ai_cost_estimate($row['model'], (int) $row['prompt_tokens'], (int) $row['billed_output']) ?? 0.0;
         $aiCostMonthTotal += $cost;
@@ -135,7 +136,7 @@ $aiCostTotal = array_sum(array_column($aiCostByOperation, 'cost'));
         <div class="stat-card">
             <h3>This month so far</h3>
             <div class="value"><?= ai_cost_format($aiCostMonthTotal) ?></div>
-            <p class="subtext">Since <?= date('M 1') ?></p>
+            <p class="subtext">Since <?= (new DateTimeImmutable('now', admin_timezone()))->format('M 1') ?></p>
         </div>
     </div>
     <p class="subtext">Estimated from Google's list prices in api/ai/_models.php. Calls recorded before thinking tokens were stored leave those tokens out, so older ranges read low.</p>

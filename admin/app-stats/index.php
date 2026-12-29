@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../founder_identity.php';      // is_founder_auth_id
 require_once __DIR__ . '/../../country_names.php';         // country_name()
 require_once __DIR__ . '/../../telemetry_environment.php'; // is_other_environment_auth_id()
 require_once __DIR__ . '/../date-range.php';
+require_once __DIR__ . '/../admin-time.php';
 require_once __DIR__ . '/telemetry-dedupe.php'; // telemetry_is_duplicate_event()
 
 // Check if user is logged in
@@ -44,7 +45,7 @@ $selectedRange = selected_date_range_preset();
 $customStartRaw = $_GET['start'] ?? null;
 $customEndRaw   = $_GET['end'] ?? null;
 
-$range      = resolve_date_range($selectedRange, $customStartRaw, $customEndRaw);
+$range      = resolve_date_range($selectedRange, $customStartRaw, $customEndRaw, null, admin_timezone());
 $rangeStart = $range['start'];
 $rangeEnd   = $range['end'];
 
@@ -258,7 +259,7 @@ if (empty($dataDirs)) {
         // Tier-filtered like the rest of the page but never date-filtered, so the Active Users cards keep measuring against today.
         $kpiLastSeen  = [];
         $kpiFirstSeen = [];
-        $dauThreshold = strtotime('today');
+        $dauThreshold = admin_today_start();
 
         // Upgrading swaps the identity an upload authenticates with, so one person sends first as a device and then as a subscription. Device id => subscription id.
         $identityLinks = [];
@@ -449,7 +450,7 @@ if (empty($dataDirs)) {
 
         // "All Time" had no lower bound during the parse; show the real oldest event.
         if ($selectedRange === 'All Time' && $earliestEventTs !== null) {
-            $rangeStart = (new DateTime())->setTimestamp($earliestEventTs)->setTime(0, 0, 0);
+            $rangeStart = (new DateTime('now', admin_timezone()))->setTimestamp($earliestEventTs)->setTime(0, 0, 0);
         }
 
         // Store file processing information

@@ -25,6 +25,7 @@ require_once __DIR__ . '/telemetry-dedupe.php';       // telemetry_is_duplicate_
 require_once __DIR__ . '/telemetry-time.php';         // telemetry_ts_seconds()
 require_once __DIR__ . '/user-activity-files.php'; // ua_collect_files()
 require_once __DIR__ . '/os-name.php';             // telemetry_os_name()
+require_once __DIR__ . '/../admin-time.php';        // admin_time_html()
 
 if (!function_exists('ua_set_language')) {
     // Newest wins: files are read in name order, not event order. Language comes from
@@ -448,17 +449,6 @@ if (isset($selectedRange)) {
     }
 }
 
-if (!function_exists('ua_fmt')) {
-    // Printed as UTC and relabelled to the reader's timezone by the script in
-    // admin_header.php. Telemetry timestamps arrive as UTC (Z-suffixed).
-    function ua_fmt($ts, $withSeconds = false) {
-        if (!$ts) return '—';
-        return '<time data-epoch="' . (int)$ts . '"'
-            . ($withSeconds ? ' data-epoch-seconds="1"' : '') . '>'
-            . gmdate($withSeconds ? 'Y-m-d g:i:s a' : 'Y-m-d g:i a', (int)$ts) . ' UTC</time>';
-    }
-}
-
 if (!function_exists('ua_business_title')) {
     // The app reports a business only from 2.0.12 and only once a company of the user's own is open, so a card without one says which case it is.
     function ua_business_title(array $u): array
@@ -672,8 +662,8 @@ if (!function_exists('ua_business_title')) {
             <span><b>Version:</b> <?= htmlspecialchars(implode(', ', array_keys($u['versions'])) ?: '—') ?></span>
         </div>
         <div class="ua-meta">
-            <span><b>First seen:</b> <?= ua_fmt($u['first']) ?></span>
-            <span><b>Last seen:</b> <?= ua_fmt($u['last']) ?></span>
+            <span><b>First seen:</b> <?= admin_time_html($u['first']) ?></span>
+            <span><b>Last seen:</b> <?= admin_time_html($u['last']) ?></span>
             <span><b>Sessions:</b> <?= $u['sessions'] ?></span>
             <?php if ($u['unclean'] > 0): ?>
                 <span><b>Unclean exits:</b> <span class="ua-unclean"><?= $u['unclean'] ?></span></span>
@@ -704,10 +694,10 @@ if (!function_exists('ua_business_title')) {
         <?php if ($ua_prem): ?>
             <div class="ua-row"><b>Premium:</b>
                 <?php $ua_parts = [];
-                if (isset($ua_prem['premium_signup']))  $ua_parts[] = 'signed up ' . ua_fmt($ua_prem['premium_signup']['at']);
-                if (isset($ua_prem['premium_paid']))    $ua_parts[] = 'paid ' . ua_fmt($ua_prem['premium_paid']['at']);
+                if (isset($ua_prem['premium_signup']))  $ua_parts[] = 'signed up ' . admin_time_html($ua_prem['premium_signup']['at']);
+                if (isset($ua_prem['premium_paid']))    $ua_parts[] = 'paid ' . admin_time_html($ua_prem['premium_paid']['at']);
                 else                                    $ua_parts[] = '<span class="ua-warn">not paid</span>';
-                if (isset($ua_prem['premium_churned'])) $ua_parts[] = '<span class="ua-err">churned ' . ua_fmt($ua_prem['premium_churned']['at']) . '</span>';
+                if (isset($ua_prem['premium_churned'])) $ua_parts[] = '<span class="ua-err">churned ' . admin_time_html($ua_prem['premium_churned']['at']) . '</span>';
                 echo implode(' &middot; ', $ua_parts); ?>
             </div>
         <?php endif; ?>
@@ -725,7 +715,7 @@ if (!function_exists('ua_business_title')) {
             <div class="ua-timeline">
                 <?php foreach ($timeline as $t): ?>
                     <div class="ua-evt <?= $t['type'] ?>">
-                        <span class="ua-evt-ts"><?= ua_fmt($t['ts'], true) ?></span>
+                        <span class="ua-evt-ts"><?= admin_time_html($t['ts'], true) ?></span>
                         <span class="ua-evt-text"><?= htmlspecialchars($t['text']) ?></span>
                     </div>
                 <?php endforeach; ?>

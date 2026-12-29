@@ -29,6 +29,7 @@ require_once __DIR__ . '/telemetry-dedupe.php';        // telemetry_is_duplicate
 require_once __DIR__ . '/telemetry-time.php';          // telemetry_ts_seconds()
 require_once __DIR__ . '/user-activity-events.php';    // ua_describe_event() etc.
 require_once __DIR__ . '/os-name.php';                 // telemetry_os_name()
+require_once __DIR__ . '/../admin-time.php';            // admin_today_start()
 require_once __DIR__ . '/../../founder_identity.php';  // is_founder_auth_id()
 require_once __DIR__ . '/../../country_names.php';     // country_name()
 
@@ -45,7 +46,7 @@ $_SESSION['admin_return_to'] = '/admin/app-stats/?tab=user-activity';
 $allMode = (string)($_GET['all'] ?? '') === '1';
 $todayOnly = $allMode && (string)($_GET['today'] ?? '') === '1';
 // Today starts where the Active Users cards on the page start it, so the file and the card count the same people.
-$todayStart = strtotime('today');
+$todayStart = admin_today_start();
 $authId  = (string)($_GET['authId'] ?? '');
 if (!$allMode && $authId === '') {
     http_response_code(400);
@@ -291,7 +292,7 @@ if (!$matchedFile) {
 
 // ---- Emit ---------------------------------------------------------------------
 if ($allMode) {
-    $filename = 'argo-activity-' . ($todayOnly ? 'todays-users-' : 'all-users-') . gmdate('Y-m-d') . '.csv';
+    $filename = 'argo-activity-' . ($todayOnly ? 'todays-users-' : 'all-users-') . (new DateTimeImmutable('now', admin_timezone()))->format('Y-m-d') . '.csv';
 } else {
     // authId contains a colon ('device:...' / 'subscription:...'), which is illegal in a
     // Windows filename, and is long enough to be unwieldy. Keep it recognisable instead.
@@ -300,7 +301,7 @@ if ($allMode) {
     if (strlen($slug) > 40) {
         $slug = substr($slug, 0, 40);
     }
-    $filename = 'argo-activity-' . ($slug !== '' ? $slug : 'user') . '-' . gmdate('Y-m-d') . '.csv';
+    $filename = 'argo-activity-' . ($slug !== '' ? $slug : 'user') . '-' . (new DateTimeImmutable('now', admin_timezone()))->format('Y-m-d') . '.csv';
 }
 
 header('Content-Type: text/csv; charset=utf-8');
