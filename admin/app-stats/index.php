@@ -68,8 +68,8 @@ $aggregatedData = [
     'tierFilter' => $tierFilter,
     // Per-tier user counts computed from ALL files (independent of $tierFilter)
     'tierStats' => [
-        'free' => ['files' => 0, 'mauUsers' => 0, 'totalUsers' => 0],
-        'premium' => ['files' => 0, 'mauUsers' => 0, 'totalUsers' => 0],
+        'free' => ['files' => 0, 'dauUsers' => 0, 'mauUsers' => 0, 'totalUsers' => 0],
+        'premium' => ['files' => 0, 'dauUsers' => 0, 'mauUsers' => 0, 'totalUsers' => 0],
     ],
     // Active Users KPI cards. Respect the tier filter, ignore the date range.
     'fixedKpis' => ['totalUsers' => 0, 'dau' => 0, 'mau' => 0, 'newUsers' => 0],
@@ -428,6 +428,9 @@ if (empty($dataDirs)) {
         // Finalize per-tier user counts
         foreach ($userLatest as $latest) {
             $aggregatedData['tierStats'][$latest['tier']]['totalUsers']++;
+            if ($latest['ts'] >= $dauThreshold) {
+                $aggregatedData['tierStats'][$latest['tier']]['dauUsers']++;
+            }
             if ($latest['ts'] >= $mauThreshold) {
                 $aggregatedData['tierStats'][$latest['tier']]['mauUsers']++;
             }
@@ -529,7 +532,7 @@ include __DIR__ . '/../admin_header.php';
 }
 
 .stat-card .subtext {
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     color: var(--black);
     margin: 0;
 }
@@ -758,12 +761,20 @@ include __DIR__ . '/../admin_header.php';
                     <div class="stat-card">
                         <h3>Total Unique Users</h3>
                         <div class="value" id="kpiTotalUsers">—</div>
-                        <p class="subtext">All time</p>
+                        <p class="subtext">
+                            <?= number_format($aggregatedData['tierStats']['free']['totalUsers']) ?> free
+                            · <?= number_format($aggregatedData['tierStats']['premium']['totalUsers']) ?> premium
+                            · all time
+                        </p>
                     </div>
                     <div class="stat-card">
                         <h3>Active Today</h3>
                         <div class="value" id="kpiDAU">—</div>
-                        <p class="subtext">Daily Active Users</p>
+                        <p class="subtext">
+                            <?= number_format($aggregatedData['tierStats']['free']['dauUsers']) ?> free
+                            · <?= number_format($aggregatedData['tierStats']['premium']['dauUsers']) ?> premium
+                            · today
+                        </p>
                     </div>
                     <div class="stat-card">
                         <h3>Active This Month</h3>
