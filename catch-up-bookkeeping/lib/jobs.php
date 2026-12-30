@@ -125,10 +125,42 @@ function cu_save_file(PDO $pdo, int $jobId, string $name, int $bytes, string $ha
     return (int) $pdo->lastInsertId();
 }
 
-function cu_save_books(PDO $pdo, int $jobId, array $books, string $status): void
+/** Saves the books and moves the job to $status, but only from $from when it is given, so a file added or removed while the books were being worked on still sends them back to uploading. */
+function cu_save_books(PDO $pdo, int $jobId, array $books, string $status, ?string $from = null): void
 {
-    $stmt = $pdo->prepare('UPDATE catchup_jobs SET books = ?, status = ?, line_count = ?, currency = ? WHERE id = ?');
-    $stmt->execute([cu_pack($books), $status, count($books['lines'] ?? []), $books['currency'] ?? null, $jobId]);
+    $set = $from === null ? 'status = ?' : 'status = IF(status = ?, ?, status)';
+    $stmt = $pdo->prepare("UPDATE catchup_jobs SET books = ?, $set, line_count = ?, currency = ? WHERE id = ? AND environment = ?");
+    $stmt->execute(array_merge(
+        [cu_pack($books)],
+        $from === null ? [$status] : [$from, $status],
+        [count($books['lines'] ?? []), $books['currency'] ?? null, $jobId, current_environment()]
+    ));
+}
+
+function cu_job_by_id(PDO $pdo, int $id): ?array
+{
+    $stmt = $pdo->prepare('SELECT * FROM catchup_jobs WHERE id = ? AND environment = ?');
+    $stmt->execute([$id, current_environment()]);
+    $job = $stmt->fetch();
+    return $job === false ? null : $job;
+}
+
+/** Runs $work on the job as it stands once no other request is working on its books, and returns what $work returns, or null when another request kept them for more than $wait seconds. */
+function cu_with_books_lock(PDO $pdo, int $jobId, int $wait, callable $work): mixed
+{
+    // Two requests that each read, change and save the books would otherwise both start from the same copy, and the later save would undo the earlier one.
+    $lock = 'catchup_books_' . $jobId;
+    $take = $pdo->prepare('SELECT GET_LOCK(?, ?)');
+    $take->execute([$lock, $wait]);
+    if ((int) $take->fetchColumn() !== 1) {
+        return null;
+    }
+    try {
+        $job = cu_job_by_id($pdo, $jobId);
+        return $job === null ? null : $work($job);
+    } finally {
+        $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
+    }
 }
 
 function cu_load_books(array $job): array
@@ -214,7 +246,13 @@ function cu_json(int $code, array $body): never
     exit;
 }
 
+/** The body of a refused request, for work that answers after a lock is released rather than ending the request at once. */
+function cu_error(string $error, string $message): array
+{
+    return ['ok' => false, 'error' => $error, 'message' => $message];
+}
+
 function cu_fail(int $code, string $error, string $message, array $extra = []): never
 {
-    cu_json($code, ['ok' => false, 'error' => $error, 'message' => $message] + $extra);
+    cu_json($code, cu_error($error, $message) + $extra);
 }

@@ -20,6 +20,9 @@ function cu_export_row(array $line, array $files, string $currency = ''): array
     if (in_array('paired', $line['flags'], true)) {
         $note[] = 'Matched with the other side of the transfer';
     }
+    if (in_array('maybe_transfer', $line['flags'], true)) {
+        $note[] = 'The same amount moved in another of your accounts within a few days, so this may be a transfer';
+    }
     if ($line['type'] !== 'review' && !$line['sure']) {
         $note[] = 'Best guess, worth a check';
     }
