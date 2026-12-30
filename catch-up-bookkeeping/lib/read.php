@@ -159,7 +159,7 @@ function cu_read_pdf(string $bytes, string $name): array
         $answer = cu_ai_ask($doc, cu_document_prompt());
         // An answer cut off at the token limit means more rows than one reply holds, so the pages are read in runs.
         if ($answer['finish'] === 'MAX_TOKENS') {
-            return cu_read_long_statement($doc, $pages ?? 40);
+            return cu_read_long_statement($doc, $pages);
         }
         return cu_document_result($answer, $doc);
     } finally {
@@ -207,13 +207,12 @@ function cu_document_result(array $answer, array $doc): array
 }
 
 /** Reads a long statement a few pages at a time, then checks the whole of it against the balances it prints. */
-function cu_read_long_statement(array $doc, int $pages): array
+function cu_read_long_statement(array $doc, ?int $pages): array
 {
-    $prompts = [];
-    for ($from = 1; $from <= $pages; $from += CU_PAGES_PER_ASK) {
-        $prompts[] = cu_document_prompt([$from, min($pages, $from + CU_PAGES_PER_ASK - 1)]);
+    $answers = cu_ask_page_runs($doc, $pages);
+    if ($answers === null) {
+        return cu_result('other', 'failed', 'This PDF has more than ' . CU_MAX_PAGES . ' pages. Split it into files of ' . CU_MAX_PAGES . ' pages or fewer.');
     }
-    $answers = cu_ai_ask_many($doc, $prompts);
 
     $first = cu_ai_json($answers[0]['content'] ?? null);
     if ($first !== null && ($first['kind'] ?? '') === 'receipt') {
@@ -253,6 +252,41 @@ function cu_read_long_statement(array $doc, int $pages): array
         $result['message'] = 'Some pages could not be read, so this statement may be missing transactions.';
     }
     return $result;
+}
+
+/** @return ?list<array{content: ?string, finish: ?string}> the answer for each run of pages in order, or null when a PDF of unknown length runs past CU_MAX_PAGES */
+function cu_ask_page_runs(array $doc, ?int $pages): ?array
+{
+    $end = $pages ?? CU_MAX_PAGES;
+    $answers = [];
+    $seen = [];
+    for ($from = 1; $from <= $end;) {
+        $prompts = [];
+        // With no page count, four runs are asked at a time so reading stops soon after the last page.
+        for (; $from <= $end && ($pages !== null || count($prompts) < 4); $from += CU_PAGES_PER_ASK) {
+            $prompts[] = cu_document_prompt([$from, min($end, $from + CU_PAGES_PER_ASK - 1)]);
+        }
+        $batch = cu_ai_ask_many($doc, $prompts);
+        if ($pages !== null) {
+            array_push($answers, ...$batch);
+            continue;
+        }
+        foreach ($batch as $answer) {
+            $data = $answer['finish'] === 'STOP' ? cu_ai_json($answer['content']) : null;
+            $lines = is_array($data['lines'] ?? null) ? $data['lines'] : [];
+            $signature = md5((string) json_encode($lines));
+            // A run past the last page comes back empty, or as a copy of a run already read.
+            if ($data !== null && ($lines === [] || isset($seen[$signature]))) {
+                return $answers;
+            }
+            $seen[$signature] = true;
+            $answers[] = $answer;
+        }
+        if (($data ?? null) === null) {
+            return $answers;
+        }
+    }
+    return $pages === null ? null : $answers;
 }
 
 function cu_statement_result(array $parsed, array $check, array $data): array

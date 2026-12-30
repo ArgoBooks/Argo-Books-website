@@ -120,7 +120,7 @@
             remove.className = 'cu-file-x';
             remove.setAttribute('aria-label', 'Remove ' + item.name);
             remove.innerHTML = ICONS.x;
-            remove.hidden = item.state === 'reading' || building;
+            remove.hidden = item.state === 'reading' || building || !!(item.result && item.result.locked);
             remove.addEventListener('click', function () { removeItem(item); });
 
             row.appendChild(mark);
@@ -154,7 +154,15 @@
         items = items.filter(function (other) { return other !== item; });
         render();
         if (item.result && item.result.id && token) {
-            post('remove.php', { job: token, file: item.result.id }).catch(function () {});
+            post('remove.php', { job: token, file: item.result.id }).catch(function (error) {
+                // A file the server keeps goes back in the list, with the reason it stays.
+                if (error.code === 'paid_file') {
+                    item.result.locked = true;
+                    items.push(item);
+                    render();
+                    showError(error.message);
+                }
+            });
         }
     }
 

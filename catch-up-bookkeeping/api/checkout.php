@@ -10,6 +10,10 @@ $job = cu_api_job($pdo, $_POST['job'] ?? null);
 if (cu_is_paid($job)) {
     cu_json(200, ['ok' => true, 'url' => cu_books_url($_POST['job'])]);
 }
+// A refunded purchase is settled by hand, so the same books are never charged for a second time here.
+if ($job['refunded_at'] !== null) {
+    cu_fail(409, 'refunded', 'This purchase was refunded, so these books cannot be bought again here. Please email contact@argorobots.com and we will sort it out.');
+}
 if ($job['status'] !== 'ready') {
     cu_fail(400, 'not_ready', 'These books are not finished building yet.');
 }

@@ -287,6 +287,17 @@ return (static function (): array {
             ],
             'expected_interval_hours' => 48,
         ],
+        'catchup_purge' => [
+            'label'     => 'Catch-up Bookkeeping Purge',
+            'frequency' => 'daily',
+            'description' => "Deletes catch-up bookkeeping jobs once they pass their expiry date, with everything read from their files and the books built from them, in both environments. The service promises a preview is removed after 7 days and paid books after 60, so a run that stops happening is a privacy problem. 'Expired, still there' should always be zero; anything else marks the run as failed.",
+            'metrics'   => [
+                'jobs_removed'  => 'Jobs deleted',
+                'files_removed' => 'Files deleted',
+                'expired_left'  => 'Expired, still there',
+            ],
+            'expected_interval_hours' => 48,
+        ],
         'purge_import_files' => [
             'label'     => 'Purge Import Files',
             'frequency' => 'hourly',

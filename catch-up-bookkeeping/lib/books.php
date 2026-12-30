@@ -6,8 +6,11 @@ require_once __DIR__ . '/../../profit-analyzer/lib/import/categorize.php';
 
 const CU_SORT_BATCH = 50;
 const CU_SORT_BATCHES_PER_STEP = 4;
+const CU_SORT_TRIES = 4;
 const CU_TYPES = ['income', 'expense', 'transfer', 'owner', 'tax', 'loan', 'review'];
 const CU_INCOME_CATEGORIES = ['Sales', 'Interest', 'Other income'];
+const CU_GUESS_CURRENCY = 'USD';
+const CU_DOLLAR_CURRENCIES = ['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'MXN'];
 
 /** What each kind of line is called on the page and in the workbook. */
 function cu_type_labels(): array
@@ -37,12 +40,77 @@ function cu_default_category(string $type): string
     };
 }
 
+const CU_OTHER_ACCOUNT_MESSAGE = 'This file is for a different account from the books you paid for, so it was not added. Start a new set of books for it, or email contact@argorobots.com if it is the same account.';
+
+/** What identifies an account in its label: the label itself in plain lowercase words, and the last digits of its number when the label shows them. */
+function cu_account_marks(string $label): array
+{
+    $plain = trim((string) preg_replace('/[^a-z0-9]+/', ' ', strtolower($label)));
+    $marks = $plain === '' ? [] : ['label:' . $plain];
+    preg_match_all('/(?<!\d)\d{3,5}(?!\d)/', $label, $m);
+    // A year in a label, as in a file named for March 2026, is not the end of an account number.
+    foreach (array_reverse($m[0]) as $digits) {
+        if (!preg_match('/^(199\d|20[0-3]\d)$/', $digits)) {
+            $marks[] = 'digits:' . $digits;
+            break;
+        }
+    }
+    return $marks;
+}
+
+/** Whether an account label names one of the paid accounts, by the same label or the same last digits. */
+function cu_same_account(string $label, array $paidLabels): bool
+{
+    $mine = cu_account_marks($label);
+    foreach ($paidLabels as $paid) {
+        if (array_intersect($mine, cu_account_marks((string) $paid)) !== []) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** @return list<string> the accounts a payment covered, from the job's paid files */
+function cu_paid_accounts(array $files): array
+{
+    $accounts = [];
+    foreach ($files as $file) {
+        if ((int) ($file['paid_for'] ?? 0) === 1 && $file['status'] === 'done' && $file['kind'] !== 'receipt') {
+            $accounts[] = (string) ($file['detail']['account'] ?? '');
+        }
+    }
+    return $accounts;
+}
+
+/** Whether a file read into paid books would add an account the payment did not cover. Receipts have no account and are always welcome. */
+function cu_is_other_account(array $result, array $paidAccounts): bool
+{
+    return $result['status'] === 'done' && $result['kind'] !== 'receipt' && !cu_same_account((string) ($result['account'] ?? ''), $paidAccounts);
+}
+
+/** @return array{files: list<array>, refused: list<int>} the files, with any the payment did not cover that add a new account marked skipped, since one payment is one set of books */
+function cu_refuse_other_accounts(array $files): array
+{
+    $paid = cu_paid_accounts($files);
+    $refused = [];
+    foreach ($files as &$file) {
+        if ((int) ($file['paid_for'] ?? 0) === 0 && cu_is_other_account(['status' => $file['status'], 'kind' => $file['kind']] + $file['detail'], $paid)) {
+            $file['status'] = 'skipped';
+            $file['message'] = CU_OTHER_ACCOUNT_MESSAGE;
+            $file['detail'] = ['status' => 'skipped', 'message' => CU_OTHER_ACCOUNT_MESSAGE, 'lines' => []] + $file['detail'];
+            $refused[] = (int) $file['id'];
+        }
+    }
+    unset($file);
+    return ['files' => $files, 'refused' => $refused];
+}
+
 /**
  * Puts every file's transactions into one list and does the checks that need no model.
  *
  * @param list<array> $files rows of catchup_files with their detail unpacked
  */
-function cu_merge_files(array $files, string $business, array $earlier = []): array
+function cu_merge_files(array $files, string $business, array $earlier = [], ?string $chosenCurrency = null): array
 {
     $lines = [];
     $receipts = [];
@@ -64,15 +132,20 @@ function cu_merge_files(array $files, string $business, array $earlier = []): ar
         if ($file['status'] !== 'done') {
             continue;
         }
-        if (!empty($detail['currency'])) {
-            $currencies[] = $detail['currency'];
-        }
+        $currency = !empty($detail['currency']) ? (string) $detail['currency'] : null;
         if ($file['kind'] === 'receipt' && is_array($detail['receipt'] ?? null)) {
-            $receipts[] = $detail['receipt'] + ['file' => $index];
+            // A receipt that shows only a $ could be in any dollar, so a dollar currency named for it is not taken as a second currency.
+            $receipts[] = $detail['receipt'] + ['file' => $index, 'cur' => in_array($currency, CU_DOLLAR_CURRENCIES, true) ? null : $currency];
             continue;
+        }
+        // A receipt's currency is often the model's guess from a bare $, so only statements and sheets decide the currency of the books.
+        if ($currency !== null) {
+            $currencies[$currency] = ($currencies[$currency] ?? 0) + count($detail['lines'] ?? []);
         }
         foreach ($detail['lines'] ?? [] as $line) {
             $preset = $file['kind'] === 'sheet' && ($line['amount'] > 0 || ($line['category'] ?? '') !== '');
+            // A sheet can name its own categories, and one outside the list is swapped for the nearest listed one and left for a check.
+            $listed = !$preset || $line['amount'] > 0 || in_array($line['category'] ?? '', pa_expense_categories(), true);
             $lines[] = [
                 'date' => $line['date'],
                 'desc' => $line['desc'],
@@ -82,16 +155,23 @@ function cu_merge_files(array $files, string $business, array $earlier = []): ar
                 'kind' => $file['kind'] === 'sheet' ? 'sheet' : 'bank',
                 'card' => (bool) ($detail['credit_card'] ?? false),
                 'type' => $preset ? ($line['amount'] > 0 ? 'income' : 'expense') : '',
-                'category' => $preset ? ($line['amount'] > 0 ? 'Sales' : ($line['category'] ?? 'Other')) : '',
+                'category' => $preset ? ($line['amount'] > 0 ? 'Sales' : ($listed ? $line['category'] : pa_categorize_heuristic($line['desc']))) : '',
                 'payee' => (string) ($line['payee'] ?? ''),
-                'sure' => $preset,
+                'sure' => $preset && $listed,
                 'flags' => [],
+                'cur' => $currency,
             ];
         }
     }
 
     $lines = cu_drop_overlaps($lines, $summaries);
-    $lines = cu_match_receipts($lines, $receipts);
+    $receipts = cu_dedupe_receipts($receipts);
+    foreach ($receipts['repeats'] as $index) {
+        $summaries[$index]['repeat'] = true;
+        $summaries[$index]['message'] = 'This receipt is also in another file, so it was counted once.';
+    }
+    $lines = cu_match_receipts($lines, $receipts['kept']);
+    $lines = cu_keep_hand_edits($lines, $earlier);
     $lines = cu_pair_transfers($lines);
     $lines = cu_keep_earlier_sorting($lines, $earlier);
     usort($lines, fn($a, $b) => [$a['date'], $a['file']] <=> [$b['date'], $b['file']]);
@@ -101,14 +181,14 @@ function cu_merge_files(array $files, string $business, array $earlier = []): ar
     }
     unset($line);
 
-    $counts = array_count_values($currencies);
-    arsort($counts);
+    $currency = cu_pick_currency($currencies, $chosenCurrency);
     $books = [
         'version' => 1,
-        'currency' => $counts === [] ? 'USD' : (string) array_key_first($counts),
+        'currency' => $currency['currency'],
+        'currency_source' => $currency['source'],
         'business' => $business,
         'files' => array_values($summaries),
-        'lines' => array_slice($lines, 0, CU_MAX_LINES),
+        'lines' => $lines,
         'rules' => [],
         'todo' => [],
         'sorted' => false,
@@ -117,17 +197,75 @@ function cu_merge_files(array $files, string $business, array $earlier = []): ar
     return $books;
 }
 
-/** When files are added to finished books, lines that were already sorted keep their sorting, including any the visitor changed by hand. */
+/** @return array{currency: string, source: string} the books' currency: the owner's pick, else the one most lines in $found (currency => lines) are in, else a guess the page offers to change */
+function cu_pick_currency(array $found, ?string $chosen): array
+{
+    if ($chosen !== null && $chosen !== '') {
+        return ['currency' => $chosen, 'source' => 'chosen'];
+    }
+    if ($found === []) {
+        return ['currency' => CU_GUESS_CURRENCY, 'source' => 'guess'];
+    }
+    arsort($found);
+    return ['currency' => (string) array_key_first($found), 'source' => 'found'];
+}
+
+/** Whether a line was printed in a currency other than the books', which is never added to their totals as if it were the same money. */
+function cu_is_foreign(array $line, string $currency): bool
+{
+    return ($line['cur'] ?? null) !== null && $line['cur'] !== $currency;
+}
+
+/** Whether two lines can be the same money, which they cannot when both currencies are known and differ. */
+function cu_could_be_same_money(array $a, array $b): bool
+{
+    return ($a['cur'] ?? null) === null || ($b['cur'] ?? null) === null || $a['cur'] === $b['cur'];
+}
+
+/** What identifies one line across rebuilds of the same books. */
+function cu_line_key(array $line): string
+{
+    return $line['date'] . '|' . $line['amount'] . '|' . $line['account'] . '|' . $line['desc'];
+}
+
+/** A line the owner changed by hand keeps that change through a rebuild, over a sheet's own category and before transfers are paired. */
+function cu_keep_hand_edits(array $lines, array $earlier): array
+{
+    $edited = [];
+    foreach ($earlier as $line) {
+        if (!empty($line['edited'])) {
+            $edited[cu_line_key($line)] = $line;
+        }
+    }
+    if ($edited === []) {
+        return $lines;
+    }
+    foreach ($lines as &$line) {
+        $old = $edited[cu_line_key($line)] ?? null;
+        if ($old !== null) {
+            $line['type'] = $old['type'];
+            $line['category'] = $old['category'];
+            $line['payee'] = $line['payee'] !== '' ? $line['payee'] : $old['payee'];
+            $line['sure'] = $old['sure'];
+            $line['edited'] = true;
+        }
+    }
+    unset($line);
+    return $lines;
+}
+
+/** When files are added to finished books, lines that were already sorted keep their sorting. */
 function cu_keep_earlier_sorting(array $lines, array $earlier): array
 {
     $known = [];
     foreach ($earlier as $line) {
-        if ($line['type'] !== '') {
-            $known[$line['date'] . '|' . $line['amount'] . '|' . $line['account'] . '|' . $line['desc']] = $line;
+        // Lines sorted by keywords while the model was out of reach go back to the model on a rebuild.
+        if ($line['type'] !== '' && !in_array('guessed', $line['flags'] ?? [], true)) {
+            $known[cu_line_key($line)] = $line;
         }
     }
     foreach ($lines as &$line) {
-        $old = $known[$line['date'] . '|' . $line['amount'] . '|' . $line['account'] . '|' . $line['desc']] ?? null;
+        $old = $known[cu_line_key($line)] ?? null;
         if ($line['type'] === '' && $old !== null) {
             $line['type'] = $old['type'];
             $line['category'] = $old['category'];
@@ -203,7 +341,23 @@ function cu_names_supplier(string $desc, string $supplier): bool
     return false;
 }
 
-/** Attaches each receipt to the bank line that paid it, and keeps a receipt with no bank line as a purchase of its own. */
+/** @return array{kept: list<array>, repeats: list<int>} the receipts with a second photo of the same one left out, going by supplier, date and total, and the files of those left out */
+function cu_dedupe_receipts(array $receipts): array
+{
+    $kept = [];
+    $repeats = [];
+    foreach ($receipts as $receipt) {
+        $key = trim((string) preg_replace('/[^a-z0-9]+/', ' ', strtolower((string) $receipt['supplier']))) . '|' . $receipt['date'] . '|' . number_format((float) $receipt['total'], 2, '.', '');
+        if (isset($kept[$key])) {
+            $repeats[] = $receipt['file'];
+            continue;
+        }
+        $kept[$key] = $receipt;
+    }
+    return ['kept' => array_values($kept), 'repeats' => $repeats];
+}
+
+/** Attaches each receipt to the bank line that paid it. A cash receipt with no bank line is a purchase of its own, and any other is set aside for a look. */
 function cu_match_receipts(array $lines, array $receipts): array
 {
     foreach ($receipts as $receipt) {
@@ -229,6 +383,8 @@ function cu_match_receipts(array $lines, array $receipts): array
             $lines[$best]['payee'] = $lines[$best]['payee'] !== '' ? $lines[$best]['payee'] : $receipt['supplier'];
             continue;
         }
+        // A card receipt or a bill with no bank line may be paid later or from an account that was not uploaded, so counting it could count the cost twice.
+        $cash = ($receipt['method'] ?? '') === 'Cash';
         $lines[] = [
             'date' => $receipt['date'],
             'desc' => trim($receipt['supplier'] . ($receipt['summary'] !== '' ? ': ' . $receipt['summary'] : '')),
@@ -237,12 +393,13 @@ function cu_match_receipts(array $lines, array $receipts): array
             'account' => 'Receipts',
             'kind' => 'receipt',
             'card' => false,
-            'type' => '',
-            'category' => '',
+            'type' => $cash ? '' : 'review',
+            'category' => $cash ? '' : cu_default_category('review'),
             'payee' => $receipt['supplier'],
             'sure' => false,
-            'flags' => ['no_bank_line'],
+            'flags' => $cash ? ['no_bank_line'] : ['no_bank_line', 'not_cash'],
             'receipt' => $info,
+            'cur' => $receipt['cur'] ?? null,
         ];
     }
     return $lines;
@@ -266,7 +423,7 @@ function cu_pair_transfers(array $lines): array
         $bestGap = PHP_INT_MAX;
         foreach ($ins[$key] ?? [] as $j) {
             $other = $lines[$j];
-            if ($other['type'] !== '' || $other['file'] === $line['file'] || $other['account'] === $line['account']) {
+            if ($other['type'] !== '' || $other['file'] === $line['file'] || $other['account'] === $line['account'] || !cu_could_be_same_money($other, $line)) {
                 continue;
             }
             $days = abs((int) round((strtotime($other['date']) - strtotime($line['date'])) / 86400));
@@ -376,16 +533,31 @@ PROMPT;
     return ['system' => $system, 'user' => $user];
 }
 
-/** Sorts the next few batches of wordings and returns the books, with "sorted" true once none are left. */
+/** Sorts the next few batches of wordings and returns the books, with "sorted" true once none are left and "wait" the seconds to pause before the next step. */
 function cu_sort_step(array $books): array
 {
     $batches = array_chunk(array_splice($books['todo'], 0, CU_SORT_BATCH * CU_SORT_BATCHES_PER_STEP), CU_SORT_BATCH);
+    $books['wait'] = 0;
     if ($batches !== []) {
         $chats = array_map(fn($batch) => cu_sort_prompt($batch, $books['business'], $books['currency']), $batches);
         $answers = cu_ai_chat_many($chats);
         foreach ($batches as $b => $batch) {
+            $answer = cu_ai_json($answers[$b] ?? null);
+            // A call that fails is usually the model being busy for a moment, so its wordings are asked again a few times before keywords sort them.
+            if ($answer === null) {
+                foreach ($batch as $group) {
+                    $group['tries'] = ($group['tries'] ?? 0) + 1;
+                    if ($group['tries'] < CU_SORT_TRIES) {
+                        $books['todo'][] = $group;
+                        $books['wait'] = max($books['wait'], min(30, 5 * 3 ** ($group['tries'] - 1)));
+                    } else {
+                        $books['rules'][$group['key']] = ['guessed' => true, 'sure' => false] + cu_keyword_rule($group['desc'], $group['dir']);
+                    }
+                }
+                continue;
+            }
             $items = [];
-            foreach (cu_ai_json($answers[$b] ?? null)['items'] ?? [] as $item) {
+            foreach ($answer['items'] ?? [] as $item) {
                 if (is_array($item) && isset($item['n'])) {
                     $items[(int) $item['n']] = $item;
                 }
@@ -461,6 +633,9 @@ function cu_apply_rules(array $books): array
         $line['category'] = $rule['category'];
         $line['payee'] = $line['payee'] !== '' ? $line['payee'] : $rule['payee'];
         $line['sure'] = $rule['sure'];
+        if (!empty($rule['guessed'])) {
+            $line['flags'][] = 'guessed';
+        }
     }
     unset($line);
     $books['rules'] = [];
@@ -498,6 +673,8 @@ function cu_edit_line(array &$books, int $id, string $type, string $category, bo
             $line['type'] = $type;
             $line['category'] = $category;
             $line['sure'] = $type !== 'review';
+            $line['edited'] = true;
+            $line['flags'] = array_values(array_diff($line['flags'] ?? [], ['guessed']));
             $changed[] = $line['id'];
         }
     }
@@ -508,6 +685,8 @@ function cu_edit_line(array &$books, int $id, string $type, string $category, bo
 function cu_summary(array $books): array
 {
     $lines = $books['lines'] ?? [];
+    $currency = (string) ($books['currency'] ?? CU_GUESS_CURRENCY);
+    $foreign = [];
     $income = $expenses = 0.0;
     $other = ['transfer' => 0.0, 'owner' => 0.0, 'tax' => 0.0, 'loan' => 0.0, 'review' => 0.0];
     $otherCount = ['transfer' => 0, 'owner' => 0, 'tax' => 0, 'loan' => 0, 'review' => 0];
@@ -516,13 +695,21 @@ function cu_summary(array $books): array
     $incomeCategories = [];
     $payees = [];
     $unsure = 0;
+    $guessed = 0;
     $receipts = 0;
     $cashReceipts = 0;
+    $receiptsToCheck = 0;
     foreach ($lines as $line) {
+        $notCash = in_array('not_cash', $line['flags'] ?? [], true);
+        $receipts += isset($line['receipt']) && $line['kind'] !== 'receipt' ? 1 : 0;
+        $cashReceipts += $line['kind'] === 'receipt' && !$notCash ? 1 : 0;
+        $receiptsToCheck += $line['kind'] === 'receipt' && $notCash ? 1 : 0;
+        if (cu_is_foreign($line, $currency)) {
+            $foreign[$line['cur']] = ($foreign[$line['cur']] ?? 0) + 1;
+            continue;
+        }
         $month = substr($line['date'], 0, 7);
         $months[$month] ??= ['month' => $month, 'income' => 0.0, 'expenses' => 0.0];
-        $receipts += isset($line['receipt']) && $line['kind'] !== 'receipt' ? 1 : 0;
-        $cashReceipts += $line['kind'] === 'receipt' ? 1 : 0;
         if ($line['type'] === 'income') {
             $income += $line['amount'];
             $months[$month]['income'] += $line['amount'];
@@ -541,6 +728,7 @@ function cu_summary(array $books): array
             $otherCount[$line['type']]++;
         }
         $unsure += $line['type'] !== 'review' && !$line['sure'] ? 1 : 0;
+        $guessed += in_array('guessed', $line['flags'] ?? [], true) ? 1 : 0;
     }
     ksort($months);
     usort($categories, fn($a, $b) => $b['total'] <=> $a['total']);
@@ -552,9 +740,10 @@ function cu_summary(array $books): array
     arsort($payees);
     arsort($incomeCategories);
 
-    $statements = $balanced = $off = $duplicates = $receiptFiles = $failed = 0;
+    $statements = $balanced = $off = $duplicates = $receiptFiles = $failed = $repeats = 0;
     foreach ($books['files'] ?? [] as $file) {
         $duplicates += $file['duplicates'];
+        $repeats += !empty($file['repeat']) ? 1 : 0;
         $failed += $file['status'] !== 'done' ? 1 : 0;
         $receiptFiles += $file['kind'] === 'receipt' && $file['status'] === 'done' ? 1 : 0;
         if ($file['kind'] === 'statement' && $file['status'] === 'done') {
@@ -565,7 +754,9 @@ function cu_summary(array $books): array
     }
 
     return [
-        'currency' => $books['currency'] ?? 'USD',
+        'currency' => $currency,
+        'currency_source' => (string) ($books['currency_source'] ?? 'found'),
+        'foreign_currencies' => array_keys($foreign),
         'period' => $lines === [] ? null : ['start' => $lines[0]['date'], 'end' => $lines[count($lines) - 1]['date']],
         'income' => round($income, 2),
         'expenses' => round($expenses, 2),
@@ -586,15 +777,19 @@ function cu_summary(array $books): array
             'receipt_files' => $receiptFiles,
             'receipts_matched' => $receipts,
             'receipts_unmatched' => $cashReceipts,
+            'receipts_review' => $receiptsToCheck,
+            'receipts_repeated' => $repeats,
             'duplicates' => $duplicates,
             'review' => $otherCount['review'],
             'unsure' => $unsure,
+            'foreign' => array_sum($foreign),
+            'guessed' => $guessed,
         ],
     ];
 }
 
-/** A line as the page shows it. */
-function cu_public_line(array $line): array
+/** A line as the page shows it. Its currency is given only when it differs from the books' $currency. */
+function cu_public_line(array $line, string $currency = ''): array
 {
     return [
         'id' => $line['id'],
@@ -608,5 +803,6 @@ function cu_public_line(array $line): array
         'sure' => $line['sure'],
         'receipt' => isset($line['receipt']),
         'paired' => in_array('paired', $line['flags'], true),
+        'currency' => $currency !== '' && cu_is_foreign($line, $currency) ? $line['cur'] : null,
     ];
 }

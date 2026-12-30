@@ -888,3 +888,27 @@ php cron_problem_alert.php --dry-run  # Work out the problem list; send nothing,
 ### Logs
 
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 26. Catch-up Bookkeeping Purge
+
+**Script:** `cron/catchup_purge.php` **Schedule:** Daily at 3:15 AM
+
+```bash
+15 3 * * * /usr/bin/php /home/argorobots/public_html/cron/catchup_purge.php
+```
+
+### What It Does
+
+Deletes every `catchup_jobs` row whose `expires_at` has passed, with its `catchup_files` rows, in batches of 500. That removes what was read from the uploaded files and the books built from them. A preview expires 7 days after it starts and paid books 60 days after payment, which is what the catch-up pages promise.
+
+### Behaviour Worth Knowing
+
+- **Both environments are purged.** The dev host shares the database, so the production run deletes expired sandbox jobs too, each query filtered by its environment.
+- **Starting a job also purges.** `cu_create_job()` deletes up to 200 expired jobs of its own environment first. The cron is what keeps the promise on days when nobody starts one.
+- **A run fails when anything is left.** "Expired, still there" counts jobs that expired before the run started and are still in the table afterwards. It should be zero, and a run where it is not is marked `error` so the problem alert picks it up.
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.

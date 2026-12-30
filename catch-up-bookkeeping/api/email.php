@@ -23,5 +23,6 @@ $sent = premium_mail(cu_is_paid($job) ? 'cu_send_books_email' : 'cu_send_preview
 if (!$sent) {
     cu_fail(502, 'not_sent', 'The email could not be sent. Please copy the link from your address bar and keep it somewhere safe.');
 }
-$pdo->prepare('UPDATE catchup_jobs SET email = COALESCE(email, ?) WHERE id = ? AND environment = ?')->execute([$email, $job['id'], current_environment()]);
+// Before payment the latest address wins, so a mistyped one can be corrected; after it, the address the buyer gave Stripe stays.
+$pdo->prepare('UPDATE catchup_jobs SET email = IF(paid_at IS NULL, ?, COALESCE(email, ?)) WHERE id = ? AND environment = ?')->execute([$email, $email, $job['id'], current_environment()]);
 cu_json(200, ['ok' => true]);

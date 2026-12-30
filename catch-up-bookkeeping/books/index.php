@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../shared/_base.php';
 require_once __DIR__ . '/../../resources/icons.php';
 require_once __DIR__ . '/../../partials/fonts.php';
 require_once __DIR__ . '/../../partials/bot-trap.php';
+require_once __DIR__ . '/../../shared/currencies.php';
 
 if (PHP_SAPI !== 'cli') {
     require_once __DIR__ . '/../../statistics.php';
@@ -86,6 +87,11 @@ $price = cu_price_label();
 
                 <div class="cu-stack" id="cuBooks" hidden>
                     <div class="cu-banner" id="cuBanner" hidden></div>
+
+                    <div class="cu-currency" id="cuCurrency" hidden>
+                        <label for="cuCurrencyPick" id="cuCurrencyText"></label>
+                        <select class="cu-pick cu-currency-pick" id="cuCurrencyPick"><?= argo_currency_options() ?></select>
+                    </div>
 
                     <div class="cu-stats">
                         <div class="cu-stat is-in">

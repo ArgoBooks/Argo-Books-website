@@ -1,5 +1,8 @@
 // Google Ads gtag (AW-17210317271)
 (function () {
+  // A catch-up bookkeeping address can hold the only key to someone's books, so Google never sees one that does.
+  var catchup = location.pathname.indexOf("/catch-up-bookkeeping/") !== -1;
+  if (catchup && /[?&](job|paid)=/.test(location.search)) { return; }
   var s = document.createElement("script");
   s.async = true;
   s.src = "https://www.googletagmanager.com/gtag/js?id=AW-17210317271";
@@ -8,7 +11,11 @@
   window.dataLayer = window.dataLayer || [];
   window.gtag = function () { window.dataLayer.push(arguments); };
   window.gtag("js", new Date());
-  window.gtag("config", "AW-17210317271");
+  if (catchup) {
+    window.gtag("config", "AW-17210317271", { page_referrer: document.referrer.split(/[?#]/)[0] });
+  } else {
+    window.gtag("config", "AW-17210317271");
+  }
 })();
 
 // Detect the base path for the application

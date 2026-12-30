@@ -510,15 +510,41 @@
                 store's Shopify address. Records already brought into Argo Books stay in the company file on
                 the store owner's computer, which we cannot reach.</p>
 
+            <h2>Catch-up Bookkeeping</h2>
+            <p>Catch-up bookkeeping builds a set of books on our website from the bank statements, exports and
+                receipts you upload. Each file is sent to Google Gemini to be read and is deleted from our server
+                as soon as it has been read. We use Gemini's paid service, so under the
+                <a class="link" href="https://ai.google.dev/gemini-api/terms" target="_blank">Gemini API
+                terms</a> Google does not use what we send to improve its products.</p>
+            <p>What we keep for your books:</p>
+            <ul>
+                <li>The transactions, balances and account names read from your files, the books built from
+                    them, and what you said your business does, all stored encrypted.</li>
+                <li>The name and size of each file you uploaded.</li>
+                <li>Your email address, if you give it to us or enter it when you pay, so that we can send you the
+                    link to your books.</li>
+                <li>The payment reference, amount and date, when you pay. Stripe handles the payment itself, and
+                    we never see your card details.</li>
+                <li>A one-way hash of your IP address, used to limit abuse.</li>
+            </ul>
+            <p>Your books can be opened by anyone who has their link, so keep it private. We store only a hash of
+                the secret in the link, not the link itself.</p>
+            <p>A free preview is deleted 7 days after you start it, and books you have paid for are deleted 60
+                days after payment. Deletion removes everything listed above apart from the record of the payment
+                that Stripe keeps on its side. To have your books deleted sooner, email
+                <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a> with the link to
+                them.</p>
+
             <h2>Who Else Handles Your Data</h2>
             <p>We use the services below to run Argo Books. Each one receives only what it needs for the job
                 named beside it, and none of them receives your company file.</p>
             <ul>
                 <li><strong>Google</strong>: receipt images and imported spreadsheets, so that they can be read,
-                    your Google Drive only when you use Export to Google Sheets, and, on the phone, the
-                    diagnostic information Google's ML Kit scanners send on Android.</li>
+                    the files you upload for catch-up bookkeeping, your Google Drive only when you use Export to
+                    Google Sheets, and, on the phone, the diagnostic information Google's ML Kit scanners send
+                    on Android.</li>
                 <li><strong>Stripe</strong>: paying for Premium, collecting sales tax on it, and running the
-                    subscription afterwards.</li>
+                    subscription afterwards, and paying for catch-up bookkeeping.</li>
                 <li><strong>Stripe and Square</strong>: invoice payments your own customers make through the
                     payment portal.</li>
                 <li><strong>Shopify</strong>: billing for the Shopify app's paid plans, and the store data
@@ -566,7 +592,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: December 26, 2026</p>
+            <p class="last-updated">Last updated: December 30, 2026</p>
         </div>
     </div>
 

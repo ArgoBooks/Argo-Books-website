@@ -41,7 +41,7 @@ if (!is_array($books) || empty($books['lines'])) {
 }
 
 $summary = cu_summary($books);
-$lines = array_map('cu_public_line', $paid ? $books['lines'] : array_slice($books['lines'], 0, CU_PREVIEW_ROWS));
+$lines = array_map(fn(array $line) => cu_public_line($line, $summary['currency']), $paid ? $books['lines'] : array_slice($books['lines'], 0, CU_PREVIEW_ROWS));
 if (!$paid) {
     // A preview names every category but gives amounts for the top three only, and those amounts never reach the browser.
     foreach ($summary['categories'] as $i => &$category) {

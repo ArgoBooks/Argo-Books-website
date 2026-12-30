@@ -30,9 +30,9 @@
 
     const esc = (text) => String(text == null ? '' : text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    function money(amount, digits) {
+    function money(amount, digits, currency) {
         try {
-            return new Intl.NumberFormat(undefined, { style: 'currency', currency: data.summary.currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
+            return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || data.summary.currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
         } catch (error) {
             return amount.toFixed(digits);
         }
@@ -90,9 +90,18 @@
             if (answer.lines) {
                 $('cuWaitText').textContent = 'Sorting ' + answer.lines.toLocaleString() + ' transactions into categories. This usually takes under a minute.';
             }
-            if (answer.done) { load(); } else { build(0); }
+            if (answer.done) {
+                load();
+            } else if (answer.wait > 0) {
+                $('cuWaitText').textContent = 'The sorting service is busy, so this takes a little longer. Trying again in a moment.';
+                setTimeout(() => build(0), answer.wait * 1000);
+            } else {
+                build(0);
+            }
         }).catch((error) => {
-            if (error.code === 'nothing_to_build' || error.code === 'not_found') {
+            if (error.code === 'too_many_lines') {
+                missing('Too many transactions for one set of books', error.message, home + '?job=' + token, 'Change the files');
+            } else if (error.code === 'nothing_to_build' || error.code === 'not_found') {
                 missing('There is nothing to build yet', error.message, home + '?job=' + token, 'Add files');
             } else if (tries < 3) {
                 setTimeout(() => build(tries + 1), 2500);
@@ -151,6 +160,7 @@
         add.href = home + '?job=' + token + '#start';
 
         banner(justPaid);
+        currencyPicker();
 
         $('cuIn').textContent = money(summary.income, 0);
         $('cuOut').textContent = money(summary.expenses, 0);
@@ -165,7 +175,8 @@
         rows();
         files();
 
-        $('cuUnlock').hidden = data.paid;
+        $('cuUnlock').hidden = data.paid || data.refunded;
+        $('cuLocked').querySelector('[data-unlock]').hidden = !!data.refunded;
         $('cuDownloads').hidden = !data.paid;
         $('cuSearch').hidden = !data.paid;
         $('cuAllWrap').hidden = !data.paid || data.sample;
@@ -192,7 +203,7 @@
                 + '<a class="cu-btn cu-btn-primary cu-btn-sm" href="' + esc(home) + '#start">Build my own books</a>';
         } else if (data.refunded) {
             box.classList.add('is-warn');
-            box.innerHTML = '<p><b>This purchase was refunded</b>, so the books are locked again. The preview stays here until it expires.</p>';
+            box.innerHTML = '<p><b>This purchase was refunded</b>, so the books are locked again. The preview stays here until it expires. To buy these books again, email <a href="mailto:contact@argorobots.com">contact@argorobots.com</a>.</p>';
         } else if (justPaid) {
             box.classList.add('is-good');
             box.innerHTML = '<p><b>Thank you. Your books are unlocked.</b> We have emailed you this link. Your receipt comes separately from Stripe.</p>';
@@ -201,6 +212,17 @@
         } else {
             box.hidden = true;
         }
+    }
+
+    function currencyPicker() {
+        const source = data.summary.currency_source;
+        const box = $('cuCurrency');
+        box.hidden = data.sample || (source !== 'guess' && source !== 'chosen');
+        if (box.hidden) { return; }
+        $('cuCurrencyText').textContent = source === 'guess'
+            ? 'No currency is printed on your files, so these books are shown in'
+            : 'These books are in';
+        $('cuCurrencyPick').value = data.summary.currency;
     }
 
     function checks() {
@@ -212,19 +234,33 @@
             items.push([good, counts.balanced + ' of ' + counts.statements + (counts.statements === 1 ? ' statement adds up' : ' statements add up'),
                 counts.off > 0 ? counts.off + (counts.off === 1 ? ' does' : ' do') + ' not match the printed balance. See the files below.' : 'Checked against the balances they print']);
         }
+        if (counts.foreign > 0) {
+            items.push([false, counts.foreign + (counts.foreign === 1 ? ' line is in ' : ' lines are in ') + data.summary.foreign_currencies.join(' and '),
+                'They are listed, but not added to the totals, which are in ' + data.summary.currency + '.']);
+        }
         if (counts.receipt_files > 0) {
-            items.push([true, counts.receipts_matched + ' of ' + counts.receipt_files + (counts.receipt_files === 1 ? ' receipt matched' : ' receipts matched'),
-                counts.receipts_unmatched > 0 ? 'The other ' + counts.receipts_unmatched + (counts.receipts_unmatched === 1 ? ' is kept as a cash purchase' : ' are kept as cash purchases') : 'Attached to the payment they belong to']);
+            const notes = [];
+            if (counts.receipts_unmatched > 0) { notes.push(counts.receipts_unmatched + (counts.receipts_unmatched === 1 ? ' is kept as a cash purchase' : ' are kept as cash purchases')); }
+            if (counts.receipts_review > 0) { notes.push(counts.receipts_review + (counts.receipts_review === 1 ? ' has no bank line and needs a look' : ' have no bank line and need a look')); }
+            if (counts.receipts_repeated > 0) { notes.push(counts.receipts_repeated + (counts.receipts_repeated === 1 ? ' was a second copy, counted once' : ' were second copies, counted once')); }
+            items.push([!counts.receipts_review, counts.receipts_matched + ' of ' + counts.receipt_files + (counts.receipt_files === 1 ? ' receipt matched' : ' receipts matched'),
+                notes.length > 0 ? notes.join('. ') + '.' : 'Attached to the payment they belong to']);
         }
         items.push([true, other.transfer + (other.transfer === 1 ? ' transfer set aside' : ' transfers set aside'), 'Not counted as income or spending']);
         if (counts.duplicates > 0) {
             items.push([true, counts.duplicates + ' repeated lines removed', 'Two files covered the same days']);
+        }
+        if (counts.guessed > 0) {
+            items.push([false, counts.guessed + (counts.guessed === 1 ? ' line was sorted by its wording alone' : ' lines were sorted by their wording alone'),
+                'The sorting service was busy, so they are best guesses. Find them under Needs a look.']);
         }
         const look = counts.review + counts.unsure;
         items.push([look === 0, look === 0 ? 'Nothing needs a look' : look + (look === 1 ? ' line needs a look' : ' lines need a look'), look === 0 ? 'Every line could be sorted' : 'Flagged for you, never hidden']);
         if (counts.failed_files > 0) {
             items.push([false, counts.failed_files + (counts.failed_files === 1 ? ' file was left out' : ' files were left out'), 'They could not be read. See the files below.']);
         }
+        // A warning is never pushed out of the four boxes by a check that passed.
+        items.sort((a, b) => a[0] - b[0]);
         $('cuChecks').innerHTML = items.slice(0, 4).map((item) =>
             '<li class="cu-check' + (item[0] ? '' : ' is-warn') + '">' + (item[0] ? ICON.check : ICON.warn) + '<div><b>' + esc(item[1]) + '</b><span>' + esc(item[2]) + '</span></div></li>').join('');
     }
@@ -298,7 +334,7 @@
     function matches(line) {
         if (filter === 'income' && line.type !== 'income') { return false; }
         if (filter === 'expense' && line.type !== 'expense') { return false; }
-        if (filter === 'look' && !(line.type === 'review' || !line.sure)) { return false; }
+        if (filter === 'look' && !(line.type === 'review' || !line.sure || line.currency)) { return false; }
         if (filter === 'other' && ['transfer', 'owner', 'tax', 'loan'].indexOf(line.type) === -1) { return false; }
         if (query !== '') {
             const text = (line.desc + ' ' + line.payee + ' ' + line.category + ' ' + line.account + ' ' + line.date + ' ' + Math.abs(line.amount).toFixed(2)).toLowerCase();
@@ -331,10 +367,13 @@
     }
 
     function pickFor(line) {
-        const option = (value, label) => '<option value="' + esc(value) + '"' + (value === line.type + '|' + (line.type === 'income' || line.type === 'expense' ? line.category : '') ? ' selected' : '') + '>' + esc(label) + '</option>';
+        const current = line.type + '|' + (line.type === 'income' || line.type === 'expense' ? line.category : '');
+        const option = (value, label) => '<option value="' + esc(value) + '"' + (value === current ? ' selected' : '') + '>' + esc(label) + '</option>';
+        // A category that is not on the list is shown as it is, so the picker never claims the line is in the first category.
+        const own = (type, list) => line.type === type && !list.includes(line.category) ? option(current, line.category) : '';
         return '<select class="cu-pick' + (line.type === 'review' ? ' is-review' : '') + '" data-id="' + line.id + '" aria-label="Category for ' + esc(line.desc) + '">'
-            + '<optgroup label="Expense">' + data.expense_categories.map((name) => option('expense|' + name, name)).join('') + '</optgroup>'
-            + '<optgroup label="Income">' + data.income_categories.map((name) => option('income|' + name, name)).join('') + '</optgroup>'
+            + '<optgroup label="Expense">' + own('expense', data.expense_categories) + data.expense_categories.map((name) => option('expense|' + name, name)).join('') + '</optgroup>'
+            + '<optgroup label="Income">' + own('income', data.income_categories) + data.income_categories.map((name) => option('income|' + name, name)).join('') + '</optgroup>'
             + '<optgroup label="Left out of profit">' + ['transfer', 'owner', 'tax', 'loan'].map((type) => option(type + '|', data.types[type])).join('') + '</optgroup>'
             + '<optgroup label="Not sorted">' + option('review|', data.types.review) + '</optgroup></select>';
     }
@@ -348,12 +387,13 @@
             : visible.map((line) => {
                 const title = line.payee !== '' ? line.payee : line.desc;
                 const marks = (line.receipt ? '<span class="cu-clip" title="Receipt attached">' + ICON.clip + '</span>' : '')
-                    + (line.type !== 'review' && !line.sure ? '<span class="cu-flag" title="Best guess, worth a check">' + ICON.flag + '</span>' : '');
+                    + (line.type !== 'review' && !line.sure ? '<span class="cu-flag" title="Best guess, worth a check">' + ICON.flag + '</span>' : '')
+                    + (line.currency ? '<span class="cu-flag" title="' + esc('In ' + line.currency + ', not added to the totals') + '">' + ICON.flag + '</span>' : '');
                 return '<tr><td class="cu-date">' + esc(day(line.date, true)) + '</td>'
                     + '<td class="cu-desc"><b>' + esc(title) + marks + '</b>' + (line.payee !== '' ? '<span>' + esc(line.desc) + '</span>' : '') + '</td>'
                     + '<td class="cu-acct">' + esc(line.account) + '</td>'
                     + '<td class="cu-cat">' + (editable ? pickFor(line) : chipFor(line)) + '</td>'
-                    + '<td class="cu-num' + (line.amount > 0 ? ' is-in' : '') + '">' + (line.amount > 0 ? '+' : '-') + money(Math.abs(line.amount), 2) + '</td></tr>';
+                    + '<td class="cu-num' + (line.amount > 0 ? ' is-in' : '') + '">' + (line.amount > 0 ? '+' : '-') + money(Math.abs(line.amount), 2, line.currency) + '</td></tr>';
             }).join('');
 
         $('cuMore').hidden = list.length <= shown;
@@ -446,6 +486,19 @@
         }).catch((error) => {
             button.disabled = false;
             label.textContent = was;
+            toast(error.message);
+        });
+    });
+
+    $('cuCurrencyPick').addEventListener('change', (event) => {
+        const pick = event.target;
+        pick.disabled = true;
+        post('currency.php', { job: token, currency: pick.value }).then(() => {
+            pick.disabled = false;
+            load();
+        }).catch((error) => {
+            pick.disabled = false;
+            pick.value = data.summary.currency;
             toast(error.message);
         });
     });
