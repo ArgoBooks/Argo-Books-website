@@ -161,6 +161,7 @@ function cu_merge_files(array $files, string $business, array $earlier = [], ?st
 
     $lines = cu_drop_overlaps($lines, $summaries);
     $lines = cu_match_receipts($lines, $receipts);
+    $lines = cu_keep_hand_edits($lines, $earlier);
     $lines = cu_pair_transfers($lines);
     $lines = cu_keep_earlier_sorting($lines, $earlier);
     usort($lines, fn($a, $b) => [$a['date'], $a['file']] <=> [$b['date'], $b['file']]);
@@ -211,17 +212,49 @@ function cu_could_be_same_money(array $a, array $b): bool
     return ($a['cur'] ?? null) === null || ($b['cur'] ?? null) === null || $a['cur'] === $b['cur'];
 }
 
-/** When files are added to finished books, lines that were already sorted keep their sorting, including any the visitor changed by hand. */
+/** What identifies one line across rebuilds of the same books. */
+function cu_line_key(array $line): string
+{
+    return $line['date'] . '|' . $line['amount'] . '|' . $line['account'] . '|' . $line['desc'];
+}
+
+/** A line the owner changed by hand keeps that change through a rebuild, over a sheet's own category and before transfers are paired. */
+function cu_keep_hand_edits(array $lines, array $earlier): array
+{
+    $edited = [];
+    foreach ($earlier as $line) {
+        if (!empty($line['edited'])) {
+            $edited[cu_line_key($line)] = $line;
+        }
+    }
+    if ($edited === []) {
+        return $lines;
+    }
+    foreach ($lines as &$line) {
+        $old = $edited[cu_line_key($line)] ?? null;
+        if ($old !== null) {
+            $line['type'] = $old['type'];
+            $line['category'] = $old['category'];
+            $line['payee'] = $line['payee'] !== '' ? $line['payee'] : $old['payee'];
+            $line['sure'] = $old['sure'];
+            $line['edited'] = true;
+        }
+    }
+    unset($line);
+    return $lines;
+}
+
+/** When files are added to finished books, lines that were already sorted keep their sorting. */
 function cu_keep_earlier_sorting(array $lines, array $earlier): array
 {
     $known = [];
     foreach ($earlier as $line) {
         if ($line['type'] !== '') {
-            $known[$line['date'] . '|' . $line['amount'] . '|' . $line['account'] . '|' . $line['desc']] = $line;
+            $known[cu_line_key($line)] = $line;
         }
     }
     foreach ($lines as &$line) {
-        $old = $known[$line['date'] . '|' . $line['amount'] . '|' . $line['account'] . '|' . $line['desc']] ?? null;
+        $old = $known[cu_line_key($line)] ?? null;
         if ($line['type'] === '' && $old !== null) {
             $line['type'] = $old['type'];
             $line['category'] = $old['category'];
@@ -593,6 +626,7 @@ function cu_edit_line(array &$books, int $id, string $type, string $category, bo
             $line['type'] = $type;
             $line['category'] = $category;
             $line['sure'] = $type !== 'review';
+            $line['edited'] = true;
             $changed[] = $line['id'];
         }
     }
