@@ -133,6 +133,7 @@ $pricing = get_pricing_config();
                                 <li>More Excel workbooks import, including ones saved by other programs.</li>
                                 <li>Product spreadsheets include selling and cost prices, so you can update prices in bulk by exporting, editing and importing them again.</li>
                                 <li>Turn usage data off at any time under Settings, General.</li>
+                                <li>Importing from QuickBooks or a spreadsheet recognises the customers, suppliers and employees already in your books, so they aren't added twice.</li>
                                 <li>A receipt you attach to an expense or revenue is read as soon as you pick it.</li>
                                 <li>If Windows Security holds back a file Argo Books is saving, such as an invoice PDF, Argo Books shows you how to allow it.</li>
                                 <li>More accurate payroll and sales tax figures across US states and other countries.</li>
