@@ -125,7 +125,7 @@ final class PlanPagesTest extends TestCase
     }
 
     /** A signed-in user with an active Stripe subscription row, for the subscription page to show; returns the user's id and a function that removes both. */
-    private function subscriber(string $currency = 'CAD', ?float $charged = null, string $tier = 'premium'): array
+    private function subscriber(string $currency = 'CAD', ?float $charged = null, string $tier = 'premium', ?string $priceGroup = null): array
     {
         $pdo = $GLOBALS['pdo'];
         $tag = bin2hex(random_bytes(4));
@@ -134,11 +134,11 @@ final class PlanPagesTest extends TestCase
         $userId = (int) $pdo->lastInsertId();
         $pdo->prepare(
             "INSERT INTO premium_subscriptions
-             (subscription_id, user_id, email, billing_cycle, amount, currency, charged_amount, charged_currency, start_date, end_date, status, payment_method,
+             (subscription_id, user_id, email, billing_cycle, amount, currency, charged_amount, charged_currency, price_group, start_date, end_date, status, payment_method,
               stripe_customer_id, stripe_subscription_id, auto_renew, plan_tier, environment, created_at)
-             VALUES (?, ?, ?, 'monthly', 10.00, 'CAD', ?, ?, NOW(), DATE_ADD(NOW(), INTERVAL 1 MONTH), 'active', 'stripe',
+             VALUES (?, ?, ?, 'monthly', 10.00, 'CAD', ?, ?, ?, NOW(), DATE_ADD(NOW(), INTERVAL 1 MONTH), 'active', 'stripe',
               'cus_sub', ?, 1, ?, ?, NOW())"
-        )->execute(["PREM-TEST-SUB-$tag", $userId, "sub$tag@example.test", $charged, $currency === 'CAD' ? null : $currency, "sub_$tag", $tier, current_environment()]);
+        )->execute(["PREM-TEST-SUB-$tag", $userId, "sub$tag@example.test", $charged, $currency === 'CAD' ? null : $currency, $priceGroup, "sub_$tag", $tier, current_environment()]);
         return [$userId, function () use ($pdo, $tag, $userId): void {
             $pdo->prepare('DELETE FROM premium_subscriptions WHERE subscription_id = ?')->execute(["PREM-TEST-SUB-$tag"]);
             $pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$userId]);
@@ -227,6 +227,37 @@ final class PlanPagesTest extends TestCase
         $this->assertStringNotContainsString('Premium is available at', $text);
         $this->assertStringNotContainsString('Premium with payroll is $', $text);
         $this->assertStringContainsString("Premium can't be bought from your country.", $text);
+    }
+
+    public function test_add_payroll_states_the_difference_from_the_subscriptions_own_price(): void
+    {
+        [$us, $removeUs] = $this->subscriber('USD', 12.0, 'premium', 'usd_12_120_24_240_excl');
+        [$pr, $removePr] = $this->subscriber('USD', 9.0, 'premium', 'usd_9_90_excl');
+        try {
+            $usPage = $this->page('/community/users/subscription.php?country=US', $us);
+            $prPage = $this->page('/community/users/subscription.php?country=US', $pr);
+        } finally {
+            $removeUs();
+            $removePr();
+        }
+
+        $this->assertStringContainsString('Add payroll for $12 USD more a month.', $usPage);
+        $this->assertStringContainsString('Add payroll for $15 USD more a month.', $prPage);
+    }
+
+    public function test_the_price_line_shows_a_tax_inclusive_price_as_the_buyer_pays_it(): void
+    {
+        [$userId, $remove] = $this->subscriber('EUR', 7.56, 'premium', 'eur_9_90_incl');
+        try {
+            $html = $this->page('/community/users/subscription.php?country=DE', $userId);
+            $profile = $this->page('/community/users/profile.php?country=DE', $userId);
+        } finally {
+            $remove();
+        }
+
+        $this->assertStringContainsString('€9.00 EUR/month', $html);
+        $this->assertStringNotContainsString('7.56', $html);
+        $this->assertStringContainsString('Monthly, €9.00 EUR', $profile);
     }
 
     public function test_pricing_faq_explains_both_plans(): void

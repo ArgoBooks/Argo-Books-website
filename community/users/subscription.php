@@ -62,7 +62,7 @@ $isYearly = ($premium_subscription['billing_cycle'] ?? '') === 'yearly';
 $payrollCycle = $isYearly ? 'yearly' : 'monthly';
 $billedCurrency = $premium_subscription ? premium_billed_currency($premium_subscription) : 'CAD';
 $payrollGroup = premium_payroll_price_group($billedCurrency);
-$ownGroup = premium_subscription_price_group($billedCurrency, null, visitor_country());
+$ownGroup = $premium_subscription ? premium_subscription_price_group($billedCurrency, ($premium_subscription['price_group'] ?? null) ?: null) : null;
 $payrollAmount = $payrollGroup === null ? null : premium_group_price($payrollGroup, 'premium_payroll', $payrollCycle);
 $premiumAmount = $ownGroup === null ? null : premium_group_price($ownGroup, 'premium', $payrollCycle);
 $showMoney = fn(float $amount) => $billedCurrency === 'CAD' ? premium_cad_amount($amount) : premium_money_with_code($amount, $billedCurrency);
@@ -164,7 +164,7 @@ if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($
                             </div>
                             <div class="detail-item">
                                 <span class="detail-label">Price</span>
-                                <span class="detail-value"><?= htmlspecialchars(premium_amount_text($premium_subscription)) ?>/<?php echo $premium_subscription['billing_cycle'] === 'yearly' ? 'year' : 'month'; ?></span>
+                                <span class="detail-value"><?= htmlspecialchars(premium_subscription_price_text($premium_subscription)) ?>/<?php echo $premium_subscription['billing_cycle'] === 'yearly' ? 'year' : 'month'; ?></span>
                             </div>
                             <div class="detail-item">
                                 <span class="detail-label">Started</span>

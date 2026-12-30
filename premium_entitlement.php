@@ -36,6 +36,23 @@ function premium_amount_text(array $row): string
     return '$' . number_format((float) $row['amount'], 2) . ' ' . $row['currency'];
 }
 
+/** The price a subscription row is billed at each cycle: a local price with the tax inside it as the buyer pays it, and any other price as stored, before tax. */
+function premium_subscription_price_text(array $row): string
+{
+    $currency = strtoupper((string) ($row['charged_currency'] ?? ''));
+    if ($currency === '' || ($row['charged_amount'] ?? null) === null) {
+        return premium_amount_text($row);
+    }
+    $group = premium_subscription_price_group($currency, ($row['price_group'] ?? null) ?: null);
+    $plan = ($row['plan_tier'] ?? '') === 'premium_payroll' ? 'premium_payroll' : 'premium';
+    $listed = $group === null ? null : premium_group_price($group, $plan, ($row['billing_cycle'] ?? '') === 'yearly' ? 'yearly' : 'monthly');
+    if ($group !== null && $group['tax_included'] && $listed !== null) {
+        return premium_money_with_code($listed, $currency, argo_currencies_all()[$currency]['decimals'] ?? 2);
+    }
+    $taxInsideSomewhere = array_filter(premium_price_groups(), fn(array $g) => $g['currency'] === $currency && $g['tax_included']) !== [];
+    return premium_amount_text($row) . ($group === null && $taxInsideSomewhere ? ' before tax' : '');
+}
+
 /** The rule as a SQL condition over premium_subscriptions; $alias is a table prefix such as 's.'. */
 function premium_entitled_sql(string $alias = ''): string
 {

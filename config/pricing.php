@@ -270,6 +270,22 @@ function premium_payroll_price_group(string $currency): ?array
     return null;
 }
 
+/** The price group a subscription billed in $currency buys from: the one its Stripe price names when that group still exists, else $country's own group in that currency, else the only group in it; null when it can't be told. */
+function premium_subscription_price_group(string $currency, ?string $priceGroup = null, ?string $country = null): ?array
+{
+    $currency = strtoupper($currency);
+    $groups = premium_price_groups();
+    if ($priceGroup !== null && isset($groups[$priceGroup]) && $groups[$priceGroup]['currency'] === $currency) {
+        return $groups[$priceGroup];
+    }
+    $own = premium_country_price_group($country);
+    if ($own !== null && $own['currency'] === $currency) {
+        return $own;
+    }
+    $inCurrency = array_values(array_filter($groups, fn(array $group) => $group['currency'] === $currency));
+    return count($inCurrency) === 1 ? $inCurrency[0] : null;
+}
+
 /** The Stripe prices a checkout for $plan from $country uses, as ['group' => price group, 'currency' => what to charge]: the country's own group, for Premium with payroll the group with that plan's price in the same currency, and otherwise Canada's CAD prices with a null currency, which Stripe charges in the buyer's own currency where it can. */
 function premium_checkout_price(?string $country, string $plan): array
 {

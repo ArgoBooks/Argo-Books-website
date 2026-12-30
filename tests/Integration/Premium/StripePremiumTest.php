@@ -973,6 +973,22 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertSame('11.26', $row['amount']);
     }
 
+    public function test_a_subscription_records_the_price_group_of_its_stripe_price(): void
+    {
+        $this->useRates();
+        $this->stripeSubscriptions['sub_eur_group'] = $this->localSubscription('sub_eur_group', 'eur', 900, 756, 'eur_9_90_incl');
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_eur_group'));
+        $this->assertSame('eur_9_90_incl', $row['price_group']);
+        $this->assertNull($this->buy('sub_cad_group')['price_group']);
+
+        $subscription = $this->stripeSubscriptions['sub_eur_group'];
+        $subscription['items']['data'][0]['price']['metadata'] = ['argo_price_group' => 'eur_7_70_incl'];
+        $subscription['items']['data'][0]['price']['currency_options']['eur']['unit_amount'] = 700;
+        premium_sync_subscription($this->pdo, $subscription);
+
+        $this->assertSame('eur_7_70_incl', $this->row($row['subscription_id'])['price_group']);
+    }
+
     public function test_the_billing_page_offers_the_subscribers_own_price_group(): void
     {
         $this->useRates();

@@ -260,6 +260,12 @@ function premium_stripe_price_for(\Stripe\StripeClient $client, string $plan, st
     return $client->prices->create($params);
 }
 
+/** The price group a Stripe price was made for, from the metadata premium_stripe_price_for() gives it, or null for a CAD price made before price groups. */
+function premium_stripe_price_group_of(array $price): ?string
+{
+    return ((string) ($price['metadata']['argo_price_group'] ?? '')) ?: null;
+}
+
 /** A price's currency options other than its CAD default, as currency => [unit_amount, tax_behavior], sorted by currency. */
 function premium_stripe_price_options(array $price): array
 {
@@ -440,22 +446,6 @@ function premium_changes_by_checkout(array $row, ?string $country = null): bool
         && in_array($row['status'] ?? '', ['active', 'cancelled'], true);
 }
 
-/** The price group a subscription billed in $currency buys from: the one its Stripe price names when that group still exists, else $country's own group in that currency, else the only group in it; null when it can't be told. */
-function premium_subscription_price_group(string $currency, ?string $priceGroup = null, ?string $country = null): ?array
-{
-    $currency = strtoupper($currency);
-    $groups = premium_price_groups();
-    if ($priceGroup !== null && isset($groups[$priceGroup]) && $groups[$priceGroup]['currency'] === $currency) {
-        return $groups[$priceGroup];
-    }
-    $own = premium_country_price_group($country);
-    if ($own !== null && $own['currency'] === $currency) {
-        return $own;
-    }
-    $inCurrency = array_values(array_filter($groups, fn(array $group) => $group['currency'] === $currency));
-    return count($inCurrency) === 1 ? $inCurrency[0] : null;
-}
-
 /** Start a Stripe checkout for a logged-in user and return the address of Stripe's page; $attribution carries what only the buyer's browser knows (visitor_id, source_code, ip, country), and $replaces is the subscription row a plan change ends once the new one is paid. */
 function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cycle, array $attribution, string $plan = 'premium', ?array $replaces = null): string
 {
@@ -471,7 +461,7 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
     // A plan change stays in the currency of the subscription it replaces, since a Stripe customer can't hold subscriptions in two currencies.
     if ($replaces !== null) {
         $currency = premium_billed_currency($replaces);
-        $group = premium_subscription_price_group($currency, null, $country);
+        $group = premium_subscription_price_group($currency, ($replaces['price_group'] ?? null) ?: null, $country);
         if ($group !== null && premium_group_price($group, $plan, $cycle) === null) {
             $group = premium_payroll_price_group($currency);
         }
@@ -632,14 +622,14 @@ function premium_move_to_new_subscription(PDO $pdo, array $meta, string $stripeS
         $update = $pdo->prepare("
             UPDATE premium_subscriptions
             SET stripe_subscription_id = ?, stripe_customer_id = COALESCE(?, stripe_customer_id), billing_cycle = ?,
-                amount = ?, currency = 'CAD', charged_amount = ?, charged_currency = ?, plan_tier = ?,
+                amount = ?, currency = 'CAD', charged_amount = ?, charged_currency = ?, price_group = ?, plan_tier = ?,
                 end_date = FROM_UNIXTIME(?), status = 'active', auto_renew = 1, cancelled_at = NULL,
                 transaction_id = COALESCE(?, transaction_id), updated_at = NOW()
             WHERE id = ? AND stripe_subscription_id = ?
         ");
         $update->execute([
             $stripeSubscriptionId, $values['stripe_customer_id'] ?: null, $values['billing_cycle'],
-            $values['amount'], $values['charged_amount'], $values['charged_currency'], $planTier,
+            $values['amount'], $values['charged_amount'], $values['charged_currency'], $values['price_group'], $planTier,
             $values['end_date'], $values['transaction_id'] ?: null, $row['id'], $replaced,
         ]);
         // The success page and Stripe's notice can both get here, and only the first moves the row.
@@ -723,6 +713,7 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
     [$price, $chargedPrice, $chargedCurrency] = premium_charged_amounts($plan[0], $plan[1], $replacedRow);
     $periodEnd = (int) ($item['current_period_end'] ?? 0);
     $planTier = premium_stripe_tier($item['price'] ?? [], 'premium');
+    $priceGroup = premium_stripe_price_group_of($item['price'] ?? []);
     $invoice = is_array($subscription['latest_invoice'] ?? null) ? $subscription['latest_invoice'] : [];
     $invoiceId = (string) ($invoice['id'] ?? '');
     [$paidAmount, $chargedPaid, $chargedPaidCurrency] = premium_charged_amounts(
@@ -736,7 +727,7 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
     if ($replaced !== '') {
         $moved = premium_move_to_new_subscription($pdo, $meta, $stripeSubscriptionId, $item, [
             'billing_cycle' => $cycle, 'amount' => $price, 'charged_amount' => $chargedPrice, 'charged_currency' => $chargedCurrency,
-            'end_date' => $periodEnd, 'transaction_id' => $invoiceId, 'stripe_customer_id' => $customerId,
+            'price_group' => $priceGroup, 'end_date' => $periodEnd, 'transaction_id' => $invoiceId, 'stripe_customer_id' => $customerId,
         ], [$paidAmount, $chargedPaid, $chargedPaidCurrency]);
         if ($moved !== null) {
             return $moved;
@@ -750,12 +741,12 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
 
         $pdo->prepare("
             INSERT INTO premium_subscriptions (
-                subscription_id, user_id, email, billing_cycle, amount, currency, charged_amount, charged_currency,
+                subscription_id, user_id, email, billing_cycle, amount, currency, charged_amount, charged_currency, price_group,
                 start_date, end_date, status, payment_method, transaction_id,
                 stripe_customer_id, stripe_subscription_id, auto_renew, plan_tier, environment, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), FROM_UNIXTIME(?), 'active', 'stripe', ?, ?, ?, 1, ?, ?, NOW())
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), FROM_UNIXTIME(?), 'active', 'stripe', ?, ?, ?, 1, ?, ?, NOW())
         ")->execute([
-            $licenseKey, $user['id'] ?? null, $email, $cycle, $price, $currency, $chargedPrice, $chargedCurrency,
+            $licenseKey, $user['id'] ?? null, $email, $cycle, $price, $currency, $chargedPrice, $chargedCurrency, $priceGroup,
             $periodEnd, $invoiceId ?: null, $customerId ?: null, $stripeSubscriptionId, $planTier, current_environment(),
         ]);
 
@@ -998,6 +989,7 @@ function premium_sync_subscription(PDO $pdo, array $subscription): void
     $keyTier = $pdo->prepare('SELECT plan_tier FROM premium_subscription_keys WHERE subscription_key = ?');
     $keyTier->execute([$row['subscription_id']]);
     $planTier = isset($item['price']) ? premium_stripe_tier($item['price'], $row['plan_tier'], (string) $keyTier->fetchColumn()) : $row['plan_tier'];
+    $priceGroup = isset($item['price']) ? premium_stripe_price_group_of($item['price']) : ($row['price_group'] ?? null);
     $cancelling = !empty($subscription['cancel_at_period_end']) || !empty($subscription['cancel_at']);
 
     if (in_array($stripeStatus, ['canceled', 'incomplete_expired'], true)) {
@@ -1013,12 +1005,12 @@ function premium_sync_subscription(PDO $pdo, array $subscription): void
 
     $pdo->prepare("
         UPDATE premium_subscriptions
-        SET status = ?, auto_renew = ?, billing_cycle = ?, amount = ?, charged_amount = ?, charged_currency = ?, plan_tier = ?,
+        SET status = ?, auto_renew = ?, billing_cycle = ?, amount = ?, charged_amount = ?, charged_currency = ?, price_group = ?, plan_tier = ?,
             end_date = IF(? IS NULL, end_date, LEAST(end_date, FROM_UNIXTIME(?))),
             cancelled_at = IF(? IN ('cancelled', 'expired'), COALESCE(cancelled_at, NOW()), NULL),
             updated_at = NOW()
         WHERE id = ?
-    ")->execute([$status, $autoRenew, $cycle, $amount, $chargedAmount, $chargedCurrency, $planTier, $endedAt, $endedAt, $status, $row['id']]);
+    ")->execute([$status, $autoRenew, $cycle, $amount, $chargedAmount, $chargedCurrency, $priceGroup, $planTier, $endedAt, $endedAt, $status, $row['id']]);
 
     $old = $row['status'];
     if ($old === $status) {
@@ -1144,7 +1136,7 @@ function premium_billing_page_groups(array $row, array $subscription, ?string $c
     $own = premium_country_price_group(($subscription['metadata']['argo_country'] ?? null) ?: null);
     $premium = $own !== null && $own['currency'] === $currency
         ? $own
-        : premium_subscription_price_group($currency, ($subscription['items']['data'][0]['price']['metadata']['argo_price_group'] ?? null) ?: null);
+        : premium_subscription_price_group($currency, premium_stripe_price_group_of($subscription['items']['data'][0]['price'] ?? []) ?? (($row['price_group'] ?? null) ?: null));
     $payroll = premium_payroll_offered_in($country) ? premium_payroll_price_group($currency) : null;
     return ['premium' => $premium['key'] ?? null, 'payroll' => $payroll['key'] ?? null];
 }
