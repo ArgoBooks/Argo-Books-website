@@ -27,6 +27,9 @@ $payYearly = $pricing['premium_payroll_yearly_price'];
 $payYearlySavings = ($payMonthly * 12) - $payYearly;
 $maxSavings = premium_max_yearly_savings();
 $currency = $pricing['currency'];
+$local = premium_display_prices(country_from_query() ?? ipinfo_country((string) ($_SERVER['REMOTE_ADDR'] ?? '')));
+// App versions up to 2.0.28 write "GST included" whenever tax_included is true, so it is true only where that is the note, and tax_note gives every country's.
+$local['tax_included'] = $local['tax_note'] === 'GST included';
 
 echo json_encode([
     'plans' => $plans,
@@ -49,6 +52,6 @@ echo json_encode([
         'premium_payroll_yearly_price_display' => '$' . number_format($payYearly, 0) . ' ' . $currency,
         'yearly_savings_up_to_display' => '$' . number_format($maxSavings, 0),
         // Every field above stays in CAD for app versions up to 2.0.27; newer ones show these prices for where the app is, which is also where Stripe's checkout will think the buyer is.
-        'local' => premium_display_prices(country_from_query() ?? ipinfo_country((string) ($_SERVER['REMOTE_ADDR'] ?? ''))),
+        'local' => $local,
     ],
 ]);

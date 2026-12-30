@@ -181,11 +181,49 @@ final class OnboardingEmailsTest extends DatabaseTestCase
         $this->assertStringNotContainsString('Premium with payroll', $mail['text']);
     }
 
+    /** The plain text of one step for a subscriber in $country, with spaces collapsed. */
+    private function emailText(string $step, ?string $country): string
+    {
+        $mail = onboarding_build_email($step, ['id' => 1, 'email' => 'a@onboarding.test', 'country' => $country, 'unsubscribe_token' => str_repeat('a', 48)]);
+        return preg_replace('/\s+/', ' ', $mail['text']);
+    }
+
+    public function test_day_14_quotes_the_prices_checkout_charges_in_each_country(): void
+    {
+        $this->assertStringContainsString('Premium is $12 USD a month or $120 USD a year, sales tax added at checkout. Premium with payroll adds payroll for Canada and the US, with any number of employees, for $24 USD a month or $240 USD a year, sales tax added at checkout.', $this->emailText('day14', 'US'));
+        $this->assertStringContainsString('Premium is ₹399 INR a month or ₹3,999 INR a year, GST included. Premium with payroll adds payroll for India, with any number of employees, for ₹799 INR a month or ₹7,999 INR a year, GST included.', $this->emailText('day14', 'IN'));
+        $this->assertStringContainsString('Premium is $15 CAD a month or $150 CAD a year, sales tax added at checkout. Premium with payroll adds payroll for Canada and the US', $this->emailText('day14', 'CA'));
+        $this->assertStringContainsString('Premium is €7 EUR a month or €70 EUR a year, VAT included.', $this->emailText('day14', 'FR'));
+    }
+
+    public function test_day_14_marks_a_converted_price_as_about(): void
+    {
+        $this->pdo->prepare("REPLACE INTO exchange_rates (rate_date, rates, source) VALUES (CURDATE(), ?, 'openexchangerates')")
+            ->execute([json_encode(['USD' => 1, 'CAD' => 1.37, 'HKD' => 7.8])]);
+
+        $this->assertStringContainsString('Premium is about HK$88 HKD a month or about HK$880 HKD a year, tax added at checkout.', $this->emailText('day14', 'HK'));
+    }
+
+    public function test_day_14_quotes_no_price_where_premium_is_not_sold(): void
+    {
+        $text = $this->emailText('day14', 'RU');
+
+        $this->assertStringNotContainsString('Premium is', $text);
+        $this->assertStringNotContainsString('CAD', $text);
+        $this->assertStringNotContainsString('move to Premium', $text);
+    }
+
+    public function test_day_5_quotes_the_payroll_price_in_the_subscribers_currency(): void
+    {
+        $this->assertStringContainsString('Premium with payroll, which is $24 USD a month for any number of employees', $this->emailText('day5', 'US'));
+        $this->assertStringContainsString('Premium with payroll, which is $30 CAD a month for any number of employees', $this->emailText('day5', 'CA'));
+    }
+
     public function test_every_email_has_an_unsubscribe_link_and_calm_wording(): void
     {
         $token = str_repeat('b', 48);
         $unsubscribe = subscriber_unsubscribe_url($token);
-        foreach (['CA', 'US', 'FR', 'BR', ''] as $country) {
+        foreach (['CA', 'US', 'FR', 'BR', 'IN', 'RU', ''] as $country) {
             foreach (array_keys(onboarding_steps()) as $step) {
                 $mail = onboarding_build_email($step, ['id' => 1, 'email' => 'a@onboarding.test', 'country' => $country, 'unsubscribe_token' => $token]);
                 $this->assertStringContainsString(htmlspecialchars($unsubscribe, ENT_QUOTES, 'UTF-8'), $mail['html'], "$step $country html");

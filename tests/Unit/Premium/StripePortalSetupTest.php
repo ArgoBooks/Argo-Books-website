@@ -92,6 +92,114 @@ final class StripePortalSetupTest extends TestCase
         $setup = $this->posted('/v1/billing_portal/configurations');
         $this->assertStringNotContainsString('price_elsewhere', $setup['params']['metadata']['argo_premium_prices']);
     }
+
+    /** The price ids the page setup offers, by product. */
+    private function offered(): array
+    {
+        $setup = $this->posted('/v1/billing_portal/configurations');
+        $offered = [];
+        foreach ($setup['params']['features']['subscription_update']['products'] ?? [] as $product) {
+            $offered[$product['product']] = $product['prices'];
+        }
+        return $offered;
+    }
+
+    public function test_a_subscriber_in_a_price_group_switches_between_that_groups_prices(): void
+    {
+        $this->openPage(['premium_group' => 'inr_399_3999_799_7999_incl']);
+
+        $this->assertSame([
+            'argo_books_premium' => ['price_argo_premium_monthly_inr_399_3999_799_7999_incl', 'price_argo_premium_yearly_inr_399_3999_799_7999_incl'],
+            'argo_books_premium_payroll' => ['price_argo_premium_payroll_monthly_inr_399_3999_799_7999_incl', 'price_argo_premium_payroll_yearly_inr_399_3999_799_7999_incl'],
+        ], $this->offered());
+    }
+
+    public function test_a_group_takes_payroll_from_the_group_that_prices_it_in_the_same_currency(): void
+    {
+        $this->openPage(['premium_group' => 'usd_9_90_excl']);
+
+        $offered = $this->offered();
+        $this->assertSame(['price_argo_premium_monthly_usd_9_90_excl', 'price_argo_premium_yearly_usd_9_90_excl'], $offered['argo_books_premium']);
+        $this->assertSame(['price_argo_premium_payroll_monthly_usd_12_120_24_240_excl', 'price_argo_premium_payroll_yearly_usd_12_120_24_240_excl'], $offered['argo_books_premium_payroll']);
+    }
+
+    public function test_a_group_with_no_payroll_price_in_its_currency_offers_premium_only(): void
+    {
+        $this->openPage([
+            'premium_group' => 'eur_9_90_incl',
+            'switch' => ['subscription' => 'sub_test', 'item' => 'si_test', 'plan' => 'premium_payroll', 'cycle' => 'monthly'],
+        ]);
+
+        $this->assertSame(['argo_books_premium' => ['price_argo_premium_monthly_eur_9_90_incl', 'price_argo_premium_yearly_eur_9_90_incl']], $this->offered());
+        $this->assertArrayNotHasKey('flow_data', $this->posted('/v1/billing_portal/sessions')['params']);
+    }
+
+    public function test_a_subscriber_whose_group_is_unknown_gets_a_page_without_plan_switching(): void
+    {
+        foreach (['no_longer_a_group', null] as $group) {
+            $this->stripe->requests = [];
+            $this->openPage(['premium_group' => $group]);
+
+            $setup = $this->posted('/v1/billing_portal/configurations');
+            $this->assertSame(['enabled' => 'false'], $setup['params']['features']['subscription_update']);
+        }
+        $this->assertSame([], array_filter($this->stripe->requests, fn(array $request) => str_contains($request['url'], '/v1/prices')));
+    }
+
+    public function test_premium_and_payroll_come_from_the_groups_they_are_named_from(): void
+    {
+        $this->openPage(['premium_group' => 'usd_5_50_incl', 'payroll_group' => 'usd_12_120_24_240_excl']);
+
+        $offered = $this->offered();
+        $this->assertSame(['price_argo_premium_monthly_usd_5_50_incl', 'price_argo_premium_yearly_usd_5_50_incl'], $offered['argo_books_premium']);
+        $this->assertSame(['price_argo_premium_payroll_monthly_usd_12_120_24_240_excl', 'price_argo_premium_payroll_yearly_usd_12_120_24_240_excl'], $offered['argo_books_premium_payroll']);
+    }
+
+    public function test_a_payroll_subscriber_where_payroll_is_not_offered_can_still_move_down_to_premium(): void
+    {
+        $this->openPage([
+            'premium_group' => 'usd_5_50_incl',
+            'payroll_group' => null,
+            'current_price' => ['id' => 'price_us_payroll_monthly', 'product' => 'argo_books_premium_payroll', 'interval' => 'month'],
+        ]);
+
+        $offered = $this->offered();
+        $this->assertSame(['price_argo_premium_monthly_usd_5_50_incl', 'price_argo_premium_yearly_usd_5_50_incl'], $offered['argo_books_premium']);
+        $this->assertSame(['price_us_payroll_monthly'], $offered['argo_books_premium_payroll']);
+    }
+
+    public function test_a_premium_subscriber_where_payroll_is_not_offered_gets_premium_only(): void
+    {
+        $this->openPage(['premium_group' => 'cad', 'payroll_group' => null]);
+
+        $this->assertSame(['argo_books_premium'], array_keys($this->offered()));
+    }
+
+    public function test_a_payroll_group_in_another_currency_is_not_offered(): void
+    {
+        $this->openPage(['premium_group' => 'eur_9_90_incl', 'payroll_group' => 'cad']);
+
+        $this->assertSame(['argo_books_premium'], array_keys($this->offered()));
+    }
+
+    public function test_a_page_setup_past_the_first_hundred_is_found_and_reused(): void
+    {
+        $prices = 'price_argo_premium_monthly,price_argo_premium_yearly,price_argo_premium_payroll_monthly,price_argo_premium_payroll_yearly';
+        $other = fn(int $i) => ['id' => "bpc_other_$i", 'object' => 'billing_portal.configuration', 'metadata' => ['argo_premium_prices' => "price_other_$i"]];
+        $this->stripe->configurationPages = [
+            ['object' => 'list', 'url' => '/v1/billing_portal/configurations', 'has_more' => true, 'data' => array_map($other, range(1, 100))],
+            ['object' => 'list', 'url' => '/v1/billing_portal/configurations', 'has_more' => false, 'data' => [[
+                'id' => 'bpc_found', 'object' => 'billing_portal.configuration',
+                'metadata' => ['argo_premium_prices' => $prices, 'argo_portal_version' => PREMIUM_PORTAL_VERSION, 'argo_plan_switching' => '1'],
+            ]]],
+        ];
+
+        $this->openPage();
+
+        $creates = array_filter($this->stripe->requests, fn(array $r) => $r['method'] === 'post' && str_ends_with((string) parse_url($r['url'], PHP_URL_PATH), '/configurations'));
+        $this->assertSame([], $creates);
+        $this->assertSame('bpc_found', $this->posted('/v1/billing_portal/sessions')['params']['configuration']);
+    }
 }
 
 /** Answers the Stripe calls a billing page makes: each plan's current price, no existing page setup, and a new setup and session. */
@@ -99,13 +207,16 @@ final class FakePortalStripe implements ClientInterface
 {
     /** @var list<array{method: string, url: string, headers: array, params: array}> */
     public array $requests = [];
+    /** The pages of existing page setups Stripe lists, one per request in turn. */
+    public array $configurationPages = [['object' => 'list', 'url' => '/v1/billing_portal/configurations', 'data' => []]];
+    private int $configurationPage = 0;
 
     public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
     {
         $this->requests[] = ['method' => $method, 'url' => $absUrl, 'headers' => $headers, 'params' => $params];
         $body = match ([$method, parse_url($absUrl, PHP_URL_PATH)]) {
             ['get', '/v1/prices'] => ['object' => 'list', 'data' => [$this->price((string) $params['lookup_keys'][0])]],
-            ['get', '/v1/billing_portal/configurations'] => ['object' => 'list', 'data' => []],
+            ['get', '/v1/billing_portal/configurations'] => $this->configurationPages[$this->configurationPage++] ?? ['object' => 'list', 'data' => []],
             ['post', '/v1/billing_portal/configurations'] => ['id' => 'bpc_test', 'object' => 'billing_portal.configuration'],
             ['post', '/v1/billing_portal/sessions'] => ['id' => 'bps_test', 'object' => 'billing_portal.session', 'url' => 'https://billing.stripe.com/p/session/test'],
             default => throw new \RuntimeException("Unexpected Stripe request: $method $absUrl"),
@@ -113,17 +224,23 @@ final class FakePortalStripe implements ClientInterface
         return [json_encode($body), 200, []];
     }
 
-    /** The active price for a lookup key, at the amount config/pricing.php gives, so the page creates no new price. */
+    /** The active price for a lookup key, at the amounts its price group gives, so the page creates no new price. */
     private function price(string $lookupKey): array
     {
-        $plan = str_contains($lookupKey, 'payroll') ? 'premium_payroll' : 'premium';
-        $cycle = str_ends_with($lookupKey, 'yearly') ? 'yearly' : 'monthly';
+        preg_match('/^argo_premium_(payroll_)?(monthly|yearly)(?:_(.+))?$/', $lookupKey, $match);
+        $plan = $match[1] !== '' ? 'premium_payroll' : 'premium';
+        $cycle = $match[2];
+        $group = premium_price_groups()[$match[3] ?? 'cad'];
+        $currency = strtolower($group['currency']);
         return [
             'id' => 'price_' . $lookupKey,
             'object' => 'price',
-            'unit_amount' => (int) round(premium_plan_price($plan, $cycle) * 100),
+            'unit_amount' => premium_stripe_minor(premium_plan_price($plan, $cycle), 'CAD'),
             'currency' => 'cad',
-            'currency_options' => ['inr' => ['unit_amount' => (int) round(premium_plan_price($plan, $cycle, 'INR') * 100), 'tax_behavior' => 'inclusive']],
+            'currency_options' => $currency === 'cad' ? [] : [$currency => [
+                'unit_amount' => premium_stripe_minor(premium_group_price($group, $plan, $cycle), $currency),
+                'tax_behavior' => $group['tax_included'] ? 'inclusive' : 'exclusive',
+            ]],
             'recurring' => ['interval' => $cycle === 'yearly' ? 'year' : 'month'],
         ];
     }

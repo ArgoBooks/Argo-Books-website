@@ -30,9 +30,9 @@ include __DIR__ . '/../../docs-header.php';
             <p>The free version costs nothing and never expires. Premium is
                 $<?php echo number_format($monthlyPrice, 0); ?> CAD/month, or
                 $<?php echo number_format($yearlyPrice, 0); ?> CAD/year which saves you
-                $<?php echo number_format($yearlySavings, 0); ?>. See the
-                <a href="../../../pricing/" class="link">pricing page</a> for payment options and
-                billing questions.</p>
+                $<?php echo number_format($yearlySavings, 0); ?>. In many countries, Premium has its own
+                price in your currency, and the <a href="../../../pricing/" class="link">pricing page</a>
+                shows it to you, along with payment options and answers to billing questions.</p>
 
             <p>Premium with payroll includes everything in Premium and adds payroll. It is
                 $<?php echo number_format($payrollMonthlyPrice, 0); ?> CAD/month, or

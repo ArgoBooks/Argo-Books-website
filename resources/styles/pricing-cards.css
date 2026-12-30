@@ -74,6 +74,12 @@
        and .pcard-features absorbs the slack via flex: 1. */
 }
 
+/* Where Premium with payroll isn't sold, the Free and Premium cards share the row. */
+.pcards-grid-two {
+    grid-template-columns: repeat(2, 1fr);
+    max-width: 760px;
+}
+
 .pcards-grid[data-active-cycle="monthly"] [data-cycle="yearly"] { display: none; }
 .pcards-grid[data-active-cycle="yearly"] [data-cycle="monthly"] { display: none; }
 
@@ -106,6 +112,17 @@
 
 .pcard-payroll {
     border-color: var(--premium-200);
+}
+
+/* Takes the place of both paid cards where Premium can't be bought. */
+.pcard-unavailable {
+    grid-column: span 2;
+}
+
+@media (max-width: 960px) {
+    .pcard-unavailable {
+        grid-column: auto;
+    }
 }
 
 /* Row alignment across the two cards.

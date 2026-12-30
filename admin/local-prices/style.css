@@ -1,0 +1,53 @@
+/* Local prices page */
+
+.local-prices-table .col-countries {
+    width: 28%;
+    white-space: normal;
+}
+
+.local-prices-table td {
+    vertical-align: top;
+}
+
+.price-group-key {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--gray-500);
+    margin-top: 4px;
+}
+
+.drift-down {
+    color: var(--red-600);
+    font-weight: 600;
+}
+
+.drift-up {
+    color: var(--emerald-700);
+    font-weight: 600;
+}
+
+.local-prices-hint {
+    color: var(--admin-text);
+    font-size: 0.85rem;
+    margin: 0 0 30px;
+}
+
+[data-theme="dark"] .price-group-key {
+    color: var(--gray-400);
+}
+
+[data-theme="dark"] .drift-down {
+    color: var(--red-400);
+}
+
+[data-theme="dark"] .drift-up {
+    color: var(--emerald-400);
+}
+
+.local-prices-muted {
+    color: var(--gray-500);
+}
+
+[data-theme="dark"] .local-prices-muted {
+    color: var(--gray-400);
+}

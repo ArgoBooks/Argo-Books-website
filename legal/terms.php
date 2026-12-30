@@ -128,7 +128,7 @@
                     require_once __DIR__ . '/../config/pricing.php';
                     $pricing = get_pricing_config();
                 ?>
-                <li><strong>Billing</strong>: Subscriptions are billed monthly or yearly, plus any sales tax that applies where you live. Premium is $<?php echo number_format($pricing['premium_monthly_price'], 0); ?> CAD a month or $<?php echo number_format($pricing['premium_yearly_price'], 0); ?> CAD a year. Premium with payroll is $<?php echo number_format($pricing['premium_payroll_monthly_price'], 0); ?> CAD a month or $<?php echo number_format($pricing['premium_payroll_yearly_price'], 0); ?> CAD a year. In India, Premium is &#8377;<?= number_format(premium_plan_price('premium', 'monthly', 'INR'), 0) ?> a month or &#8377;<?= number_format(premium_plan_price('premium', 'yearly', 'INR'), 0) ?> a year and Premium with payroll &#8377;<?= number_format(premium_plan_price('premium_payroll', 'monthly', 'INR'), 0) ?> a month or &#8377;<?= number_format(premium_plan_price('premium_payroll', 'yearly', 'INR'), 0) ?> a year, GST included. Elsewhere outside Canada, the CAD price is charged in your currency at Stripe's exchange rate on the day.</li>
+                <li><strong>Billing</strong>: Subscriptions are billed monthly or yearly. Premium is $<?php echo number_format($pricing['premium_monthly_price'], 0); ?> CAD a month or $<?php echo number_format($pricing['premium_yearly_price'], 0); ?> CAD a year, and Premium with payroll is $<?php echo number_format($pricing['premium_payroll_monthly_price'], 0); ?> CAD a month or $<?php echo number_format($pricing['premium_payroll_yearly_price'], 0); ?> CAD a year, plus any sales tax that applies where you live. Where we offer Premium in your own currency, you pay the price shown in that currency on our pricing page, which also says whether tax is included in it or added at checkout. Elsewhere, the CAD price is charged in your currency at Stripe's exchange rate on the day, or in CAD.</li>
                 <li><strong>Auto-Renewal</strong>: Subscriptions automatically renew unless cancelled before the billing date.</li>
                 <li><strong>Cancellation</strong>: You may cancel at any time from the Manage Billing page in your account. Access continues until the end of your billing period.</li>
                 <li><strong>Plan Changes</strong>: You may switch between monthly and yearly billing from the Manage Billing page. The switch takes effect right away: the unused value of your current billing period is credited toward the new plan, any difference is charged immediately, and the new billing period begins on the day you switch.</li>
@@ -230,7 +230,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: December 28, 2026</p>
+            <p class="last-updated">Last updated: December 29, 2026</p>
         </div>
     </div>
 
