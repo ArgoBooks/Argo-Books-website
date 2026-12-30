@@ -90,6 +90,10 @@ $hero_lang = $hero['language'] !== $lang ? ' lang="' . htmlspecialchars($hero['l
 
      <!-- Canonical URL -->
     <link rel="canonical" href="<?= site_home_url($lang) ?>">
+<?php foreach (array_keys(site_languages()) as $alternate_lang): ?>
+    <link rel="alternate" hreflang="<?= $alternate_lang ?>" href="<?= site_home_url($alternate_lang) ?>">
+<?php endforeach; ?>
+    <link rel="alternate" hreflang="x-default" href="<?= site_home_url('en') ?>">
 
     <!-- Preconnect hints -->
     <link rel="preconnect" href="https://www.googletagmanager.com">
