@@ -57,14 +57,6 @@ function cu_checkout_params(array $job, string $token): array
     ];
 }
 
-function cu_job_by_id(PDO $pdo, int $id): ?array
-{
-    $stmt = $pdo->prepare('SELECT * FROM catchup_jobs WHERE id = ? AND environment = ?');
-    $stmt->execute([$id, current_environment()]);
-    $job = $stmt->fetch();
-    return $job === false ? null : $job;
-}
-
 /** Keeps a job until an hour after a payment page closes, so the books are still there when the payment lands. */
 function cu_keep_job_past(PDO $pdo, int $jobId, int $sessionEndsAt): void
 {

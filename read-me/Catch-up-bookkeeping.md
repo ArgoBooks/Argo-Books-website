@@ -25,6 +25,8 @@ Both landing pages are drawn by `cu_render_landing()` in `lib/page.php` from an 
 5. **Pay.** `api/checkout.php` opens a Stripe payment page. Stripe returns the buyer to the results page with `paid=cs_...`, which unlocks the books at once. The webhook does the same thing in case the buyer closes the tab first.
 6. **Use.** A paid job shows every transaction, lets the owner change any category, and offers three downloads. More files can be added later at no extra cost: the uploader reopens the job with `?job=TOKEN`, and rebuilding keeps every line already sorted and every change made by hand. The files a payment covered cannot be removed, and a new file joins only when its statement is for one of the accounts already in the paid books, by account name or by the last digits of the account number. Any other file is turned away with a message saying to start new books for it.
 
+`api/build.php`, `api/edit.php` and `api/currency.php` each read the books, change them and save them, so they run inside `cu_with_books_lock()`, a MySQL lock per job (`catchup_books_<id>`) released in a `finally`. The work reads the job again once the lock is held. A second build call, from another tab, does not wait: it answers "not done yet" and the page checks back in 3 seconds. An edit or a currency change waits up to 10 seconds, then asks the owner to try again. `cu_save_books()` takes the status the books were read in and moves the job on only from that status, so a file added or removed during a long sorting step still sends the job back to uploading.
+
 ## Endpoints
 
 All under `catch-up-bookkeeping/api/`, all JSON, all rate limited per IP. Every endpoint except `start.php` takes the job token.
