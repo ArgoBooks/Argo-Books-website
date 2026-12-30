@@ -203,6 +203,32 @@ final class WebhookEndpointTest extends TestCase
         $this->assertSame(1, (int) $row['ended']);
     }
 
+    public function testLateUninstallRetryKeepsAStoreThatReinstalled(): void
+    {
+        $this->pdo->prepare(
+            'UPDATE shopify_shops SET access_token_enc = ?, refresh_token_enc = ?, refresh_expires_at = DATE_ADD(NOW(), INTERVAL 30 DAY),
+                    token_exchanged_at = NOW() WHERE id = ? AND environment = ?'
+        )->execute([portal_encrypt('shpat_new'), portal_encrypt('shprt_new'), $this->shopId, current_environment()]);
+
+        $response = $this->deliver('app/uninstalled', ['id' => 1], headers: ['X-Shopify-Triggered-At: ' . self::triggeredAt(time() - 3600)]);
+
+        $this->assertSame(200, $response['status']);
+        $shop = $this->shopRow();
+        $this->assertNull($shop['uninstalled_at']);
+        $this->assertNotNull($shop['refresh_token_enc']);
+    }
+
+    public function testUninstallAfterTheLastExchangeEndsTheStore(): void
+    {
+        $this->pdo->prepare('UPDATE shopify_shops SET token_exchanged_at = NOW() - INTERVAL 1 DAY WHERE id = ? AND environment = ?')
+            ->execute([$this->shopId, current_environment()]);
+
+        $response = $this->deliver('app/uninstalled', ['id' => 1], headers: ['X-Shopify-Triggered-At: ' . self::triggeredAt(time() - 60)]);
+
+        $this->assertSame(200, $response['status']);
+        $this->assertNotNull($this->shopRow()['uninstalled_at']);
+    }
+
     public function testReinstallAfterUninstallClearsUninstalledAt(): void
     {
         $this->assertSame(200, $this->deliver('app/uninstalled', ['id' => 1])['status']);

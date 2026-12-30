@@ -144,6 +144,7 @@ final class TokenStoreTest extends DatabaseTestCase
         $this->assertSame('America/Toronto', $row['iana_timezone']);
         $this->assertSame('CA', $row['country']);
         $this->assertSame(0, (int) $row['partner_development']);
+        $this->assertNotNull($row['token_exchanged_at']);
     }
 
     public function testFreshTokenIsReused(): void
@@ -177,6 +178,7 @@ final class TokenStoreTest extends DatabaseTestCase
         $this->assertSame('shpat_refreshed', portal_decrypt($row['access_token_enc']));
         $this->assertSame('shprt_refreshed', portal_decrypt($row['refresh_token_enc']));
         $this->assertEqualsWithDelta(3600, (int) $row['access_left'], 2);
+        $this->assertNull($row['token_exchanged_at'], 'a refresh is not a new install');
     }
 
     public function testRefreshInsideTransactionIsRefused(): void

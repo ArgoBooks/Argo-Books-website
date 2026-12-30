@@ -107,7 +107,7 @@ function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, a
 
     switch ($topic) {
         case 'app/uninstalled':
-            shopify_shop_uninstalled($pdo, $shopId);
+            shopify_shop_uninstalled($pdo, $shopId, $triggeredAt);
             return;
         case 'orders/create':
         case 'orders/updated':
@@ -191,12 +191,30 @@ function shopify_queue_order(PDO $pdo, int $shopId, string $orderGid, bool $from
 }
 
 /**
- * End everything the app holds open for a shop that has uninstalled it.
+ * Whether an uninstall Shopify created at $triggeredAt came before the shop's last token exchange, so it belongs to an earlier install.
  */
-function shopify_shop_uninstalled(PDO $pdo, int $shopId): void
+function shopify_uninstall_predates_exchange(?int $exchangedAt, ?int $triggeredAt): bool
+{
+    return $exchangedAt !== null && $triggeredAt !== null && $exchangedAt > $triggeredAt;
+}
+
+/**
+ * End everything the app holds open for a shop that has uninstalled it.
+ *
+ * $triggeredAt is when Shopify created the app/uninstalled webhook; a shop whose tokens were exchanged since then has been installed again and is kept.
+ */
+function shopify_shop_uninstalled(PDO $pdo, int $shopId, ?int $triggeredAt = null): void
 {
     $env = current_environment();
-    shopify_webhook_atomically($pdo, static function () use ($pdo, $shopId, $env): void {
+    shopify_webhook_atomically($pdo, static function () use ($pdo, $shopId, $triggeredAt, $env): void {
+        $stmt = $pdo->prepare('SELECT UNIX_TIMESTAMP(token_exchanged_at) FROM shopify_shops WHERE id = ? AND environment = ? FOR UPDATE');
+        $stmt->execute([$shopId, $env]);
+        $exchangedAt = $stmt->fetchColumn();
+        if (shopify_uninstall_predates_exchange($exchangedAt === false || $exchangedAt === null ? null : (int) $exchangedAt, $triggeredAt)) {
+            error_log('shopify webhook: app/uninstalled for shop ' . $shopId . ' skipped, its tokens were exchanged after the uninstall');
+            return;
+        }
+
         // The plan goes back to free so a reinstalled store has no paid access until its plan is read again.
         $pdo->prepare(
             "UPDATE shopify_shops

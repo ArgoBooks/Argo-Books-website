@@ -2383,6 +2383,7 @@ CREATE TABLE IF NOT EXISTS shopify_shops (
     access_expires_at DATETIME NULL,
     refresh_token_enc TEXT NULL COMMENT 'portal_encrypt() of the refresh token.',
     refresh_expires_at DATETIME NULL,
+    token_exchanged_at DATETIME NULL COMMENT 'When a session token last exchanged for this shop''s tokens; an app/uninstalled triggered before it belongs to an earlier install.',
     scopes VARCHAR(255) DEFAULT NULL,
     plan_handle VARCHAR(40) NOT NULL DEFAULT 'free' COMMENT 'free, premium or premium-payroll, as the Partner API last reported it.',
     plan_checked_at DATETIME DEFAULT NULL,

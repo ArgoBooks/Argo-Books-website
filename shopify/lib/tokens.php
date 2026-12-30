@@ -86,7 +86,7 @@ function shopify_access_token(PDO $pdo, int $shopId, ?string $idToken = null): s
             throw new ShopifyReauthNeeded('No session token or live refresh token for shop ' . $shopId);
         }
 
-        shopify_store_tokens($pdo, $shopId, $pair);
+        shopify_store_tokens($pdo, $shopId, $pair, $exchanged);
     } finally {
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lockName]);
     }
@@ -149,9 +149,9 @@ function shopify_token_request(string $shopDomain, array $grant): array
 }
 
 /**
- * Save a new token pair, encrypted, with the time each one expires.
+ * Save a new token pair, encrypted, with the time each one expires; $exchanged marks a pair a session token was exchanged for.
  */
-function shopify_store_tokens(PDO $pdo, int $shopId, array $pair): void
+function shopify_store_tokens(PDO $pdo, int $shopId, array $pair, bool $exchanged = false): void
 {
     $pdo->prepare(
         'UPDATE shopify_shops
@@ -159,7 +159,8 @@ function shopify_store_tokens(PDO $pdo, int $shopId, array $pair): void
              access_expires_at = IF(? IS NULL, NULL, DATE_ADD(NOW(), INTERVAL ? SECOND)),
              refresh_token_enc = COALESCE(?, refresh_token_enc),
              refresh_expires_at = IF(? IS NULL, refresh_expires_at, DATE_ADD(NOW(), INTERVAL ? SECOND)),
-             scopes = COALESCE(?, scopes)
+             scopes = COALESCE(?, scopes),
+             token_exchanged_at = IF(?, NOW(), token_exchanged_at)
          WHERE id = ? AND environment = ?'
     )->execute([
         portal_encrypt($pair['access_token']),
@@ -168,6 +169,7 @@ function shopify_store_tokens(PDO $pdo, int $shopId, array $pair): void
         $pair['refresh_token'] === null ? null : $pair['refresh_token_expires_in'],
         $pair['refresh_token_expires_in'],
         $pair['scope'],
+        $exchanged ? 1 : 0,
         $shopId,
         current_environment(),
     ]);
