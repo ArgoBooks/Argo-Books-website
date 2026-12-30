@@ -91,7 +91,7 @@ One payment through Stripe Managed Payments, on the same Stripe account and the 
 - What is read from it (the transactions), the finished books and the visitor's note about their business are stored compressed and encrypted with `portal_encrypt()`.
 - An unpaid job is deleted 7 days after it was started and a paid one 60 days after payment. `cron/catchup_purge.php` deletes expired jobs every day in both environments (see `Cron-jobs.md`), and `cu_purge_expired()` also runs whenever a new job is created.
 - The privacy policy has a Catch-up Bookkeeping section saying what is kept and for how long. Keep it in step with these numbers.
-- The results page is `noindex`, sends no referrer and is never cached. The admin page shows counts, the email and the amount paid, never a transaction.
+- The results page is `noindex`, sends no referrer and is never cached. The admin page shows counts, the email and the amount paid, never a transaction. Its funnel (started, reached the preview, paid, files read) counts the jobs started in the last 7 days, and its takings the payments of the last 60 days, since every job in those spans is still kept. A job that is paid counts as having reached the preview, and only a file that failed counts as unread, not one turned away for being another account.
 
 ## Downloads
 

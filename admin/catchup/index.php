@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../admin_session.php';
 require_once __DIR__ . '/../../db_connect.php';
+require_once __DIR__ . '/../../catch-up-bookkeeping/lib/jobs.php';
 
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
     header('Location: ../login.php');
@@ -18,41 +19,44 @@ $takings = [];
 $jobs = [];
 
 try {
-    // Unpaid jobs are deleted after a week, so "started" only ever covers the last seven days of them.
+    // An unpaid job is deleted 7 days after it starts, so the jobs started in the last 7 days are the only ones all still here to compare.
     $stmt = $pdo->prepare(
         "SELECT COUNT(*) AS started,
-                SUM(EXISTS (SELECT 1 FROM catchup_files f WHERE f.job_id = j.id)) AS with_files,
-                SUM(status = 'ready') AS built,
-                SUM(paid_at IS NOT NULL) AS paid,
-                SUM(refunded_at IS NOT NULL) AS refunded
-         FROM catchup_jobs j WHERE environment = ?"
+                COALESCE(SUM(EXISTS (SELECT 1 FROM catchup_files f WHERE f.job_id = j.id)), 0) AS with_files,
+                COALESCE(SUM(status = 'ready' OR paid_at IS NOT NULL), 0) AS built,
+                COALESCE(SUM(paid_at IS NOT NULL), 0) AS paid,
+                COALESCE(SUM(refunded_at IS NOT NULL), 0) AS refunded
+         FROM catchup_jobs j WHERE environment = ? AND created_at > NOW() - INTERVAL ? DAY"
     );
-    $stmt->execute([$env]);
+    $stmt->execute([$env, CU_PREVIEW_DAYS]);
     $totals = array_map('intval', $stmt->fetch() ?: $totals);
 
-    // Stripe charges each buyer in their own currency, so the takings are kept apart by currency and never added together.
+    // A paid job is deleted 60 days after its payment, so every payment of the last 60 days is still here. Stripe charges each buyer in their own currency, so the takings are kept apart by currency.
     $stmt = $pdo->prepare(
         "SELECT COALESCE(paid_currency, '') AS currency, SUM(amount_cents) AS cents
-         FROM catchup_jobs WHERE environment = ? AND paid_at IS NOT NULL AND refunded_at IS NULL AND amount_cents IS NOT NULL
+         FROM catchup_jobs
+         WHERE environment = ? AND paid_at > NOW() - INTERVAL ? DAY AND refunded_at IS NULL AND amount_cents IS NOT NULL
          GROUP BY paid_currency ORDER BY cents DESC"
     );
-    $stmt->execute([$env]);
+    $stmt->execute([$env, CU_PAID_DAYS]);
     foreach ($stmt->fetchAll() as $row) {
         $takings[] = trim(number_format((int) $row['cents'] / 100, 2) . ' ' . $row['currency']);
     }
 
+    // A skipped file was read but turned away for being another account, so only a failed one could not be read.
     $stmt = $pdo->prepare(
-        "SELECT COUNT(*) AS files, COALESCE(SUM(f.status <> 'done'), 0) AS failed
-         FROM catchup_files f JOIN catchup_jobs j ON j.id = f.job_id WHERE j.environment = ?"
+        "SELECT COUNT(*) AS files, COALESCE(SUM(f.status = 'failed'), 0) AS failed
+         FROM catchup_files f JOIN catchup_jobs j ON j.id = f.job_id
+         WHERE j.environment = ? AND j.created_at > NOW() - INTERVAL ? DAY"
     );
-    $stmt->execute([$env]);
+    $stmt->execute([$env, CU_PREVIEW_DAYS]);
     $files = array_map('intval', $stmt->fetch() ?: $files);
 
     $stmt = $pdo->prepare(
         "SELECT j.id, j.audience, j.status, j.line_count, j.currency, j.email, j.source_code, j.amount_cents, j.paid_currency,
                 j.paid_at, j.refunded_at, j.created_at, j.expires_at,
                 (SELECT COUNT(*) FROM catchup_files f WHERE f.job_id = j.id) AS file_count,
-                (SELECT COUNT(*) FROM catchup_files f WHERE f.job_id = j.id AND f.status <> 'done') AS failed_count
+                (SELECT COUNT(*) FROM catchup_files f WHERE f.job_id = j.id AND f.status = 'failed') AS failed_count
          FROM catchup_jobs j WHERE j.environment = ? ORDER BY j.id DESC LIMIT 100"
     );
     $stmt->execute([$env]);
@@ -77,7 +81,7 @@ include __DIR__ . '/../admin_header.php';
 
 <div class="stats-grid">
     <div class="stat-card">
-        <h3>Started</h3>
+        <h3>Started, last <?= CU_PREVIEW_DAYS ?> days</h3>
         <div class="value"><?= number_format($totals['started']) ?></div>
         <div class="subtext"><?= number_format($totals['with_files']) ?> added at least one file</div>
     </div>
@@ -92,12 +96,12 @@ include __DIR__ . '/../admin_header.php';
         <div class="subtext"><?= $share($totals['paid'], $totals['built']) ?> of previews, <?= number_format($totals['refunded']) ?> refunded</div>
     </div>
     <div class="stat-card">
-        <h3>Taken in</h3>
+        <h3>Taken in, last <?= CU_PAID_DAYS ?> days</h3>
         <div class="value"><?= htmlspecialchars($takings[0] ?? '0.00') ?></div>
         <div class="subtext"><?= count($takings) > 1 ? 'plus ' . htmlspecialchars(implode(', ', array_slice($takings, 1))) : 'with tax, after refunds' ?></div>
     </div>
     <div class="stat-card">
-        <h3>Files read</h3>
+        <h3>Files read, last <?= CU_PREVIEW_DAYS ?> days</h3>
         <div class="value"><?= number_format($files['files']) ?></div>
         <div class="subtext"><?= number_format($files['failed']) ?> could not be read</div>
     </div>
