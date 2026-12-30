@@ -104,7 +104,7 @@ Built in `lib/export.php` with the Profit Analyzer's `pa_write_xlsx()`.
 
 The rate limits are in `config/rate_limits.php` and each can be changed with `RL_CATCHUP_..._MAX` and `RL_CATCHUP_..._WINDOW` in `.env`. The site-wide file limit is the ceiling on what the free preview can cost in a day.
 
-The server must accept uploads of 15 MB: `upload_max_filesize` at 15M or more and `post_max_size` above it.
+`catch-up-bookkeeping/.htaccess` raises `upload_max_filesize` to 16M and `post_max_size` to 17M for these pages, above the 10M the root `.htaccess` sets. The size the page offers comes from `cu_max_file_bytes()`, which reads PHP's real limits, so if the server ignores that file the page offers the smaller size instead of letting a file through that PHP will drop. A file over `post_max_size` arrives with no fields at all, and `api/file.php` answers it as too large before it looks for the job.
 
 ## Environment variables
 

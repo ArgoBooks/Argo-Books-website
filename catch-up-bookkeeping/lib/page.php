@@ -49,7 +49,7 @@ function cu_render_landing(array $copy, string $root): void
     $counts = $summary['counts'];
     // The shared header sets $base for its own links, so this page's address prefix has a name of its own.
     $here = INVGEN_BASE . '/catch-up-bookkeeping/';
-    $maxMb = (int) (CU_MAX_FILE_BYTES / 1048576);
+    $maxMb = cu_max_file_mb();
     $faqs = $copy['faqs']($price);
     $e = fn(string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     $topCategory = max(1.0, (float) ($summary['categories'][0]['total'] ?? 1));
@@ -137,7 +137,7 @@ function cu_render_landing(array $copy, string $root): void
                      data-books="<?= $here ?>books/"
                      data-audience="<?= $e($copy['audience']) ?>"
                      data-max-files="<?= CU_MAX_FILES ?>"
-                     data-max-bytes="<?= CU_MAX_FILE_BYTES ?>">
+                     data-max-bytes="<?= cu_max_file_bytes() ?>">
                     <h2 class="cu-up-title"><?= $e($copy['up_title']) ?></h2>
 
                     <input type="file" id="cuPick" multiple hidden
@@ -406,7 +406,7 @@ function cu_page_faqs(string $price, bool $accountant): array
     $who = $accountant ? "your client's" : 'your';
     $days = CU_REFUND_DAYS;
     $faqs = [
-        ['q' => 'What files can I upload?', 'a' => 'Bank and credit card statements as PDFs, including scanned ones. Photos or PDFs of receipts and bills. CSV and Excel files exported from a bank, or a spreadsheet of sales or expenses. One set of books takes up to ' . CU_MAX_FILES . ' files of ' . (int) (CU_MAX_FILE_BYTES / 1048576) . ' MB each.'],
+        ['q' => 'What files can I upload?', 'a' => 'Bank and credit card statements as PDFs, including scanned ones. Photos or PDFs of receipts and bills. CSV and Excel files exported from a bank, or a spreadsheet of sales or expenses. One set of books takes up to ' . CU_MAX_FILES . ' files of ' . cu_max_file_mb() . ' MB each.'],
         ['q' => 'What do I see before I pay?', 'a' => 'The total income, expenses and profit, a month by month chart, the three biggest expense categories, the checks run on every statement, and the first ' . CU_PREVIEW_ROWS . ' transactions. The full list, the rest of the categories and the downloads unlock when you pay.'],
         ['q' => 'How accurate is it?', 'a' => 'Amounts and dates are read from the documents, and each statement is added up and compared with the closing balance printed on it, so a misread line shows up as a statement that does not add up. Categories are a judgment call, which is why you can change any of them, and why lines that could not be told apart are listed under Needs a look. Have an accountant look the books over before anything is filed.'],
         ['q' => 'Is ' . $who . ' financial data safe?', 'a' => 'Files are deleted from our server as soon as they are read. They are read by a paid AI service that does not train on your data. What is read from them is stored encrypted. A preview is deleted after ' . CU_PREVIEW_DAYS . ' days, and unlocked books after ' . CU_PAID_DAYS . ' days. We never ask for a bank login.'],

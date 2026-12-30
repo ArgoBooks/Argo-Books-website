@@ -163,6 +163,27 @@ function cu_price_label(): string
     return '$' . $amount . ' ' . $price['currency'];
 }
 
+/** The largest file this server takes, in whole megabytes: CU_MAX_FILE_BYTES, or less when PHP's own upload limits are lower. */
+function cu_max_file_bytes(): int
+{
+    $limits = [CU_MAX_FILE_BYTES];
+    $upload = @ini_parse_quantity((string) ini_get('upload_max_filesize'));
+    $post = @ini_parse_quantity((string) ini_get('post_max_size'));
+    if ($upload > 0) {
+        $limits[] = $upload;
+    }
+    // The job token and the multipart wrapping travel in the same body as the file.
+    if ($post > 0) {
+        $limits[] = $post - 65536;
+    }
+    return max(1, intdiv(min($limits), 1048576)) * 1048576;
+}
+
+function cu_max_file_mb(): int
+{
+    return intdiv(cu_max_file_bytes(), 1048576);
+}
+
 /** Local requests skip the limits so the page can be worked on without waiting a day. */
 function cu_is_local(string $ip): bool
 {

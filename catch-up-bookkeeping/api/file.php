@@ -9,16 +9,20 @@ require_once __DIR__ . '/../lib/books.php';
 ignore_user_abort(true);
 
 $ip = cu_api_begin();
+$tooLarge = 'This file is too large. The limit is ' . cu_max_file_mb() . ' MB.';
+// A body over post_max_size reaches PHP with every field dropped, the job included, so it is answered before the job is looked up.
+if ($_POST === [] && $_FILES === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    cu_fail(413, 'too_large', $tooLarge);
+}
 $job = cu_api_job($pdo, $_POST['job'] ?? null);
 
 $upload = $_FILES['file'] ?? null;
 if (!is_array($upload) || is_array($upload['error'] ?? null)) {
-    // A body larger than the server accepts arrives with no fields at all, which is why this message talks about size.
-    cu_fail(400, 'no_file', 'That file did not arrive. It may be too large: the limit is ' . (int) (CU_MAX_FILE_BYTES / 1048576) . ' MB.');
+    cu_fail(400, 'no_file', 'That file did not arrive. Please try it again.');
 }
 $name = mb_substr(basename((string) ($upload['name'] ?? 'file')), 0, 200);
-if (in_array($upload['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || (int) $upload['size'] > CU_MAX_FILE_BYTES) {
-    cu_fail(413, 'too_large', 'This file is too large. The limit is ' . (int) (CU_MAX_FILE_BYTES / 1048576) . ' MB.');
+if (in_array($upload['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || (int) $upload['size'] > cu_max_file_bytes()) {
+    cu_fail(413, 'too_large', $tooLarge);
 }
 if ($upload['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($upload['tmp_name']) || (int) $upload['size'] === 0) {
     cu_fail(400, 'upload_failed', 'That file did not upload properly. Please try it again.');
