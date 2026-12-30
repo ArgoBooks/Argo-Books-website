@@ -29,6 +29,10 @@ Full process, including where the numbers come from and how to verify them again
 
 The US rates live in the `us/` folder next to this one, as gzipped files named `{edition}.json.gz`. See `us/README.md`.
 
+## South Africa
+
+The South African rates live in the `za/` folder next to this one, as gzipped files named `{year}.json.gz`, one per tax year. The app ships the same files built in. See `za/README.md`, which also has the steps for the February 2027 update.
+
 ## Singapore
 
 The Singapore rates live in the `sg/` folder next to this one, as gzipped files named `{year}.json.gz`. See `sg/README.md`.
