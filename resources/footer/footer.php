@@ -63,6 +63,11 @@
   </div>
 </div>
 <div class="footer-bottom">
+  <nav class="footer-languages" aria-label="<?= t('footer.languages') ?>">
+    <?php foreach (site_languages() as $footer_lang => $footer_lang_name): ?>
+    <a href="<?= $base . site_home_path($footer_lang) ?>" hreflang="<?= $footer_lang ?>" lang="<?= $footer_lang ?>"<?= $footer_lang === site_lang() ? ' aria-current="true"' : '' ?>><?= htmlspecialchars($footer_lang_name) ?></a>
+    <?php endforeach; ?>
+  </nav>
   <p><?= t('footer.copyright') ?></p>
 </div>
 <?php
