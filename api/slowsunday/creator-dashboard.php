@@ -85,6 +85,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($email === null) {
             slowsunday_dashboard_go('Please enter a valid email address.', true);
         }
+        if (slowsunday_creator_sign_in_locked($email)) {
+            slowsunday_dashboard_go('Too many wrong codes were tried for this email. Please try again in ' . rate_limit_wait_phrase('slowsunday_creator_signin_email') . '.', true);
+        }
         foreach (['slowsunday_creator_code_ip' => get_client_ip(), 'slowsunday_creator_code_email' => $email] as $limit => $who) {
             if (rate_limit_hit($limit, $who)) {
                 slowsunday_dashboard_go('Too many codes requested. Please try again in ' . rate_limit_wait_phrase($limit) . '.', true);
@@ -95,7 +98,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         slowsunday_dashboard_go();
     }
     if ($action === 'code' && isset($_SESSION['email'])) {
+        if (rate_limit_hit('slowsunday_creator_signin_ip', get_client_ip())) {
+            slowsunday_dashboard_go('Too many sign-in tries. Please try again in ' . rate_limit_wait_phrase('slowsunday_creator_signin_ip') . '.', true);
+        }
         $id = slowsunday_creator_sign_in($pdo, $_SESSION['email'], (string) preg_replace('/\s+/', '', slowsunday_dashboard_field('code')));
+        if ($id === null && slowsunday_creator_sign_in_locked($_SESSION['email'])) {
+            slowsunday_dashboard_go('Too many wrong codes were tried for this email. Please try again in ' . rate_limit_wait_phrase('slowsunday_creator_signin_email') . '.', true);
+        }
         if ($id === null) {
             slowsunday_dashboard_go('That code did not work. Check it, or ask for a new one.', true);
         }

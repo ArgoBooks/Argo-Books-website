@@ -207,6 +207,23 @@ final class BundleTest extends StoreTestCase
         $this->assertSame(4, $this->countRows('SELECT COUNT(*) FROM slowsunday_purchases WHERE session_id = ? AND receipt_sent_at IS NOT NULL', [$session['id']]));
     }
 
+    public function test_a_bundle_receipt_still_being_sent_reads_as_owed_on_all_four(): void
+    {
+        $session = $this->payBundle();
+        $this->mailWorks = false;
+        $id = slowsunday_record_paid_bundle($this->pdo, $session);
+
+        $sentWhileSending = null;
+        slowsunday_mail_fake(function () use (&$sentWhileSending, $session): bool {
+            $sentWhileSending = $this->countRows('SELECT COUNT(*) FROM slowsunday_purchases WHERE session_id = ? AND receipt_sent_at IS NOT NULL', [$session['id']]);
+            return false;
+        });
+        slowsunday_record_paid_bundle($this->pdo, $session);
+
+        $this->assertSame(0, $sentWhileSending);
+        $this->assertTrue(slowsunday_receipt_pending($this->pdo, $id));
+    }
+
     public function test_a_full_refund_marks_all_four_and_a_partial_one_none(): void
     {
         $session = $this->payBundle();

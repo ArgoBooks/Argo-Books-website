@@ -138,6 +138,9 @@ function rate_limits(): array
         'slowsunday_creator_apply_ip' => [_rl_env('RL_SLOWSUNDAY_CREATOR_APPLY_IP_MAX', 5), _rl_env('RL_SLOWSUNDAY_CREATOR_APPLY_IP_WINDOW', 3600)],
         'slowsunday_creator_code_ip' => [_rl_env('RL_SLOWSUNDAY_CREATOR_CODE_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_CREATOR_CODE_IP_WINDOW', 900)],
         'slowsunday_creator_code_email' => [_rl_env('RL_SLOWSUNDAY_CREATOR_CODE_EMAIL_MAX', 3), _rl_env('RL_SLOWSUNDAY_CREATOR_CODE_EMAIL_WINDOW', 900)],
+        // Wrong sign-in codes a day: past the email's limit its live code is burned and no new one is sent, so a 6-digit code cannot be guessed over months.
+        'slowsunday_creator_signin_email' => [_rl_env('RL_SLOWSUNDAY_CREATOR_SIGNIN_EMAIL_MAX', 10), _rl_env('RL_SLOWSUNDAY_CREATOR_SIGNIN_EMAIL_WINDOW', 86400)],
+        'slowsunday_creator_signin_ip' => [_rl_env('RL_SLOWSUNDAY_CREATOR_SIGNIN_IP_MAX', 30), _rl_env('RL_SLOWSUNDAY_CREATOR_SIGNIN_IP_WINDOW', 86400)],
         'slowsunday_links_ip' => [_rl_env('RL_SLOWSUNDAY_LINKS_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_LINKS_IP_WINDOW', 3600)],
         'slowsunday_links_email' => [_rl_env('RL_SLOWSUNDAY_LINKS_EMAIL_MAX', 3), _rl_env('RL_SLOWSUNDAY_LINKS_EMAIL_WINDOW', 3600)],
         'slowsunday_send_link_ip' => [_rl_env('RL_SLOWSUNDAY_SEND_LINK_IP_MAX', 10), _rl_env('RL_SLOWSUNDAY_SEND_LINK_IP_WINDOW', 3600)],

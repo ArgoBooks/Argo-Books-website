@@ -1,10 +1,11 @@
 <?php
-// Stripe webhook for the Slow Sunday Games store's own Stripe account: checkout.session.completed, checkout.session.async_payment_succeeded and charge.refunded, for games, the Maximus Bundle, photo pets and photo pet gifts.
+// Stripe webhook for the Slow Sunday Games store's own Stripe account: checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded and charge.dispute.closed, for games, the Maximus Bundle, photo pets and photo pet gifts.
 
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../db_connect.php';
 require_once __DIR__ . '/../slowsunday/lib/bundle.php';
 require_once __DIR__ . '/../pixeltwin/lib/gifts.php';
+require_once __DIR__ . '/../slowsunday/lib/refunds.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     http_response_code(405);
@@ -63,16 +64,10 @@ try {
             }
             break;
         case 'charge.refunded':
-            // The charge carries the metadata its Checkout Session gave the payment, which names a photo pet order.
-            if (isset($object['metadata']['pixeltwin_order'])) {
-                pixeltwin_record_stripe_refund($pdo, $object);
-                break;
-            }
-            if (isset($object['metadata']['pixeltwin_gift'])) {
-                pixeltwin_record_gift_refund($pdo, $object);
-                break;
-            }
-            slowsunday_record_refund($pdo, $object);
+            slowsunday_record_charge_refund($pdo, $object);
+            break;
+        case 'charge.dispute.closed':
+            slowsunday_record_lost_dispute($pdo, $object);
             break;
     }
 } catch (\Throwable $e) {

@@ -343,7 +343,7 @@ function slowsunday_mark_paid(PDO $pdo, int $affiliateId, string $note, ?int $ex
 function slowsunday_send_creator_code(PDO $pdo, string $email): void
 {
     $email = slowsunday_normalize_email($email);
-    if ($email === null || slowsunday_creator_by_email($pdo, $email) === null) {
+    if ($email === null || slowsunday_creator_sign_in_locked($email) || slowsunday_creator_by_email($pdo, $email) === null) {
         return;
     }
     require_once __DIR__ . '/restore.php';
@@ -352,18 +352,37 @@ function slowsunday_send_creator_code(PDO $pdo, string $email): void
 }
 
 /**
- * The affiliate's id when this is their live sign-in code, which then stops working.
+ * Whether this address has had its day's worth of wrong sign-in codes, which stops sign-in and new codes until the day is over.
+ */
+function slowsunday_creator_sign_in_locked(string $email): bool
+{
+    require_once __DIR__ . '/../../rate_limit_helper.php';
+    $email = slowsunday_normalize_email($email);
+    return $email !== null && rate_limit_exceeded('slowsunday_creator_signin_email', $email);
+}
+
+/**
+ * The affiliate's id when this is their live sign-in code, which then stops working. A wrong code counts against the address, and the one that reaches the day's limit burns the live code.
  */
 function slowsunday_creator_sign_in(PDO $pdo, string $email, string $code): ?int
 {
     require_once __DIR__ . '/restore.php';
     $email = slowsunday_normalize_email($email);
-    $codeId = $email === null ? null : slowsunday_check_restore_code($pdo, $email, $code, 'creator');
-    if ($codeId === null) {
+    if ($email === null) {
         return null;
     }
-    $affiliate = slowsunday_creator_by_email($pdo, $email);
-    return $affiliate !== null && slowsunday_use_code($pdo, $codeId) ? (int) $affiliate['id'] : null;
+    if (!slowsunday_creator_sign_in_locked($email)) {
+        $codeId = slowsunday_check_restore_code($pdo, $email, $code, 'creator');
+        $affiliate = $codeId === null ? null : slowsunday_creator_by_email($pdo, $email);
+        if ($affiliate !== null && slowsunday_use_code($pdo, $codeId)) {
+            return (int) $affiliate['id'];
+        }
+        rate_limit_record('slowsunday_creator_signin_email', $email);
+    }
+    if (slowsunday_creator_sign_in_locked($email)) {
+        slowsunday_retire_codes($pdo, $email, 'creator');
+    }
+    return null;
 }
 
 /**
@@ -444,7 +463,18 @@ function slowsunday_set_paypal(PDO $pdo, int $affiliateId, mixed $email): bool
     if ($email === null) {
         return false;
     }
+    $stmt = $pdo->prepare('SELECT * FROM slowsunday_affiliates WHERE id = ? AND environment = ?');
+    $stmt->execute([$affiliateId, current_environment()]);
+    $affiliate = $stmt->fetch();
     $pdo->prepare('UPDATE slowsunday_affiliates SET paypal_email = ? WHERE id = ? AND environment = ?')
         ->execute([$email, $affiliateId, current_environment()]);
+
+    // The notice goes to the sign-in address, so a creator whose dashboard was taken over hears about the new payout address before it is paid.
+    if ($affiliate !== false && $affiliate['paypal_email'] !== $email) {
+        require_once __DIR__ . '/mail.php';
+        if (!slowsunday_send_paypal_changed($affiliate, $email)) {
+            error_log('slowsunday affiliate: affiliate ' . $affiliateId . ' was not told that their PayPal email changed');
+        }
+    }
     return true;
 }

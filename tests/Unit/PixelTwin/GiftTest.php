@@ -18,6 +18,9 @@ final class GiftTest extends DatabaseTestCase
     private array $mails = [];
     private bool $stripeDown = false;
     private bool $mailDown = false;
+    private int $retrieves = 0;
+    /** @var array<string, array> Charges Stripe knows, by id. */
+    private array $charges = [];
 
     protected function setUp(): void
     {
@@ -41,6 +44,10 @@ final class GiftTest extends DatabaseTestCase
                 ];
                 return ['id' => $id, 'url' => $this->sessions[$id]['url']];
             }
+            if ($op === 'charge') {
+                return $this->charges[$arg] ?? null;
+            }
+            $this->retrieves++;
             return $this->sessions[$arg] ?? null;
         });
         slowsunday_mail_fake(function (string $to, string $subject, string $html, string $text): bool {
@@ -223,6 +230,47 @@ final class GiftTest extends DatabaseTestCase
         $this->assertSame('expired', $this->gift($sessionId)['status']);
     }
 
+    public function test_the_cron_asks_stripe_about_a_capped_number_of_gift_checkouts_oldest_first(): void
+    {
+        $ids = [];
+        for ($i = 0; $i <= PIXELTWIN_GIFT_CHECKS_PER_RUN; $i++) {
+            $ids[] = $this->open();
+        }
+        // The first gift opened is made the newest, and each one after it a minute older.
+        foreach ($ids as $i => $sessionId) {
+            $this->pdo->prepare('UPDATE pixeltwin_gifts SET created_at = NOW() - INTERVAL ? MINUTE WHERE stripe_session_id = ?')->execute([10 + $i, $sessionId]);
+            $this->sessions[$sessionId]['status'] = 'expired';
+        }
+        $newest = $ids[0];
+        $this->sessions[$newest]['status'] = 'open';
+        $this->pay($newest);
+
+        $first = pixeltwin_settle_open_gifts($this->pdo);
+        $this->assertSame(PIXELTWIN_GIFT_CHECKS_PER_RUN, $first['checked']);
+        $this->assertSame(PIXELTWIN_GIFT_CHECKS_PER_RUN, $this->retrieves);
+        $this->assertSame(PIXELTWIN_GIFT_CHECKS_PER_RUN, $first['expired']);
+        $this->assertSame('open', $this->gift($newest)['status']);
+
+        $second = pixeltwin_settle_open_gifts($this->pdo);
+        $this->assertSame(1, $second['checked']);
+        $this->assertSame(1, $second['recovered']);
+        $this->assertSame('paid', $this->gift($newest)['status']);
+    }
+
+    public function test_the_cron_expires_a_gift_checkout_past_its_stripe_page_lifetime_without_asking(): void
+    {
+        $sessionId = $this->open();
+        $this->pdo->prepare('UPDATE pixeltwin_gifts SET created_at = NOW() - INTERVAL 26 HOUR WHERE stripe_session_id = ?')->execute([$sessionId]);
+
+        $counts = pixeltwin_settle_open_gifts($this->pdo);
+        $this->assertSame(0, $this->retrieves);
+        $this->assertSame(0, $counts['checked']);
+        $this->assertSame('expired', $this->gift($sessionId)['status']);
+
+        $this->assertNotNull(pixeltwin_record_gift_payment($this->pdo, $this->pay($sessionId)));
+        $this->assertSame('paid', $this->gift($sessionId)['status']);
+    }
+
     public function test_a_code_is_typed_in_any_case_with_or_without_dashes(): void
     {
         $this->assertSame('ABCD2345WXYZ', pixeltwin_normalize_gift_code(' abcd-2345 wxyz '));
@@ -321,6 +369,21 @@ final class GiftTest extends DatabaseTestCase
         $this->assertSame(0, pixeltwin_web_credits($this->pdo, $this->friend));
         $this->assertSame(0, (int) $this->order($made)['tries_left']);
         $this->assertNotNull($this->order($made)['refunded_at']);
+    }
+
+    public function test_a_lost_dispute_cancels_a_gift_like_a_full_refund(): void
+    {
+        require_once PROJECT_ROOT . '/slowsunday/lib/refunds.php';
+        $sessionId = $this->open();
+        $code = pixeltwin_record_gift_payment($this->pdo, $this->pay($sessionId))['code'];
+        $this->charges['ch_test_gift'] = ['id' => 'ch_test_gift', 'livemode' => false, 'refunded' => false, 'metadata' => $this->sessions[$sessionId]['metadata']];
+
+        $this->assertFalse(slowsunday_record_lost_dispute($this->pdo, ['charge' => 'ch_test_gift', 'status' => 'under_review', 'livemode' => false]));
+        $this->assertSame(['status' => 'paid', 'code' => pixeltwin_format_gift_code($code), 'pets' => 1], pixeltwin_gift_for_thanks($this->pdo, $sessionId));
+
+        $this->assertTrue(slowsunday_record_lost_dispute($this->pdo, ['charge' => 'ch_test_gift', 'status' => 'lost', 'livemode' => false]));
+        $this->assertSame('cancelled', pixeltwin_redeem_gift($this->pdo, $this->friend, $code)['result']);
+        $this->assertSame(['status' => 'refunded'], pixeltwin_gift_for_thanks($this->pdo, $sessionId));
     }
 
     public function test_a_partial_refund_changes_nothing(): void

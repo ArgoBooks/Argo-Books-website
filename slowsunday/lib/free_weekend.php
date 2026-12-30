@@ -80,5 +80,5 @@ function slowsunday_send_free_weekend_email(string $email, array $game): bool
     $text = "$intro\n\n$steps\n\n" . slowsunday_downloads_text($game)
         . "\nIf anything is not right, just reply to this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail($email, $game['name'] . ' is yours to keep', $html, $text);
+    return slowsunday_send_mail($email, $game['name'] . ' is yours to keep', $html, $text, ['kind' => 'free weekend']);
 }
