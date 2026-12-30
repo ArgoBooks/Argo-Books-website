@@ -67,6 +67,30 @@ final class LocalPriceTableTest extends TestCase
         $this->assertSame([24, 240], [premium_local_price_table()['SG']['payroll_monthly'], premium_local_price_table()['SG']['payroll_yearly']]);
     }
 
+    public function test_payroll_is_offered_only_in_the_payroll_countries(): void
+    {
+        foreach (PREMIUM_PAYROLL_COUNTRIES as $country) {
+            $this->assertTrue(premium_payroll_offered_in($country), $country);
+        }
+        $this->assertTrue(premium_payroll_offered_in('za'));
+        $this->assertTrue(premium_payroll_offered_in(null));
+        $this->assertTrue(premium_payroll_offered_in(''));
+        $this->assertFalse(premium_payroll_offered_in('DE'));
+        $this->assertFalse(premium_payroll_offered_in('PR'));
+        $this->assertFalse(premium_payroll_offered_in('CN'));
+    }
+
+    public function test_a_country_taken_off_the_payroll_list_loses_its_payroll_price(): void
+    {
+        $groups = premium_build_price_groups(premium_local_price_table(), ['CA', 'US', 'IN', 'SG']);
+
+        $this->assertArrayNotHasKey('zar_99_990_199_1990_incl', $groups);
+        $this->assertSame(['ZA'], $groups['zar_99_990_incl']['countries']);
+        $this->assertNull($groups['zar_99_990_incl']['payroll_monthly']);
+        $this->assertSame(24.0, $groups['sgd_12_120_24_240_incl']['payroll_monthly']);
+        $this->assertSame(premium_price_groups(), premium_build_price_groups(premium_local_price_table(), PREMIUM_PAYROLL_COUNTRIES));
+    }
+
     public function test_each_currency_has_at_most_one_payroll_price(): void
     {
         $currencies = [];

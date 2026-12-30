@@ -191,9 +191,12 @@ function premium_price_group_key(array $row): string
 function premium_price_groups(): array
 {
     static $groups = null;
-    if ($groups !== null) {
-        return $groups;
-    }
+    return $groups ??= premium_build_price_groups(premium_local_price_table(), PREMIUM_PAYROLL_COUNTRIES);
+}
+
+/** The price groups for a price table, where only the countries in $payrollCountries keep a payroll price of their own. */
+function premium_build_price_groups(array $table, array $payrollCountries): array
+{
     $groups = ['cad' => [
         'key' => 'cad',
         'currency' => 'CAD',
@@ -206,10 +209,13 @@ function premium_price_groups(): array
         'cad_at_set' => premium_plan_price('premium', 'monthly'),
         'set_on' => null,
     ]];
-    foreach (premium_local_price_table() as $country => $row) {
+    foreach ($table as $country => $row) {
         if ($row['currency'] === 'CAD') {
             $groups['cad']['countries'][] = $country;
             continue;
+        }
+        if (!in_array($country, $payrollCountries, true)) {
+            unset($row['payroll_monthly'], $row['payroll_yearly']);
         }
         $key = premium_price_group_key($row);
         $groups[$key] ??= [
@@ -233,6 +239,13 @@ function premium_price_groups(): array
 function premium_sold_in(?string $country): bool
 {
     return !in_array(strtoupper((string) $country), PREMIUM_UNSOLD_COUNTRIES, true);
+}
+
+/** Whether Premium with payroll is sold to and shown in a country; an unknown country gets it, as Canada does. */
+function premium_payroll_offered_in(?string $country): bool
+{
+    $country = strtoupper((string) $country);
+    return $country === '' || in_array($country, PREMIUM_PAYROLL_COUNTRIES, true);
 }
 
 /** The price group of a country with a price of its own, or null for any other country. */
@@ -389,6 +402,7 @@ function premium_display_prices(?string $country, ?array $rates = null): array
     return [
         'country' => $country === null || $country === '' ? null : strtoupper($country),
         'sellable' => premium_sold_in($country),
+        'payroll_offered' => premium_payroll_offered_in($country),
         'currency' => $premium['currency'],
         'symbol' => $premium['symbol'],
         'exact' => $premium['exact'],

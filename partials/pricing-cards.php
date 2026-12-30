@@ -24,10 +24,13 @@ require_once __DIR__ . '/../resources/icons.php';
 $pcPlans  = get_plan_features();
 $pcPrices = premium_display_prices(visitor_country());
 $pcSellable = $pcPrices['sellable'];
+$pcPayroll = $pcPrices['payroll_offered'];
 $pcFree = $pcPrices['plans']['premium'];
-$pcSavings = ($pcPrices['yearly_savings_exact'] ? '' : 'about ') . premium_display_amount($pcPrices, $pcPrices['yearly_savings']);
+$pcSavings = $pcPayroll
+    ? ($pcPrices['yearly_savings_exact'] ? '' : 'about ') . premium_display_amount($pcPrices, $pcPrices['yearly_savings'])
+    : ($pcFree['exact'] ? '' : 'about ') . premium_display_amount($pcFree, $pcFree['savings']);
 $pcCards = [];
-foreach (['premium', 'premium_payroll'] as $pcPlan) {
+foreach ($pcPayroll ? ['premium', 'premium_payroll'] : ['premium'] as $pcPlan) {
     $pcPlanPrices = $pcPrices['plans'][$pcPlan];
     $pcCurrency = $pcPlanPrices['currency'];
     $pcYearlyAmount = premium_money_with_code($pcPlanPrices['yearly'], $pcCurrency);
@@ -72,7 +75,7 @@ $pcPremiumBase = $pcPremiumUrl;
      via subgrid (see pricing-cards.css), so the CTAs stay level no matter how
      many lines the pitch wraps to. Keep the cards' child counts equal, hence
      the hidden lead-in on the Free card. -->
-<div class="pcards-grid" data-active-cycle="monthly">
+<div class="pcards-grid<?= $pcSellable && !$pcPayroll ? ' pcards-grid-two' : '' ?>" data-active-cycle="monthly">
     <!-- Free -->
     <div class="pcard pcard-free">
         <p class="pcard-name"><span class="pcard-chip">Free</span> Plan</p>
@@ -159,6 +162,7 @@ $pcPremiumBase = $pcPremiumUrl;
         </ul>
     </div>
 
+    <?php if ($pcPayroll): ?>
     <!-- Premium with payroll; the desktop app links straight to this card by its id. -->
     <div class="pcard pcard-payroll" id="premium-payroll">
         <p class="pcard-name"><span class="pcard-chip pcard-chip-premium">Premium</span> with payroll</p>
@@ -195,6 +199,7 @@ $pcPremiumBase = $pcPremiumUrl;
             <?php endforeach; ?>
         </ul>
     </div>
+    <?php endif; ?>
     <?php endif; ?>
 </div>
 <?php
