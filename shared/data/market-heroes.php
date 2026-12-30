@@ -138,15 +138,6 @@ return [
             'subtitle' => 'Schreib Rechnungen, scanne Belege und behalte Einnahmen und Ausgaben im Blick, mit 19 % und 7 % Umsatzsteuer und der Kleinunternehmerregelung. Läuft offline, deine Daten bleiben auf deinem Rechner. Kostenlos starten.',
         ],
     ],
-    'DK' => [
-        'lines' => ['Danish accounting', 'and VAT for', 'small business'],
-        'subtitle' => 'Track income and expenses, send invoices, scan receipts, and see the moms you owe each period, with a reminder before Skattestyrelsen\'s due date. Works offline, and your books stay on your computer. Free to start.',
-        'local' => [
-            'language' => 'da',
-            'lines' => ['Regnskab og moms', 'for små danske', 'virksomheder'],
-            'subtitle' => 'Hold styr på indtægter og udgifter, send fakturaer, scan bilag og se, hvad du skal betale i moms, før fristen hos Skattestyrelsen. Virker uden internet, og dit regnskab bliver på din computer. Gratis at komme i gang.',
-        ],
-    ],
     'EE' => [
         'lines' => ['Estonian accounting', 'and VAT for', 'small business'],
         'subtitle' => 'Track income and expenses, send invoices, scan receipts, and see the käibemaks you owe each month, with a reminder before EMTA\'s due date. Works offline, and your books stay on your computer. Free to start.',
@@ -465,7 +456,7 @@ return [
     ],
     'SG' => [
         'lines' => ['Singapore accounting', 'with GST for', 'small business'],
-        'subtitle' => 'Send tax invoices, scan receipts, and get each quarter\'s GST worked out for your return. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
+        'subtitle' => 'Send invoices, scan receipts, and get each quarter\'s GST worked out for your return. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
         'local' => null,
     ],
     'SI' => [
