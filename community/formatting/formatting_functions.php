@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../../url_host.php';
+
 /**
  * Parse and render formatted text from user input
  * 
@@ -110,20 +112,11 @@ function process_links($text, array &$links = [])
  */
 function is_allowed_url($url)
 {
-    // Parse the URL to get the host
-    $parsed_url = parse_url($url);
-
-    if ($parsed_url === false || !isset($parsed_url['host'])) {
+    // The host list means nothing if the scheme can be javascript: or data:, or if a browser would read a different host.
+    $host = strict_url_host((string) $url, ['http', 'https']);
+    if ($host === null) {
         return false;
     }
-
-    // The host list means nothing if the scheme can be javascript: or data:
-    $scheme = strtolower($parsed_url['scheme'] ?? '');
-    if ($scheme !== 'http' && $scheme !== 'https') {
-        return false;
-    }
-
-    $host = strtolower($parsed_url['host']);
 
     // Define allowed domains organized by category
     $allowed_domains = [
