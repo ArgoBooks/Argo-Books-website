@@ -18,6 +18,9 @@ $books = cu_load_books($job);
 if ($books === []) {
     cu_fail(500, 'lost', 'These books could not be opened. Please email contact@argorobots.com and we will sort it out.');
 }
+if (($books['currency_source'] ?? '') === 'found') {
+    cu_fail(400, 'currency_printed', 'These books are in the currency printed on your statements.');
+}
 
 // The pick is kept on the job as well as in the books, so a rebuild after adding files keeps it.
 $pdo->prepare('UPDATE catchup_jobs SET chosen_currency = ? WHERE id = ? AND environment = ?')->execute([$currency, $job['id'], current_environment()]);
