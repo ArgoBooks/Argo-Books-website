@@ -317,7 +317,7 @@ return (static function (): array {
         'pixeltwin' => [
             'label'     => 'Pixel Twin',
             'frequency' => 'every 5 minutes',
-            'description' => "Keeps Pixel Twin orders moving and cleans up after them. It polls PixelLab for orders no player is watching, times out jobs that stopped answering, asks Steam about purchases left unfinished for a day, expires unpaid orders left for a day, and deletes the photos and clip folders that are due. The photo deletion is a promise made to players, so a run that stops happening is a privacy problem. 'Timed out' counts jobs that went quiet and were failed or sent back to the queue; a steady number there means PixelLab is dropping work. 'Advance failed' counts orders the run could not move along and should stay at zero. 'Payments recovered' counts purchases Steam says were charged that the game never finished, now paid; 'Payments unconfirmed' counts purchases Steam could not answer for and should stay at zero. 'Gifts recovered' counts photo pet gifts paid at Stripe that the webhook missed, now given their code and emailed.",
+            'description' => "Keeps Pixel Twin orders moving and cleans up after them. It polls PixelLab for orders no player is watching, times out jobs that stopped answering, asks Steam about purchases left unfinished for a day, expires unpaid orders left for a day, and deletes the photos and clip folders that are due. The photo deletion is a promise made to players, so a run that stops happening is a privacy problem. 'Timed out' counts jobs that went quiet and were failed or sent back to the queue; a steady number there means PixelLab is dropping work. 'Advance failed' counts orders the run could not move along and should stay at zero. 'Payments recovered' counts purchases Steam says were charged that the game never finished, now paid; 'Payments unconfirmed' counts purchases Steam could not answer for and should stay at zero. 'Gifts recovered' counts photo pet gifts paid at Stripe that the webhook missed, now given their code and emailed. 'Gifts checked' counts the open gift checkouts asked about at Stripe, at most 50 a run, oldest first; a run at 50 means more are waiting.",
             'metrics'   => [
                 'advanced'        => 'Advanced',
                 'jobs_timed_out'  => 'Timed out',
@@ -328,6 +328,7 @@ return (static function (): array {
                 'payments_recovered'   => 'Payments recovered',
                 'payments_unconfirmed' => 'Payments unconfirmed',
                 'gifts_recovered'      => 'Gifts recovered',
+                'gifts_checked'        => 'Gifts checked',
             ],
             'expected_interval_hours' => 1,
         ],

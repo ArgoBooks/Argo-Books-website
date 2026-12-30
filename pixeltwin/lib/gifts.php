@@ -8,6 +8,9 @@ const PIXELTWIN_GIFT_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const PIXELTWIN_GIFT_CODE_LENGTH = 12;
 const PIXELTWIN_GIFT_SIZES = [1, PIXELTWIN_PACK_SIZE];
 const PIXELTWIN_GIFT_OPEN_DAYS = 2;
+// A Stripe Checkout page closes 24 hours after it opens; the extra hour lets the last checks see Stripe's own answer.
+const PIXELTWIN_GIFT_CHECKOUT_HOURS = 25;
+const PIXELTWIN_GIFT_CHECKS_PER_RUN = 50;
 
 function pixeltwin_gift_price_cents(int $pets): int
 {
@@ -180,7 +183,7 @@ function pixeltwin_send_gift_email(array $gift): bool
     $text = "Thank you for giving $what in Pixel Twin! Here is the gift code:\n\n$code\n\n$how\n\n"
         . "Stripe has emailed your receipt. If anything is not right, just reply to this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail((string) $gift['email'], 'Your Pixel Twin gift code: ' . $code, $html, $text);
+    return slowsunday_send_mail((string) $gift['email'], 'Your Pixel Twin gift code: ' . $code, $html, $text, ['kind' => 'gift code']);
 }
 
 /**
@@ -295,21 +298,31 @@ function pixeltwin_redeem_gift(PDO $pdo, string $player, string $code): array
 }
 
 /**
- * Asks Stripe about gift checkouts the webhook has not settled, so a code is still made and emailed when the webhook never arrives.
+ * Asks Stripe about gift checkouts the webhook has not settled, oldest first and a capped number a run, so a code is still made and emailed when the webhook never arrives.
  *
- * @return array{recovered:int, expired:int}
+ * @return array{recovered:int, expired:int, checked:int}
  */
 function pixeltwin_settle_open_gifts(PDO $pdo): array
 {
-    $counts = ['recovered' => 0, 'expired' => 0];
+    $counts = ['recovered' => 0, 'expired' => 0, 'checked' => 0];
     $env = current_environment();
     $stale = $pdo->prepare("UPDATE pixeltwin_gifts SET status = 'expired' WHERE environment = ? AND status = 'open' AND stripe_session_id IS NULL AND created_at < NOW() - INTERVAL 1 HOUR");
     $stale->execute([$env]);
     $counts['expired'] += $stale->rowCount();
 
-    $open = $pdo->prepare("SELECT stripe_session_id FROM pixeltwin_gifts WHERE environment = ? AND status = 'open' AND stripe_session_id IS NOT NULL AND created_at < NOW() - INTERVAL 5 MINUTE");
+    // Stripe has closed these pages, and a payment made before it did is still recorded by the webhook or the thanks page, which accept an expired gift.
+    $closed = $pdo->prepare("UPDATE pixeltwin_gifts SET status = 'expired' WHERE environment = ? AND status = 'open' AND created_at < NOW() - INTERVAL ? HOUR");
+    $closed->execute([$env, PIXELTWIN_GIFT_CHECKOUT_HOURS]);
+    $counts['expired'] += $closed->rowCount();
+
+    $open = $pdo->prepare(
+        "SELECT stripe_session_id FROM pixeltwin_gifts
+         WHERE environment = ? AND status = 'open' AND stripe_session_id IS NOT NULL AND created_at < NOW() - INTERVAL 5 MINUTE
+         ORDER BY created_at, id LIMIT " . PIXELTWIN_GIFT_CHECKS_PER_RUN
+    );
     $open->execute([$env]);
     foreach ($open->fetchAll(PDO::FETCH_COLUMN) as $sessionId) {
+        $counts['checked']++;
         try {
             $session = slowsunday_stripe_call('retrieve', $sessionId);
         } catch (SlowSundayUnavailable) {

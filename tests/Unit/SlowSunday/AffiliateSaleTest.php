@@ -230,4 +230,28 @@ final class AffiliateSaleTest extends StoreTestCase
         $this->assertTrue(slowsunday_send_download_link('player@example.test', 'farmus', '<x>'));
         $this->assertStringNotContainsString('ref=', $this->mails[1]['text']);
     }
+
+    public function test_a_lost_dispute_voids_an_unpaid_commission_and_locks_all_four_games(): void
+    {
+        $this->affiliate();
+        $session = $this->payBundle('bob');
+        slowsunday_record_paid_bundle($this->pdo, $session);
+
+        $this->assertTrue(slowsunday_record_lost_dispute($this->pdo, $this->disputeOf($session, 'lost')));
+
+        $this->assertSame(['void'], array_column($this->commissions($session['id']), 'status'));
+        $this->assertSame('refunded', slowsunday_bundle_status($this->pdo, $session['id']));
+    }
+
+    public function test_a_commission_already_paid_out_stays_paid_after_a_lost_dispute(): void
+    {
+        $this->affiliate();
+        $session = $this->payBundle('bob');
+        slowsunday_record_paid_bundle($this->pdo, $session);
+        $this->pdo->prepare("UPDATE slowsunday_commissions SET status = 'paid' WHERE session_id = ?")->execute([$session['id']]);
+
+        slowsunday_record_lost_dispute($this->pdo, $this->disputeOf($session, 'lost'));
+
+        $this->assertSame(['paid'], array_column($this->commissions($session['id']), 'status'));
+    }
 }

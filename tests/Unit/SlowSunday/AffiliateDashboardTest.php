@@ -139,4 +139,63 @@ class AffiliateDashboardTest extends StoreTestCase
         $this->assertTrue(slowsunday_set_paypal($this->pdo, $id, ' Pay@Example.test '));
         $this->assertSame('pay@example.test', slowsunday_creator_affiliate($this->pdo, $id)['paypal_email']);
     }
+
+    public function test_a_days_worth_of_wrong_codes_burns_the_live_code_and_stops_new_ones(): void
+    {
+        $this->affiliate('Ada');
+        $limit = rate_limit_max('slowsunday_creator_signin_email');
+        $code = '';
+        for ($i = 0; $i < $limit; $i++) {
+            // A fresh code before the last wrong one shows the limit burns a code that still has tries left.
+            if ($i % SLOWSUNDAY_CODE_TRIES === 0 || $i === $limit - 1) {
+                slowsunday_send_creator_code($this->pdo, 'ada@example.test');
+                $code = $this->mailedCode();
+            }
+            $this->assertFalse(slowsunday_creator_sign_in_locked('ada@example.test'));
+            $this->assertNull(slowsunday_creator_sign_in($this->pdo, 'ada@example.test', $code === '000000' ? '111111' : '000000'));
+        }
+
+        $this->assertTrue(slowsunday_creator_sign_in_locked('Ada@Example.test'));
+        $this->assertNull(slowsunday_creator_sign_in($this->pdo, 'ada@example.test', $code));
+        $this->assertSame(0, $this->countRows("SELECT COUNT(*) FROM slowsunday_restore_codes WHERE scope = 'creator' AND email = 'ada@example.test' AND used_at IS NULL"));
+
+        $sent = count($this->mails);
+        slowsunday_send_creator_code($this->pdo, 'ada@example.test');
+        $this->assertCount($sent, $this->mails);
+    }
+
+    public function test_a_right_code_does_not_count_against_the_days_limit(): void
+    {
+        $affiliate = $this->affiliate('Ada');
+        for ($i = 0; $i < rate_limit_max('slowsunday_creator_signin_email'); $i++) {
+            slowsunday_send_creator_code($this->pdo, 'ada@example.test');
+            $this->assertSame((int) $affiliate['id'], slowsunday_creator_sign_in($this->pdo, 'ada@example.test', $this->mailedCode()));
+        }
+        $this->assertFalse(slowsunday_creator_sign_in_locked('ada@example.test'));
+    }
+
+    public function test_a_new_paypal_email_is_told_to_the_creator_at_their_sign_in_address(): void
+    {
+        $id = (int) $this->affiliate('Ada')['id'];
+        $this->assertTrue(slowsunday_set_paypal($this->pdo, $id, 'first@example.test'));
+        $this->assertTrue(slowsunday_set_paypal($this->pdo, $id, 'other@example.test'));
+        $this->assertTrue(slowsunday_set_paypal($this->pdo, $id, 'Other@Example.test'));
+
+        $this->assertCount(2, $this->mails);
+        $this->assertSame(['ada@example.test', 'ada@example.test'], array_column($this->mails, 'to'));
+        $this->assertSame('Your Slow Sunday Games payout email was changed', $this->mails[1]['subject']);
+        foreach ([$this->mails[1]['text'], $this->mails[1]['html']] as $body) {
+            $this->assertStringContainsString('from first@example.test to other@example.test', $body);
+            $this->assertStringContainsString('reply to this email', $body);
+        }
+        $this->assertStringContainsString('was set to first@example.test', $this->mails[0]['text']);
+    }
+
+    public function test_a_paypal_email_saved_while_the_notice_fails_is_still_saved(): void
+    {
+        $id = (int) $this->affiliate('Ada')['id'];
+        $this->mailWorks = false;
+        $this->assertTrue(slowsunday_set_paypal($this->pdo, $id, 'pay@example.test'));
+        $this->assertSame('pay@example.test', slowsunday_creator_affiliate($this->pdo, $id)['paypal_email']);
+    }
 }

@@ -271,8 +271,8 @@ function slowsunday_record_paid_session(PDO $pdo, array $session): ?int
  */
 function slowsunday_receipt_pending(PDO $pdo, int $purchaseId): bool
 {
-    $stmt = $pdo->prepare('SELECT email, receipt_sent_at FROM slowsunday_purchases WHERE id = ?');
-    $stmt->execute([$purchaseId]);
+    $stmt = $pdo->prepare('SELECT email, receipt_sent_at FROM slowsunday_purchases WHERE id = ? AND environment = ?');
+    $stmt->execute([$purchaseId, current_environment()]);
     $row = $stmt->fetch();
     return $row !== false && $row['receipt_sent_at'] === null && slowsunday_normalize_email($row['email']) !== null;
 }
@@ -284,18 +284,37 @@ function slowsunday_link_install(PDO $pdo, int $purchaseId, string $installHash)
 }
 
 /**
- * Claims the receipt before sending so two callers cannot both send, and gives the claim back on failure so the next call retries.
+ * Runs $send while holding the purchase's receipt lock, or skips it while another call is sending, whose receipt still reads as owed until it has gone.
+ */
+function slowsunday_with_receipt_lock(PDO $pdo, int $purchaseId, callable $send): void
+{
+    $name = 'slowsunday_receipt_' . $purchaseId;
+    $lock = $pdo->prepare('SELECT GET_LOCK(?, 0)');
+    $lock->execute([$name]);
+    if ((int) $lock->fetchColumn() !== 1) {
+        return;
+    }
+    try {
+        $send();
+    } finally {
+        $release = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+        $release->execute([$name]);
+        $release->fetchColumn();
+    }
+}
+
+/**
+ * Sends the receipt once and marks it sent only after it has gone, so a failed send is retried by the next call or the webhook's retry.
  */
 function slowsunday_send_receipt_once(PDO $pdo, array $purchase, array $game): void
 {
-    $claim = $pdo->prepare('UPDATE slowsunday_purchases SET receipt_sent_at = NOW() WHERE id = ? AND receipt_sent_at IS NULL');
-    $claim->execute([$purchase['id']]);
-    if ($claim->rowCount() !== 1) {
-        return;
-    }
-    if (!slowsunday_send_receipt($purchase, $game)) {
-        $pdo->prepare('UPDATE slowsunday_purchases SET receipt_sent_at = NULL WHERE id = ?')->execute([$purchase['id']]);
-    }
+    slowsunday_with_receipt_lock($pdo, (int) $purchase['id'], function () use ($pdo, $purchase, $game): void {
+        if (!slowsunday_receipt_pending($pdo, (int) $purchase['id']) || !slowsunday_send_receipt($purchase, $game)) {
+            return;
+        }
+        $pdo->prepare('UPDATE slowsunday_purchases SET receipt_sent_at = NOW() WHERE id = ? AND environment = ? AND receipt_sent_at IS NULL')
+            ->execute([$purchase['id'], current_environment()]);
+    });
 }
 
 /**

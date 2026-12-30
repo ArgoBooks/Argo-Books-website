@@ -184,7 +184,7 @@ function pixeltwin_advance_idle_orders(PDO $pdo): array
 /**
  * One cron pass; time-outs and checked-order expiry cover every environment, and advancing, payments and the disk only this one.
  *
- * @return array{advanced:int, photos_deleted:int, expired:int, folders_deleted:int, jobs_timed_out:int, advance_failed:int, payments_recovered:int, payments_unconfirmed:int, gifts_recovered:int}
+ * @return array{advanced:int, photos_deleted:int, expired:int, folders_deleted:int, jobs_timed_out:int, advance_failed:int, payments_recovered:int, payments_unconfirmed:int, gifts_recovered:int, gifts_checked:int}
  */
 function pixeltwin_cron_run(PDO $pdo): array
 {
@@ -216,5 +216,6 @@ function pixeltwin_cron_run(PDO $pdo): array
         'payments_recovered' => $payments['recovered'],
         'payments_unconfirmed' => $payments['unconfirmed'],
         'gifts_recovered' => $gifts['recovered'],
+        'gifts_checked' => $gifts['checked'],
     ];
 }
