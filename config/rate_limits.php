@@ -170,6 +170,11 @@ function rate_limits(): array
         'sync_redeem' => [_rl_env('RL_SYNC_REDEEM_MAX', 30), _rl_env('RL_SYNC_REDEEM_WINDOW', 900)],
         'sync_pair' => [_rl_env('RL_SYNC_PAIR_MAX', 30), _rl_env('RL_SYNC_PAIR_WINDOW', 900)],
         'sync_claim' => [_rl_env('RL_SYNC_CLAIM_MAX', 10), _rl_env('RL_SYNC_CLAIM_WINDOW', 900)],
+        // The sync endpoints need no license, so the daily caps on new copies of the books and on pushed items bound what one address can store.
+        'sync_push_daily' => [_rl_env('RL_SYNC_PUSH_DAILY_MAX', 1000), _rl_env('RL_SYNC_PUSH_DAILY_WINDOW', 86400)],
+        'sync_snapshot' => [_rl_env('RL_SYNC_SNAPSHOT_MAX', 60), _rl_env('RL_SYNC_SNAPSHOT_WINDOW', 900)],
+        'sync_snapshot_new' => [_rl_env('RL_SYNC_SNAPSHOT_NEW_MAX', 20), _rl_env('RL_SYNC_SNAPSHOT_NEW_WINDOW', 86400)],
+        'sync_receiver' => [_rl_env('RL_SYNC_RECEIVER_MAX', 30), _rl_env('RL_SYNC_RECEIVER_WINDOW', 900)],
 
         // Shopify app. Only failed pairing claims count, so guessing a 6-character code is what is slowed down.
         'shopify_pair_claim' => [_rl_env('RL_SHOPIFY_PAIR_CLAIM_MAX', 10), _rl_env('RL_SHOPIFY_PAIR_CLAIM_WINDOW', 900)],

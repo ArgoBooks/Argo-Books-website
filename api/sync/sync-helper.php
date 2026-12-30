@@ -442,6 +442,15 @@ function sync_read_snapshot(string $companyUid, string $ownerHash, ?int $knownUp
     ];
 }
 
+/** Whether the company already has a copy of the books on the server. */
+function sync_snapshot_exists(string $companyUid, string $ownerHash): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare('SELECT 1 FROM mobile_sync_snapshots WHERE environment = ? AND owner_identity_hash = ? AND company_uid = ?');
+    $stmt->execute([sync_env(), $ownerHash, $companyUid]);
+    return $stmt->fetchColumn() !== false;
+}
+
 /** Stores a desktop's snapshot and returns its updated_at, which is later than the previous upload's even within one second, so a phone never takes a new snapshot for the copy it holds. */
 function sync_store_snapshot(string $companyUid, string $ownerHash, string $ciphertext): int
 {
@@ -456,6 +465,23 @@ function sync_store_snapshot(string $companyUid, string $ownerHash, string $ciph
     $stmt = $pdo->prepare('SELECT UNIX_TIMESTAMP(updated_at) FROM mobile_sync_snapshots WHERE environment = ? AND owner_identity_hash = ? AND company_uid = ?');
     $stmt->execute([sync_env(), $ownerHash, $companyUid]);
     return (int) $stmt->fetchColumn();
+}
+
+// A computer that has not run for weeks still has room for every receipt a business takes meanwhile, while a script cannot fill the database through one company.
+const SYNC_QUEUE_MAX_ITEMS = 500;
+
+/** Whether the phone's company already has SYNC_QUEUE_MAX_ITEMS waiting, unless this op id is one of them, which a retried push only reads back. */
+function sync_queue_full(int $deviceId, ?string $opId): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) AS waiting, COALESCE(MAX(q.op_id = ?), 0) AS stored FROM mobile_sync_devices d
+         JOIN mobile_sync_queue q ON q.environment = d.environment AND q.owner_identity_hash = d.owner_identity_hash AND q.company_uid = d.company_uid
+         WHERE d.id = ? AND d.environment = ?'
+    );
+    $stmt->execute([$opId, $deviceId, sync_env()]);
+    $row = $stmt->fetch();
+    return (int) $row['waiting'] >= SYNC_QUEUE_MAX_ITEMS && (int) $row['stored'] !== 1;
 }
 
 /** Queues one phone operation and returns its id, the stored copy's id when the phone already sent this op id, or null when the phone was unpaired a moment earlier. */

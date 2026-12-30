@@ -492,6 +492,8 @@ Deletes Argo Books public API objects that will never be used again, 30 days aft
 3. The line items of any expense or revenue deleted in steps 1 and 2
 4. Invoice email keys in `portal_email_sends` older than 30 days. Each key stops a phone's invoice or reminder being emailed twice when the desktop retries it, and after 30 days no retry is coming.
 5. Phone pairing codes in `mobile_sync_pairings` that have expired. A code works for 10 minutes and carries the company's name, so it is not kept once it can no longer be used. Creating a new code also clears expired ones, but that only happens when someone pairs, so this step makes sure none is left for more than a day.
+6. Phone items in `mobile_sync_queue` sent more than 90 days ago, once no phone is paired with their company. While a phone stays paired, an item waits until the computer adds it, however long that takes.
+7. The copy of the books in `mobile_sync_snapshots` and the receiving file in `mobile_sync_receivers` of a company with no phone, nothing waiting and no pairing code in use, once neither has changed for 7 days. Unpairing the last phone already deletes them when nothing is waiting; this step catches the ones left by a pairing that was never finished, or made up by a script.
 
 ### Behaviour Worth Knowing
 
@@ -503,7 +505,9 @@ Objects that point at others are processed first, refunds before revenue and rev
 
 What stops the API filling the server is the daily create limit (`RL_API_V1_CREATES_PER_DAY_*`), not this cron. The cron only keeps dead rows from piling up over time.
 
-Like API Webhook Delivery, it does not filter on `environment`. Only production runs crons, so filtering would leave dead sandbox rows in place forever.
+Like API Webhook Delivery, it does not filter on `environment`. Only production runs crons, so filtering would leave dead sandbox rows in place forever. Steps 6 and 7 run once for each environment, so a sandbox company's rows are judged only by sandbox phones and items.
+
+The phone sync endpoints have their own caps on what one address can store: 20 new copies of the books a day (`RL_SYNC_SNAPSHOT_NEW_*`), 1,000 pushed items a day (`RL_SYNC_PUSH_DAILY_*`) and 500 items waiting per company. This cron only removes what is left behind.
 
 ### Logs
 
