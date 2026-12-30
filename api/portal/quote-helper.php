@@ -181,8 +181,7 @@ function send_quote_notification(array $params): array
             . htmlspecialchars($replyTo, ENT_QUOTES, 'UTF-8') . '.';
     }
 
-    // The people who receive quotes send their own: the shared portal footer carries no source,
-    // so the loop link goes here.
+    // The people who receive quotes send their own, so quote emails carry a loop link of their own as well as the shared footer's.
     $closingHtml .= '</p><p style="margin: 24px 0 0; font-size: 12px; color: #8a8a8a;">'
         . 'Sent with <a href="https://argorobots.com/downloads/?source=loop-quote-email" '
         . 'style="color: #8a8a8a;">Argo Books</a>, free quoting and invoicing software';
