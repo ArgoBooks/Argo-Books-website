@@ -56,8 +56,8 @@ if ($planTier === 'premium_payroll') {
 } elseif ($planTier === 'premium_payroll_ca') {
     $planFeatures[] = ['label' => 'Canadian payroll: pay runs, remittances, T4s and ROEs'];
 }
-// A Canadian payroll holder already runs payroll, so what the switch adds for them is the US.
-$addPayrollLabel = $planTier === 'premium_payroll_ca' ? 'Add US payroll' : 'Add payroll';
+// A Canadian payroll holder already runs payroll, so what the switch adds for them is the other countries.
+$addPayrollLabel = $planTier === 'premium_payroll_ca' ? 'Add payroll outside Canada' : 'Add payroll';
 $isYearly = ($premium_subscription['billing_cycle'] ?? '') === 'yearly';
 $payrollCycle = $isYearly ? 'yearly' : 'monthly';
 $billedCurrency = $premium_subscription ? premium_billed_currency($premium_subscription) : 'CAD';
@@ -258,7 +258,7 @@ if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($
                         <?= svg_icon('subscription', 48, '', 1.5) ?>
                     </div>
                     <h3>No Subscription on This Account</h3>
-                    <p>Premium with payroll includes everything in Premium and adds payroll for Canada and the US. It is a separate subscription from a license key or lifetime deal.</p>
+                    <p>Premium with payroll includes everything in Premium and adds payroll for Canada, the US, India, Singapore and South Africa. It is a separate subscription from a license key or lifetime deal.</p>
                     <p>If you pay for Argo Books through the Shopify app, change your plan in your Shopify admin.</p>
                     <?php if (!$localPrices['sellable']): ?>
                         <p>Premium can't be bought from your country. The Free plan is yours to use for as long as you like.</p>

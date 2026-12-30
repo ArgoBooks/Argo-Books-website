@@ -441,7 +441,7 @@ $faqs = [
                 <div class="pr-honest-box">
                     <h2>Where Argo Books is the wrong choice</h2>
                     <ul>
-                        <li><strong>You pay staff outside Canada.</strong> A Canadian company's payroll covers Canadian staff. Argo Books runs US payroll for a US company, so one company cannot pay staff in both countries, and it has no payroll for anywhere else.</li>
+                        <li><strong>You pay staff outside Canada.</strong> A Canadian company's payroll covers Canadian staff. Argo Books runs payroll for companies in the US, India, Singapore and South Africa too, each paying staff in its own country, so one company cannot pay staff in more than one country, and it has no payroll for anywhere else.</li>
                         <li><strong>You want the filing and the remittance done for you.</strong> Argo Books prepares the slips and the XML and tells you what is owed and when. You upload it and you pay it. A full-service provider does both, and that is worth money to some businesses.</li>
                         <li><strong>You need direct deposit run from the payroll tool.</strong> Argo Books works out the pay and records it. Moving the money is still your bank.</li>
                         <li><strong>You file RL-1 slips in Quebec.</strong> The deductions are worked out and the RL-1 figures are put on a worksheet, but Revenu Qu&eacute;bec accepts a printed slip only from software it has certified, and requires XML above five slips. Neither exists here, so the Quebec slips are keyed into My Account by hand.</li>

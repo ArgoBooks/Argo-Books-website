@@ -103,8 +103,8 @@ final class PlanPagesTest extends TestCase
         }
 
         $this->assertStringContainsString('Premium with Canadian payroll', $html);
-        $this->assertStringContainsString('>Add US payroll</button>', $html);
-        $this->assertStringContainsString('Add US payroll for CA$15 more a month.', $html);
+        $this->assertStringContainsString('>Add payroll outside Canada</button>', $html);
+        $this->assertStringContainsString('Add payroll outside Canada for CA$15 more a month.', $html);
         $this->assertStringContainsString('Canadian payroll: pay runs, remittances, T4s and ROEs', $html);
         $this->assertStringNotContainsString('W-2', $html);
     }

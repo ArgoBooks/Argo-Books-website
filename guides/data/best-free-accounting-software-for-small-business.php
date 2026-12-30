@@ -75,7 +75,7 @@ HTML,
 <tbody>
 <tr><td><strong>Wave</strong></td><td>Unlimited</td><td>One user. Card payments cost 2.9% + $0.60 each</td><td>Entered by hand or uploaded. Automatic import is Pro only</td><td>Add-on, ${wave_receipt_addon} a month</td><td>Paid add-on</td><td>${wave_pro} Pro</td></tr>
 <tr><td><strong>Zoho Books</strong></td><td>1,000 a year</td><td>Revenue under C$50,000 a year. 1 user plus your accountant</td><td>No bank feeds on the free plan</td><td>50 a month</td><td>Separate paid product</td><td>${zoho-books_standard} Standard, billed yearly</td></tr>
-<tr><td><strong>Argo Books</strong></td><td>{argo_free_invoice_limit} a month</td><td>No limit on products, customers or sales. No time limit</td><td>Imports bank statements. No live feed</td><td>{argo_free_receipt_scan_limit} a month</td><td>Canada and the US, on Premium with payroll</td><td>${argo_premium_monthly} Premium</td></tr>
+<tr><td><strong>Argo Books</strong></td><td>{argo_free_invoice_limit} a month</td><td>No limit on products, customers or sales. No time limit</td><td>Imports bank statements. No live feed</td><td>{argo_free_receipt_scan_limit} a month</td><td>Canada, the US, India, Singapore and South Africa, on Premium with payroll</td><td>${argo_premium_monthly} Premium</td></tr>
 <tr><td><strong>Manager.io</strong> (desktop)</td><td>Unlimited</td><td>One user</td><td>Imports bank statement files</td><td>No</td><td>Payslips included. You set up the deductions</td><td>${manager_cloud} for the cloud edition</td></tr>
 <tr><td><strong>GnuCash</strong></td><td>Unlimited</td><td>None. Open source, no paid version</td><td>Imports QIF, OFX and CSV files</td><td>No</td><td>No</td><td>No paid plan</td></tr>
 <tr><td><strong>ZipBooks</strong></td><td>Unlimited</td><td>No team members. Card payments through Square or PayPal</td><td>1 bank account connected</td><td>No</td><td>Through Gusto (US only)</td><td>${zipbooks_smarter} Smarter</td></tr>
@@ -136,9 +136,9 @@ HTML,
 <ul>
 <li><strong>Free plan:</strong> {argo_free_invoice_limit} invoices and {argo_free_receipt_scan_limit} AI receipt scans a month, card payments on invoices, and no limit on products, customers or sales. No time limit and no card needed.</li>
 <li><strong>Where it runs:</strong> a desktop app for Windows, macOS and Linux. Your data stays on your computer and the app works without internet.</li>
-<li><strong>Paid plan:</strong> Premium is ${argo_premium_monthly} CAD a month or ${argo_premium_yearly} CAD a year. It adds unlimited invoices, {argo_receipt_scan_limit} receipt scans a month, and revenue forecasts. Premium with payroll, at ${argo_premium_payroll_monthly} CAD a month, adds payroll for Canada and the US. You can try Premium free for 14 days without a card.</li>
-<li><strong>Payroll:</strong> Canada (CPP, EI and T4s) and the US (tax withholding and W-2s), on Premium with payroll.</li>
-<li><strong>Pick something else if:</strong> you need a live bank feed, a phone app, or payroll outside Canada and the US. Bank data comes in by importing a statement.</li>
+<li><strong>Paid plan:</strong> Premium is ${argo_premium_monthly} CAD a month or ${argo_premium_yearly} CAD a year. It adds unlimited invoices, {argo_receipt_scan_limit} receipt scans a month, and revenue forecasts. Premium with payroll, at ${argo_premium_payroll_monthly} CAD a month, adds payroll for Canada, the US, India, Singapore and South Africa. You can try Premium free for 14 days without a card.</li>
+<li><strong>Payroll:</strong> Canada (CPP, EI and T4s), the US (tax withholding and W-2s), India (PF, ESI and TDS), Singapore (CPF) and South Africa (PAYE and UIF), on Premium with payroll.</li>
+<li><strong>Pick something else if:</strong> you need a live bank feed, a phone app, or payroll outside Canada, the US, India, Singapore and South Africa. Bank data comes in by importing a statement.</li>
 </ul>
 <p>Argo Books is our product, so weigh this entry with that in mind. The <a href="/compare/argo-books-vs-wave/">Argo Books vs Wave</a> comparison goes into more detail.</p>
 
@@ -321,7 +321,7 @@ HTML,
     ],
     [
       'q' => 'Which free accounting software includes payroll?',
-      'a' => 'None of the free plans includes full payroll with tax deductions worked out for you. Manager.io includes payslips for free, but you set up the deductions yourself. Wave sells payroll as an add-on, Zoho sells Zoho Payroll separately, Odoo and Akaunting sell it as an app, and Argo Books includes payroll for Canada and the US on Premium with payroll at {argo_premium_payroll_monthly} CAD a month.',
+      'a' => 'None of the free plans includes full payroll with tax deductions worked out for you. Manager.io includes payslips for free, but you set up the deductions yourself. Wave sells payroll as an add-on, Zoho sells Zoho Payroll separately, Odoo and Akaunting sell it as an app, and Argo Books includes payroll for Canada, the US, India, Singapore and South Africa on Premium with payroll at {argo_premium_payroll_monthly} CAD a month.',
     ],
     [
       'q' => 'Is there free accounting software with receipt scanning?',

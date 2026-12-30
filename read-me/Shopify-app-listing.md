@@ -21,9 +21,9 @@ Count: 79 of 100.
 
 ## Details (500 max)
 
-See this month's sales, fees, payouts and tax inside Shopify. Connect the app to Argo Books on your Windows or Mac computer and the orders, refunds and payouts you sync come into your books, with tax split by agency and a return ready to file. Your books stay on your own computer. Sales tax filing covers the countries Argo Books has checked. Payroll covers Canada and the US.
+See this month's sales, fees, payouts and tax inside Shopify. Connect the app to Argo Books on your Windows or Mac computer and the orders, refunds and payouts you sync come into your books, with tax split by agency and a return ready to file. Your books stay on your own computer. Sales tax filing covers the countries Argo Books has checked. Payroll covers Canada, the US, India, Singapore and South Africa.
 
-Count: 377 of 500.
+Count: 409 of 500.
 
 ## Features (80 max each)
 
@@ -43,7 +43,7 @@ Shopify App Pricing. Prices are in US dollars, billed by Shopify on the store's 
 |---|---|---|---|
 | Free | `free` | US\$0 | Up to 50 orders a month, sales, refunds, fees and payouts, the Argo Books free plan |
 | Premium | `premium` | US\$11 a month | Unlimited orders, sales tax returns by agency, everything in Argo Books Premium |
-| Premium with payroll | `premium-payroll` | US\$22 a month | Everything in Premium, payroll for Canada and the US |
+| Premium with payroll | `premium-payroll` | US\$22 a month | Everything in Premium, payroll for Canada, the US, India, Singapore and South Africa |
 
 ## Search terms (one idea each)
 
@@ -55,9 +55,9 @@ Shopify App Pricing. Prices are in US dollars, billed by Shopify on the store's 
 
 ## Geographic note
 
-Sales tax filing covers the countries Argo Books has checked. Payroll covers Canada and the US.
+Sales tax filing covers the countries Argo Books has checked. Payroll covers Canada, the US, India, Singapore and South Africa.
 
-Count: 95. Already included at the end of Details; paste it into the listing's regions note as well if the form has one.
+Count: 127. Already included at the end of Details; paste it into the listing's regions note as well if the form has one.
 
 ## URLs
 

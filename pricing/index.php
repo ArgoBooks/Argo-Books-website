@@ -33,7 +33,7 @@ $localShowPayroll = $localPrices['payroll_offered'] || ($_GET['plan'] ?? '') ===
 $localPremiumSavings = $localPremium['exact']
     ? $localAmount($localPremium['savings'])
     : premium_cad_amount($localPremium['cad_monthly'] * 12 - $localPremium['cad_yearly']);
-$metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPrice, 0) . ' CAD/month for unlimited invoices, forecasts and biometric login. Premium with payroll is $' . number_format($payrollMonthlyPrice, 0) . ' CAD/month and adds payroll for Canada and the US with no per-employee fees.';
+$metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPrice, 0) . ' CAD/month for unlimited invoices, forecasts and biometric login. Premium with payroll is $' . number_format($payrollMonthlyPrice, 0) . ' CAD/month and adds payroll for Canada, the US, India, Singapore and South Africa with no per-employee fees.';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -99,7 +99,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
                     "name": "What is the difference between Premium and Premium with payroll?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "Premium with payroll is everything in Premium, plus payroll for Canada and the US. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file. Premium is $<?= number_format($monthlyPrice, 0) ?> CAD/month or $<?= number_format($yearlyPrice, 0) ?> CAD/year, and Premium with payroll is $<?= number_format($payrollMonthlyPrice, 0) ?> CAD/month or $<?= number_format($payrollYearlyPrice, 0) ?> CAD/year."
+                        "text": "Premium with payroll is everything in Premium, plus payroll for Canada, the US, India, Singapore and South Africa. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file. Premium is $<?= number_format($monthlyPrice, 0) ?> CAD/month or $<?= number_format($yearlyPrice, 0) ?> CAD/year, and Premium with payroll is $<?= number_format($payrollMonthlyPrice, 0) ?> CAD/month or $<?= number_format($payrollYearlyPrice, 0) ?> CAD/year."
                     }
                 },
                 {
@@ -182,7 +182,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
     <section class="hero">
         <div class="container">
             <h1>Find a plan that's right for you</h1>
-            <p class="hero-subtitle">Premium adds unlimited invoices, more AI receipt scans, predictive analytics and biometric login. Premium with payroll adds payroll for Canada and the US.</p>
+            <p class="hero-subtitle">Premium adds unlimited invoices, more AI receipt scans, predictive analytics and biometric login. Premium with payroll adds payroll for Canada, the US, India, Singapore and South Africa.</p>
         </div>
     </section>
 
@@ -230,7 +230,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
                     ['Priority support', false, true],
                 ],
                 'Payroll' => [
-                    ['Payroll for Canada and the US, with T4s or W-2s', false, false, true],
+                    ['Payroll for Canada, the US, India, Singapore and South Africa, with year-end forms', false, false, true],
                     ['Employees', false, false, 'Unlimited'],
                 ],
             ];
@@ -281,7 +281,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
         <div class="container">
             <div class="premium-intro-inner animate-on-scroll">
                 <h2>What the paid plans add</h2>
-                <p>Premium adds more receipt scanning and unlimited invoicing with online payments. Premium with payroll adds payroll for Canada and the US on top of everything in Premium.</p>
+                <p>Premium adds more receipt scanning and unlimited invoicing with online payments. Premium with payroll adds payroll for Canada, the US, India, Singapore and South Africa on top of everything in Premium.</p>
             </div>
         </div>
     </section>
@@ -296,7 +296,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
                 <div class="feature-detail-text">
                     <span class="section-label">Included in Premium with payroll</span>
                     <h2>Run payroll in the same app as your books</h2>
-                    <p>In Canada, Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. In the US, it works out federal, state and local taxes for every state. Pay salaried and hourly staff on any schedule, then print pay stubs and get your year-end forms ready to file.</p>
+                    <p>In Canada, Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. In the US, it works out federal, state and local taxes for every state. In India, Singapore and South Africa, it works out each country's own deductions, such as PF and ESI, CPF, or PAYE and UIF. Pay your staff, then print pay stubs and get your year-end forms ready to file.</p>
                     <ul class="feature-checklist">
                         <li><?= svg_icon('check', 20) ?><span>Rates from the CRA's published payroll formulas, and from the IRS and each state</span></li>
                         <li><?= svg_icon('check', 20) ?><span>Pay stubs, T4 slips and the T4 summary file, or W-2s and the SSA file</span></li>
@@ -423,7 +423,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
             ob_start(); ?>What is the difference between Premium and Premium with payroll?<?php $q = ob_get_clean();
             ob_start(); ?>
 
-                            <p>Premium with payroll is everything in Premium, plus payroll for Canada and the US. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file.</p>
+                            <p>Premium with payroll is everything in Premium, plus payroll for Canada, the US, India, Singapore and South Africa. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file.</p>
                             <?php if (!$localPrices['sellable']): ?>
                             <p><?= htmlspecialchars($localUnsold) ?></p>
                             <?php elseif (!$localShowPayroll): ?>
