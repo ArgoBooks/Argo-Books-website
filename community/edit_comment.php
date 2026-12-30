@@ -60,6 +60,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if (strlen($comment_content) > 2000) {
+        $response['message'] = 'Comment is too long (maximum 2,000 characters)';
+        echo json_encode($response);
+        exit;
+    }
+
     $user_id = $_SESSION['user_id'];
     $role = $_SESSION['role'] ?? 'user';
 
@@ -77,15 +83,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Check if user has permission to edit this comment
     // Admin can edit any comment, regular users can only edit their own comments
     if ($role === 'admin' || (int)$comment['user_id'] === (int)$user_id) {
-        // Process @mentions in the comment content before saving
-        $mentions = extract_mentions($comment_content);
-        $has_mentions = !empty($mentions);
+        if ($role !== 'admin' && rate_limit_hit('community_comment_edit', (string) $user_id)) {
+            $response['message'] = 'You are editing comments too often. Please try again in ' . rate_limit_wait_phrase('community_comment_edit') . '.';
+            echo json_encode($response);
+            exit;
+        }
 
-        // Create notifications for any new mentions
-        if ($has_mentions) {
-            // Get the post ID for this comment
-            $post_id = $comment['post_id'];
-            create_mention_notifications($mentions, $post_id, $comment_id, $user_id);
+        // Only names the edit adds are notified, so saving the same comment again notifies nobody a second time.
+        $mentions = array_udiff(array_unique(extract_mentions($comment_content)), extract_mentions((string) $comment['content']), 'strcasecmp');
+        if (!empty($mentions)) {
+            create_mention_notifications($mentions, $comment['post_id'], $comment_id, $user_id);
         }
 
         // Update the comment with new content
