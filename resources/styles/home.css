@@ -203,10 +203,11 @@ a {
     overflow: hidden;
 }
 
+/* The text column is never narrower than the widest headline line, so a long line for a visitor's country narrows the app picture instead of running into it. */
 .hero .container {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    grid-template-columns: minmax(min-content, 0.82fr) minmax(0, 1.18fr);
     gap: 64px;
     align-items: center;
 }
