@@ -24,7 +24,8 @@ require_once __DIR__ . '/../resources/icons.php';
 $pcPlans  = get_plan_features();
 $pcPrices = premium_display_prices(visitor_country());
 $pcSellable = $pcPrices['sellable'];
-$pcPayroll = $pcPrices['payroll_offered'];
+// A visitor sent here for Premium with payroll, as the app's payroll button does, sees its card wherever they are.
+$pcPayroll = $pcPrices['payroll_offered'] || ($_GET['plan'] ?? '') === 'premium_payroll';
 $pcFree = $pcPrices['plans']['premium'];
 $pcSavings = $pcPayroll
     ? ($pcPrices['yearly_savings_exact'] ? '' : 'about ') . premium_display_amount($pcPrices, $pcPrices['yearly_savings'])

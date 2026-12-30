@@ -30,6 +30,14 @@ final class PlanPagesTest extends TestCase
         return $html;
     }
 
+    /** The status line a page answers with, without following a redirect. */
+    private function statusLine(string $path): string
+    {
+        $context = stream_context_create(['http' => ['follow_location' => 0, 'ignore_errors' => true]]);
+        @file_get_contents(self::$baseUrl . $path, false, $context);
+        return $http_response_header[0] ?? '';
+    }
+
     private function assertThreePlans(string $html): void
     {
         $this->assertSame(3, substr_count($html, 'class="pcard '));
@@ -163,21 +171,19 @@ final class PlanPagesTest extends TestCase
         $this->assertStringContainsString('>Manage Billing</button>', $dollarPage);
     }
 
-    public function test_payroll_is_not_offered_to_a_subscriber_outside_the_payroll_countries(): void
+    public function test_a_subscriber_outside_the_payroll_countries_can_still_add_payroll(): void
     {
         [$userId, $remove] = $this->subscriber();
         try {
-            $germany = $this->page('/community/users/subscription.php?country=DE', $userId);
-            $us = $this->page('/community/users/subscription.php?country=US', $userId);
+            $mexico = $this->page('/community/users/subscription.php?country=MX', $userId);
         } finally {
             $remove();
         }
 
-        $this->assertStringNotContainsString('>Add payroll</button>', $germany);
-        $this->assertStringContainsString('>Add payroll</button>', $us);
+        $this->assertStringContainsString('>Add payroll</button>', $mexico);
     }
 
-    public function test_an_account_without_a_subscription_outside_the_payroll_countries_is_not_offered_payroll(): void
+    public function test_an_account_without_a_subscription_outside_the_payroll_countries_is_offered_payroll(): void
     {
         $pdo = $GLOBALS['pdo'];
         $tag = bin2hex(random_bytes(4));
@@ -190,8 +196,8 @@ final class PlanPagesTest extends TestCase
             $pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$userId]);
         }
 
-        $this->assertStringNotContainsString('Get the payroll plan', $html);
-        $this->assertStringContainsString("Premium with payroll can't be bought from your country.", html_entity_decode($html, ENT_QUOTES));
+        $this->assertStringContainsString('Get the payroll plan', $html);
+        $this->assertStringNotContainsString("can't be bought", html_entity_decode($html, ENT_QUOTES));
     }
 
     /** The text of the pricing page's FAQ answers for a visitor from $country. */
@@ -212,11 +218,13 @@ final class PlanPagesTest extends TestCase
         $this->assertStringContainsString('Premium with payroll is ₹799 INR/month or ₹7,999 INR/year, GST included.', $india);
     }
 
-    public function test_the_faq_says_where_payroll_is_not_sold(): void
+    public function test_the_faq_gives_no_payroll_price_outside_the_payroll_countries(): void
     {
         $text = $this->faqText('DE');
 
-        $this->assertStringContainsString('Premium is €9 EUR/month or €90 EUR/year, VAT included. Premium with payroll can\'t be bought from your country.', $text);
+        $this->assertStringContainsString('Premium is €9 EUR/month or €90 EUR/year, VAT included. See the plans', $text);
+        $this->assertStringNotContainsString('CA$30', $text);
+        $this->assertStringNotContainsString("can't be bought", $text);
         $this->assertStringContainsString('Premium is available at €9 EUR/month or €90 EUR/year, VAT included.', $text);
     }
 
@@ -366,6 +374,21 @@ final class PlanPagesTest extends TestCase
         $this->assertStringNotContainsString('id="premium-payroll"', $html);
         $this->assertStringNotContainsString('plan=premium_payroll', $html);
         $this->assertStringContainsString('Save up to €18', $html);
+    }
+
+    public function test_a_visitor_sent_for_payroll_sees_its_card_outside_the_payroll_countries(): void
+    {
+        $html = $this->page('/pricing/?country=MX&plan=premium_payroll');
+
+        $this->assertSame(3, substr_count($html, 'class="pcard '));
+        $this->assertStringContainsString('id="premium-payroll"', $html);
+        $this->assertStringContainsString('data-plan="premium_payroll"', $html);
+    }
+
+    public function test_a_payroll_checkout_outside_the_payroll_countries_goes_on_to_sign_in(): void
+    {
+        $this->assertStringContainsString(' 302 ', $this->statusLine('/pricing/premium/checkout/?billing=monthly&plan=premium_payroll&country=MX'));
+        $this->assertStringContainsString(' 403 ', $this->statusLine('/pricing/premium/checkout/?billing=monthly&plan=premium_payroll&country=CN'));
     }
 
     public function test_a_payroll_country_gets_its_own_payroll_price_on_the_cards(): void

@@ -29,6 +29,7 @@ $localPlanPrices = function (string $plan) use ($localPrices): string {
         . ' and ' . $withCode($plan['yearly']) . "), charged in your currency at Stripe's rate" . ($note !== '' ? $note : ', plus any sales tax');
 };
 $localUnsold = "Premium can't be bought from your country. The Free plan is yours to use for as long as you like.";
+$localShowPayroll = $localPrices['payroll_offered'] || ($_GET['plan'] ?? '') === 'premium_payroll';
 $localPremiumSavings = $localPremium['exact']
     ? $localAmount($localPremium['savings'])
     : premium_cad_amount($localPremium['cad_monthly'] * 12 - $localPremium['cad_yearly']);
@@ -425,8 +426,8 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
                             <p>Premium with payroll is everything in Premium, plus payroll for Canada and the US. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file.</p>
                             <?php if (!$localPrices['sellable']): ?>
                             <p><?= htmlspecialchars($localUnsold) ?></p>
-                            <?php elseif (!$localPrices['payroll_offered']): ?>
-                            <p>Premium is <?= $localPlanPrices('premium') ?>. Premium with payroll can't be bought from your country. <a href="#plans">See the plans</a></p>
+                            <?php elseif (!$localShowPayroll): ?>
+                            <p>Premium is <?= $localPlanPrices('premium') ?>. <a href="#plans">See the plans</a></p>
                             <?php else: ?>
                             <p>Premium is <?= $localPlanPrices('premium') ?>. Premium with payroll is <?= $localPlanPrices('premium_payroll') ?>. <a href="#premium-payroll">See the plans</a></p>
                             <?php endif; ?>

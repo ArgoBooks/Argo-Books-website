@@ -262,9 +262,6 @@ if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($
                     <p>If you pay for Argo Books through the Shopify app, change your plan in your Shopify admin.</p>
                     <?php if (!$localPrices['sellable']): ?>
                         <p>Premium can't be bought from your country. The Free plan is yours to use for as long as you like.</p>
-                    <?php elseif (!$localPrices['payroll_offered']): ?>
-                        <p>Premium with payroll can't be bought from your country.</p>
-                        <a href="../../pricing/" class="btn btn-premium btn-subscribe">See Premium</a>
                     <?php else: ?>
                     <div class="pricing-preview">
                         <span class="price"><?= $localAmount($localPayroll['monthly']) ?></span>
