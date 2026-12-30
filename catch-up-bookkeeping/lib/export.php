@@ -4,11 +4,14 @@
 require_once __DIR__ . '/books.php';
 require_once __DIR__ . '/../../profit-analyzer/lib/xlsx.php';
 
-/** One transaction as a row of the Transactions and Needs a look sheets. */
-function cu_export_row(array $line, array $files): array
+/** One transaction as a row of the Transactions and Needs a look sheets. $currency is the books', which names a line printed in another. */
+function cu_export_row(array $line, array $files, string $currency = ''): array
 {
     $labels = cu_type_labels();
     $note = [];
+    if ($currency !== '' && cu_is_foreign($line, $currency)) {
+        $note[] = 'In ' . $line['cur'] . ', not added to the totals';
+    }
     if (isset($line['receipt'])) {
         $note[] = $line['kind'] === 'receipt' ? 'From a receipt, no matching bank line' : 'Receipt attached';
     }
@@ -63,6 +66,7 @@ function cu_books_workbook(array $books): array
         ['Receipts matched to a bank line', (string) $counts['receipts_matched']],
         ['Repeated lines removed', (string) $counts['duplicates']],
         ['Lines that need a look', (string) ($counts['review'] + $counts['unsure'])],
+        ['Lines in another currency, not added to the totals', (string) $counts['foreign']],
         ['', ''],
         ['Prepared by Argo Books from the files you uploaded. Have your accountant check it before you file.', ''],
     ];
@@ -81,9 +85,9 @@ function cu_books_workbook(array $books): array
     $all = [];
     $look = [];
     foreach ($books['lines'] as $line) {
-        $row = cu_export_row($line, $books['files']);
+        $row = cu_export_row($line, $books['files'], $currency);
         $all[] = $row;
-        if ($line['type'] === 'review' || !$line['sure']) {
+        if ($line['type'] === 'review' || !$line['sure'] || cu_is_foreign($line, $currency)) {
             $look[] = $row;
         }
     }
@@ -121,7 +125,7 @@ function cu_books_csv(array $books): string
     $out = fopen('php://temp', 'w+');
     fputcsv($out, ['Date', 'Description', 'Paid to or from', 'Account', 'Type', 'Category', 'Amount', 'Tax on receipt', 'Note', 'File'], ',', '"', '');
     foreach ($books['lines'] as $line) {
-        $row = cu_export_row($line, $books['files']);
+        $row = cu_export_row($line, $books['files'], (string) $books['currency']);
         // A spreadsheet runs a cell that starts with one of these as a formula, so such text is written with a quote in front.
         foreach ([1, 2, 3, 10] as $c) {
             if (is_string($row[$c]) && preg_match('/^[=+\-@\t\r]/', $row[$c])) {
@@ -184,13 +188,14 @@ function cu_argo_workbook(array $books): array
         // Whoever sent a refund is not a customer, and whoever was refunded is not a supplier, so a refund names nobody.
         $payee = $refund ? '' : trim($line['payee']);
         $reference = mb_substr($line['desc'], 0, 120);
+        $lineCurrency = cu_is_foreign($line, $currency) ? $line['cur'] : $currency;
         if ($asExpense) {
             $supplierId = $payee === '' ? '' : $partyId($suppliers, $payee, 'SUP');
             $expenses[] = ['', $line['date'], $supplierId, $payee, $product, '', 1, round($total - $tax, 2), $tax, $total, $reference,
-                cu_argo_payment_method($line), 0, '', '', '', $currency];
+                cu_argo_payment_method($line), 0, '', '', '', $lineCurrency];
         } else {
             $customerId = $payee === '' ? '' : $partyId($customers, $payee, 'CUS');
-            $revenue[] = ['', $line['date'], $customerId, $payee, '', $product, '', 1, $total, 0, $total, $reference, 'Paid', 0, 0, $currency];
+            $revenue[] = ['', $line['date'], $customerId, $payee, '', $product, '', 1, $total, 0, $total, $reference, 'Paid', 0, 0, $lineCurrency];
         }
     }
 

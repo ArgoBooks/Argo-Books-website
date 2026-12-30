@@ -2679,6 +2679,7 @@ CREATE TABLE IF NOT EXISTS catchup_jobs (
     books MEDIUMTEXT DEFAULT NULL COMMENT 'The finished books as compressed JSON, encrypted with portal_encrypt().',
     line_count INT NOT NULL DEFAULT 0,
     currency CHAR(3) DEFAULT NULL,
+    chosen_currency CHAR(3) DEFAULT NULL COMMENT 'The currency the owner picked on the books page, for files that print none.',
     email VARCHAR(255) DEFAULT NULL COMMENT 'Where the link to the books was sent, from the visitor or from Stripe.',
     ip_hash CHAR(64) NOT NULL,
     source_code VARCHAR(64) DEFAULT NULL COMMENT 'Referral code the visitor arrived with.',

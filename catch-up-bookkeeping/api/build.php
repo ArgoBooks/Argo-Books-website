@@ -37,7 +37,7 @@ if ($job['status'] === 'uploading') {
     } else {
         $business = cu_job_business($job);
     }
-    $books = cu_merge_files($files, $business, cu_load_books($job)['lines'] ?? []);
+    $books = cu_merge_files($files, $business, cu_load_books($job)['lines'] ?? [], $job['chosen_currency'] ?? null);
     if ($books['lines'] === []) {
         cu_fail(400, 'nothing_to_build', 'No transactions were found in these files. Add a bank statement or a bank export.');
     }

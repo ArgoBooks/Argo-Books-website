@@ -20,7 +20,7 @@ cu_save_books($pdo, (int) $job['id'], $books, 'ready');
 $first = null;
 foreach ($books['lines'] as $line) {
     if ($line['id'] === $changed[0]) {
-        $first = cu_public_line($line);
+        $first = cu_public_line($line, (string) ($books['currency'] ?? ''));
     }
 }
 cu_json(200, ['ok' => true, 'changed' => $changed, 'line' => $first, 'summary' => cu_summary($books)]);

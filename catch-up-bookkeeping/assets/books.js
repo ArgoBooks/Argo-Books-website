@@ -30,9 +30,9 @@
 
     const esc = (text) => String(text == null ? '' : text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    function money(amount, digits) {
+    function money(amount, digits, currency) {
         try {
-            return new Intl.NumberFormat(undefined, { style: 'currency', currency: data.summary.currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
+            return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || data.summary.currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
         } catch (error) {
             return amount.toFixed(digits);
         }
@@ -151,6 +151,7 @@
         add.href = home + '?job=' + token + '#start';
 
         banner(justPaid);
+        currencyPicker();
 
         $('cuIn').textContent = money(summary.income, 0);
         $('cuOut').textContent = money(summary.expenses, 0);
@@ -204,6 +205,17 @@
         }
     }
 
+    function currencyPicker() {
+        const source = data.summary.currency_source;
+        const box = $('cuCurrency');
+        box.hidden = data.sample || (source !== 'guess' && source !== 'chosen');
+        if (box.hidden) { return; }
+        $('cuCurrencyText').textContent = source === 'guess'
+            ? 'No currency is printed on your files, so these books are shown in'
+            : 'These books are in';
+        $('cuCurrencyPick').value = data.summary.currency;
+    }
+
     function checks() {
         const counts = data.summary.counts;
         const other = data.summary.other_count;
@@ -212,6 +224,10 @@
             const good = counts.off === 0;
             items.push([good, counts.balanced + ' of ' + counts.statements + (counts.statements === 1 ? ' statement adds up' : ' statements add up'),
                 counts.off > 0 ? counts.off + (counts.off === 1 ? ' does' : ' do') + ' not match the printed balance. See the files below.' : 'Checked against the balances they print']);
+        }
+        if (counts.foreign > 0) {
+            items.push([false, counts.foreign + (counts.foreign === 1 ? ' line is in ' : ' lines are in ') + data.summary.foreign_currencies.join(' and '),
+                'They are listed, but not added to the totals, which are in ' + data.summary.currency + '.']);
         }
         if (counts.receipt_files > 0) {
             items.push([true, counts.receipts_matched + ' of ' + counts.receipt_files + (counts.receipt_files === 1 ? ' receipt matched' : ' receipts matched'),
@@ -226,6 +242,8 @@
         if (counts.failed_files > 0) {
             items.push([false, counts.failed_files + (counts.failed_files === 1 ? ' file was left out' : ' files were left out'), 'They could not be read. See the files below.']);
         }
+        // A warning is never pushed out of the four boxes by a check that passed.
+        items.sort((a, b) => a[0] - b[0]);
         $('cuChecks').innerHTML = items.slice(0, 4).map((item) =>
             '<li class="cu-check' + (item[0] ? '' : ' is-warn') + '">' + (item[0] ? ICON.check : ICON.warn) + '<div><b>' + esc(item[1]) + '</b><span>' + esc(item[2]) + '</span></div></li>').join('');
     }
@@ -299,7 +317,7 @@
     function matches(line) {
         if (filter === 'income' && line.type !== 'income') { return false; }
         if (filter === 'expense' && line.type !== 'expense') { return false; }
-        if (filter === 'look' && !(line.type === 'review' || !line.sure)) { return false; }
+        if (filter === 'look' && !(line.type === 'review' || !line.sure || line.currency)) { return false; }
         if (filter === 'other' && ['transfer', 'owner', 'tax', 'loan'].indexOf(line.type) === -1) { return false; }
         if (query !== '') {
             const text = (line.desc + ' ' + line.payee + ' ' + line.category + ' ' + line.account + ' ' + line.date + ' ' + Math.abs(line.amount).toFixed(2)).toLowerCase();
@@ -349,12 +367,13 @@
             : visible.map((line) => {
                 const title = line.payee !== '' ? line.payee : line.desc;
                 const marks = (line.receipt ? '<span class="cu-clip" title="Receipt attached">' + ICON.clip + '</span>' : '')
-                    + (line.type !== 'review' && !line.sure ? '<span class="cu-flag" title="Best guess, worth a check">' + ICON.flag + '</span>' : '');
+                    + (line.type !== 'review' && !line.sure ? '<span class="cu-flag" title="Best guess, worth a check">' + ICON.flag + '</span>' : '')
+                    + (line.currency ? '<span class="cu-flag" title="' + esc('In ' + line.currency + ', not added to the totals') + '">' + ICON.flag + '</span>' : '');
                 return '<tr><td class="cu-date">' + esc(day(line.date, true)) + '</td>'
                     + '<td class="cu-desc"><b>' + esc(title) + marks + '</b>' + (line.payee !== '' ? '<span>' + esc(line.desc) + '</span>' : '') + '</td>'
                     + '<td class="cu-acct">' + esc(line.account) + '</td>'
                     + '<td class="cu-cat">' + (editable ? pickFor(line) : chipFor(line)) + '</td>'
-                    + '<td class="cu-num' + (line.amount > 0 ? ' is-in' : '') + '">' + (line.amount > 0 ? '+' : '-') + money(Math.abs(line.amount), 2) + '</td></tr>';
+                    + '<td class="cu-num' + (line.amount > 0 ? ' is-in' : '') + '">' + (line.amount > 0 ? '+' : '-') + money(Math.abs(line.amount), 2, line.currency) + '</td></tr>';
             }).join('');
 
         $('cuMore').hidden = list.length <= shown;
@@ -447,6 +466,19 @@
         }).catch((error) => {
             button.disabled = false;
             label.textContent = was;
+            toast(error.message);
+        });
+    });
+
+    $('cuCurrencyPick').addEventListener('change', (event) => {
+        const pick = event.target;
+        pick.disabled = true;
+        post('currency.php', { job: token, currency: pick.value }).then(() => {
+            pick.disabled = false;
+            load();
+        }).catch((error) => {
+            pick.disabled = false;
+            pick.value = data.summary.currency;
             toast(error.message);
         });
     });

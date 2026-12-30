@@ -8,6 +8,7 @@ const CU_SORT_BATCH = 50;
 const CU_SORT_BATCHES_PER_STEP = 4;
 const CU_TYPES = ['income', 'expense', 'transfer', 'owner', 'tax', 'loan', 'review'];
 const CU_INCOME_CATEGORIES = ['Sales', 'Interest', 'Other income'];
+const CU_GUESS_CURRENCY = 'USD';
 
 /** What each kind of line is called on the page and in the workbook. */
 function cu_type_labels(): array
@@ -107,7 +108,7 @@ function cu_refuse_other_accounts(array $files): array
  *
  * @param list<array> $files rows of catchup_files with their detail unpacked
  */
-function cu_merge_files(array $files, string $business, array $earlier = []): array
+function cu_merge_files(array $files, string $business, array $earlier = [], ?string $chosenCurrency = null): array
 {
     $lines = [];
     $receipts = [];
@@ -129,12 +130,14 @@ function cu_merge_files(array $files, string $business, array $earlier = []): ar
         if ($file['status'] !== 'done') {
             continue;
         }
-        if (!empty($detail['currency'])) {
-            $currencies[] = $detail['currency'];
-        }
+        $currency = !empty($detail['currency']) ? (string) $detail['currency'] : null;
         if ($file['kind'] === 'receipt' && is_array($detail['receipt'] ?? null)) {
-            $receipts[] = $detail['receipt'] + ['file' => $index];
+            $receipts[] = $detail['receipt'] + ['file' => $index, 'cur' => $currency];
             continue;
+        }
+        // A receipt's currency is often the model's guess from a bare $, so only statements and sheets decide the currency of the books.
+        if ($currency !== null) {
+            $currencies[$currency] = ($currencies[$currency] ?? 0) + count($detail['lines'] ?? []);
         }
         foreach ($detail['lines'] ?? [] as $line) {
             $preset = $file['kind'] === 'sheet' && ($line['amount'] > 0 || ($line['category'] ?? '') !== '');
@@ -151,6 +154,7 @@ function cu_merge_files(array $files, string $business, array $earlier = []): ar
                 'payee' => (string) ($line['payee'] ?? ''),
                 'sure' => $preset,
                 'flags' => [],
+                'cur' => $currency,
             ];
         }
     }
@@ -166,11 +170,11 @@ function cu_merge_files(array $files, string $business, array $earlier = []): ar
     }
     unset($line);
 
-    $counts = array_count_values($currencies);
-    arsort($counts);
+    $currency = cu_pick_currency($currencies, $chosenCurrency);
     $books = [
         'version' => 1,
-        'currency' => $counts === [] ? 'USD' : (string) array_key_first($counts),
+        'currency' => $currency['currency'],
+        'currency_source' => $currency['source'],
         'business' => $business,
         'files' => array_values($summaries),
         'lines' => array_slice($lines, 0, CU_MAX_LINES),
@@ -180,6 +184,31 @@ function cu_merge_files(array $files, string $business, array $earlier = []): ar
     ];
     $books['todo'] = cu_unsorted_groups($books['lines']);
     return $books;
+}
+
+/** @return array{currency: string, source: string} the books' currency: the owner's pick, else the one most lines in $found (currency => lines) are in, else a guess the page offers to change */
+function cu_pick_currency(array $found, ?string $chosen): array
+{
+    if ($chosen !== null && $chosen !== '') {
+        return ['currency' => $chosen, 'source' => 'chosen'];
+    }
+    if ($found === []) {
+        return ['currency' => CU_GUESS_CURRENCY, 'source' => 'guess'];
+    }
+    arsort($found);
+    return ['currency' => (string) array_key_first($found), 'source' => 'found'];
+}
+
+/** Whether a line was printed in a currency other than the books', which is never added to their totals as if it were the same money. */
+function cu_is_foreign(array $line, string $currency): bool
+{
+    return ($line['cur'] ?? null) !== null && $line['cur'] !== $currency;
+}
+
+/** Whether two lines can be the same money, which they cannot when both currencies are known and differ. */
+function cu_could_be_same_money(array $a, array $b): bool
+{
+    return ($a['cur'] ?? null) === null || ($b['cur'] ?? null) === null || $a['cur'] === $b['cur'];
 }
 
 /** When files are added to finished books, lines that were already sorted keep their sorting, including any the visitor changed by hand. */
@@ -308,6 +337,7 @@ function cu_match_receipts(array $lines, array $receipts): array
             'sure' => false,
             'flags' => ['no_bank_line'],
             'receipt' => $info,
+            'cur' => $receipt['cur'] ?? null,
         ];
     }
     return $lines;
@@ -331,7 +361,7 @@ function cu_pair_transfers(array $lines): array
         $bestGap = PHP_INT_MAX;
         foreach ($ins[$key] ?? [] as $j) {
             $other = $lines[$j];
-            if ($other['type'] !== '' || $other['file'] === $line['file'] || $other['account'] === $line['account']) {
+            if ($other['type'] !== '' || $other['file'] === $line['file'] || $other['account'] === $line['account'] || !cu_could_be_same_money($other, $line)) {
                 continue;
             }
             $days = abs((int) round((strtotime($other['date']) - strtotime($line['date'])) / 86400));
@@ -573,6 +603,8 @@ function cu_edit_line(array &$books, int $id, string $type, string $category, bo
 function cu_summary(array $books): array
 {
     $lines = $books['lines'] ?? [];
+    $currency = (string) ($books['currency'] ?? CU_GUESS_CURRENCY);
+    $foreign = [];
     $income = $expenses = 0.0;
     $other = ['transfer' => 0.0, 'owner' => 0.0, 'tax' => 0.0, 'loan' => 0.0, 'review' => 0.0];
     $otherCount = ['transfer' => 0, 'owner' => 0, 'tax' => 0, 'loan' => 0, 'review' => 0];
@@ -584,10 +616,14 @@ function cu_summary(array $books): array
     $receipts = 0;
     $cashReceipts = 0;
     foreach ($lines as $line) {
-        $month = substr($line['date'], 0, 7);
-        $months[$month] ??= ['month' => $month, 'income' => 0.0, 'expenses' => 0.0];
         $receipts += isset($line['receipt']) && $line['kind'] !== 'receipt' ? 1 : 0;
         $cashReceipts += $line['kind'] === 'receipt' ? 1 : 0;
+        if (cu_is_foreign($line, $currency)) {
+            $foreign[$line['cur']] = ($foreign[$line['cur']] ?? 0) + 1;
+            continue;
+        }
+        $month = substr($line['date'], 0, 7);
+        $months[$month] ??= ['month' => $month, 'income' => 0.0, 'expenses' => 0.0];
         if ($line['type'] === 'income') {
             $income += $line['amount'];
             $months[$month]['income'] += $line['amount'];
@@ -630,7 +666,9 @@ function cu_summary(array $books): array
     }
 
     return [
-        'currency' => $books['currency'] ?? 'USD',
+        'currency' => $currency,
+        'currency_source' => (string) ($books['currency_source'] ?? 'found'),
+        'foreign_currencies' => array_keys($foreign),
         'period' => $lines === [] ? null : ['start' => $lines[0]['date'], 'end' => $lines[count($lines) - 1]['date']],
         'income' => round($income, 2),
         'expenses' => round($expenses, 2),
@@ -654,12 +692,13 @@ function cu_summary(array $books): array
             'duplicates' => $duplicates,
             'review' => $otherCount['review'],
             'unsure' => $unsure,
+            'foreign' => array_sum($foreign),
         ],
     ];
 }
 
-/** A line as the page shows it. */
-function cu_public_line(array $line): array
+/** A line as the page shows it. Its currency is given only when it differs from the books' $currency. */
+function cu_public_line(array $line, string $currency = ''): array
 {
     return [
         'id' => $line['id'],
@@ -673,5 +712,6 @@ function cu_public_line(array $line): array
         'sure' => $line['sure'],
         'receipt' => isset($line['receipt']),
         'paired' => in_array('paired', $line['flags'], true),
+        'currency' => $currency !== '' && cu_is_foreign($line, $currency) ? $line['cur'] : null,
     ];
 }
