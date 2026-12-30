@@ -167,12 +167,12 @@ This store's address is the listing's demo store.
 2. **Keys in `.env`.** On each server's `.env` (production values in the production file, dev values in the sandbox file): `SHOPIFY_API_KEY` (client id), `SHOPIFY_API_SECRET` (client secret), `SHOPIFY_APP_HANDLE` (`argo-books` or `argo-books-dev`), `SHOPIFY_APP_GID` (`gid://shopify/App/{app id}`). Create a Partner API client under Settings > Partner API clients with **Manage apps**, and set `SHOPIFY_PARTNER_ID` and `SHOPIFY_PARTNER_TOKEN` in both files.
 3. **Shopify App Pricing.** In the app's listing, Pricing: choose Shopify App Pricing and add three public plans: `free` (US\$0, "Up to 50 orders a month"), `premium` (US\$11 every 30 days, 14-day trial), `premium-payroll` (US\$22 every 30 days, 14-day trial), with the features from the plan table above; welcome link `/`. Test the paid plans with the dev app on the dev store. If Shopify's review needs a paid plan, mark the paid plans free to test and put the review store's address in `SHOPIFY_NO_CHARGE_SHOPS` on the production server; any other development store, and any store whose plan carries no charge, gets the free plan.
 4. **Data access requests.** In the Dev Dashboard, app Settings > Access requests: Protected customer data, select Customer data with the reason "Record each sale in the merchant's own books", then the fields **Name** ("customer on the sale") and **Address** ("which province, state or country the sale's tax is owed to"), and complete Data protection details. Request **Read all orders** ("bring a full year of past orders into the merchant's books"). Press **Enable bulk queries** on both apps. Access is granted at once, and Shopify turns it off again after 60 days without a bulk read, so press it again whenever the button shows. Once Shopify approves Read all orders, add `read_all_orders` back to `scopes` in both TOML files and deploy again; the Dev Dashboard refuses it until then.
-5. **Database.** Run the HeidiSQL block below once. It reaches production and dev, since they share the database. Run the release block under it once, right after the production deploy.
+5. **Database.** Run the HeidiSQL block below once. It reaches production and dev, since they share the database. The moment the production deploy finishes, read the database time for the release block under it, and run that block once.
 6. **IP allowlist.** In the Dev Dashboard, set the Admin API IP allowlist for both apps to the server's outbound address (cPanel, General Information, Shared IP Address).
 7. **Cron.** In cPanel Cron Jobs add the crontab line above for each host.
 8. **Development store.** Set up and test the dev store as in Testing above.
 9. **Submission, on release day.** The listing copy, plans, categories, data protection answers and capabilities are filled in already. The rest needs the production app running, so it follows the production deploy and the desktop release, in this order:
-   1. Add the production crontab line in cPanel and run the release block.
+   1. Add the production crontab line in cPanel, and run the release block if step 5 has not.
    2. Install "Argo Books" (the production app) on a development store and open each page, so the embedded app checks on the App Store review page pass. They refresh every 2 hours.
    3. Take 3 to 6 screenshots of the production app at 1600 × 900, each with alt text, and a 1600 × 900 feature image. Show no prices, since pricing belongs only in the pricing section.
    4. Record the captioned screencast, upload it as an unlisted video, and paste its address under App testing information.
@@ -424,9 +424,16 @@ ALTER TABLE premium_subscription_keys
 
 ### Release block
 
-Run this once, right after the production deploy of the release that adds Premium with payroll. Premium sold before then includes Canadian payroll, so every subscription and key still on plain Premium, other than a Shopify plan, moves to `premium_payroll_ca`. Run before the deploy, it would miss Premium bought in between, and that customer would lose the Canadian payroll they paid for.
+Premium sold before the release that adds Premium with payroll includes Canadian payroll; Premium sold after it does not. The block moves the production subscriptions and keys made before the release, other than Shopify plans, from plain Premium to `premium_payroll_ca`, and leaves everything made after it alone.
+
+1. As soon as the production deploy run in GitHub Actions turns green, run `SET time_zone = @@global.time_zone; SELECT NOW();` in HeidiSQL and note the time. That is the release time.
+2. Put that time in the `SET @release_at` line below and run the block once, the same day. Because the time is written out, running it again later changes nothing new. A time read later than the deploy would give Canadian payroll to plain Premium bought in between; a time from before the deploy would leave out Premium bought in between on the old pages.
 
 ```sql
-UPDATE premium_subscriptions SET plan_tier = 'premium_payroll_ca' WHERE shopify_shop_id IS NULL AND plan_tier = 'premium';
-UPDATE premium_subscription_keys k LEFT JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id SET k.plan_tier = 'premium_payroll_ca' WHERE s.shopify_shop_id IS NULL AND k.plan_tier = 'premium';
+SET time_zone = @@global.time_zone;
+SET @release_at = '2027-01-06 15:04:00';
+UPDATE premium_subscription_keys k LEFT JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id SET k.plan_tier = 'premium_payroll_ca' WHERE k.plan_tier = 'premium' AND (k.created_at IS NULL OR k.created_at < @release_at) AND COALESCE(k.notes, '') <> 'Shopify plan' AND (s.subscription_id IS NULL OR (s.environment = 'production' AND s.shopify_shop_id IS NULL AND COALESCE(s.payment_method, '') <> 'shopify'));
+UPDATE premium_subscriptions s SET s.plan_tier = 'premium_payroll_ca' WHERE s.environment = 'production' AND s.plan_tier = 'premium' AND s.shopify_shop_id IS NULL AND COALESCE(s.payment_method, '') <> 'shopify' AND (s.created_at IS NULL OR s.created_at < @release_at OR EXISTS (SELECT 1 FROM premium_subscription_keys k WHERE k.subscription_id = s.subscription_id AND k.created_at < @release_at));
 ```
+
+A key made before the release and redeemed after the deploy moves the subscription its redemption made as well. Sandbox subscriptions are test data and stay as they are. A checkout opened on the old pricing page and paid after the deploy carries no `argo_plan`, and the site gives it Canadian payroll itself.

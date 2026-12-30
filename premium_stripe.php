@@ -400,6 +400,12 @@ function premium_stripe_tier(array $price, string $currentTier, string $keyTier 
     return in_array('premium_payroll_ca', [$currentTier, $keyTier], true) ? 'premium_payroll_ca' : 'premium';
 }
 
+/** The plan a paid checkout gives; a checkout opened on the site before payroll had its own plan carries no argo_plan and keeps the Canadian payroll it was sold with. */
+function premium_checkout_tier(array $meta, array $price): string
+{
+    return premium_stripe_tier($price, ($meta['argo_plan'] ?? '') === '' ? 'premium_payroll_ca' : 'premium');
+}
+
 /** The plan a checkout request asks for; anything but the payroll plan's exact id buys Premium. */
 function premium_checkout_plan(?string $param): string
 {
@@ -710,7 +716,7 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
     $plan = premium_subscription_plan_amount($subscription) ?? premium_subscription_plan_amount($subscription, false) ?? [0.0, 'CAD'];
     [$price, $chargedPrice, $chargedCurrency] = premium_charged_amounts($plan[0], $plan[1], $replacedRow);
     $periodEnd = (int) ($item['current_period_end'] ?? 0);
-    $planTier = premium_stripe_tier($item['price'] ?? [], 'premium');
+    $planTier = premium_checkout_tier($meta, $item['price'] ?? []);
     $priceGroup = premium_stripe_price_group_of($item['price'] ?? []);
     $invoice = is_array($subscription['latest_invoice'] ?? null) ? $subscription['latest_invoice'] : [];
     $invoiceId = (string) ($invoice['id'] ?? '');
