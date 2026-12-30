@@ -20,19 +20,19 @@ $localAmount = fn(float $amount) => htmlspecialchars(premium_display_amount($loc
 $localPlanPrices = function (string $plan) use ($localPrices): string {
     $plan = $localPrices['plans'][$plan];
     $withCode = fn(float $amount) => htmlspecialchars(premium_money_with_code($amount, $plan['currency']));
+    $note = $plan['tax_note'] === null ? '' : ', ' . htmlspecialchars(premium_tax_note_in_sentence($plan['tax_note']));
     if ($plan['exact']) {
-        return '<strong>' . $withCode($plan['monthly']) . '/month</strong> or <strong>' . $withCode($plan['yearly']) . '/year</strong>';
+        return '<strong>' . $withCode($plan['monthly']) . '/month</strong> or <strong>' . $withCode($plan['yearly']) . '/year</strong>' . $note;
     }
     return '<strong>' . premium_cad_amount($plan['cad_monthly']) . '/month</strong> or <strong>'
         . premium_cad_amount($plan['cad_yearly']) . '/year</strong> (about ' . htmlspecialchars(premium_money($plan['monthly'], $plan['currency']))
-        . ' and ' . $withCode($plan['yearly']) . ')';
+        . ' and ' . $withCode($plan['yearly']) . "), charged in your currency at Stripe's rate" . ($note !== '' ? $note : ', plus any sales tax');
 };
+$localUnsold = "Premium can't be bought from your country. The Free plan is yours to use for as long as you like.";
+$localShowPayroll = $localPrices['payroll_offered'] || ($_GET['plan'] ?? '') === 'premium_payroll';
 $localPremiumSavings = $localPremium['exact']
     ? $localAmount($localPremium['savings'])
     : premium_cad_amount($localPremium['cad_monthly'] * 12 - $localPremium['cad_yearly']);
-$localConverted = !$localPremium['exact'] || !$localPrices['plans']['premium_payroll']['exact'];
-$localPriceNote = ($localPremium['tax_note'] !== null ? ' ' . $localPremium['tax_note'] . '.' : '')
-    . ($localConverted ? " Stripe charges the CAD price in your currency at its rate on the day, plus any sales tax." : '');
 $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPrice, 0) . ' CAD/month for unlimited invoices, forecasts and biometric login. Premium with payroll is $' . number_format($payrollMonthlyPrice, 0) . ' CAD/month and adds payroll for Canada and the US with no per-employee fees.';
 ?>
 <!DOCTYPE html>
@@ -413,14 +413,24 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
             ob_start(); ?>
 
                             <p>Premium includes unlimited invoicing, <?= (int) $pricing['receipt_scan_monthly_limit'] ?> AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support.</p>
-                            <p>Premium is available at <?= $localPlanPrices('premium') ?>. The annual plan saves you <?= $localPremiumSavings ?> per year.<?= htmlspecialchars($localPriceNote) ?></p>
+                            <?php if (!$localPrices['sellable']): ?>
+                            <p><?= htmlspecialchars($localUnsold) ?></p>
+                            <?php else: ?>
+                            <p>Premium is available at <?= $localPlanPrices('premium') ?>. The annual plan saves you <?= $localPremiumSavings ?> per year.</p>
+                            <?php endif; ?>
                         
             <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];
             ob_start(); ?>What is the difference between Premium and Premium with payroll?<?php $q = ob_get_clean();
             ob_start(); ?>
 
                             <p>Premium with payroll is everything in Premium, plus payroll for Canada and the US. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file.</p>
-                            <p>Premium is <?= $localPlanPrices('premium') ?>. Premium with payroll is <?= $localPlanPrices('premium_payroll') ?>.<?= htmlspecialchars($localPriceNote) ?> <a href="#premium-payroll">See the plans</a></p>
+                            <?php if (!$localPrices['sellable']): ?>
+                            <p><?= htmlspecialchars($localUnsold) ?></p>
+                            <?php elseif (!$localShowPayroll): ?>
+                            <p>Premium is <?= $localPlanPrices('premium') ?>. <a href="#plans">See the plans</a></p>
+                            <?php else: ?>
+                            <p>Premium is <?= $localPlanPrices('premium') ?>. Premium with payroll is <?= $localPlanPrices('premium_payroll') ?>. <a href="#premium-payroll">See the plans</a></p>
+                            <?php endif; ?>
 
             <?php $faqs[] = ['q_html' => $q, 'a_html' => ob_get_clean()];
             ob_start(); ?>I have multiple companies. Do I need to pay extra?<?php $q = ob_get_clean();

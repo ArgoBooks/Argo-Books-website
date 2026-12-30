@@ -30,6 +30,14 @@ final class PlanPagesTest extends TestCase
         return $html;
     }
 
+    /** The status line a page answers with, without following a redirect. */
+    private function statusLine(string $path): string
+    {
+        $context = stream_context_create(['http' => ['follow_location' => 0, 'ignore_errors' => true]]);
+        @file_get_contents(self::$baseUrl . $path, false, $context);
+        return $http_response_header[0] ?? '';
+    }
+
     private function assertThreePlans(string $html): void
     {
         $this->assertSame(3, substr_count($html, 'class="pcard '));
@@ -124,6 +132,142 @@ final class PlanPagesTest extends TestCase
         $this->assertStringNotContainsString('Subscribe to Premium', $html);
     }
 
+    /** A signed-in user with an active Stripe subscription row, for the subscription page to show; returns the user's id and a function that removes both. */
+    private function subscriber(string $currency = 'CAD', ?float $charged = null, string $tier = 'premium', ?string $priceGroup = null): array
+    {
+        $pdo = $GLOBALS['pdo'];
+        $tag = bin2hex(random_bytes(4));
+        $pdo->prepare("INSERT INTO community_users (username, email, password_hash, email_verified) VALUES (?, ?, 'x', 1)")
+            ->execute(["sub$tag", "sub$tag@example.test"]);
+        $userId = (int) $pdo->lastInsertId();
+        $pdo->prepare(
+            "INSERT INTO premium_subscriptions
+             (subscription_id, user_id, email, billing_cycle, amount, currency, charged_amount, charged_currency, price_group, start_date, end_date, status, payment_method,
+              stripe_customer_id, stripe_subscription_id, auto_renew, plan_tier, environment, created_at)
+             VALUES (?, ?, ?, 'monthly', 10.00, 'CAD', ?, ?, ?, NOW(), DATE_ADD(NOW(), INTERVAL 1 MONTH), 'active', 'stripe',
+              'cus_sub', ?, 1, ?, ?, NOW())"
+        )->execute(["PREM-TEST-SUB-$tag", $userId, "sub$tag@example.test", $charged, $currency === 'CAD' ? null : $currency, $priceGroup, "sub_$tag", $tier, current_environment()]);
+        return [$userId, function () use ($pdo, $tag, $userId): void {
+            $pdo->prepare('DELETE FROM premium_subscriptions WHERE subscription_id = ?')->execute(["PREM-TEST-SUB-$tag"]);
+            $pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$userId]);
+        }];
+    }
+
+    public function test_a_subscriber_where_premium_is_not_sold_is_offered_no_plan_change(): void
+    {
+        [$rupees, $removeRupees] = $this->subscriber('INR', 338.14);
+        [$dollars, $removeDollars] = $this->subscriber();
+        try {
+            $rupeePage = $this->page('/community/users/subscription.php?country=CN', $rupees);
+            $dollarPage = $this->page('/community/users/subscription.php?country=CN', $dollars);
+        } finally {
+            $removeRupees();
+            $removeDollars();
+        }
+
+        $this->assertStringNotContainsString('change=1', $rupeePage);
+        $this->assertStringContainsString('>Manage Billing</button>', $rupeePage);
+        $this->assertStringNotContainsString('>Add payroll</button>', $dollarPage);
+        $this->assertStringContainsString('>Manage Billing</button>', $dollarPage);
+    }
+
+    public function test_a_subscriber_outside_the_payroll_countries_can_still_add_payroll(): void
+    {
+        [$userId, $remove] = $this->subscriber();
+        try {
+            $mexico = $this->page('/community/users/subscription.php?country=MX', $userId);
+        } finally {
+            $remove();
+        }
+
+        $this->assertStringContainsString('>Add payroll</button>', $mexico);
+    }
+
+    public function test_an_account_without_a_subscription_outside_the_payroll_countries_is_offered_payroll(): void
+    {
+        $pdo = $GLOBALS['pdo'];
+        $tag = bin2hex(random_bytes(4));
+        $pdo->prepare("INSERT INTO community_users (username, email, password_hash, email_verified) VALUES (?, ?, 'x', 1)")
+            ->execute(["nopay$tag", "nopay$tag@example.test"]);
+        $userId = (int) $pdo->lastInsertId();
+        try {
+            $html = $this->page('/community/users/subscription.php?country=DE', $userId);
+        } finally {
+            $pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$userId]);
+        }
+
+        $this->assertStringContainsString('Get the payroll plan', $html);
+        $this->assertStringNotContainsString("can't be bought", html_entity_decode($html, ENT_QUOTES));
+    }
+
+    /** The text of the pricing page's FAQ answers for a visitor from $country. */
+    private function faqText(string $country): string
+    {
+        $html = $this->page('/pricing/?country=' . $country);
+        $start = strrpos($html, 'How does the Free plan work?');
+        $this->assertNotFalse($start);
+        return preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(substr($html, $start, 12000)), ENT_QUOTES));
+    }
+
+    public function test_the_faq_gives_each_plan_its_own_price_and_tax_note(): void
+    {
+        $us = $this->faqText('US');
+        $this->assertStringContainsString('Premium is $12 USD/month or $120 USD/year, sales tax added at checkout. Premium with payroll is $24 USD/month or $240 USD/year, sales tax added at checkout.', $us);
+
+        $india = $this->faqText('IN');
+        $this->assertStringContainsString('Premium with payroll is ₹799 INR/month or ₹7,999 INR/year, GST included.', $india);
+    }
+
+    public function test_the_faq_gives_no_payroll_price_outside_the_payroll_countries(): void
+    {
+        $text = $this->faqText('DE');
+
+        $this->assertStringContainsString('Premium is €9 EUR/month or €90 EUR/year, VAT included. See the plans', $text);
+        $this->assertStringNotContainsString('CA$30', $text);
+        $this->assertStringNotContainsString("can't be bought", $text);
+        $this->assertStringContainsString('Premium is available at €9 EUR/month or €90 EUR/year, VAT included.', $text);
+    }
+
+    public function test_the_faq_offers_no_premium_price_where_premium_is_not_sold(): void
+    {
+        $text = $this->faqText('CN');
+
+        $this->assertStringNotContainsString('Premium is available at', $text);
+        $this->assertStringNotContainsString('Premium with payroll is $', $text);
+        $this->assertStringContainsString("Premium can't be bought from your country.", $text);
+    }
+
+    public function test_add_payroll_states_the_difference_from_the_subscriptions_own_price(): void
+    {
+        [$us, $removeUs] = $this->subscriber('USD', 12.0, 'premium', 'usd_12_120_24_240_excl');
+        [$pr, $removePr] = $this->subscriber('USD', 9.0, 'premium', 'usd_9_90_excl');
+        try {
+            $usPage = $this->page('/community/users/subscription.php?country=US', $us);
+            $prPage = $this->page('/community/users/subscription.php?country=US', $pr);
+        } finally {
+            $removeUs();
+            $removePr();
+        }
+
+        $this->assertStringContainsString('Add payroll for $12 USD more a month.', $usPage);
+        $this->assertStringContainsString('Add payroll for $15 USD more a month.', $prPage);
+    }
+
+    public function test_the_price_line_shows_a_tax_inclusive_price_as_the_buyer_pays_it(): void
+    {
+        [$userId, $remove] = $this->subscriber('EUR', 7.56, 'premium', 'eur_9_90_incl');
+        try {
+            $html = $this->page('/community/users/subscription.php?country=DE', $userId);
+            $profile = $this->page('/community/users/profile.php?country=DE', $userId);
+        } finally {
+            $remove();
+        }
+
+        $this->assertStringContainsString('€9.00 EUR/month', $html);
+        $this->assertStringNotContainsString('7.56', $html);
+        $this->assertStringContainsString('Monthly, €9.00 EUR', $profile);
+    }
+
     public function test_pricing_faq_explains_both_plans(): void
     {
         $html = $this->page('/pricing/');
@@ -191,7 +335,7 @@ final class PlanPagesTest extends TestCase
         $this->assertStringContainsString('HKD/month', $html);
         $this->assertStringContainsString("CA$15 a month, charged in your currency at Stripe&#039;s rate, plus any sales tax", $html);
         $this->assertStringContainsString('Billed annually at CA$150, about HK$880 HKD', $html);
-        $this->assertStringContainsString('Save up to about HK$352', $html);
+        $this->assertStringContainsString('Save up to about HK$176', $html);
         $this->assertStringContainsString('Premium for about HK$88 HKD/month', $html);
         $this->assertStringNotContainsString('included</p>', $html);
     }
@@ -219,6 +363,48 @@ final class PlanPagesTest extends TestCase
         $this->assertStringContainsString('data-cycle="yearly">7.50</span>', $html);
         $this->assertStringContainsString('Billed annually at €90 EUR', $html);
         $this->assertStringContainsString('<p class="pcard-alt">VAT included</p>', $html);
+    }
+
+    public function test_payroll_is_left_off_the_cards_outside_the_payroll_countries(): void
+    {
+        $html = $this->page('/pricing/?country=DE');
+
+        $this->assertSame(2, substr_count($html, 'class="pcard '));
+        $this->assertStringContainsString('class="pcards-grid pcards-grid-two"', $html);
+        $this->assertStringNotContainsString('id="premium-payroll"', $html);
+        $this->assertStringNotContainsString('plan=premium_payroll', $html);
+        $this->assertStringContainsString('Save up to €18', $html);
+    }
+
+    public function test_a_visitor_sent_for_payroll_sees_its_card_outside_the_payroll_countries(): void
+    {
+        $html = $this->page('/pricing/?country=MX&plan=premium_payroll');
+
+        $this->assertSame(3, substr_count($html, 'class="pcard '));
+        $this->assertStringContainsString('id="premium-payroll"', $html);
+        $this->assertStringContainsString('data-plan="premium_payroll"', $html);
+    }
+
+    public function test_a_payroll_checkout_outside_the_payroll_countries_goes_on_to_sign_in(): void
+    {
+        $this->assertStringContainsString(' 302 ', $this->statusLine('/pricing/premium/checkout/?billing=monthly&plan=premium_payroll&country=MX'));
+        $this->assertStringContainsString(' 403 ', $this->statusLine('/pricing/premium/checkout/?billing=monthly&plan=premium_payroll&country=CN'));
+    }
+
+    public function test_a_payroll_country_gets_its_own_payroll_price_on_the_cards(): void
+    {
+        $html = $this->page('/pricing/?country=ZA');
+
+        $this->assertSame(3, substr_count($html, 'class="pcard '));
+        $this->assertStringContainsString('data-cycle="monthly">199</span>', $html);
+        $this->assertStringContainsString('Billed annually at R1,990 ZAR', $html);
+    }
+
+    public function test_the_plans_api_says_whether_payroll_is_offered(): void
+    {
+        $this->assertFalse(json_decode($this->page('/api/pricing/plans.php?country=DE'), true)['pricing']['local']['payroll_offered']);
+        $this->assertTrue(json_decode($this->page('/api/pricing/plans.php?country=ZA'), true)['pricing']['local']['payroll_offered']);
+        $this->assertTrue(json_decode($this->page('/api/pricing/plans.php'), true)['pricing']['local']['payroll_offered']);
     }
 
     public function test_a_currency_written_after_the_number_keeps_its_place(): void
@@ -337,7 +523,7 @@ final class PlanPagesTest extends TestCase
         $this->assertStringContainsString('Premium with payroll, monthly: ₹799 a month', $html);
         $this->assertStringNotContainsString('billing=monthly&amp;plan=premium&amp;change=1', $html);
         $this->assertStringNotContainsString('>Add payroll</button>', $html);
-        $this->assertStringContainsString('the unused part of this one is refunded', $html);
+        $this->assertStringContainsString('starts a new subscription at its price, GST included, and the unused part of this one is refunded', $html);
         $this->assertStringContainsString('Monthly, ₹399.00 INR', $profile);
     }
 }

@@ -25,11 +25,15 @@ require_once __DIR__ . '/../resources/includes/i18n.php';
 $pcPlans  = get_plan_features();
 $pcPrices = premium_display_prices(visitor_country());
 $pcSellable = $pcPrices['sellable'];
+// A visitor sent here for Premium with payroll, as the app's payroll button does, sees its card wherever they are.
+$pcPayroll = $pcPrices['payroll_offered'] || ($_GET['plan'] ?? '') === 'premium_payroll';
 $pcFree = $pcPrices['plans']['premium'];
-$pcSavingsAmount = premium_display_amount($pcPrices, $pcPrices['yearly_savings']);
-$pcSavings = $pcPrices['yearly_savings_exact'] ? $pcSavingsAmount : t_raw('pricing.about_amount', ['{amount}' => $pcSavingsAmount]);
+$pcAbout = fn(bool $exact, string $amount) => $exact ? $amount : t_raw('pricing.about_amount', ['{amount}' => $amount]);
+$pcSavings = $pcPayroll
+    ? $pcAbout($pcPrices['yearly_savings_exact'], premium_display_amount($pcPrices, $pcPrices['yearly_savings']))
+    : $pcAbout($pcFree['exact'], premium_display_amount($pcFree, $pcFree['savings']));
 $pcCards = [];
-foreach (['premium', 'premium_payroll'] as $pcPlan) {
+foreach ($pcPayroll ? ['premium', 'premium_payroll'] : ['premium'] as $pcPlan) {
     $pcPlanPrices = $pcPrices['plans'][$pcPlan];
     $pcCurrency = $pcPlanPrices['currency'];
     $pcYearlyAmount = premium_money_with_code($pcPlanPrices['yearly'], $pcCurrency);
@@ -46,7 +50,8 @@ foreach (['premium', 'premium_payroll'] as $pcPlan) {
         'billed_yearly' => $pcPlanPrices['exact']
             ? t_raw('pricing.billed_yearly', ['{amount}' => $pcYearlyAmount])
             : t_raw('pricing.billed_yearly_cad', ['{amount}' => premium_cad_amount($pcPlanPrices['cad_yearly']), '{local}' => $pcYearlyAmount]),
-        'tax_note' => $pcPlanPrices['tax_note'] === null ? null : t_text($pcPlanPrices['tax_note']),
+        // A converted price already says the sales tax is added, in its billed lines.
+        'tax_note' => $pcPlanPrices['exact'] && $pcPlanPrices['tax_note'] !== null ? t_text($pcPlanPrices['tax_note']) : null,
     ];
 }
 
@@ -74,7 +79,7 @@ $pcPremiumBase = $pcPremiumUrl;
      via subgrid (see pricing-cards.css), so the CTAs stay level no matter how
      many lines the pitch wraps to. Keep the cards' child counts equal, hence
      the hidden lead-in on the Free card. -->
-<div class="pcards-grid" data-active-cycle="monthly">
+<div class="pcards-grid<?= $pcSellable && !$pcPayroll ? ' pcards-grid-two' : '' ?>" data-active-cycle="monthly">
     <!-- Free -->
     <div class="pcard pcard-free">
         <p class="pcard-name"><?= t('pricing.free_name', ['{chip}' => '<span class="pcard-chip">', '{/chip}' => '</span>']) ?></p>
@@ -161,6 +166,7 @@ $pcPremiumBase = $pcPremiumUrl;
         </ul>
     </div>
 
+    <?php if ($pcPayroll): ?>
     <!-- Premium with payroll; the desktop app links straight to this card by its id. -->
     <div class="pcard pcard-payroll" id="premium-payroll">
         <p class="pcard-name"><?= t('pricing.payroll_name', ['{chip}' => '<span class="pcard-chip pcard-chip-premium">', '{/chip}' => '</span>']) ?></p>
@@ -197,6 +203,7 @@ $pcPremiumBase = $pcPremiumUrl;
             <?php endforeach; ?>
         </ul>
     </div>
+    <?php endif; ?>
     <?php endif; ?>
 </div>
 <?php

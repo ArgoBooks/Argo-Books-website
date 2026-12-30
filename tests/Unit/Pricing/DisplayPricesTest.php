@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class DisplayPricesTest extends TestCase
 {
-    private const RATES = ['USD' => 1.0, 'CAD' => 1.37, 'INR' => 85.0, 'JPY' => 150.0, 'EUR' => 0.92, 'HKD' => 7.8, 'EGP' => 50.0, 'NGN' => 1500.0];
+    private const RATES = ['USD' => 1.0, 'CAD' => 1.37, 'INR' => 85.0, 'JPY' => 150.0, 'EUR' => 0.92, 'HKD' => 7.8, 'EGP' => 50.0, 'NGN' => 1500.0, 'AUD' => 1.5];
 
     public function test_india_pays_its_own_rupee_prices_with_gst_included(): void
     {
@@ -85,7 +85,32 @@ final class DisplayPricesTest extends TestCase
         // 30 / 1.37 * 0.92 * 1.03 = 20.75
         $this->assertSame(21.0, $payroll['monthly']);
         $this->assertSame(30.0, $payroll['cad_monthly']);
-        $this->assertNull($payroll['tax_note']);
+        // Stripe adds VAT on top of a converted CAD price.
+        $this->assertSame('VAT added at checkout', $payroll['tax_note']);
+        $this->assertFalse($payroll['tax_included']);
+    }
+
+    public function test_each_plan_carries_its_own_exactness_and_tax_note(): void
+    {
+        $prices = premium_display_prices('AU', self::RATES);
+
+        $this->assertTrue($prices['plans']['premium']['exact']);
+        $this->assertSame('GST included', $prices['plans']['premium']['tax_note']);
+        $this->assertFalse($prices['plans']['premium_payroll']['exact']);
+        $this->assertSame('GST added at checkout', $prices['plans']['premium_payroll']['tax_note']);
+        // Older app versions read only the top level, which describes Premium.
+        $this->assertTrue($prices['exact']);
+        $this->assertSame('GST included', $prices['tax_note']);
+        $this->assertSame(19.0, $prices['premium_monthly_price']);
+        $this->assertSame(34.0, $prices['premium_payroll_monthly_price']);
+    }
+
+    public function test_a_converted_premium_price_keeps_no_note_at_the_top_level(): void
+    {
+        $prices = premium_display_prices('HK', self::RATES);
+
+        $this->assertNull($prices['tax_note']);
+        $this->assertSame('Tax added at checkout', $prices['plans']['premium']['tax_note']);
     }
 
     public function test_payroll_stays_in_cad_where_stripe_does_not_convert_it(): void
@@ -119,14 +144,14 @@ final class DisplayPricesTest extends TestCase
         $this->assertSame(10.0, $prices['premium_yearly_per_month']);
     }
 
-    public function test_a_country_without_a_payroll_price_buys_it_in_the_same_currency_where_one_exists(): void
+    public function test_a_country_without_a_payroll_price_gets_the_cad_payroll_price(): void
     {
         $prices = premium_display_prices('PR', self::RATES);
 
         $this->assertSame(9.0, $prices['premium_monthly_price']);
-        $this->assertSame('USD', $prices['plans']['premium_payroll']['currency']);
-        $this->assertTrue($prices['plans']['premium_payroll']['exact']);
-        $this->assertSame(24.0, $prices['premium_payroll_monthly_price']);
+        $this->assertSame('CAD', $prices['plans']['premium_payroll']['currency']);
+        $this->assertSame(30.0, $prices['plans']['premium_payroll']['monthly']);
+        $this->assertSame(0.0, $prices['premium_payroll_monthly_price']);
         // Stripe collects no tax in Puerto Rico, so no note is shown.
         $this->assertNull($prices['tax_note']);
     }

@@ -1,7 +1,7 @@
 <?php
 // Premium's own price in each country's currency. Countries that share a currency, amounts and tax treatment share one set of Stripe prices.
 
-/** Countries whose businesses Premium with payroll runs payroll for, and so the only ones with a payroll price of their own. */
+/** Countries whose businesses Premium with payroll runs payroll for: the only ones whose pricing cards show it and that get a payroll price of their own, while a buyer anywhere Premium is sold can still buy it at the CAD price. */
 const PREMIUM_PAYROLL_COUNTRIES = ['CA', 'IN', 'SG', 'US', 'ZA'];
 
 /** Countries Stripe Managed Payments refuses to sell to, where Premium can't be bought. */

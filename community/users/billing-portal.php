@@ -4,6 +4,7 @@
 session_start();
 require_once __DIR__ . '/../../premium_stripe.php';
 require_once __DIR__ . '/user_functions.php';
+require_once __DIR__ . '/../../statistics.php';
 
 require_login();
 
@@ -19,10 +20,10 @@ if (!$subscription || ($subscription['payment_method'] ?? '') !== 'stripe' || em
     exit;
 }
 
-$switchTo = ($_POST['switch'] ?? '') === 'premium_payroll' && premium_can_add_payroll($subscription) ? 'premium_payroll' : null;
+$switchTo = ($_POST['switch'] ?? '') === 'premium_payroll' && premium_can_add_payroll($subscription, visitor_country()) ? 'premium_payroll' : null;
 
 try {
-    header('Location: ' . premium_billing_portal_url($subscription, $switchTo), true, 303);
+    header('Location: ' . premium_billing_portal_url($subscription, $switchTo, visitor_country()), true, 303);
 } catch (PremiumStripeUnavailable $e) {
     $_SESSION['subscription_error'] = "Your billing page isn't available right now. Please try again in a few minutes.";
     header('Location: subscription.php');

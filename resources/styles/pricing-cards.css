@@ -74,6 +74,12 @@
        and .pcard-features absorbs the slack via flex: 1. */
 }
 
+/* Where Premium with payroll isn't sold, the Free and Premium cards share the row. */
+.pcards-grid-two {
+    grid-template-columns: repeat(2, 1fr);
+    max-width: 760px;
+}
+
 .pcards-grid[data-active-cycle="monthly"] [data-cycle="yearly"] { display: none; }
 .pcards-grid[data-active-cycle="yearly"] [data-cycle="monthly"] { display: none; }
 

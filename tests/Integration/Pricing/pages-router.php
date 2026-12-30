@@ -16,6 +16,7 @@ if (($_ENV['DB_NAME'] ?? '') !== 'argo_books_test') {
 $pages = [
     '/' => '/index.php',
     '/pricing/' => '/pricing/index.php',
+    '/pricing/premium/checkout/' => '/pricing/premium/checkout/index.php',
     '/community/users/subscription.php' => '/community/users/subscription.php',
     '/community/users/profile.php' => '/community/users/profile.php',
     '/api/pricing/plans.php' => '/api/pricing/plans.php',

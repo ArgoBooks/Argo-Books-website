@@ -48,7 +48,7 @@ $hasBillingPage = $premium_subscription
     && ($premium_subscription['payment_method'] ?? '') === 'stripe'
     && !empty($premium_subscription['stripe_customer_id'])
     && $status !== 'expired';
-$canAddPayroll = $premium_subscription && premium_can_add_payroll($premium_subscription);
+$canAddPayroll = $premium_subscription && premium_can_add_payroll($premium_subscription, visitor_country());
 $planTier = premium_plan_tier($premium_subscription['plan_tier'] ?? null);
 $planFeatures = get_plan_features()['premium']['features'];
 if ($planTier === 'premium_payroll') {
@@ -62,7 +62,7 @@ $isYearly = ($premium_subscription['billing_cycle'] ?? '') === 'yearly';
 $payrollCycle = $isYearly ? 'yearly' : 'monthly';
 $billedCurrency = $premium_subscription ? premium_billed_currency($premium_subscription) : 'CAD';
 $payrollGroup = premium_payroll_price_group($billedCurrency);
-$ownGroup = premium_subscription_price_group($billedCurrency, null, visitor_country());
+$ownGroup = $premium_subscription ? premium_subscription_price_group($billedCurrency, ($premium_subscription['price_group'] ?? null) ?: null) : null;
 $payrollAmount = $payrollGroup === null ? null : premium_group_price($payrollGroup, 'premium_payroll', $payrollCycle);
 $premiumAmount = $ownGroup === null ? null : premium_group_price($ownGroup, 'premium', $payrollCycle);
 $showMoney = fn(float $amount) => $billedCurrency === 'CAD' ? premium_cad_amount($amount) : premium_money_with_code($amount, $billedCurrency);
@@ -71,7 +71,7 @@ $payrollPrice = $payrollAmount === null ? null : $showMoney($payrollAmount);
 // A subscription that changes plan through a new checkout is offered every other plan and billing cycle at its own group's price.
 $planChanges = [];
 $planChangeTaxNote = null;
-if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($premium_subscription)) {
+if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($premium_subscription, visitor_country())) {
     $currentPlan = $planTier === 'premium_payroll' ? 'premium_payroll' : 'premium';
     $planChangeTaxNote = premium_tax_note($ownGroup['countries'][0] ?? null, $ownGroup['tax_included']);
     foreach (['premium', 'premium_payroll'] as $plan) {
@@ -164,7 +164,7 @@ if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($
                             </div>
                             <div class="detail-item">
                                 <span class="detail-label">Price</span>
-                                <span class="detail-value"><?= htmlspecialchars(premium_amount_text($premium_subscription)) ?>/<?php echo $premium_subscription['billing_cycle'] === 'yearly' ? 'year' : 'month'; ?></span>
+                                <span class="detail-value"><?= htmlspecialchars(premium_subscription_price_text($premium_subscription)) ?>/<?php echo $premium_subscription['billing_cycle'] === 'yearly' ? 'year' : 'month'; ?></span>
                             </div>
                             <div class="detail-item">
                                 <span class="detail-label">Started</span>
@@ -227,7 +227,7 @@ if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($
                                     <a href="<?= htmlspecialchars($change['url']) ?>" class="btn btn-outline-premium"><?= htmlspecialchars($change['label']) ?></a>
                                 <?php endforeach; ?>
                             </div>
-                            <p class="billing-hint">A new plan or billing cycle starts a new subscription at its price<?= $planChangeTaxNote !== null ? ', ' . htmlspecialchars(lcfirst($planChangeTaxNote)) : '' ?>, and the unused part of this one is refunded.</p>
+                            <p class="billing-hint">A new plan or billing cycle starts a new subscription at its price<?= $planChangeTaxNote !== null ? ', ' . htmlspecialchars(premium_tax_note_in_sentence($planChangeTaxNote)) : '' ?>, and the unused part of this one is refunded.</p>
                         <?php else: ?>
                             <p class="billing-hint">Update your card, switch plans or between monthly and yearly, download invoices or cancel.</p>
                         <?php endif; ?>

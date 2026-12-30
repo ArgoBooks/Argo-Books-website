@@ -191,9 +191,12 @@ function premium_price_group_key(array $row): string
 function premium_price_groups(): array
 {
     static $groups = null;
-    if ($groups !== null) {
-        return $groups;
-    }
+    return $groups ??= premium_build_price_groups(premium_local_price_table(), PREMIUM_PAYROLL_COUNTRIES);
+}
+
+/** The price groups for a price table, where only the countries in $payrollCountries keep a payroll price of their own. */
+function premium_build_price_groups(array $table, array $payrollCountries): array
+{
     $groups = ['cad' => [
         'key' => 'cad',
         'currency' => 'CAD',
@@ -206,10 +209,13 @@ function premium_price_groups(): array
         'cad_at_set' => premium_plan_price('premium', 'monthly'),
         'set_on' => null,
     ]];
-    foreach (premium_local_price_table() as $country => $row) {
+    foreach ($table as $country => $row) {
         if ($row['currency'] === 'CAD') {
             $groups['cad']['countries'][] = $country;
             continue;
+        }
+        if (!in_array($country, $payrollCountries, true)) {
+            unset($row['payroll_monthly'], $row['payroll_yearly']);
         }
         $key = premium_price_group_key($row);
         $groups[$key] ??= [
@@ -235,6 +241,13 @@ function premium_sold_in(?string $country): bool
     return !in_array(strtoupper((string) $country), PREMIUM_UNSOLD_COUNTRIES, true);
 }
 
+/** Whether Premium with payroll is shown to visitors from a country and priced for it; an unknown country gets it, as Canada does. */
+function premium_payroll_offered_in(?string $country): bool
+{
+    $country = strtoupper((string) $country);
+    return $country === '' || in_array($country, PREMIUM_PAYROLL_COUNTRIES, true);
+}
+
 /** The price group of a country with a price of its own, or null for any other country. */
 function premium_country_price_group(?string $country): ?array
 {
@@ -257,14 +270,27 @@ function premium_payroll_price_group(string $currency): ?array
     return null;
 }
 
-/** The Stripe prices a checkout for $plan from $country uses, as ['group' => price group, 'currency' => what to charge]: the country's own group, for Premium with payroll the group with that plan's price in the same currency, and otherwise Canada's CAD prices with a null currency, which Stripe charges in the buyer's own currency where it can. */
+/** The price group a subscription billed in $currency buys from: the one its Stripe price names when that group still exists, else $country's own group in that currency, else the only group in it; null when it can't be told. */
+function premium_subscription_price_group(string $currency, ?string $priceGroup = null, ?string $country = null): ?array
+{
+    $currency = strtoupper($currency);
+    $groups = premium_price_groups();
+    if ($priceGroup !== null && isset($groups[$priceGroup]) && $groups[$priceGroup]['currency'] === $currency) {
+        return $groups[$priceGroup];
+    }
+    $own = premium_country_price_group($country);
+    if ($own !== null && $own['currency'] === $currency) {
+        return $own;
+    }
+    $inCurrency = array_values(array_filter($groups, fn(array $group) => $group['currency'] === $currency));
+    return count($inCurrency) === 1 ? $inCurrency[0] : null;
+}
+
+/** The Stripe prices a checkout for $plan from $country uses, as ['group' => price group, 'currency' => what to charge]: the country's own group when it prices the plan, and otherwise Canada's CAD prices with a null currency, which Stripe charges in the buyer's own currency where it can. */
 function premium_checkout_price(?string $country, string $plan): array
 {
     $group = premium_country_price_group($country);
-    if ($group !== null && $plan === 'premium_payroll' && $group['payroll_monthly'] === null) {
-        $group = premium_payroll_price_group($group['currency']);
-    }
-    if ($group === null || $group['key'] === 'cad') {
+    if ($group === null || $group['key'] === 'cad' || premium_group_price($group, $plan, 'monthly') === null) {
         return ['group' => premium_price_groups()['cad'], 'currency' => null];
     }
     return ['group' => $group, 'currency' => $group['currency']];
@@ -317,7 +343,7 @@ function premium_money_with_code(float $amount, string $currency, int $decimals 
     return premium_money($amount, $currency, $decimals) . ($code === '' ? '' : ' ' . $code);
 }
 
-/** The note beside an exact price: whether tax is inside it or added at checkout, or null for an unknown country and where Stripe adds no tax. */
+/** The note beside a price: whether tax is inside it or added at checkout, or null for an unknown country and where Stripe adds no tax. */
 function premium_tax_note(?string $country, bool $taxIncluded): ?string
 {
     $country = strtoupper((string) $country);
@@ -326,6 +352,12 @@ function premium_tax_note(?string $country, bool $taxIncluded): ?string
     }
     $tax = premium_local_price_table()[$country]['tax'] ?? 'Tax';
     return $tax . ($taxIncluded ? ' included' : ' added at checkout');
+}
+
+/** A tax note written inside a sentence, as in "..., sales tax added at checkout", with an acronym such as GST or VAT kept in capitals. */
+function premium_tax_note_in_sentence(string $note): string
+{
+    return preg_match('/^[A-Z]{2,}\b/', $note) ? $note : lcfirst($note);
 }
 
 /** How one plan's price shows to a visitor from $country: exact in the currency its checkout charges, or, where that is Canada's CAD price, converted at the day's rate plus the 3% Stripe adds on average when Stripe will charge it in the visitor's own currency. */
@@ -369,7 +401,8 @@ function premium_plan_display(?string $country, string $plan, array $rates): arr
         'per_month_decimals' => $perMonthDecimals,
         'savings' => $exact ? $monthly * 12 - $yearly : premium_round_local(($cadMonthly * 12 - $cadYearly) * $rate * 1.03),
         'tax_included' => $exact && $taxIncluded,
-        'tax_note' => $exact ? premium_tax_note($country, $taxIncluded) : null,
+        // A converted price is Canada's CAD price, which has the tax added on top.
+        'tax_note' => premium_tax_note($country, $exact && $taxIncluded),
         'cad_monthly' => $cadMonthly,
         'cad_yearly' => $cadYearly,
     ];
@@ -389,11 +422,12 @@ function premium_display_prices(?string $country, ?array $rates = null): array
     return [
         'country' => $country === null || $country === '' ? null : strtoupper($country),
         'sellable' => premium_sold_in($country),
+        'payroll_offered' => premium_payroll_offered_in($country),
         'currency' => $premium['currency'],
         'symbol' => $premium['symbol'],
         'exact' => $premium['exact'],
         'tax_included' => $premium['tax_included'],
-        'tax_note' => $premium['tax_note'],
+        'tax_note' => $premium['exact'] ? $premium['tax_note'] : null,
         'premium_monthly_price' => $premium['monthly'],
         'premium_yearly_price' => $premium['yearly'],
         'premium_payroll_monthly_price' => $inPremiumCurrency('monthly'),

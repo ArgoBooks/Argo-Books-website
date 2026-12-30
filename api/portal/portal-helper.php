@@ -1075,7 +1075,7 @@ function build_portal_email_html(array $params): string
                     <tr>
                         <td style="padding: 20px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
                             <p style="margin: 0; font-size: 12px; color: #9ca3af;">
-                                Powered by <a href="' . site_url() . '" style="color: #2563eb; text-decoration: none;">Argo Books</a>
+                                Powered by <a href="' . site_url('downloads/?source=loop-portal-email') . '" style="color: #2563eb; text-decoration: none;">Argo Books</a>
                             </p>
                         </td>
                     </tr>

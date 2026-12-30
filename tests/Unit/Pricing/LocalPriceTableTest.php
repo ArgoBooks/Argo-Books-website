@@ -67,6 +67,30 @@ final class LocalPriceTableTest extends TestCase
         $this->assertSame([24, 240], [premium_local_price_table()['SG']['payroll_monthly'], premium_local_price_table()['SG']['payroll_yearly']]);
     }
 
+    public function test_payroll_is_offered_only_in_the_payroll_countries(): void
+    {
+        foreach (PREMIUM_PAYROLL_COUNTRIES as $country) {
+            $this->assertTrue(premium_payroll_offered_in($country), $country);
+        }
+        $this->assertTrue(premium_payroll_offered_in('za'));
+        $this->assertTrue(premium_payroll_offered_in(null));
+        $this->assertTrue(premium_payroll_offered_in(''));
+        $this->assertFalse(premium_payroll_offered_in('DE'));
+        $this->assertFalse(premium_payroll_offered_in('PR'));
+        $this->assertFalse(premium_payroll_offered_in('CN'));
+    }
+
+    public function test_a_country_taken_off_the_payroll_list_loses_its_payroll_price(): void
+    {
+        $groups = premium_build_price_groups(premium_local_price_table(), ['CA', 'US', 'IN', 'SG']);
+
+        $this->assertArrayNotHasKey('zar_99_990_199_1990_incl', $groups);
+        $this->assertSame(['ZA'], $groups['zar_99_990_incl']['countries']);
+        $this->assertNull($groups['zar_99_990_incl']['payroll_monthly']);
+        $this->assertSame(24.0, $groups['sgd_12_120_24_240_incl']['payroll_monthly']);
+        $this->assertSame(premium_price_groups(), premium_build_price_groups(premium_local_price_table(), PREMIUM_PAYROLL_COUNTRIES));
+    }
+
     public function test_each_currency_has_at_most_one_payroll_price(): void
     {
         $currencies = [];
@@ -133,15 +157,17 @@ final class LocalPriceTableTest extends TestCase
         $this->assertSame('USD', $us['currency']);
     }
 
-    public function test_the_checkout_takes_payroll_from_the_same_currency_or_else_cad(): void
+    public function test_the_checkout_takes_payroll_from_the_countrys_own_price_or_else_cad(): void
     {
-        $pr = premium_checkout_price('PR', 'premium_payroll');
-        $this->assertSame('usd_12_120_24_240_excl', $pr['group']['key']);
-        $this->assertSame('USD', $pr['currency']);
+        $us = premium_checkout_price('US', 'premium_payroll');
+        $this->assertSame('usd_12_120_24_240_excl', $us['group']['key']);
+        $this->assertSame('USD', $us['currency']);
 
-        $de = premium_checkout_price('DE', 'premium_payroll');
-        $this->assertSame('cad', $de['group']['key']);
-        $this->assertNull($de['currency']);
+        foreach (['PR', 'DE', 'MX'] as $country) {
+            $checkout = premium_checkout_price($country, 'premium_payroll');
+            $this->assertSame('cad', $checkout['group']['key'], $country);
+            $this->assertNull($checkout['currency'], $country);
+        }
     }
 
     public function test_the_checkout_charges_cad_without_naming_a_currency_elsewhere(): void

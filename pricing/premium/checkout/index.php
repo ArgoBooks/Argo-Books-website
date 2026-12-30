@@ -12,11 +12,11 @@ $plan = premium_checkout_plan($_GET['plan'] ?? null);
 // Stripe's page sells one plan per visit, so a link without a cycle goes to the plan cards where the toggle is.
 $cycle = $_GET['billing'] ?? '';
 if (!in_array($cycle, ['monthly', 'yearly'], true)) {
-    header('Location: ../../#' . ($plan === 'premium_payroll' ? 'premium-payroll' : 'plans'));
+    header('Location: ../../' . ($plan === 'premium_payroll' ? '?plan=premium_payroll#premium-payroll' : '#plans'));
     exit;
 }
 
-$unsold = ($_GET['change'] ?? '') !== '1' && !premium_sold_in(visitor_country());
+$unsold = !premium_sold_in(visitor_country());
 if ($unsold) {
     http_response_code(403);
 } else {
@@ -40,7 +40,7 @@ if ($unsold) {
         // A subscription billed in rupees changes plan or billing cycle through a new checkout, which ends the old subscription once it is paid.
         $current = get_user_premium_subscription($userId);
         $currentPlan = ($current['plan_tier'] ?? '') === 'premium_payroll' ? 'premium_payroll' : 'premium';
-        if (($_GET['change'] ?? '') !== '1' || $current === null || !premium_changes_by_checkout($current)
+        if (($_GET['change'] ?? '') !== '1' || $current === null || !premium_changes_by_checkout($current, visitor_country())
             || ($currentPlan === $plan && ($current['billing_cycle'] ?? '') === $cycle)) {
             header('Location: ../../../community/users/subscription.php');
             exit;
