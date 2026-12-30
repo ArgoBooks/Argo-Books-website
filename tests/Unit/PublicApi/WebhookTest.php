@@ -192,4 +192,35 @@ final class WebhookTest extends TestCase
             $this->expectRejection(fn () => api_validate_webhook_url('not a url'))['code']
         );
     }
+
+    // -- delivery pinning ----------------------------------------------------
+
+    #[DataProvider('privateAddresses')]
+    public function testDeliveryRefusesWhatRegistrationRefuses(string $url): void
+    {
+        $this->assertNull(api_pinned_resolve($url), "$url should be refused at delivery");
+    }
+
+    public function testDeliveryToAnAddressNeedsNoPin(): void
+    {
+        $this->assertSame([], api_pinned_resolve('https://8.8.8.8/hook'));
+        $this->assertNull(api_pinned_resolve('https://[::1]/hook'));
+        $this->assertNull(api_pinned_resolve('https://[::ffff:127.0.0.1]/hook'));
+        $this->assertNull(api_pinned_resolve('https://localhost/hook'));
+    }
+
+    /** curl would otherwise look the name up again, and a rebinding name could answer with a private address the second time. */
+    public function testDeliveryToANameIsHeldToTheAddressesChecked(): void
+    {
+        $resolve = api_pinned_resolve('https://example.com/hook');
+        if ($resolve === null) {
+            $this->markTestSkipped('needs DNS');
+        }
+
+        $this->assertCount(1, $resolve);
+        $this->assertStringStartsWith('example.com:443:', $resolve[0]);
+        foreach (explode(',', substr($resolve[0], strlen('example.com:443:'))) as $address) {
+            $this->assertTrue(api_ip_is_public(trim($address, '[]')), "$address is not public");
+        }
+    }
 }

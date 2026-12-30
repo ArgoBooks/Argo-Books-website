@@ -107,6 +107,7 @@ Types are `<object>.imported`, `<object>.rejected`, `import_batch.completed` and
 - unwrap IPv4-mapped IPv6 (`::ffff:127.0.0.1`) before judging it
 - fail closed on a name that does not resolve
 - run again in the delivery cron immediately before every POST, because a name that resolved publicly at registration can be repointed afterwards
+- hold that POST to the addresses just checked (`api_pinned_resolve()`, passed to curl as `CURLOPT_RESOLVE`), because curl would otherwise look the name up again and could get a private address the second time
 
 ## Documentation
 
