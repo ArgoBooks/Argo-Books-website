@@ -33,6 +33,8 @@ Reads bank statements and suggests what each line is.
 - **Map unknown columns:** for a CSV or Excel file whose headers aren't recognized, the same column mapping call as the spreadsheet import.
 - **Categorize lines:** one call per 40 lines, suggesting a product, category and supplier or customer for each.
 
+PDF and photo reads without a Premium license, trials included, are capped at 50 a day per IP and 300 a day site-wide, since the free monthly allowance is checked by the app and not by `/api/bank/extract.php`. Reads with a Premium license have only the per-license limit of 30 every 15 minutes.
+
 ### Free receipt scanner (website)
 
 Reads a receipt for a website visitor at `/free-receipt-scanner/`, one call per scan, capped per visitor, per IP and site-wide per day.
@@ -112,7 +114,7 @@ Sends every email the website sends.
 
 ### Open Exchange Rates
 
-Fills in exchange rates the free sources don't have, within 1,000 requests a month, capped at 900 by `OER_MONTHLY_BUDGET`. Each date is fetched once and kept. See [Exchange rates](Exchange-rates.md).
+Fills in exchange rates the free sources don't have, within 1,000 requests a month, capped at 900 by `OER_MONTHLY_BUDGET`, which counts every request, answered or not. Each date is fetched once and kept, and a date it could not price is not asked for again for a day. See [Exchange rates](Exchange-rates.md).
 
 ### ipinfo
 

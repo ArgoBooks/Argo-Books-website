@@ -30,6 +30,7 @@ final class ExchangeRateSourcesTest extends DatabaseTestCase
         $_ENV['OER_MONTHLY_BUDGET'] = '900';
         $this->requested = [];
         $this->pdo->exec('DELETE FROM exchange_rates');
+        $this->pdo->exec('DELETE FROM exchange_rate_oer_misses');
     }
 
     protected function tearDown(): void
@@ -228,6 +229,27 @@ final class ExchangeRateSourcesTest extends DatabaseTestCase
         $this->assertSame('openexchangerates', $this->stored('2025-07-01')['source']);
         $this->assertSame('openexchangerates', $this->stored('2025-07-02')['source']);
         $this->assertSame('fawazahmed0', $this->stored('2025-07-03')['source']);
+    }
+
+    public function test_an_answer_missing_a_currency_counts_against_the_allowance_and_is_not_asked_again(): void
+    {
+        $incomplete = json_encode(['base' => 'USD', 'rates' => self::allRates(0.88, ['NGN'])]);
+        $net = $this->net(fn($url) => str_contains($url, 'historical/2019-05-01') ? [200, $incomplete] : null);
+
+        $this->assertSame([], exchange_rates_fetch_and_store($this->pdo, ['2019-05-01'], self::TODAY, $net));
+        $this->assertSame(899, exchange_rate_oer_calls_left($this->pdo));
+
+        $this->requested = [];
+        $this->assertSame([], exchange_rates_fetch_and_store($this->pdo, ['2019-05-01'], self::TODAY, $net));
+        $this->assertCount(1, $this->requested, 'Frankfurter only; the miss is remembered');
+    }
+
+    public function test_a_date_before_open_exchange_rates_history_is_not_sent_to_it(): void
+    {
+        $net = $this->net(fn($url) => null);
+
+        $this->assertSame([], exchange_rates_fetch_and_store($this->pdo, ['1998-06-01'], self::TODAY, $net));
+        $this->assertCount(1, $this->requested, 'Frankfurter only');
     }
 
     public function test_without_an_api_key_only_fawaz_is_asked(): void

@@ -71,12 +71,18 @@ function rate_limits(): array
         'ai_priors' => [_rl_env('RL_AI_PRIORS_MAX', 120), _rl_env('RL_AI_PRIORS_WINDOW', 900)],
         'bank_extract' => [_rl_env('RL_BANK_EXTRACT_MAX', 30), _rl_env('RL_BANK_EXTRACT_WINDOW', 900)],
         'bank_extract_ip' => [_rl_env('RL_BANK_EXTRACT_IP_MAX', 60), _rl_env('RL_BANK_EXTRACT_IP_WINDOW', 900)],
+        // The free plan reads 5 statements a month per computer, so 50 a day covers several computers on one connection or a trial catching up two years at once.
+        'bank_extract_ip_daily' => [_rl_env('RL_BANK_EXTRACT_IP_DAILY_MAX', 50), _rl_env('RL_BANK_EXTRACT_IP_DAILY_WINDOW', 86400)],
+        // Every read without a Premium licence together, so free copies run by a script show up as refusals and not as a Gemini bill.
+        'bank_extract_free_site' => [_rl_env('RL_BANK_EXTRACT_FREE_SITE_MAX', 300), _rl_env('RL_BANK_EXTRACT_FREE_SITE_WINDOW', 86400)],
         // A diagnostic file is offered only after an import fails, so a handful an hour from one device is already generous.
         'import_diagnostic' => [_rl_env('RL_IMPORT_DIAGNOSTIC_MAX', 5), _rl_env('RL_IMPORT_DIAGNOSTIC_WINDOW', 3600)],
 
         // Exchange rates: a wide ceiling, because the app asks for single dates while transactions
         // wait on a rate, on top of the one large batch a multi-year import sends.
         'exchange_rates' => [_rl_env('RL_EXCHANGE_RATES_MAX', 1000), _rl_env('RL_EXCHANGE_RATES_WINDOW', 900)],
+        // A device id is self-asserted and can be rotated, so one address gets room for two computers at their own ceiling and no more.
+        'exchange_rates_ip' => [_rl_env('RL_EXCHANGE_RATES_IP_MAX', 2000), _rl_env('RL_EXCHANGE_RATES_IP_WINDOW', 900)],
 
         // Licence endpoints. Guessing a key is the thing being slowed down here.
         'license_validate' => [_rl_env('RL_LICENSE_VALIDATE_MAX', 60), _rl_env('RL_LICENSE_VALIDATE_WINDOW', 600)],
@@ -191,6 +197,8 @@ function rate_limits(): array
 
         // The app's Create Company email field, which subscribes with no confirmation email, so a script cannot fill the list from one address.
         'onboarding_subscribe_ip' => [_rl_env('RL_ONBOARDING_SUBSCRIBE_IP_MAX', 10), _rl_env('RL_ONBOARDING_SUBSCRIBE_IP_WINDOW', 3600)],
+        // One company is created with one address, so 20 a day is plenty for an office, while a script running all day gets 20 strangers into the series and not 240.
+        'onboarding_subscribe_ip_daily' => [_rl_env('RL_ONBOARDING_SUBSCRIBE_IP_DAILY_MAX', 20), _rl_env('RL_ONBOARDING_SUBSCRIBE_IP_DAILY_WINDOW', 86400)],
 
         // Sign in and anything that emails a code. Five wrong tries in fifteen minutes.
         'admin_login' => [_rl_env('RL_ADMIN_LOGIN_MAX', 5), _rl_env('RL_ADMIN_LOGIN_WINDOW', 900)],
