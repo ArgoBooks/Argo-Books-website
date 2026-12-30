@@ -179,10 +179,10 @@
             <h2>Argo Books Desktop Application Data</h2>
             <p>Usage data is collected to help us improve Argo Books. We use it to understand how the
                 <strong>desktop software</strong> is used, identify and fix bugs, diagnose performance issues,
-                prioritize new features, and optimize the app for different regions. Usage data is collected by all
-                installations of Argo Books and is uploaded to our servers while the application runs and when you
-                close it. You remain in control of your data: you can view what has been collected on your device at
-                any time, and delete it at any time.</p>
+                prioritize new features, and optimize the app for different regions. Usage data is on by default and
+                is uploaded to our servers while the application runs and when you close it. You remain in control of
+                your data: you can view what has been collected on your device, delete it, or turn usage data off, at
+                any time.</p>
 
             <p>Most of what we collect describes how the application behaves and cannot be traced back to you.
                 There are two exceptions:</p>
@@ -236,14 +236,16 @@
                 <li>Country the business operates in.</li>
                 <li>Currency the books are kept in.</li>
                 <li>Language the application is displayed in.</li>
+                <li>How many records of each kind the company holds, such as the number of invoices, customers
+                    and employees. The records themselves are never sent.</li>
             </ul>
             <p>We collect this to understand what kinds of businesses use Argo Books, which industries,
                 currencies and languages to prioritize, and which markets to build for. We do not sell it, share it with
                 advertisers, or use it to contact you. If you use the built-in sample company, none of this is
                 sent: its details ship with the demo file and are the same on every install.</p>
             <p>We recognize that for a sole trader a company name is often a personal name. If you would rather
-                this was not collected, use a business name that is not your own when you create the company, or
-                email us at <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a> and we
+                this was not collected, turn usage data off, use a business name that is not your own when you
+                create the company, or email us at <a class="link" href="mailto:contact@argorobots.com">contact@argorobots.com</a> and we
                 will delete what has already been collected for your installation.</p>
 
             <h3>Setup Tips by Email</h3>
@@ -319,9 +321,11 @@
             <p>We do not sell this data, share it with advertisers, or use it to build advertising profiles.</p>
 
             <h3>Managing Your Data</h3>
-            <p>Usage data is collected automatically and cannot be turned off in the application, but you remain in
-                control of it:</p>
+            <p>Usage data is on by default, and you remain in control of it:</p>
             <ul>
+                <li><strong>Turn it off</strong>: Open <em>Settings</em>, go to the <em>General</em> tab, and turn off
+                    <em>Send usage data</em> under <em>Usage Data</em>. From then on nothing is collected or sent,
+                    including error and crash reports, and the usage data stored on your computer is deleted.</li>
                 <li><strong>View your data</strong>: Open <em>Settings</em>, go to the <em>General</em> tab, and
                     press <em>View Data</em> under <em>Usage Data</em>. This opens the folder on your computer
                     holding the events that are waiting to be sent, and events are removed from it once they have

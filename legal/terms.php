@@ -77,7 +77,7 @@
                 and timezone), and the profile of the business you keep books for (company name, business type,
                 industry, country, currency, and language). It does not include your transactions, customers, suppliers, or 
                 documents. The data is uploaded to our servers while the application runs and when it is closed.
-                This data collection is separate from any standard web analytics used on our
+                You can turn it off in the application's settings. This data collection is separate from any standard web analytics used on our
                 website. For more information about what data is collected and how it is used, please see our
                 <a class="link" href="privacy.php">Privacy Policy</a>.</p>
 
