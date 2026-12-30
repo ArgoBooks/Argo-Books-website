@@ -936,6 +936,16 @@ CREATE TABLE IF NOT EXISTS exchange_rates (
     INDEX idx_source_fetched (source, fetched_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Open Exchange Rates requests whose answer was not stored, counted against the allowance with the openexchangerates rows; a date here is left alone for a day.
+-- No environment column, since like exchange_rates it serves both environments on one plan.
+CREATE TABLE IF NOT EXISTS exchange_rate_oer_misses (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    rate_date DATE NOT NULL,
+    missed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_missed (missed_at),
+    INDEX idx_date_missed (rate_date, missed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================
 -- Outreach CRM Tables
 -- ============================================

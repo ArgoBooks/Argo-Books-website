@@ -20,6 +20,10 @@ A date that no source can price comes back unavailable, and the app keeps the tr
 
 ## The Open Exchange Rates allowance
 
-The server allows itself `OER_MONTHLY_BUDGET` Open Exchange Rates requests (default 900) in any 31 days, counted from the rows it stored from that source. 31 days covers any billing month, whatever day the plan resets on, and the headroom below 1,000 leaves room for failed requests.
+The server allows itself `OER_MONTHLY_BUDGET` Open Exchange Rates requests (default 900) in any 31 days. Every request counts: the rows it stored from that source, plus a row in `exchange_rate_oer_misses` for each answer that was not stored (one missing a supported currency, a failed request, or one another request beat to the date). 31 days covers any billing month, whatever day the plan resets on, and the headroom below 1,000 leaves room for requests made outside the server.
+
+A date Open Exchange Rates could not price is not sent to it again for 24 hours, so a day it lacks a currency for costs one request a day however often it is asked for. Dates before 1999, where its history starts, are never sent to it.
 
 With Frankfurter first, Open Exchange Rates is mostly asked only for today's rate on weekends and early in the UTC day, about 30 requests a month. To change the allowance, set `OER_MONTHLY_BUDGET` in `.env`.
+
+Both rate endpoints limit each device to 1,000 requests in 15 minutes, and each IP address to 2,000 across both, so changing the device id does not get past the limit.

@@ -77,6 +77,8 @@ function rate_limits(): array
         // Exchange rates: a wide ceiling, because the app asks for single dates while transactions
         // wait on a rate, on top of the one large batch a multi-year import sends.
         'exchange_rates' => [_rl_env('RL_EXCHANGE_RATES_MAX', 1000), _rl_env('RL_EXCHANGE_RATES_WINDOW', 900)],
+        // A device id is self-asserted and can be rotated, so one address gets room for two computers at their own ceiling and no more.
+        'exchange_rates_ip' => [_rl_env('RL_EXCHANGE_RATES_IP_MAX', 2000), _rl_env('RL_EXCHANGE_RATES_IP_WINDOW', 900)],
 
         // Licence endpoints. Guessing a key is the thing being slowed down here.
         'license_validate' => [_rl_env('RL_LICENSE_VALIDATE_MAX', 60), _rl_env('RL_LICENSE_VALIDATE_WINDOW', 600)],

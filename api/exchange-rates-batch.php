@@ -37,6 +37,10 @@ if ($deviceId) {
 if (rate_limit_hit('exchange_rates', $rateLimitId, 'rates')) {
     send_rate_limited_response('exchange_rates');
 }
+// A device id is self-asserted and can be rotated, so the address has a ceiling too, shared with the single-date endpoint.
+if (rate_limit_hit('exchange_rates_ip', get_client_ip())) {
+    send_rate_limited_response('exchange_rates_ip');
+}
 
 // Parse request body
 $body = json_decode(file_get_contents('php://input'), true);

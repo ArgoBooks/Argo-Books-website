@@ -112,7 +112,7 @@ Sends every email the website sends.
 
 ### Open Exchange Rates
 
-Fills in exchange rates the free sources don't have, within 1,000 requests a month, capped at 900 by `OER_MONTHLY_BUDGET`. Each date is fetched once and kept. See [Exchange rates](Exchange-rates.md).
+Fills in exchange rates the free sources don't have, within 1,000 requests a month, capped at 900 by `OER_MONTHLY_BUDGET`, which counts every request, answered or not. Each date is fetched once and kept, and a date it could not price is not asked for again for a day. See [Exchange rates](Exchange-rates.md).
 
 ### ipinfo
 
