@@ -455,9 +455,6 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
     if (!premium_sold_in($country)) {
         throw new PremiumNotSoldThere("Premium is not sold in $country");
     }
-    if ($plan === 'premium_payroll' && !premium_payroll_offered_in($country)) {
-        throw new PremiumNotSoldThere("Premium with payroll is not sold in $country");
-    }
     // A plan change stays in the currency of the subscription it replaces, since a Stripe customer can't hold subscriptions in two currencies.
     if ($replaces !== null) {
         $currency = premium_billed_currency($replaces);
@@ -1116,7 +1113,7 @@ function premium_record_partial_refund(PDO $pdo, array $payment, array $invoice,
         ->execute([$amount, $chargedAmount, $payment['id']]);
 }
 
-/** Whether a subscription can move to Premium with payroll on Stripe's billing page from a visitor in $country, which needs payroll sold there and priced in the currency the subscription is billed in. */
+/** Whether a subscription can move to Premium with payroll on Stripe's billing page from a visitor in $country, which needs Premium sold there and payroll priced in the currency the subscription is billed in. */
 function premium_can_add_payroll(array $row, ?string $country = null): bool
 {
     return ($row['payment_method'] ?? '') === 'stripe'
@@ -1124,20 +1121,19 @@ function premium_can_add_payroll(array $row, ?string $country = null): bool
         && ($row['status'] ?? '') !== 'expired'
         && !premium_changes_by_new_checkout($row)
         && premium_sold_in($country)
-        && premium_payroll_offered_in($country)
         && premium_payroll_price_group(premium_billed_currency($row)) !== null
         && in_array($row['plan_tier'] ?? 'premium', ['premium', 'premium_payroll_ca'], true);
 }
 
-/** The price group keys a subscription switches between on Stripe's billing page: Premium at the price of the country it was bought from when that is in the subscription's currency, else of the group its Stripe price names, and Premium with payroll at the payroll price in that currency where it is sold to $country. */
-function premium_billing_page_groups(array $row, array $subscription, ?string $country): array
+/** The price group keys a subscription switches between on Stripe's billing page: Premium at the price of the country it was bought from when that is in the subscription's currency, else of the group its Stripe price names, and Premium with payroll at the payroll price in that currency. */
+function premium_billing_page_groups(array $row, array $subscription): array
 {
     $currency = strtoupper((string) ($subscription['currency'] ?? premium_billed_currency($row)));
     $own = premium_country_price_group(($subscription['metadata']['argo_country'] ?? null) ?: null);
     $premium = $own !== null && $own['currency'] === $currency
         ? $own
         : premium_subscription_price_group($currency, premium_stripe_price_group_of($subscription['items']['data'][0]['price'] ?? []) ?? (($row['price_group'] ?? null) ?: null));
-    $payroll = premium_payroll_offered_in($country) ? premium_payroll_price_group($currency) : null;
+    $payroll = premium_payroll_price_group($currency);
     return ['premium' => $premium['key'] ?? null, 'payroll' => $payroll['key'] ?? null];
 }
 
@@ -1158,7 +1154,7 @@ function premium_billing_portal_url(array $row, ?string $switchTo = null, ?strin
         }
     }
     $item = $subscription['items']['data'][0] ?? [];
-    ['premium' => $arg['premium_group'], 'payroll' => $arg['payroll_group']] = premium_billing_page_groups($row, $subscription, $country);
+    ['premium' => $arg['premium_group'], 'payroll' => $arg['payroll_group']] = premium_billing_page_groups($row, $subscription);
     if (isset($item['price']['id'])) {
         $arg['current_price'] = [
             'id' => (string) $item['price']['id'],

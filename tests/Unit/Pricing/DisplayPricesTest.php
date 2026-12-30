@@ -144,14 +144,14 @@ final class DisplayPricesTest extends TestCase
         $this->assertSame(10.0, $prices['premium_yearly_per_month']);
     }
 
-    public function test_a_country_without_a_payroll_price_buys_it_in_the_same_currency_where_one_exists(): void
+    public function test_a_country_without_a_payroll_price_gets_the_cad_payroll_price(): void
     {
         $prices = premium_display_prices('PR', self::RATES);
 
         $this->assertSame(9.0, $prices['premium_monthly_price']);
-        $this->assertSame('USD', $prices['plans']['premium_payroll']['currency']);
-        $this->assertTrue($prices['plans']['premium_payroll']['exact']);
-        $this->assertSame(24.0, $prices['premium_payroll_monthly_price']);
+        $this->assertSame('CAD', $prices['plans']['premium_payroll']['currency']);
+        $this->assertSame(30.0, $prices['plans']['premium_payroll']['monthly']);
+        $this->assertSame(0.0, $prices['premium_payroll_monthly_price']);
         // Stripe collects no tax in Puerto Rico, so no note is shown.
         $this->assertNull($prices['tax_note']);
     }

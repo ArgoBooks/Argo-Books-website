@@ -884,18 +884,20 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertArrayNotHasKey('currency', $checkouts[4]['params']);
     }
 
-    public function test_payroll_cannot_be_bought_outside_the_payroll_countries(): void
+    public function test_payroll_is_bought_at_the_cad_price_outside_the_payroll_countries(): void
     {
-        foreach (['DE', 'PR', 'GH'] as $country) {
-            try {
-                premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => $country], 'premium_payroll');
-                $this->fail("a payroll checkout started from $country");
-            } catch (\PremiumNotSoldThere) {
-            }
+        foreach (['MX', 'DE', 'PR', 'GH'] as $country) {
+            premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => $country], 'premium_payroll');
         }
-        $this->assertSame([], $this->checkouts());
-        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'DE']);
-        $this->assertCount(1, $this->checkouts());
+
+        $checkouts = $this->checkouts();
+        $this->assertCount(4, $checkouts);
+        foreach ($checkouts as $checkout) {
+            $this->assertSame('cad', $checkout['group']);
+            $this->assertArrayNotHasKey('currency', $checkout['params']);
+            $this->assertSame('premium_payroll', $checkout['params']['metadata']['argo_plan']);
+        }
+        $this->assertSame('MX', $checkouts[0]['params']['metadata']['argo_country']);
     }
 
     public function test_premium_cannot_be_bought_from_a_country_stripe_does_not_sell_to(): void
@@ -1016,7 +1018,7 @@ final class StripePremiumTest extends IntegrationTestCase
 
         $call = $this->portalCalls()[0];
         $this->assertSame('usd_5_50_incl', $call['premium_group']);
-        $this->assertNull($call['payroll_group']);
+        $this->assertSame('usd_12_120_24_240_excl', $call['payroll_group']);
         $this->assertSame('argo_books_premium_payroll', $call['current_price']['product']);
     }
 
@@ -1030,7 +1032,7 @@ final class StripePremiumTest extends IntegrationTestCase
 
         $this->assertTrue(premium_can_add_payroll($row, 'US'));
         $this->assertTrue(premium_can_add_payroll($row));
-        $this->assertFalse(premium_can_add_payroll($row, 'PR'));
+        $this->assertTrue(premium_can_add_payroll($row, 'PR'));
         premium_billing_portal_url($row, 'premium_payroll', 'US');
 
         $call = $this->portalCalls()[0];
@@ -1039,19 +1041,18 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertSame('premium_payroll', $call['switch']['plan']);
     }
 
-    public function test_a_cad_subscriber_can_add_payroll_only_where_it_is_offered(): void
+    public function test_a_cad_subscriber_can_add_payroll_from_anywhere_premium_is_sold(): void
     {
         $row = $this->buy('sub_cad_where');
 
         $this->assertTrue(premium_can_add_payroll($row, 'CA'));
-        $this->assertTrue(premium_can_add_payroll($row, 'US'));
-        $this->assertFalse(premium_can_add_payroll($row, 'DE'));
-        premium_billing_portal_url($row, 'premium_payroll', 'DE');
+        $this->assertTrue(premium_can_add_payroll($row, 'MX'));
+        premium_billing_portal_url($row, 'premium_payroll', 'MX');
 
         $call = $this->portalCalls()[0];
         $this->assertSame('cad', $call['premium_group']);
-        $this->assertNull($call['payroll_group']);
-        $this->assertArrayNotHasKey('switch', $call);
+        $this->assertSame('cad', $call['payroll_group']);
+        $this->assertSame('premium_payroll', $call['switch']['plan']);
     }
 
     public function test_a_subscriber_in_a_country_premium_is_not_sold_in_cannot_change_plan(): void

@@ -12,12 +12,11 @@ $plan = premium_checkout_plan($_GET['plan'] ?? null);
 // Stripe's page sells one plan per visit, so a link without a cycle goes to the plan cards where the toggle is.
 $cycle = $_GET['billing'] ?? '';
 if (!in_array($cycle, ['monthly', 'yearly'], true)) {
-    header('Location: ../../#' . ($plan === 'premium_payroll' ? 'premium-payroll' : 'plans'));
+    header('Location: ../../' . ($plan === 'premium_payroll' ? '?plan=premium_payroll#premium-payroll' : '#plans'));
     exit;
 }
 
-$premiumSold = premium_sold_in(visitor_country());
-$unsold = !$premiumSold || ($plan === 'premium_payroll' && !premium_payroll_offered_in(visitor_country()));
+$unsold = !premium_sold_in(visitor_country());
 if ($unsold) {
     http_response_code(403);
 } else {
@@ -84,7 +83,6 @@ if ($unsold) {
         exit;
     } catch (PremiumNotSoldThere $e) {
         $unsold = true;
-        $premiumSold = premium_sold_in(visitor_country());
         http_response_code(403);
     } catch (PremiumStripeUnavailable $e) {
         http_response_code(503);
@@ -117,14 +115,7 @@ if ($unsold) {
     </header>
 
     <div class="thank-you-container">
-        <?php if ($unsold && $premiumSold): ?>
-        <h1>Premium with payroll can't be bought from your country</h1>
-        <p class="subtitle">Premium, with everything but payroll, is on the pricing page.</p>
-        <div class="cta-buttons">
-            <a href="../../" class="btn btn-premium">See Premium</a>
-            <a href="../../../contact-us/" class="btn btn-outline-premium">Contact support</a>
-        </div>
-        <?php elseif ($unsold): ?>
+        <?php if ($unsold): ?>
         <h1>Premium can't be bought from your country</h1>
         <p class="subtitle">The Free plan is yours to use for as long as you like.</p>
         <div class="cta-buttons">

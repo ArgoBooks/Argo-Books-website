@@ -157,15 +157,17 @@ final class LocalPriceTableTest extends TestCase
         $this->assertSame('USD', $us['currency']);
     }
 
-    public function test_the_checkout_takes_payroll_from_the_same_currency_or_else_cad(): void
+    public function test_the_checkout_takes_payroll_from_the_countrys_own_price_or_else_cad(): void
     {
-        $pr = premium_checkout_price('PR', 'premium_payroll');
-        $this->assertSame('usd_12_120_24_240_excl', $pr['group']['key']);
-        $this->assertSame('USD', $pr['currency']);
+        $us = premium_checkout_price('US', 'premium_payroll');
+        $this->assertSame('usd_12_120_24_240_excl', $us['group']['key']);
+        $this->assertSame('USD', $us['currency']);
 
-        $de = premium_checkout_price('DE', 'premium_payroll');
-        $this->assertSame('cad', $de['group']['key']);
-        $this->assertNull($de['currency']);
+        foreach (['PR', 'DE', 'MX'] as $country) {
+            $checkout = premium_checkout_price($country, 'premium_payroll');
+            $this->assertSame('cad', $checkout['group']['key'], $country);
+            $this->assertNull($checkout['currency'], $country);
+        }
     }
 
     public function test_the_checkout_charges_cad_without_naming_a_currency_elsewhere(): void

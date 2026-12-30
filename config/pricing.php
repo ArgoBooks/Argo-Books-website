@@ -241,7 +241,7 @@ function premium_sold_in(?string $country): bool
     return !in_array(strtoupper((string) $country), PREMIUM_UNSOLD_COUNTRIES, true);
 }
 
-/** Whether Premium with payroll is sold to and shown in a country; an unknown country gets it, as Canada does. */
+/** Whether Premium with payroll is shown to visitors from a country and priced for it; an unknown country gets it, as Canada does. */
 function premium_payroll_offered_in(?string $country): bool
 {
     $country = strtoupper((string) $country);
@@ -286,14 +286,11 @@ function premium_subscription_price_group(string $currency, ?string $priceGroup 
     return count($inCurrency) === 1 ? $inCurrency[0] : null;
 }
 
-/** The Stripe prices a checkout for $plan from $country uses, as ['group' => price group, 'currency' => what to charge]: the country's own group, for Premium with payroll the group with that plan's price in the same currency, and otherwise Canada's CAD prices with a null currency, which Stripe charges in the buyer's own currency where it can. */
+/** The Stripe prices a checkout for $plan from $country uses, as ['group' => price group, 'currency' => what to charge]: the country's own group when it prices the plan, and otherwise Canada's CAD prices with a null currency, which Stripe charges in the buyer's own currency where it can. */
 function premium_checkout_price(?string $country, string $plan): array
 {
     $group = premium_country_price_group($country);
-    if ($group !== null && $plan === 'premium_payroll' && $group['payroll_monthly'] === null) {
-        $group = premium_payroll_price_group($group['currency']);
-    }
-    if ($group === null || $group['key'] === 'cad') {
+    if ($group === null || $group['key'] === 'cad' || premium_group_price($group, $plan, 'monthly') === null) {
         return ['group' => premium_price_groups()['cad'], 'currency' => null];
     }
     return ['group' => $group, 'currency' => $group['currency']];
