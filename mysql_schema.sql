@@ -355,9 +355,11 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
 -- A database whose plan_tier holds only 'premium' and 'premium_payroll' runs this in place of the line above:
 -- ALTER TABLE premium_subscriptions MODIFY plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll for Canada and the US; premium_payroll_ca adds Canadian payroll only, for lifetime deals and Premium bought before payroll had its own plan.';
 -- ALTER TABLE premium_subscription_keys ADD plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'The plan a redemption of this key creates.' AFTER duration_months;
--- Run once at release, right after the production deploy: Premium sold before then included Canadian payroll, in both environments, and only rows still on plain Premium change.
--- UPDATE premium_subscriptions SET plan_tier = 'premium_payroll_ca' WHERE shopify_shop_id IS NULL AND plan_tier = 'premium';
--- UPDATE premium_subscription_keys k LEFT JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id SET k.plan_tier = 'premium_payroll_ca' WHERE s.shopify_shop_id IS NULL AND k.plan_tier = 'premium';
+-- Run once, after the production deploy of the release that adds Premium with payroll, with @release_at set to the database time read the moment that deploy finished (read-me/Shopify-app.md, Release block): Premium sold before it included Canadian payroll, and Premium sold after it is plain.
+-- SET time_zone = @@global.time_zone;
+-- SET @release_at = '2027-01-06 15:04:00';
+-- UPDATE premium_subscription_keys k LEFT JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id SET k.plan_tier = 'premium_payroll_ca' WHERE k.plan_tier = 'premium' AND (k.created_at IS NULL OR k.created_at < @release_at) AND COALESCE(k.notes, '') <> 'Shopify plan' AND (s.subscription_id IS NULL OR (s.environment = 'production' AND s.shopify_shop_id IS NULL AND COALESCE(s.payment_method, '') <> 'shopify'));
+-- UPDATE premium_subscriptions s SET s.plan_tier = 'premium_payroll_ca' WHERE s.environment = 'production' AND s.plan_tier = 'premium' AND s.shopify_shop_id IS NULL AND COALESCE(s.payment_method, '') <> 'shopify' AND (s.created_at IS NULL OR s.created_at < @release_at OR EXISTS (SELECT 1 FROM premium_subscription_keys k WHERE k.subscription_id = s.subscription_id AND k.created_at < @release_at));
 -- ALTER TABLE premium_subscriptions ADD COLUMN charged_amount DECIMAL(10,2) NULL COMMENT 'The plan''s price before tax in the buyer''s own currency when Stripe bills it in one other than CAD, such as rupees in India; amount holds its CAD value at the day''s rate' AFTER currency, ADD COLUMN charged_currency VARCHAR(3) NULL COMMENT 'The currency of charged_amount, such as INR; NULL when the subscription is billed in CAD' AFTER charged_amount;
 -- ALTER TABLE premium_subscriptions ADD COLUMN price_group VARCHAR(40) NULL COMMENT 'The price group of the Stripe price the subscription is on, such as eur_9_90_incl, from config/local_prices.php; NULL for a CAD price from before price groups' AFTER charged_currency;
 
@@ -2378,10 +2380,12 @@ CREATE TABLE IF NOT EXISTS shopify_shops (
     currency CHAR(3) DEFAULT NULL COMMENT 'The shop''s own currency; every amount for the shop is in it.',
     iana_timezone VARCHAR(64) DEFAULT NULL COMMENT 'Shop.ianaTimezone, which decides the day and month an order belongs to.',
     country CHAR(2) DEFAULT NULL,
+    partner_development TINYINT(1) NULL COMMENT 'Shop.plan.partnerDevelopment: 1 for a Partner development store, which never pays for a plan; NULL until it is read.',
     access_token_enc TEXT NULL COMMENT 'portal_encrypt() of the expiring offline access token.',
     access_expires_at DATETIME NULL,
     refresh_token_enc TEXT NULL COMMENT 'portal_encrypt() of the refresh token.',
     refresh_expires_at DATETIME NULL,
+    token_exchanged_at DATETIME NULL COMMENT 'When a session token last exchanged for this shop''s tokens; an app/uninstalled triggered before it belongs to an earlier install.',
     scopes VARCHAR(255) DEFAULT NULL,
     plan_handle VARCHAR(40) NOT NULL DEFAULT 'free' COMMENT 'free, premium or premium-payroll, as the Partner API last reported it.',
     plan_checked_at DATETIME DEFAULT NULL,

@@ -23,8 +23,8 @@ function shopify_token_state(PDO $pdo, int $shopId): ?array
 /**
  * An access token for the shop's Admin API, exchanged or refreshed when the stored one is about to expire.
  *
- * @throws ShopifyReauthNeeded when there is neither a session token nor a live refresh token
- * @throws ShopifyTokenUnavailable when another request holds the token lock too long, or a refresh is asked for inside a transaction
+ * @throws ShopifyReauthNeeded when there is neither a session token nor a live refresh token, or Shopify refuses the one there is
+ * @throws ShopifyTokenUnavailable when another request holds the token lock too long, a refresh is asked for inside a transaction, or Shopify refuses this server's client secret
  */
 function shopify_access_token(PDO $pdo, int $shopId, ?string $idToken = null): string
 {
@@ -74,7 +74,7 @@ function shopify_access_token(PDO $pdo, int $shopId, ?string $idToken = null): s
                     'grant_type' => 'refresh_token',
                     'refresh_token' => portal_decrypt($state['refresh_token_enc']),
                 ]);
-            } catch (ShopifyReauthNeeded $e) {
+            } catch (ShopifyTokenRevoked | ShopifyGrantRefused $e) {
                 // A refused refresh token never works again, so later calls skip straight to asking for a session.
                 $pdo->prepare(
                     'UPDATE shopify_shops SET refresh_token_enc = NULL, refresh_expires_at = NULL
@@ -86,7 +86,7 @@ function shopify_access_token(PDO $pdo, int $shopId, ?string $idToken = null): s
             throw new ShopifyReauthNeeded('No session token or live refresh token for shop ' . $shopId);
         }
 
-        shopify_store_tokens($pdo, $shopId, $pair);
+        shopify_store_tokens($pdo, $shopId, $pair, $exchanged);
     } finally {
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lockName]);
     }
@@ -129,9 +129,16 @@ function shopify_token_request(string $shopDomain, array $grant): array
     if ($response['status'] === 400 || $response['status'] === 401) {
         error_log('shopify_token_request: ' . $grant['grant_type'] . ' refused for ' . $shopDomain . ': ' . json_encode($reason));
         $message = 'Shopify refused the ' . $grant['grant_type'] . ' grant for ' . $shopDomain;
+        $error = $reason['error'] ?? '';
         // invalid_client means this server's own client id or secret is wrong, which says nothing about the shop.
-        if ($response['status'] === 401 && ($reason['error'] ?? '') !== 'invalid_client') {
+        if ($error === 'invalid_client') {
+            throw new ShopifyClientRefused($message . ' with invalid_client; check SHOPIFY_API_KEY and SHOPIFY_API_SECRET', $response['status']);
+        }
+        if ($response['status'] === 401) {
             throw new ShopifyTokenRevoked($message, 401);
+        }
+        if ($error === 'invalid_grant') {
+            throw new ShopifyGrantRefused($message, 400);
         }
         throw new ShopifyReauthNeeded($message, $response['status']);
     }
@@ -149,9 +156,9 @@ function shopify_token_request(string $shopDomain, array $grant): array
 }
 
 /**
- * Save a new token pair, encrypted, with the time each one expires.
+ * Save a new token pair, encrypted, with the time each one expires; $exchanged marks a pair a session token was exchanged for.
  */
-function shopify_store_tokens(PDO $pdo, int $shopId, array $pair): void
+function shopify_store_tokens(PDO $pdo, int $shopId, array $pair, bool $exchanged = false): void
 {
     $pdo->prepare(
         'UPDATE shopify_shops
@@ -159,7 +166,8 @@ function shopify_store_tokens(PDO $pdo, int $shopId, array $pair): void
              access_expires_at = IF(? IS NULL, NULL, DATE_ADD(NOW(), INTERVAL ? SECOND)),
              refresh_token_enc = COALESCE(?, refresh_token_enc),
              refresh_expires_at = IF(? IS NULL, refresh_expires_at, DATE_ADD(NOW(), INTERVAL ? SECOND)),
-             scopes = COALESCE(?, scopes)
+             scopes = COALESCE(?, scopes),
+             token_exchanged_at = IF(?, NOW(), token_exchanged_at)
          WHERE id = ? AND environment = ?'
     )->execute([
         portal_encrypt($pair['access_token']),
@@ -168,6 +176,7 @@ function shopify_store_tokens(PDO $pdo, int $shopId, array $pair): void
         $pair['refresh_token'] === null ? null : $pair['refresh_token_expires_in'],
         $pair['refresh_token_expires_in'],
         $pair['scope'],
+        $exchanged ? 1 : 0,
         $shopId,
         current_environment(),
     ]);
@@ -191,12 +200,12 @@ function shopify_clear_access_token(PDO $pdo, int $shopId, string $refusedToken)
 }
 
 /**
- * Copy the shop's name, currency, time zone and country from Shopify into its row.
+ * Copy the shop's name, currency, time zone, country and whether it is a Partner development store from Shopify into its row.
  */
 function shopify_read_shop_facts(PDO $pdo, int $shopId): void
 {
     try {
-        $data = shopify_graphql($pdo, $shopId, 'query { shop { id name currencyCode ianaTimezone billingAddress { countryCodeV2 } } }');
+        $data = shopify_graphql($pdo, $shopId, 'query { shop { id name currencyCode ianaTimezone billingAddress { countryCodeV2 } plan { partnerDevelopment } } }');
     } catch (ShopifyApiError | ShopifyReauthNeeded $e) {
         // The token still works without these, and the next exchange reads them again.
         error_log('shopify_read_shop_facts: shop ' . $shopId . ': ' . $e->getMessage());
@@ -208,9 +217,10 @@ function shopify_read_shop_facts(PDO $pdo, int $shopId): void
         return;
     }
 
+    $development = $shop['plan']['partnerDevelopment'] ?? null;
     $pdo->prepare(
         'UPDATE shopify_shops
-         SET shop_gid = ?, shop_name = ?, currency = ?, iana_timezone = ?, country = ?
+         SET shop_gid = ?, shop_name = ?, currency = ?, iana_timezone = ?, country = ?, partner_development = ?
          WHERE id = ? AND environment = ?'
     )->execute([
         $shop['id'] ?? null,
@@ -218,6 +228,7 @@ function shopify_read_shop_facts(PDO $pdo, int $shopId): void
         $shop['currencyCode'] ?? null,
         $shop['ianaTimezone'] ?? null,
         $shop['billingAddress']['countryCodeV2'] ?? null,
+        is_bool($development) ? (int) $development : null,
         $shopId,
         current_environment(),
     ]);

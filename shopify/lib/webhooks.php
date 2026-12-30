@@ -11,6 +11,8 @@ const SHOPIFY_ORDER_GID_PREFIX = 'gid://shopify/Order/';
 const SHOPIFY_DATA_REQUEST_EMAIL = 'support@argorobots.com';
 // Shopify sends shop/redact 48 hours after an uninstall; the extra hour allows for its delivery time.
 const SHOPIFY_REDACT_UNINSTALL_GAP_SECONDS = 49 * 3600;
+// Each read after a webhook keeps a PHP worker busy, so a webhook reads only a few queued orders and leaves the rest to the cron.
+const SHOPIFY_WEBHOOK_DRAIN_MAX = 10;
 
 /**
  * Whether the X-Shopify-Hmac-Sha256 header is the base64 HMAC-SHA256 of the raw body under the app's secret.
@@ -107,7 +109,7 @@ function shopify_webhook_dispatch(PDO $pdo, string $topic, string $shopDomain, a
 
     switch ($topic) {
         case 'app/uninstalled':
-            shopify_shop_uninstalled($pdo, $shopId);
+            shopify_shop_uninstalled($pdo, $shopId, $triggeredAt);
             return;
         case 'orders/create':
         case 'orders/updated':
@@ -175,7 +177,27 @@ function shopify_webhook_after_response(PDO $pdo, string $topic, string $shopDom
             error_log('shopify webhook: backfill finish for ' . $shopDomain . ' failed: ' . $e->getMessage());
         }
     }
-    shopify_queue_drain($pdo, $shopId);
+
+    $lockName = shopify_drain_lock_name($shopId);
+    $lock = $pdo->prepare('SELECT GET_LOCK(?, 0)');
+    $lock->execute([$lockName]);
+    if ((int) $lock->fetchColumn() !== 1) {
+        // Another worker is already reading this shop's queue, and a second one would only wait on Shopify's rate limit beside it.
+        return;
+    }
+    try {
+        shopify_queue_drain($pdo, $shopId, SHOPIFY_WEBHOOK_DRAIN_MAX);
+    } finally {
+        $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lockName]);
+    }
+}
+
+/**
+ * The name of the lock a webhook holds while it reads a shop's queued orders.
+ */
+function shopify_drain_lock_name(int $shopId): string
+{
+    return 'shopify_drain_' . current_environment() . '_' . $shopId;
 }
 
 /**
@@ -191,12 +213,30 @@ function shopify_queue_order(PDO $pdo, int $shopId, string $orderGid, bool $from
 }
 
 /**
- * End everything the app holds open for a shop that has uninstalled it.
+ * Whether an uninstall Shopify created at $triggeredAt came before the shop's last token exchange, so it belongs to an earlier install.
  */
-function shopify_shop_uninstalled(PDO $pdo, int $shopId): void
+function shopify_uninstall_predates_exchange(?int $exchangedAt, ?int $triggeredAt): bool
+{
+    return $exchangedAt !== null && $triggeredAt !== null && $exchangedAt > $triggeredAt;
+}
+
+/**
+ * End everything the app holds open for a shop that has uninstalled it.
+ *
+ * $triggeredAt is when Shopify created the app/uninstalled webhook; a shop whose tokens were exchanged since then has been installed again and is kept.
+ */
+function shopify_shop_uninstalled(PDO $pdo, int $shopId, ?int $triggeredAt = null): void
 {
     $env = current_environment();
-    shopify_webhook_atomically($pdo, static function () use ($pdo, $shopId, $env): void {
+    shopify_webhook_atomically($pdo, static function () use ($pdo, $shopId, $triggeredAt, $env): void {
+        $stmt = $pdo->prepare('SELECT UNIX_TIMESTAMP(token_exchanged_at) FROM shopify_shops WHERE id = ? AND environment = ? FOR UPDATE');
+        $stmt->execute([$shopId, $env]);
+        $exchangedAt = $stmt->fetchColumn();
+        if (shopify_uninstall_predates_exchange($exchangedAt === false || $exchangedAt === null ? null : (int) $exchangedAt, $triggeredAt)) {
+            error_log('shopify webhook: app/uninstalled for shop ' . $shopId . ' skipped, its tokens were exchanged after the uninstall');
+            return;
+        }
+
         // The plan goes back to free so a reinstalled store has no paid access until its plan is read again.
         $pdo->prepare(
             "UPDATE shopify_shops

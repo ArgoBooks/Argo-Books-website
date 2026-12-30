@@ -267,6 +267,29 @@ final class EmbeddedApiTest extends TestCase
         $this->assertNotNull($this->shop()['plan_checked_at'], 'the plan is read as soon as the shop gid is known');
     }
 
+    public function testSessionReadsWhetherAKnownShopIsADevelopmentStore(): void
+    {
+        $factReads = 0;
+        shopify_http_fake(function (string $method, string $url) use (&$factReads): array {
+            if (str_starts_with($url, 'https://partners.shopify.com/')) {
+                return ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => ['activeSubscription' => null]])];
+            }
+            $factReads++;
+            return self::graphql(['shop' => [
+                'id' => 'gid://shopify/Shop/909', 'name' => 'Maple Goods', 'currencyCode' => 'CAD',
+                'ianaTimezone' => 'America/Toronto', 'billingAddress' => ['countryCodeV2' => 'CA'], 'plan' => ['partnerDevelopment' => true],
+            ]]);
+        });
+        $this->setShop('shop_gid', 'gid://shopify/Shop/909');
+        $this->setShop('bulk_status', 'done');
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $this->sessionToken();
+
+        shopify_session_open($this->pdo, shopify_require_session($this->pdo), new DateTimeImmutable('now'));
+
+        $this->assertSame(1, $factReads, 'a shop read before the development flag existed is read once more');
+        $this->assertSame(1, (int) $this->shop()['partner_development']);
+    }
+
     public function testPairingCodeCreatedAndStatusAfterClaim(): void
     {
         $created = $this->embedded('POST', '/shopify/api/pairing.php');

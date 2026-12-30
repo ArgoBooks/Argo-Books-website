@@ -29,7 +29,7 @@ Plans are set in the Partner Dashboard with Shopify App Pricing, never in code:
 | `premium` | US\$11 every 30 days | CA\$15 a month | 14 days |
 | `premium-payroll` | US\$22 every 30 days | CA\$30 a month | 14 days |
 
-A development store can approve a paid plan at no charge and keep it. On production a paid plan whose price Shopify reports as US\$0 therefore gives the free plan, unless the store is listed in `SHOPIFY_NO_CHARGE_SHOPS`. The dev server gives such a plan its Premium, so testing on the dev app still works.
+A development store can approve a paid plan at no charge and keep it. On production a paid plan therefore unlocks Premium only when Shopify says the store is not a development store (`Shop.plan.partnerDevelopment`, read into `partner_development` each time a session token is exchanged, and when the app opens on a store whose value is still missing) and the plan's price reads as more than US\$0. A development store, a store not read yet and a price in any other shape all give the free plan, unless the store is listed in `SHOPIFY_NO_CHARGE_SHOPS`. The dev server gives a paid plan its Premium on any store, so testing on the dev app still works.
 
 ## Where the code lives
 
@@ -99,9 +99,11 @@ Every table has an `environment` column, and every query filters on `current_env
 | `shopify_redacted_orders` | Orders named by `customers/redact`, so their place is never stored | `shop/redact` |
 | `shopify_data_access_log` | Each time the server read customer names or addresses: the store, whether the order sync or a desktop import read them, and how many orders | A year, kept after `shop/redact` since it holds no customer data |
 
+An order webhook queues the order in `shopify_refresh_queue` and, after answering Shopify, reads up to 10 queued orders of that store. Only one webhook at a time reads a store's queue; one that finds it already being read leaves its order to that reader, the next webhook or the cron.
+
 `premium_subscriptions` gains `plan_tier` (`premium`, `premium_payroll` or `premium_payroll_ca`) and `shopify_shop_id`, the store whose plan bills the row. `premium_subscription_keys` gains `plan_tier` too, the plan a redemption of the key creates.
 
-On `app/uninstalled` the tokens are deleted, the desktop connection ends, the store's Premium row expires and the store goes back to the free plan, so a reinstall has no paid access until its plan is read again. Shopify sends `shop/redact` 48 hours after the uninstall, and every row for the store is deleted then; the Premium row stays with its email cleared and its store link removed. Merchants are told the data is gone within 30 days of uninstalling. A store still marked installed when `shop/redact` arrives is ended and deleted only when it was installed more than 49 hours before the request and holds no tokens, the signs of a lost `app/uninstalled` webhook. Any other store marked installed may be a live reinstall and is kept. A session token issued before the uninstall, from an app page left open, never marks the store installed again. A store that reinstalls before `shop/redact` has every order read again from its start date, because Shopify sends no webhooks while the app is uninstalled. `customers/redact` clears the destination country and region of the listed orders. `customers/data_request` emails support@argorobots.com the destination country and region the index holds for the listed orders, with each order's name, for support to send to the store owner within 30 days of the request; when the index holds none of them, nothing is sent.
+On `app/uninstalled` the tokens are deleted, the desktop connection ends, the store's Premium row expires and the store goes back to the free plan, so a reinstall has no paid access until its plan is read again. An `app/uninstalled` that Shopify created (`X-Shopify-Triggered-At`) before the store's last token exchange (`token_exchanged_at`) is a late retry from before a reinstall and changes nothing. Shopify sends `shop/redact` 48 hours after the uninstall, and every row for the store is deleted then; the Premium row stays with its email cleared and its store link removed. Merchants are told the data is gone within 30 days of uninstalling. A store still marked installed when `shop/redact` arrives is ended and deleted only when it was installed more than 49 hours before the request and holds no tokens, the signs of a lost `app/uninstalled` webhook. Any other store marked installed may be a live reinstall and is kept. A session token issued before the uninstall, from an app page left open, never marks the store installed again. A store that reinstalls before `shop/redact` has every order read again from its start date, because Shopify sends no webhooks while the app is uninstalled. `customers/redact` clears the destination country and region of the listed orders. `customers/data_request` emails support@argorobots.com the destination country and region the index holds for the listed orders, with each order's name, for support to send to the store owner within 30 days of the request; when the index holds none of them, nothing is sent.
 
 ## The desktop endpoints
 
@@ -163,14 +165,14 @@ This store's address is the listing's demo store.
 
 1. **Partner account and apps.** In the Shopify Partner Dashboard, open the Dev Dashboard and create two apps in the Partner organization: "Argo Books" (app URL `https://argorobots.com/shopify/`) and "Argo Books (dev)" (`https://dev.argorobots.com/shopify/`). Put each client id in `shopify-app/shopify.app.toml` and `shopify-app/shopify.app.dev.toml`. On your own computer, with Shopify CLI installed, run `shopify app deploy` in the `shopify-app` folder for each config (`--config dev` for the dev one). This also creates the webhook subscriptions in the config files; only if a deploy reports them missing, add the same topics and URL under the app's Versions in the Dev Dashboard.
 2. **Keys in `.env`.** On each server's `.env` (production values in the production file, dev values in the sandbox file): `SHOPIFY_API_KEY` (client id), `SHOPIFY_API_SECRET` (client secret), `SHOPIFY_APP_HANDLE` (`argo-books` or `argo-books-dev`), `SHOPIFY_APP_GID` (`gid://shopify/App/{app id}`). Create a Partner API client under Settings > Partner API clients with **Manage apps**, and set `SHOPIFY_PARTNER_ID` and `SHOPIFY_PARTNER_TOKEN` in both files.
-3. **Shopify App Pricing.** In the app's listing, Pricing: choose Shopify App Pricing and add three public plans: `free` (US\$0, "Up to 50 orders a month"), `premium` (US\$11 every 30 days, 14-day trial), `premium-payroll` (US\$22 every 30 days, 14-day trial), with the features from the plan table above; welcome link `/`. Test the paid plans with the dev app on the dev store. If Shopify's review needs a paid plan, mark the paid plans free to test and put the review store's address in `SHOPIFY_NO_CHARGE_SHOPS` on the production server; any other store that approves a paid plan at no charge gets the free plan.
+3. **Shopify App Pricing.** In the app's listing, Pricing: choose Shopify App Pricing and add three public plans: `free` (US\$0, "Up to 50 orders a month"), `premium` (US\$11 every 30 days, 14-day trial), `premium-payroll` (US\$22 every 30 days, 14-day trial), with the features from the plan table above; welcome link `/`. Test the paid plans with the dev app on the dev store. If Shopify's review needs a paid plan, mark the paid plans free to test and put the review store's address in `SHOPIFY_NO_CHARGE_SHOPS` on the production server; any other development store, and any store whose plan carries no charge, gets the free plan.
 4. **Data access requests.** In the Dev Dashboard, app Settings > Access requests: Protected customer data, select Customer data with the reason "Record each sale in the merchant's own books", then the fields **Name** ("customer on the sale") and **Address** ("which province, state or country the sale's tax is owed to"), and complete Data protection details. Request **Read all orders** ("bring a full year of past orders into the merchant's books"). Press **Enable bulk queries** on both apps. Access is granted at once, and Shopify turns it off again after 60 days without a bulk read, so press it again whenever the button shows. Once Shopify approves Read all orders, add `read_all_orders` back to `scopes` in both TOML files and deploy again; the Dev Dashboard refuses it until then.
-5. **Database.** Run the HeidiSQL block below once. It reaches production and dev, since they share the database. Run the release block under it once, right after the production deploy.
+5. **Database.** Run the HeidiSQL block below once. It reaches production and dev, since they share the database. The moment the production deploy finishes, read the database time for the release block under it, and run that block once.
 6. **IP allowlist.** In the Dev Dashboard, set the Admin API IP allowlist for both apps to the server's outbound address (cPanel, General Information, Shared IP Address).
 7. **Cron.** In cPanel Cron Jobs add the crontab line above for each host.
 8. **Development store.** Set up and test the dev store as in Testing above.
 9. **Submission, on release day.** The listing copy, plans, categories, data protection answers and capabilities are filled in already. The rest needs the production app running, so it follows the production deploy and the desktop release, in this order:
-   1. Add the production crontab line in cPanel and run the release block.
+   1. Add the production crontab line in cPanel, and run the release block if step 5 has not.
    2. Install "Argo Books" (the production app) on a development store and open each page, so the embedded app checks on the App Store review page pass. They refresh every 2 hours.
    3. Take 3 to 6 screenshots of the production app at 1600 × 900, each with alt text, and a 1600 × 900 feature image. Show no prices, since pricing belongs only in the pricing section.
    4. Record the captioned screencast, upload it as an unlisted video, and paste its address under App testing information.
@@ -191,10 +193,12 @@ CREATE TABLE IF NOT EXISTS shopify_shops (
     currency CHAR(3) DEFAULT NULL COMMENT 'The shop''s own currency; every amount for the shop is in it.',
     iana_timezone VARCHAR(64) DEFAULT NULL COMMENT 'Shop.ianaTimezone, which decides the day and month an order belongs to.',
     country CHAR(2) DEFAULT NULL,
+    partner_development TINYINT(1) NULL COMMENT 'Shop.plan.partnerDevelopment: 1 for a Partner development store, which never pays for a plan; NULL until it is read.',
     access_token_enc TEXT NULL COMMENT 'portal_encrypt() of the expiring offline access token.',
     access_expires_at DATETIME NULL,
     refresh_token_enc TEXT NULL COMMENT 'portal_encrypt() of the refresh token.',
     refresh_expires_at DATETIME NULL,
+    token_exchanged_at DATETIME NULL COMMENT 'When a session token last exchanged for this shop''s tokens; an app/uninstalled triggered before it belongs to an earlier install.',
     scopes VARCHAR(255) DEFAULT NULL,
     plan_handle VARCHAR(40) NOT NULL DEFAULT 'free' COMMENT 'free, premium or premium-payroll, as the Partner API last reported it.',
     plan_checked_at DATETIME DEFAULT NULL,
@@ -420,9 +424,16 @@ ALTER TABLE premium_subscription_keys
 
 ### Release block
 
-Run this once, right after the production deploy of the release that adds Premium with payroll. Premium sold before then includes Canadian payroll, so every subscription and key still on plain Premium, other than a Shopify plan, moves to `premium_payroll_ca`. Run before the deploy, it would miss Premium bought in between, and that customer would lose the Canadian payroll they paid for.
+Premium sold before the release that adds Premium with payroll includes Canadian payroll; Premium sold after it does not. The block moves the production subscriptions and keys made before the release, other than Shopify plans, from plain Premium to `premium_payroll_ca`, and leaves everything made after it alone.
+
+1. As soon as the production deploy run in GitHub Actions turns green, run `SET time_zone = @@global.time_zone; SELECT NOW();` in HeidiSQL and note the time. That is the release time.
+2. Put that time in the `SET @release_at` line below and run the block once, the same day. Because the time is written out, running it again later changes nothing new. A time read later than the deploy would give Canadian payroll to plain Premium bought in between; a time from before the deploy would leave out Premium bought in between on the old pages.
 
 ```sql
-UPDATE premium_subscriptions SET plan_tier = 'premium_payroll_ca' WHERE shopify_shop_id IS NULL AND plan_tier = 'premium';
-UPDATE premium_subscription_keys k LEFT JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id SET k.plan_tier = 'premium_payroll_ca' WHERE s.shopify_shop_id IS NULL AND k.plan_tier = 'premium';
+SET time_zone = @@global.time_zone;
+SET @release_at = '2027-01-06 15:04:00';
+UPDATE premium_subscription_keys k LEFT JOIN premium_subscriptions s ON s.subscription_id = k.subscription_id SET k.plan_tier = 'premium_payroll_ca' WHERE k.plan_tier = 'premium' AND (k.created_at IS NULL OR k.created_at < @release_at) AND COALESCE(k.notes, '') <> 'Shopify plan' AND (s.subscription_id IS NULL OR (s.environment = 'production' AND s.shopify_shop_id IS NULL AND COALESCE(s.payment_method, '') <> 'shopify'));
+UPDATE premium_subscriptions s SET s.plan_tier = 'premium_payroll_ca' WHERE s.environment = 'production' AND s.plan_tier = 'premium' AND s.shopify_shop_id IS NULL AND COALESCE(s.payment_method, '') <> 'shopify' AND (s.created_at IS NULL OR s.created_at < @release_at OR EXISTS (SELECT 1 FROM premium_subscription_keys k WHERE k.subscription_id = s.subscription_id AND k.created_at < @release_at));
 ```
+
+A key made before the release and redeemed after the deploy moves the subscription its redemption made as well. Sandbox subscriptions are test data and stay as they are. A checkout opened on the old pricing page and paid after the deploy carries no `argo_plan`, and the site gives it Canadian payroll itself.

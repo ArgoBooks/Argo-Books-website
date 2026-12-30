@@ -61,25 +61,22 @@ function shopify_no_charge_shops(): array
 }
 
 /**
- * Whether a subscription item's recurring price reads as zero, which is how a paid plan approved at no charge on a Partner's development store looks.
+ * Whether a subscription item's recurring price reads as an amount above zero; a price in any other shape counts as no charge.
  */
-function shopify_item_price_is_zero(array $item): bool
+function shopify_item_is_charged(array $item): bool
 {
     $price = $item['price'] ?? null;
     if (!is_array($price)) {
         return false;
     }
-    $zero = static fn (mixed $amount): bool => $amount === null || (is_numeric($amount) && (float) $amount == 0.0);
+    $positive = static fn (mixed $amount): bool => is_numeric($amount) && (float) $amount > 0.0;
     if (array_key_exists('amount', $price)) {
-        return is_numeric($price['amount']) && (float) $price['amount'] == 0.0;
+        return $positive($price['amount']);
     }
-    if (is_array($price['tiers'] ?? null) && $price['tiers'] !== []) {
-        foreach ($price['tiers'] as $tier) {
-            if (!is_array($tier) || !$zero($tier['amount'] ?? null) || !$zero($tier['amountPerUnit'] ?? null)) {
-                return false;
-            }
+    foreach (is_array($price['tiers'] ?? null) ? $price['tiers'] : [] as $tier) {
+        if (is_array($tier) && ($positive($tier['amount'] ?? null) || $positive($tier['amountPerUnit'] ?? null))) {
+            return true;
         }
-        return true;
     }
     return false;
 }
@@ -88,9 +85,10 @@ function shopify_item_price_is_zero(array $item): bool
  * The plan a subscription gives: its handle, the Premium tier it unlocks (null on free), when the paid time ends and whether it stops then.
  *
  * @param ?string $shopDomain the store, which keeps a paid plan at no charge only on sandbox or when listed in SHOPIFY_NO_CHARGE_SHOPS
+ * @param ?bool $partnerDevelopment Shop.plan.partnerDevelopment as last read, null while it has not been read
  * @return array{handle: string, tier: ?string, ends_at: ?string, trial_ends_at: ?string, cancel_at_end: bool}
  */
-function shopify_plan_from_subscription(?array $subscription, ?string $shopDomain = null): array
+function shopify_plan_from_subscription(?array $subscription, ?string $shopDomain = null, ?bool $partnerDevelopment = null): array
 {
     $chargeChecked = current_environment() === 'production'
         && !in_array(strtolower((string) $shopDomain), shopify_no_charge_shops(), true);
@@ -99,9 +97,10 @@ function shopify_plan_from_subscription(?array $subscription, ?string $shopDomai
         if (!is_array($item) || !is_string($item['handle'] ?? null)) {
             continue;
         }
-        // Shopify lets any Partner's development store approve a paid plan at no charge and keep it, so only a charged plan unlocks Premium.
-        if ($chargeChecked && isset(SHOPIFY_PLAN_TIERS[$item['handle']]) && shopify_item_price_is_zero($item)) {
-            error_log('shopify billing: ' . ($shopDomain ?? 'a shop') . ' has plan ' . $item['handle'] . ' at no charge, treated as free');
+        // Shopify lets any Partner's development store approve a paid plan at no charge and keep it, so only a known paying store on a charged plan unlocks Premium.
+        if ($chargeChecked && isset(SHOPIFY_PLAN_TIERS[$item['handle']]) && ($partnerDevelopment !== false || !shopify_item_is_charged($item))) {
+            $why = $partnerDevelopment === true ? 'is a development store' : ($partnerDevelopment === null ? 'is not known to be a paying store' : 'has no charge on it');
+            error_log('shopify billing: ' . ($shopDomain ?? 'a shop') . ' has plan ' . $item['handle'] . ' but ' . $why . ', treated as free');
             continue;
         }
         $handles[] = $item['handle'];
@@ -298,7 +297,12 @@ function shopify_plan_sync(PDO $pdo, int $shopId): array
     }
 
     $startedAt = (string) $pdo->query('SELECT NOW()')->fetchColumn();
-    $plan = shopify_plan_from_subscription(shopify_active_subscription((string) $shop['shop_gid']), (string) $shop['shop_domain']);
+    $development = $shop['partner_development'] ?? null;
+    $plan = shopify_plan_from_subscription(
+        shopify_active_subscription((string) $shop['shop_gid']),
+        (string) $shop['shop_domain'],
+        $development === null ? null : (int) $development === 1
+    );
     if (shopify_plan_apply($pdo, $shopId, $plan, $startedAt)) {
         return $plan;
     }

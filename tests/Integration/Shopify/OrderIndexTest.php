@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Shopify;
 
+use PHPUnit\Framework\AssertionFailedError;
 use ShopifyReauthNeeded;
 use Tests\Helpers\DatabaseTestCase;
 
@@ -511,5 +512,47 @@ final class OrderIndexTest extends DatabaseTestCase
 
         $this->assertSame([], $this->queueRows());
         $this->assertCount(1, $this->orderRows());
+    }
+
+    public function testAfterResponseLeavesTheQueueToAWorkerAlreadyReadingIt(): void
+    {
+        shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/5001');
+        shopify_http_fake(static function (): array {
+            throw new AssertionFailedError('a second worker read the queue');
+        });
+        $other = new \PDO(
+            "mysql:host={$_ENV['DB_HOST']};dbname={$_ENV['DB_NAME']};charset=utf8mb4",
+            $_ENV['DB_USERNAME'],
+            $_ENV['DB_PASSWORD'],
+            [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
+        );
+        $lock = $other->prepare('SELECT GET_LOCK(?, 0)');
+        $lock->execute([shopify_drain_lock_name($this->shopId)]);
+        $this->assertSame('1', (string) $lock->fetchColumn());
+        try {
+            shopify_webhook_after_response($this->pdo, 'orders/updated', $this->domain);
+        } finally {
+            $other->prepare('SELECT RELEASE_LOCK(?)')->execute([shopify_drain_lock_name($this->shopId)]);
+        }
+
+        $this->assertCount(1, $this->queueRows());
+        $this->assertNull($this->queueRows()[0]['claim_token']);
+    }
+
+    public function testAfterResponseReadsOnlyAFewOrders(): void
+    {
+        for ($i = 1; $i <= SHOPIFY_WEBHOOK_DRAIN_MAX + 3; $i++) {
+            shopify_queue_order($this->pdo, $this->shopId, 'gid://shopify/Order/' . (6000 + $i));
+        }
+        $reads = 0;
+        shopify_http_fake(function () use (&$reads): array {
+            $reads++;
+            return self::reply(['data' => ['order' => self::fixture('order_ontario.json')]]);
+        });
+
+        shopify_webhook_after_response($this->pdo, 'orders/updated', $this->domain);
+
+        $this->assertSame(SHOPIFY_WEBHOOK_DRAIN_MAX, $reads);
+        $this->assertCount(3, $this->queueRows(), 'the cron reads the rest');
     }
 }

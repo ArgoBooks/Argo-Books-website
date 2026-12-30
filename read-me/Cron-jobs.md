@@ -492,6 +492,8 @@ Deletes Argo Books public API objects that will never be used again, 30 days aft
 3. The line items of any expense or revenue deleted in steps 1 and 2
 4. Invoice email keys in `portal_email_sends` older than 30 days. Each key stops a phone's invoice or reminder being emailed twice when the desktop retries it, and after 30 days no retry is coming.
 5. Phone pairing codes in `mobile_sync_pairings` that have expired. A code works for 10 minutes and carries the company's name, so it is not kept once it can no longer be used. Creating a new code also clears expired ones, but that only happens when someone pairs, so this step makes sure none is left for more than a day.
+6. Phone items in `mobile_sync_queue` sent more than 90 days ago, once no phone is paired with their company. While a phone stays paired, an item waits until the computer adds it, however long that takes.
+7. The copy of the books in `mobile_sync_snapshots` and the receiving file in `mobile_sync_receivers` of a company with no phone, nothing waiting and no pairing code in use, once neither has changed for 7 days. Unpairing the last phone, or the computer adding the last waiting item once no phone is paired, already deletes them; this step catches the ones left by a pairing that was never finished, or made up by a script.
 
 ### Behaviour Worth Knowing
 
@@ -503,7 +505,9 @@ Objects that point at others are processed first, refunds before revenue and rev
 
 What stops the API filling the server is the daily create limit (`RL_API_V1_CREATES_PER_DAY_*`), not this cron. The cron only keeps dead rows from piling up over time.
 
-Like API Webhook Delivery, it does not filter on `environment`. Only production runs crons, so filtering would leave dead sandbox rows in place forever.
+Like API Webhook Delivery, it does not filter on `environment`. Only production runs crons, so filtering would leave dead sandbox rows in place forever. Steps 6 and 7 run once for each environment, so a sandbox company's rows are judged only by sandbox phones and items.
+
+The phone sync endpoints have their own caps on what one address can store: 20 new copies of the books a day (`RL_SYNC_SNAPSHOT_NEW_*`), 1,000 pushed items a day (`RL_SYNC_PUSH_DAILY_*`) and 500 items waiting per company. This cron only removes what is left behind.
 
 ### Logs
 
@@ -703,7 +707,7 @@ Keeps the Shopify app's data current for each store in this environment that has
 
 One store failing is logged and counted under "Store errors" and never stops the others. The run is an error only when every store failed, every plan check failed or the run itself failed. Every plan check failing points at `SHOPIFY_PARTNER_TOKEN` or `SHOPIFY_APP_GID`, since the store reads use each store's own token and keep working.
 
-Shopify refuses every token of a store that uninstalled the app. When a token refresh is refused that way, the store is treated as uninstalled, as `app/uninstalled` would have done, so its data is still deleted 30 days later if that webhook was lost. A refusal can also mean this server's own app settings are wrong, so stores are marked uninstalled only when another store's token was renewed in the same run, or, when only one store was refused, when another store's token renews on a test. Otherwise, including when the refused store is the only one installed, no store is marked uninstalled, the run is an error and its note says to check the Shopify settings in `.env`. A store held back this way is deleted when Shopify's `shop/redact` arrives, if it was installed more than 49 hours before that request and holds no tokens. A store whose tokens are gone is counted under "Stores to reopen" and waits for the merchant to open the app again.
+Shopify refuses every token of a store that uninstalled the app. When a token refresh is refused that way, the store is treated as uninstalled, as `app/uninstalled` would have done, so its data is still deleted 30 days later if that webhook was lost. A refusal can also mean this server's own app settings are wrong, so stores are marked uninstalled only when another store's token was renewed in the same run, or, when only one store was refused, when another store's token renews on a test. Otherwise, including when the refused store is the only one installed, no store is marked uninstalled, the run is an error and its note says to check the Shopify settings in `.env`. A store held back this way is deleted when Shopify's `shop/redact` arrives, if it was installed more than 49 hours before that request and holds no tokens. A store whose tokens are gone is counted under "Stores to reopen" and waits for the merchant to open the app again. When Shopify refuses this server's own client id or secret (`invalid_client`), every store keeps its tokens, the stores it stopped are counted under `shop_errors`, and the run is an error whose note says to check `SHOPIFY_API_KEY` and `SHOPIFY_API_SECRET`.
 
 A run starts no new store and no new payout read after 10 minutes. The stores left over are counted under "Stores deferred", and the next run picks them up.
 

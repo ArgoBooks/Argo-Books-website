@@ -577,6 +577,41 @@ final class SyncEndpointsHttpTest extends TestCase
         $this->assertSame(3, $this->answer($this->post('snapshot/peek', ['company_uid' => $company], $desktop), 200)['queue_count']);
     }
 
+    public function test_only_a_companys_first_snapshot_counts_against_the_daily_allowance(): void
+    {
+        $desktop = $this->owner(random_bytes(32), ['X-Harness-Env' => 'RL_SYNC_SNAPSHOT_NEW_MAX=1']);
+        $first = $this->company('a');
+        $second = $this->company('b');
+        $this->answer($this->post('receiver/claim', ['company_uid' => $first], $desktop), 200);
+        $this->answer($this->post('receiver/claim', ['company_uid' => $second], $desktop), 200);
+
+        $this->answer($this->post('snapshot/put', ['company_uid' => $first, 'ciphertext' => 'ONE'], $desktop), 200);
+        $this->answer($this->post('snapshot/put', ['company_uid' => $first, 'ciphertext' => 'TWO'], $desktop), 200);
+        $limited = $this->post('snapshot/put', ['company_uid' => $second, 'ciphertext' => 'NEW'], $desktop);
+
+        $this->refused($limited, 429, 'RATE_LIMITED');
+        $this->assertSame('86400', $limited['headers']['retry-after'] ?? null);
+    }
+
+    public function test_a_full_queue_refuses_new_items_but_answers_a_retry(): void
+    {
+        $secret = random_bytes(32);
+        $desktop = $this->owner($secret);
+        $company = $this->company('a');
+        $phone = $this->phone($this->pairPhone($desktop, $company)['device_token']);
+        $this->answer($this->post('queue/push', ['ciphertext' => 'FIRST', 'op_id' => 'op-first'], $phone), 200);
+        $insert = $this->pdo->prepare('INSERT INTO mobile_sync_queue (environment, company_uid, owner_identity_hash, from_device_id, ciphertext) VALUES (\'sandbox\', ?, ?, 1, ?)');
+        for ($i = 2; $i <= SYNC_QUEUE_MAX_ITEMS; $i++) {
+            $insert->execute([$company, sync_owner_v2_hash($secret, 'sandbox'), 'ITEM-' . $i]);
+        }
+
+        $full = $this->post('queue/push', ['ciphertext' => 'ONE-TOO-MANY', 'op_id' => 'op-new'], $phone);
+        $this->refused($full, 429, 'QUEUE_FULL');
+        $this->assertSame('3600', $full['headers']['retry-after'] ?? null);
+        $this->assertSame('op-first', $this->answer($this->post('queue/push', ['ciphertext' => 'FIRST', 'op_id' => 'op-first'], $phone), 200)['op_id']);
+        $this->assertSame(SYNC_QUEUE_MAX_ITEMS, sync_queue_count($company, sync_owner_v2_hash($secret, 'sandbox')));
+    }
+
     public function test_pull_says_how_many_are_left_and_pages_with_after_id(): void
     {
         $secret = random_bytes(32);
@@ -744,7 +779,7 @@ final class SyncEndpointsHttpTest extends TestCase
 
     private function clearAddressBuckets(): void
     {
-        foreach (['sync_push', 'sync_pair', 'sync_claim', 'sync_redeem'] as $prefix) {
+        foreach (['sync_push', 'sync_push_daily', 'sync_pair', 'sync_claim', 'sync_redeem', 'sync_snapshot', 'sync_snapshot_new', 'sync_receiver'] as $prefix) {
             $this->deleteBuckets($prefix, '127.0.0.1');
         }
     }

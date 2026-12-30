@@ -377,9 +377,10 @@
                 numbers, addresses, tax claims and pay rates, which stay on your computer.</p>
             <p>Our server keeps one current copy of the books for each company, replacing it each time your
                 computer sends a new one. What the phone sends waits on our server until your computer has added
-                it to the company file, and is deleted then. When no phone is paired with the company any more and
-                nothing is waiting to be added, the copy of the books is deleted too. There is no other time
-                limit, so while a phone stays paired the latest copy stays on our server. Anything you make while
+                it to the company file, and is deleted then. When no phone is paired with the company any more,
+                anything still waiting that was sent more than 90 days ago is deleted, and once nothing is waiting
+                the copy of the books is deleted too. While a phone stays paired there is no other time limit, so
+                the latest copy stays on our server. Anything you make while
                 the phone is offline waits on the phone and is sent in the background once it has a connection
                 again.</p>
 

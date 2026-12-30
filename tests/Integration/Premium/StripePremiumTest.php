@@ -126,6 +126,7 @@ final class StripePremiumTest extends IntegrationTestCase
                 'argo_user_id' => (string) $this->userId,
                 'environment' => current_environment(),
                 'billing_cycle' => 'monthly',
+                'argo_plan' => 'premium',
             ],
         ];
     }
@@ -621,6 +622,20 @@ final class StripePremiumTest extends IntegrationTestCase
             $this->assertSame('30.00', $after['amount']);
             $this->assertSame($periodEnd, (int) $after['end_at']);
         }
+    }
+
+    public function test_a_checkout_opened_before_the_payroll_plan_keeps_canadian_payroll(): void
+    {
+        $this->stripeSubscriptions['sub_old_page'] = $this->stripeSubscription('sub_old_page');
+        $session = $this->checkoutSession('sub_old_page');
+        unset($session['metadata']['argo_plan']);
+
+        $row = premium_fulfil_checkout($this->pdo, $session);
+
+        $this->assertSame('premium_payroll_ca', $row['plan_tier']);
+        $key = $this->pdo->prepare('SELECT plan_tier FROM premium_subscription_keys WHERE subscription_key = ?');
+        $key->execute([$row['subscription_id']]);
+        $this->assertSame('premium_payroll_ca', $key->fetchColumn());
     }
 
     public function test_switching_back_to_premium_locks_payroll(): void
