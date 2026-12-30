@@ -141,12 +141,27 @@ function cu_load_books(array $job): array
     }
 }
 
-/** Runs whenever a job starts, so expired books are removed without a cron entry of their own. */
+/** Runs whenever a job starts, as well as in cron/catchup_purge.php, so expired books go as soon as anyone is using the service. */
 function cu_purge_expired(PDO $pdo): int
 {
-    $stmt = $pdo->prepare('DELETE FROM catchup_jobs WHERE environment = ? AND expires_at <= NOW() LIMIT 200');
-    $stmt->execute([current_environment()]);
-    return $stmt->rowCount();
+    return cu_purge_expired_batch($pdo, current_environment(), 200)['jobs'];
+}
+
+/** @return array{jobs: int, files: int} how many expired jobs of one environment were deleted, oldest first, and how many files went with them */
+function cu_purge_expired_batch(PDO $pdo, string $environment, int $limit): array
+{
+    $stmt = $pdo->prepare('SELECT id FROM catchup_jobs WHERE environment = ? AND expires_at <= NOW() ORDER BY expires_at LIMIT ' . max(1, $limit));
+    $stmt->execute([$environment]);
+    $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    if ($ids === []) {
+        return ['jobs' => 0, 'files' => 0];
+    }
+    $marks = implode(',', array_fill(0, count($ids), '?'));
+    $files = $pdo->prepare("DELETE f FROM catchup_files f JOIN catchup_jobs j ON j.id = f.job_id WHERE j.environment = ? AND j.expires_at <= NOW() AND j.id IN ($marks)");
+    $files->execute(array_merge([$environment], $ids));
+    $jobs = $pdo->prepare("DELETE FROM catchup_jobs WHERE environment = ? AND expires_at <= NOW() AND id IN ($marks)");
+    $jobs->execute(array_merge([$environment], $ids));
+    return ['jobs' => $jobs->rowCount(), 'files' => $files->rowCount()];
 }
 
 /** The price of one job in cents and its currency, from config/pricing.php. */
