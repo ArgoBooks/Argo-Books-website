@@ -172,7 +172,9 @@ function cu_ai_send(array $requests, int $timeoutSeconds, int $atOnce): array
     $indexOf = [];
     $next = 0;
     $launch = function () use (&$next, $requests, $url, $key, $timeoutSeconds, $multi, &$indexOf): bool {
-        if ($next >= count($requests)) {
+        // Each call gets only the time the request has left when it starts, so calls queued behind slow ones cannot run past the deadline.
+        $seconds = min($timeoutSeconds, cu_ai_seconds_left());
+        if ($next >= count($requests) || $seconds < 10) {
             return false;
         }
         $ch = curl_init($url);
@@ -181,7 +183,7 @@ function cu_ai_send(array $requests, int $timeoutSeconds, int $atOnce): array
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => json_encode($requests[$next]),
             CURLOPT_HTTPHEADER => ["x-goog-api-key: {$key}", 'Content-Type: application/json'],
-            CURLOPT_TIMEOUT => max(10, $timeoutSeconds),
+            CURLOPT_TIMEOUT => $seconds,
             CURLOPT_CONNECTTIMEOUT => 10,
         ]);
         curl_multi_add_handle($multi, $ch);

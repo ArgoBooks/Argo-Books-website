@@ -5,6 +5,7 @@ require_once __DIR__ . '/ai.php';
 require_once __DIR__ . '/../../profit-analyzer/lib/import/pipeline.php';
 
 const CU_TABLE_MAX_ROWS = 6000;
+const CU_TABLE_AI_SHEETS = 3;
 
 /** Reads a spreadsheet file into a result: a bank export column by column, anything else through the spreadsheet importer. */
 function cu_read_table(string $path, string $type, string $name): array
@@ -15,8 +16,14 @@ function cu_read_table(string $path, string $type, string $name): array
     if (in_array(true, array_column($tables, 'cut'), true)) {
         return cu_result('other', 'failed', 'This file has more than ' . number_format(CU_TABLE_MAX_ROWS) . ' rows, more than one set of books takes. Split it into smaller files, such as one per half year.');
     }
+    $asked = 0;
     foreach ($tables as $table) {
-        $columns = cu_bank_columns($table['matrix']) ?? cu_bank_columns_ai($table['matrix']);
+        $columns = cu_bank_columns($table['matrix']);
+        // A workbook can hold any number of sheets, so only the first few unclear ones are shown to the model.
+        if ($columns === null && count($table['matrix']) >= 2 && $asked < CU_TABLE_AI_SHEETS) {
+            $asked++;
+            $columns = cu_bank_columns_ai($table['matrix']);
+        }
         if ($columns === null) {
             continue;
         }
@@ -160,8 +167,39 @@ function cu_looks_like_money(string $cell): bool
     return preg_match('/^(\d{1,3}([,. \x27]\d{3})+|\d+)([.,]\d{1,2})?$/', (string) $bare) === 1;
 }
 
-/** A money cell as a number, or null when it holds none: handles symbols, thousands separators, (brackets), a trailing minus, CR and DR. */
-function cu_parse_amount(string $text): ?float
+/** Whether a column of money writes its cents after a dot ("dot", as in 1,234.56) or after a comma ("comma", as in 1.234,56), decided from the cells that can only be read one way. */
+function cu_decimal_style(array $samples): string
+{
+    $votes = ['dot' => 0, 'comma' => 0];
+    $hints = ['dot' => 0, 'comma' => 0];
+    foreach ($samples as $text) {
+        $digits = preg_replace('/[^\d.,]/', '', (string) $text);
+        $dot = strrpos($digits, '.');
+        $comma = strrpos($digits, ',');
+        if ($dot !== false && $comma !== false) {
+            $votes[$dot > $comma ? 'dot' : 'comma']++;
+        } elseif ($dot !== false || $comma !== false) {
+            $mark = $dot !== false ? '.' : ',';
+            $style = $mark === '.' ? 'dot' : 'comma';
+            $other = $mark === '.' ? 'comma' : 'dot';
+            if (substr_count($digits, $mark) > 1) {
+                $votes[$other]++;
+            } elseif (preg_match('/[.,]\d{1,2}$/', $digits)) {
+                $votes[$style]++;
+            } elseif (preg_match('/^\d{1,3}[.,]\d{3}$/', $digits)) {
+                // One separator before three digits is nearly always a thousands mark, since money is not written to a tenth of a cent.
+                $hints[$other]++;
+            }
+        }
+    }
+    if ($votes['dot'] !== $votes['comma']) {
+        return $votes['dot'] > $votes['comma'] ? 'dot' : 'comma';
+    }
+    return $hints['comma'] > $hints['dot'] ? 'comma' : 'dot';
+}
+
+/** A money cell as a number, or null when it holds none: handles symbols, thousands separators, (brackets), a trailing minus, CR and DR. $style is the column's decimal style from cu_decimal_style(), or null to judge the cell alone. */
+function cu_parse_amount(string $text, ?string $style = null): ?float
 {
     $text = trim($text);
     if ($text === '' || !preg_match('/\d/', $text)) {
@@ -170,8 +208,9 @@ function cu_parse_amount(string $text): ?float
     $negative = (bool) preg_match('/^\(.*\)$|^-|-$|\bDR\b/i', $text);
     $credit = (bool) preg_match('/\bCR\b/i', $text);
     $digits = preg_replace('/[^\d.,]/', '', $text);
-    // "1.234,56" uses the comma for cents, which is read from the last separator having two digits after it.
-    if (preg_match('/,\d{2}$/', $digits) && !preg_match('/\.\d{2}$/', $digits)) {
+    // A cell on its own uses the comma for cents when a comma is followed by one or two digits and no dot comes after it.
+    $style ??= preg_match('/,\d{1,2}$/', $digits) ? 'comma' : 'dot';
+    if ($style === 'comma') {
         $digits = str_replace(',', '.', str_replace('.', '', $digits));
     } else {
         $digits = str_replace(',', '', $digits);
@@ -318,6 +357,14 @@ function cu_bank_rows(array $matrix, array $columns): array
 {
     $rows = array_slice($matrix, $columns['header'] + 1);
     $order = cu_date_order(array_map(fn($row) => $row[$columns['date']] ?? '', $rows));
+    $styles = [];
+    foreach (['amount', 'debit', 'credit', 'balance'] as $role) {
+        if ($columns[$role] !== null) {
+            $styles[$role] = cu_decimal_style(array_map(fn($row) => $row[$columns[$role]] ?? '', $rows));
+        }
+    }
+    $cell = fn(array $row, string $role): ?float => $columns[$role] !== null ? cu_parse_amount((string) ($row[$columns[$role]] ?? ''), $styles[$role]) : null;
+    $useType = $columns['amount'] !== null && $columns['type'] !== null && cu_amounts_unsigned($rows, $columns['amount'], $styles['amount']);
     $lines = [];
     $balances = [];
     foreach ($rows as $row) {
@@ -326,17 +373,16 @@ function cu_bank_rows(array $matrix, array $columns): array
             continue;
         }
         if ($columns['amount'] !== null) {
-            $amount = cu_parse_amount((string) ($row[$columns['amount']] ?? ''));
-            $kind = $columns['type'] !== null ? strtolower(trim((string) ($row[$columns['type']] ?? ''))) : '';
-            // A type column marks each row as money out or in, and then the amount is printed without a sign.
+            $amount = $cell($row, 'amount');
+            $kind = $useType ? strtolower(trim((string) ($row[$columns['type']] ?? ''))) : '';
             if ($amount !== null && $kind !== '' && preg_match('/^(debit|dr|withdrawal|purchase|payment|sale)/', $kind)) {
                 $amount = -abs($amount);
             } elseif ($amount !== null && $kind !== '' && preg_match('/^(credit|cr|deposit|refund|return)/', $kind)) {
                 $amount = abs($amount);
             }
         } else {
-            $out = $columns['debit'] !== null ? cu_parse_amount((string) ($row[$columns['debit']] ?? '')) : null;
-            $in = $columns['credit'] !== null ? cu_parse_amount((string) ($row[$columns['credit']] ?? '')) : null;
+            $out = $cell($row, 'debit');
+            $in = $cell($row, 'credit');
             $amount = $out === null && $in === null ? null : abs($in ?? 0.0) - abs($out ?? 0.0);
         }
         if ($amount === null) {
@@ -347,38 +393,50 @@ function cu_bank_rows(array $matrix, array $columns): array
             $words[] = trim((string) ($row[$c] ?? ''));
         }
         $lines[] = ['date' => $date, 'desc' => implode(' ', array_filter($words, 'strlen')), 'amount' => $amount];
-        $balances[] = $columns['balance'] !== null ? cu_parse_amount((string) ($row[$columns['balance']] ?? '')) : null;
+        $balances[] = $cell($row, 'balance');
     }
     // Too few rows with a date and an amount means these were not the transaction columns after all.
     if (count($lines) < max(1, (int) floor(count($rows) * 0.5))) {
         return ['lines' => [], 'balanced' => false, 'bank_like' => false];
     }
 
-    $balanced = false;
+    $fit = $columns['balance'] !== null ? cu_balance_fit($lines, $balances) : null;
     if ($columns['amount'] !== null) {
-        $fit = cu_balance_fit($lines, $balances);
-        $flip = $fit === 'flipped' || ($fit === null && cu_card_signs($lines));
+        $flip = ($fit['sign'] ?? null) === 'flipped' || ($fit === null && cu_card_signs($lines));
         if ($flip) {
             foreach ($lines as &$line) {
                 $line['amount'] = -$line['amount'];
             }
             unset($line);
         }
-        $balanced = $fit !== null;
-    } elseif ($columns['balance'] !== null) {
-        $balanced = cu_balance_fit($lines, $balances) === 'as_is';
+    } elseif ($fit !== null && $fit['sign'] !== 'as_is') {
+        $fit = null;
     }
+    // The file is only said to add up when every row follows the running balance, while most rows are enough to settle the signs.
+    $balanced = $fit !== null && $fit['exact'];
     // A bank export shows money both ways, or has a balance, or separate columns for in and out.
     $signs = array_unique(array_map(fn($line) => $line['amount'] <=> 0, $lines));
-    $bankLike = $balanced || $columns['amount'] === null || $columns['type'] !== null || count($signs) > 1;
+    $bankLike = $fit !== null || $columns['amount'] === null || $columns['type'] !== null || count($signs) > 1;
     return ['lines' => $lines, 'balanced' => $balanced, 'bank_like' => $bankLike];
 }
 
-/** Whether each row's amount explains the change in the running balance: "as_is", "flipped" when the signs are reversed, or null when it does not fit. */
-function cu_balance_fit(array $lines, array $balances): ?string
+/** Whether no amount in a column carries a sign, which is the only case where a type column, rather than the amount, says which way the money went. */
+function cu_amounts_unsigned(array $rows, int $column, ?string $style = null): bool
+{
+    foreach ($rows as $row) {
+        $amount = cu_parse_amount((string) ($row[$column] ?? ''), $style);
+        if ($amount !== null && $amount < 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** @return ?array{sign: string, exact: bool} how the amounts follow the running balance: sign "flipped" when they are reversed, exact when every row fits, null when fewer than nine rows in ten fit */
+function cu_balance_fit(array $lines, array $balances): ?array
 {
     $pairs = 0;
-    $hits = ['as_is' => 0, 'flipped' => 0];
+    $hits = ['oldest_first as_is' => 0, 'oldest_first flipped' => 0, 'newest_first as_is' => 0, 'newest_first flipped' => 0];
     for ($i = 1; $i < count($lines); $i++) {
         if ($balances[$i] === null || $balances[$i - 1] === null) {
             continue;
@@ -386,19 +444,20 @@ function cu_balance_fit(array $lines, array $balances): ?string
         $pairs++;
         // Exports list either oldest first or newest first, so the change is compared both ways round.
         $change = $balances[$i] - $balances[$i - 1];
-        foreach ([[$change, $lines[$i]['amount']], [-$change, $lines[$i - 1]['amount']]] as [$delta, $amount]) {
-            if (abs($delta - $amount) < 0.011) {
-                $hits['as_is']++;
-            } elseif (abs($delta + $amount) < 0.011) {
-                $hits['flipped']++;
-            }
+        foreach (['oldest_first' => [$change, $lines[$i]['amount']], 'newest_first' => [-$change, $lines[$i - 1]['amount']]] as $order => [$delta, $amount]) {
+            $hits[$order . ' as_is'] += abs($delta - $amount) < 0.011 ? 1 : 0;
+            $hits[$order . ' flipped'] += abs($delta + $amount) < 0.011 ? 1 : 0;
         }
     }
     if ($pairs < 3) {
         return null;
     }
     arsort($hits);
-    return reset($hits) >= $pairs * 0.9 ? array_key_first($hits) : null;
+    $best = reset($hits);
+    if ($best < $pairs * 0.9) {
+        return null;
+    }
+    return ['sign' => explode(' ', array_key_first($hits))[1], 'exact' => $best === $pairs];
 }
 
 /** Card exports list purchases as plus and payments to the card as minus, which shows in the sign of a "payment, thank you" row. */
