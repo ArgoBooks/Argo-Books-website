@@ -197,6 +197,8 @@ function rate_limits(): array
 
         // The app's Create Company email field, which subscribes with no confirmation email, so a script cannot fill the list from one address.
         'onboarding_subscribe_ip' => [_rl_env('RL_ONBOARDING_SUBSCRIBE_IP_MAX', 10), _rl_env('RL_ONBOARDING_SUBSCRIBE_IP_WINDOW', 3600)],
+        // One company is created with one address, so 20 a day is plenty for an office, while a script running all day gets 20 strangers into the series and not 240.
+        'onboarding_subscribe_ip_daily' => [_rl_env('RL_ONBOARDING_SUBSCRIBE_IP_DAILY_MAX', 20), _rl_env('RL_ONBOARDING_SUBSCRIBE_IP_DAILY_WINDOW', 86400)],
 
         // Sign in and anything that emails a code. Five wrong tries in fifteen minutes.
         'admin_login' => [_rl_env('RL_ADMIN_LOGIN_MAX', 5), _rl_env('RL_ADMIN_LOGIN_WINDOW', 900)],

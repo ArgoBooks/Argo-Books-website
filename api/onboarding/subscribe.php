@@ -20,9 +20,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     onboarding_respond(405, ['ok' => false, 'error' => 'method_not_allowed']);
 }
 
-if (rate_limit_hit('onboarding_subscribe_ip', get_client_ip())) {
-    header('Retry-After: ' . rate_limit_window('onboarding_subscribe_ip'));
-    onboarding_respond(429, ['ok' => false, 'error' => 'rate_limited']);
+foreach (['onboarding_subscribe_ip', 'onboarding_subscribe_ip_daily'] as $limit) {
+    if (rate_limit_hit($limit, get_client_ip())) {
+        header('Retry-After: ' . rate_limit_window($limit));
+        onboarding_respond(429, ['ok' => false, 'error' => 'rate_limited']);
+    }
 }
 
 $raw = file_get_contents('php://input');
