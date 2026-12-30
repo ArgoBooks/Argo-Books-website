@@ -456,8 +456,11 @@ function agent_decide(PDO $pdo, int $id, bool $approve, array $edits = [], strin
 
     $note = mb_substr(trim($note), 0, 500);
     if (!$approve) {
-        $pdo->prepare("UPDATE agent_proposals SET status = 'rejected', owner_note = ?, decided_at = NOW() WHERE id = ?")
-            ->execute([$note, $id]);
+        $rejected = $pdo->prepare("UPDATE agent_proposals SET status = 'rejected', owner_note = ?, decided_at = NOW() WHERE id = ? AND environment = ? AND status = 'pending'");
+        $rejected->execute([$note, $id, current_environment()]);
+        if ($rejected->rowCount() !== 1) {
+            throw new AgentRefused('NOT_PENDING', 'That proposal is not waiting for a decision.', 409);
+        }
         return 'rejected';
     }
 
@@ -474,9 +477,15 @@ function agent_decide(PDO $pdo, int $id, bool $approve, array $edits = [], strin
         $payload['as_written'] = $changed;
     }
 
-    $pdo->prepare(
-        "UPDATE agent_proposals SET status = 'approved', payload = ?, edited = ?, owner_note = ?, decided_at = NOW() WHERE id = ?"
-    )->execute([json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $changed ? 1 : 0, $note, $id]);
+    // The status is checked in the same statement that changes it, so a second click or a second tab finds nothing pending and publishes nothing.
+    $approved = $pdo->prepare(
+        "UPDATE agent_proposals SET status = 'approved', payload = ?, edited = ?, owner_note = ?, decided_at = NOW()
+          WHERE id = ? AND environment = ? AND status = 'pending'"
+    );
+    $approved->execute([json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $changed ? 1 : 0, $note, $id, current_environment()]);
+    if ($approved->rowCount() !== 1) {
+        throw new AgentRefused('NOT_PENDING', 'That proposal is not waiting for a decision.', 409);
+    }
 
     return agent_carry_out($pdo, $id, $http, $send);
 }
