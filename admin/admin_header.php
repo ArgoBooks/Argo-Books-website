@@ -84,6 +84,7 @@ $admin_brand = $admin_site === 'slowsunday' ? 'Slow Sunday Games' : 'Argo Books'
                         'payments' => 'Payment Portal',
                         'shopify'  => 'Shopify',
                         'catchup'  => 'Catch-Up Books',
+                        'local-prices' => 'Local prices',
                     ],
                     'Slow Sunday' => [
                         'slowsunday-stats' => 'Stats',
