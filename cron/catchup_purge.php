@@ -1,12 +1,8 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Deletes catch-up bookkeeping jobs past their expiry date, with everything read from their files, so the promised removal happens even when nobody starts a job.
- *
- * Schedule: daily at 3:15 AM.
- *   15 3 * * * /usr/bin/php /home/argorobots/public_html/cron/catchup_purge.php
- */
+// Deletes catch-up bookkeeping jobs past their expiry date, with everything read from their files, so the promised removal happens even on days nobody starts a job.
+// Daily at 3:15 AM: 15 3 * * * /usr/bin/php /home/argorobots/public_html/cron/catchup_purge.php
 
 set_time_limit(300);
 

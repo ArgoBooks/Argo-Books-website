@@ -140,10 +140,7 @@ function cu_stripe_id(mixed $value): ?string
     return is_string($id) && $id !== '' ? $id : null;
 }
 
-/**
- * Unlocks the job a paid Stripe session is for. The success page and Stripe's notice both call it, and only the first sends the emails.
- * True when the session's job is paid. Only Stripe's notice, with $fromStripe, tells the admin about a payment that unlocked nothing.
- */
+/** Unlocks the job a paid Stripe session is for and says whether it is paid. The success page and Stripe's notice both call it, the first sends the emails, and only the notice ($fromStripe) reports a payment that unlocked nothing. */
 function cu_fulfil_checkout(PDO $pdo, array $session, bool $fromStripe = false): bool
 {
     $meta = $session['metadata'] ?? [];
