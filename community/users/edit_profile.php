@@ -80,6 +80,13 @@ function handle_profile_update()
         exit;
     }
 
+    $restricted_term = username_restricted_term($username);
+    if ($username !== $user['username'] && $restricted_term !== null && ($user['role'] ?? 'user') !== 'admin') {
+        $_SESSION['profile_error'] = 'Username cannot contain "' . $restricted_term . '"';
+        header('Location: edit_profile.php');
+        exit;
+    }
+
     global $pdo;
 
     // Check if username is taken by someone else
