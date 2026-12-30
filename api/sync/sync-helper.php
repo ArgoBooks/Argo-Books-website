@@ -754,6 +754,37 @@ function sync_claim_receiver(string $companyUid, string $ownerHash, array $recei
     return ['previous' => $previous];
 }
 
+/** Deletes the company's snapshot and receiver once no phone and no queued item is left, so nothing of the books stays and the next company file to pair becomes the one that receives. */
+function sync_forget_unused_company(string $companyUid, string $ownerHash): void
+{
+    global $pdo;
+    $env = sync_env();
+    foreach (['mobile_sync_snapshots', 'mobile_sync_receivers'] as $table) {
+        $pdo->prepare(
+            "DELETE FROM $table WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?
+               AND NOT EXISTS (SELECT 1 FROM mobile_sync_devices WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?)
+               AND NOT EXISTS (SELECT 1 FROM mobile_sync_queue WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?)"
+        )->execute([$env, $companyUid, $ownerHash, $env, $companyUid, $ownerHash, $env, $companyUid, $ownerHash]);
+    }
+}
+
+/** Deletes queued items the desktop has booked and returns how many went; the last one of a company with no phone left takes the snapshot with it. */
+function sync_ack_queue(string $companyUid, string $ownerHash, array $ids): int
+{
+    global $pdo;
+    if ($ids === []) {
+        return 0;
+    }
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $stmt = $pdo->prepare("DELETE FROM mobile_sync_queue WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ? AND id IN ($in)");
+    $stmt->execute(array_merge([sync_env(), $companyUid, $ownerHash], $ids));
+    $deleted = $stmt->rowCount();
+    if ($deleted > 0) {
+        sync_forget_unused_company($companyUid, $ownerHash);
+    }
+    return $deleted;
+}
+
 /** Unpairs one phone; what it sent stays queued until the desktop books it, and the snapshot goes only once no phone and no queued item is left. */
 function sync_revoke_device(string $companyUid, string $ownerHash, int $deviceId): array
 {
@@ -762,15 +793,7 @@ function sync_revoke_device(string $companyUid, string $ownerHash, int $deviceId
     $env = sync_env();
     $pdo->prepare('DELETE FROM mobile_sync_devices WHERE id = ? AND environment = ? AND owner_identity_hash = ? AND company_uid = ?')
         ->execute([$deviceId, $env, $ownerHash, $companyUid]);
-
-    // With no phone and nothing queued, the next company file to pair becomes the one that receives.
-    foreach (['mobile_sync_snapshots', 'mobile_sync_receivers'] as $table) {
-        $pdo->prepare(
-            "DELETE FROM $table WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?
-               AND NOT EXISTS (SELECT 1 FROM mobile_sync_devices WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?)
-               AND NOT EXISTS (SELECT 1 FROM mobile_sync_queue WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?)"
-        )->execute([$env, $companyUid, $ownerHash, $env, $companyUid, $ownerHash, $env, $companyUid, $ownerHash]);
-    }
+    sync_forget_unused_company($companyUid, $ownerHash);
 
     $count = $pdo->prepare('SELECT COUNT(*) FROM mobile_sync_devices WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ?');
     $count->execute([$env, $companyUid, $ownerHash]);

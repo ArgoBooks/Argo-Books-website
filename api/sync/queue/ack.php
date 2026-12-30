@@ -1,5 +1,5 @@
 <?php
-// POST /api/sync/queue/ack (desktop owner): { company_uid, ids: [1, 2, 3], receiver_key, receiver_label } deletes those items once they are safely in the company file, answering { success, deleted }. Any file but the company's receiver gets 409 NOT_RECEIVER.
+// POST /api/sync/queue/ack (desktop owner): { company_uid, ids: [1, 2, 3], receiver_key, receiver_label } deletes those items once they are safely in the company file, answering { success, deleted }; with no phone paired, the last one takes the company's snapshot and receiver with it. Any file but the company's receiver gets 409 NOT_RECEIVER.
 require_once __DIR__ . '/../_bootstrap.php';
 
 $data = sync_read_json_body();
@@ -17,13 +17,5 @@ if ($ids === []) {
     sync_respond(200, ['success' => true, 'deleted' => 0]);
 }
 
-$deleted = sync_as_receiver($companyUid, $owner, $receiver, static function () use ($companyUid, $owner, $ids): int {
-    global $pdo;
-    $in = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $pdo->prepare(
-        "DELETE FROM mobile_sync_queue WHERE environment = ? AND company_uid = ? AND owner_identity_hash = ? AND id IN ($in)"
-    );
-    $stmt->execute(array_merge([sync_env(), $companyUid, $owner], $ids));
-    return $stmt->rowCount();
-});
+$deleted = sync_as_receiver($companyUid, $owner, $receiver, static fn (): int => sync_ack_queue($companyUid, $owner, $ids));
 sync_respond(200, ['success' => true, 'deleted' => $deleted]);

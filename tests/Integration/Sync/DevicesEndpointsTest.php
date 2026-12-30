@@ -50,6 +50,40 @@ final class DevicesEndpointsTest extends DatabaseTestCase
         $this->assertSame(0, $this->snapshotCount($company));
     }
 
+    /** The phone was unpaired while it still had items waiting, and the desktop books them afterwards. */
+    public function test_booking_the_last_waiting_item_after_the_last_phone_left_deletes_the_snapshot_and_receiver(): void
+    {
+        $owner = 'owner-1';
+        $company = 'company-1';
+        $id = $this->addDevice($company, $owner, 'Pixel 8');
+        $this->pdo->prepare('INSERT INTO mobile_sync_snapshots (environment, company_uid, owner_identity_hash, ciphertext) VALUES (\'sandbox\', ?,?,?)')
+            ->execute([$company, $owner, 'BLOB']);
+        sync_receiver_if_none($company, $owner, ['key' => str_repeat('a', 64), 'label' => 'LABEL']);
+        $first = $this->queueItem($company, $owner, $id);
+        $second = $this->queueItem($company, $owner, $id);
+        sync_revoke_device($company, $owner, $id);
+
+        $this->assertSame(1, sync_ack_queue($company, $owner, [$first]));
+        $this->assertSame(1, $this->snapshotCount($company), 'an item still waits');
+
+        $this->assertSame(1, sync_ack_queue($company, $owner, [$second]));
+        $this->assertSame(0, $this->snapshotCount($company));
+        $this->assertNull(sync_read_receiver($company, $owner));
+    }
+
+    public function test_booking_items_while_a_phone_is_paired_keeps_the_snapshot(): void
+    {
+        $owner = 'owner-1';
+        $company = 'company-1';
+        $id = $this->addDevice($company, $owner, 'Pixel 8');
+        $this->pdo->prepare('INSERT INTO mobile_sync_snapshots (environment, company_uid, owner_identity_hash, ciphertext) VALUES (\'sandbox\', ?,?,?)')
+            ->execute([$company, $owner, 'BLOB']);
+        $item = $this->queueItem($company, $owner, $id);
+
+        $this->assertSame(1, sync_ack_queue($company, $owner, [$item]));
+        $this->assertSame(1, $this->snapshotCount($company));
+    }
+
     public function test_revoking_one_of_two_devices_keeps_snapshot_and_both_queues(): void
     {
         $owner = 'owner-1';

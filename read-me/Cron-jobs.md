@@ -493,7 +493,7 @@ Deletes Argo Books public API objects that will never be used again, 30 days aft
 4. Invoice email keys in `portal_email_sends` older than 30 days. Each key stops a phone's invoice or reminder being emailed twice when the desktop retries it, and after 30 days no retry is coming.
 5. Phone pairing codes in `mobile_sync_pairings` that have expired. A code works for 10 minutes and carries the company's name, so it is not kept once it can no longer be used. Creating a new code also clears expired ones, but that only happens when someone pairs, so this step makes sure none is left for more than a day.
 6. Phone items in `mobile_sync_queue` sent more than 90 days ago, once no phone is paired with their company. While a phone stays paired, an item waits until the computer adds it, however long that takes.
-7. The copy of the books in `mobile_sync_snapshots` and the receiving file in `mobile_sync_receivers` of a company with no phone, nothing waiting and no pairing code in use, once neither has changed for 7 days. Unpairing the last phone already deletes them when nothing is waiting; this step catches the ones left by a pairing that was never finished, or made up by a script.
+7. The copy of the books in `mobile_sync_snapshots` and the receiving file in `mobile_sync_receivers` of a company with no phone, nothing waiting and no pairing code in use, once neither has changed for 7 days. Unpairing the last phone, or the computer adding the last waiting item once no phone is paired, already deletes them; this step catches the ones left by a pairing that was never finished, or made up by a script.
 
 ### Behaviour Worth Knowing
 
