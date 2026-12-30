@@ -87,6 +87,21 @@ final class MergeRulesTest extends TestCase
         $this->assertSame('USD', cu_public_line($adobe, 'CAD')['currency']);
     }
 
+    public function testACashReceiptInSomeDollarIsCountedInDollarBooks(): void
+    {
+        self::model();
+        $usd = self::receipt('market.jpg', 'Saturday Market', '2026-06-06', 45.0, 'Cash');
+        $usd['detail']['currency'] = 'USD';
+        $eur = self::receipt('paris.jpg', 'Cafe de Flore', '2026-06-07', 12.0, 'Cash');
+        $eur['detail']['currency'] = 'EUR';
+
+        $books = self::sort(cu_merge_files([self::statement('chq.pdf', 'Chequing 4821', [['2026-06-01', 'RENT', -900.0]], 'CAD'), $usd, $eur], ''));
+        $summary = cu_summary($books);
+
+        $this->assertSame(945.0, $summary['expenses']);
+        $this->assertSame(['EUR'], $summary['foreign_currencies']);
+    }
+
     public function testASecondCopyOfAReceiptIsCountedOnce(): void
     {
         $books = cu_merge_files([

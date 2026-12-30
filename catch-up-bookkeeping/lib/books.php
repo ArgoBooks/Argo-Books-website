@@ -10,6 +10,7 @@ const CU_SORT_TRIES = 4;
 const CU_TYPES = ['income', 'expense', 'transfer', 'owner', 'tax', 'loan', 'review'];
 const CU_INCOME_CATEGORIES = ['Sales', 'Interest', 'Other income'];
 const CU_GUESS_CURRENCY = 'USD';
+const CU_DOLLAR_CURRENCIES = ['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'MXN'];
 
 /** What each kind of line is called on the page and in the workbook. */
 function cu_type_labels(): array
@@ -133,7 +134,8 @@ function cu_merge_files(array $files, string $business, array $earlier = [], ?st
         }
         $currency = !empty($detail['currency']) ? (string) $detail['currency'] : null;
         if ($file['kind'] === 'receipt' && is_array($detail['receipt'] ?? null)) {
-            $receipts[] = $detail['receipt'] + ['file' => $index, 'cur' => $currency];
+            // A receipt that shows only a $ could be in any dollar, so a dollar currency named for it is not taken as a second currency.
+            $receipts[] = $detail['receipt'] + ['file' => $index, 'cur' => in_array($currency, CU_DOLLAR_CURRENCIES, true) ? null : $currency];
             continue;
         }
         // A receipt's currency is often the model's guess from a bare $, so only statements and sheets decide the currency of the books.
