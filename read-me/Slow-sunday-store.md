@@ -16,7 +16,7 @@ On another computer, or after a reinstall, the player chooses Restore purchase: 
 
 A player who won a giveaway code from a creator chooses Redeem a code and types it (`redeem`), which links the copy to the code's free copy. See [Giveaway codes](#giveaway-codes).
 
-A full refund in Stripe marks the purchase refunded, and every copy it unlocked answers `owned: false` at its next start-up. A partial refund changes nothing.
+A full refund in Stripe, or a dispute the buyer wins against the payment, marks the purchase refunded, and every copy it unlocked answers `owned: false` at its next start-up. A partial refund changes nothing.
 
 ### The Maximus Bundle
 
@@ -27,7 +27,7 @@ All four games in one purchase for CA\$24.99 (the four separately cost CA\$32.96
 3. The bundle is recorded by whichever comes first: `bundle-status`, which asks Stripe about the session while it is still open, or the webhook. Recording happens once per session: it gives the buyer's email one paid purchase of each of the four games and sends one receipt, "Your Maximus Bundle", with the four games' downloads.
 4. The buyer installs each game and chooses Restore purchase with that email, which unlocks it like any bought copy, on this computer or any other.
 
-The amount paid is split across the four purchases in proportion to the games' prices, with the rounding remainder on the last, so the stats page's revenue adds up to what the buyer paid. Each of the four counts as a sale of its game. A full refund of the bundle's charge marks all four refunded; a partial refund changes nothing.
+The amount paid is split across the four purchases in proportion to the games' prices, with the rounding remainder on the last, so the stats page's revenue adds up to what the buyer paid. Each of the four counts as a sale of its game. A full refund of the bundle's charge, or a lost dispute of it, marks all four refunded; a partial refund changes nothing.
 
 ## Games
 
@@ -155,10 +155,11 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 - The same two events for a Checkout Session whose metadata names a Pixel Twin photo pet (`metadata.pixeltwin_order`): mark that order `paid` with three tries instead of recording a store purchase. See `read-me/Pixel-twin.md`.
 - The same two events for a Checkout Session whose metadata names a photo pet gift (`metadata.pixeltwin_gift`): give the gift its code and email it to the buyer.
 - `charge.refunded`: when the charge is fully refunded, mark its purchase refunded, or all four of a bundle's, which share its payment. A refunded gift, named in `metadata.pixeltwin_gift`, is cancelled instead. A refunded photo pet, whose charge names its order in `metadata.pixeltwin_order`, ends that order's unused tries instead (see `read-me/Pixel-twin.md`).
+- `charge.dispute.closed`: when the dispute is `lost`, the charge it took back is handled exactly as a full refund of it, with the same three cases. The dispute does not carry the charge's metadata, so the webhook asks Stripe for the charge first, and answers 500 for a retry when Stripe cannot give it. A dispute the store wins, a warning, and a dispute still open change nothing.
 
 A session whose `metadata.environment` is not this server's environment is ignored, and so is a session or charge whose `livemode` does not match it: live on production, test on sandbox. If recording fails the webhook answers 500, and Stripe's retry is safe.
 
-Recording a paid sale also records the creator's commission, and a full refund voids it (see [Commissions and payment](#commissions-and-payment)).
+Recording a paid sale also records the creator's commission, and a full refund or a lost dispute voids it (see [Commissions and payment](#commissions-and-payment)).
 
 A paid session always unlocks the copy that opened it. When the email Stripe gives is not a usable address, the purchase keeps it as given, so support can still find the buyer, and no receipt is sent.
 
@@ -350,7 +351,7 @@ Only sales paid through the website's Stripe checkout count. Steam, app store an
 
 - The amount is a share of the list price, whatever currency and tax the buyer paid. `SLOWSUNDAY_AFFILIATE_PERCENT` in `.env` changes the share for later sales. The outreach email and the `/creators/` page say "half" whatever it is set to.
 - One commission is recorded per Checkout Session, in `slowsunday_commissions`. A purchase with the affiliate's own email or PayPal email earns nothing.
-- A commission is pending for 30 days, then payable. A full refund before payment voids it; one already paid stays paid.
+- A commission is pending for 30 days, then payable. A full refund or a lost dispute before payment voids it; one already paid stays paid.
 - The owner pays by hand through PayPal once CA\$20 or more is payable, then records it on the Affiliates admin page.
 
 A failure to record a commission is logged with the prefix `slowsunday affiliate:` and does not stop the sale.
@@ -533,7 +534,7 @@ Set in `.env`. `APP_ENV` decides which Stripe keys are used and which rows the c
 1. In Stripe, create a second account under the same login, called Slow Sunday Games, in Canada.
 2. Set up Managed Payments (Settings, Managed Payments) with the category "Video Games - downloaded - non subscription - with permanent rights". Its setup asks for one product; the store does not use it, since each checkout names its game and price itself.
 3. In its settings, under Customer emails, leave "Successful payments" off, since the store and Managed Payments each send a receipt.
-4. Add a webhook endpoint at `https://slowsundaygames.com/webhooks/slowsunday-stripe.php` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`.
+4. Add a webhook endpoint at `https://slowsundaygames.com/webhooks/slowsunday-stripe.php` with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded` and `charge.dispute.closed`. If the secret key is a restricted key (`rk_live_`), it also needs read access to Charges, since a lost dispute is settled by reading its charge.
 5. Put the account's secret key in `SLOWSUNDAY_STRIPE_LIVE_SECRET_KEY` and the webhook's signing secret in `SLOWSUNDAY_STRIPE_LIVE_WEBHOOK_SECRET` in the server's `.env`. For testing, put the test-mode secret key in `SLOWSUNDAY_STRIPE_SANDBOX_SECRET_KEY`.
 
 A test-mode webhook is optional: in sandbox, `status` asks Stripe directly, so a purchase still counts and its receipt still goes out without one.
@@ -552,7 +553,7 @@ Google does not take part in IndexNow. The site is a URL-prefix property in Sear
 
 ## Testing
 
-`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, `ScoresTest` the leaderboard rules, keeping a player's best run, places, hidden rows and the answers' shape, and `AdminSiteTest` which admin pages open on which site. `BundleTest` covers the bundle's checkout, recording it once as four purchases with one receipt, the split, `bundle-status`, refunds and restoring each game. `NewsTest` covers signing up, asking again, confirming, suppressed addresses, unsubscribing and the list. `FreeCopyTest` covers giving and unlocking free copies and how they list, `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, failed sends, unsubscribing, bounces and deleting a creator, `FreeWeekendTest` covers the window's edges in Toronto time, a claim giving a copy that unlocks, claims before and after the window, an owner claiming, and the newsletter opt-in, `ItchBundleTest` covers a bundle link and a bare key unlocking their game, a key used twice, an owner keeping the key unused, bad keys, other people's games, and itch.io down or not set up, with itch.io replaced by a stand-in, and `GiveawayCodeTest` covers making codes up to 5, redeeming one, the same install twice, the limit of 3 installs, another game's code, wrong codes, typing with dashes, spaces and lower case, `status` after redeeming, and codes working after their creator is deleted. `AffiliateTest` covers codes, commission amounts, crediting and voiding, `AffiliateSaleTest` buy links, who a sale is credited to and refunds, `AffiliateAdminTest` applying, approving and paying out, `AffiliateDashboardTest` signing in and the dashboard's figures, and `FollowupWriterTest` the follow-up writer's channel reading and rules, with YouTube and Gemini replaced by stand-ins. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
+`tests/Unit/SlowSunday/` covers the game table, the download addresses and the version file they read, install checks, the Stripe key choice, recording a paid session twice (one purchase, one receipt), `status`, refunds, lost disputes and restore codes, with Stripe and email replaced by stand-ins. `StatsTest` covers the sources, devices, pages, countries, visitor codes and recording, `PlayTest` the play stats rules, recording and the players page's figures, `ScoresTest` the leaderboard rules, keeping a player's best run, places, hidden rows and the answers' shape, and `AdminSiteTest` which admin pages open on which site. `BundleTest` covers the bundle's checkout, recording it once as four purchases with one receipt, the split, `bundle-status`, refunds and restoring each game. `NewsTest` covers signing up, asking again, confirming, suppressed addresses, unsubscribing and the list. `FreeCopyTest` covers giving and unlocking free copies and how they list, `CreatorTest` covers adding and importing creators, drafting, sending with a free copy, failed sends, unsubscribing, bounces and deleting a creator, `FreeWeekendTest` covers the window's edges in Toronto time, a claim giving a copy that unlocks, claims before and after the window, an owner claiming, and the newsletter opt-in, `ItchBundleTest` covers a bundle link and a bare key unlocking their game, a key used twice, an owner keeping the key unused, bad keys, other people's games, and itch.io down or not set up, with itch.io replaced by a stand-in, and `GiveawayCodeTest` covers making codes up to 5, redeeming one, the same install twice, the limit of 3 installs, another game's code, wrong codes, typing with dashes, spaces and lower case, `status` after redeeming, and codes working after their creator is deleted. `AffiliateTest` covers codes, commission amounts, crediting and voiding, `AffiliateSaleTest` buy links, who a sale is credited to and refunds, `AffiliateAdminTest` applying, approving and paying out, `AffiliateDashboardTest` signing in and the dashboard's figures, and `FollowupWriterTest` the follow-up writer's channel reading and rules, with YouTube and Gemini replaced by stand-ins. Run it with `./vendor/bin/phpunit tests/Unit/SlowSunday`.
 
 Locally, `checkout` makes a real test-mode Checkout Session with the store's sandbox key. Paying it in the browser with a Stripe test card and the email `delivered@resend.dev`, Resend's test inbox, and then calling `status` records the purchase and sends the receipt without reaching a real person.
 

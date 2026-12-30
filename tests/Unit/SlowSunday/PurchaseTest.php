@@ -246,4 +246,59 @@ final class PurchaseTest extends StoreTestCase
         $this->assertFalse(slowsunday_status($this->pdo, $game, $install));
         $this->assertSame([], slowsunday_purchases_for_email($this->pdo, 'player@example.test'));
     }
+
+    public function test_a_lost_dispute_locks_every_copy_the_purchase_unlocked_however_often_it_comes(): void
+    {
+        $install = $this->install();
+        $session = $this->payAtStripe('fishus', $install);
+        slowsunday_record_paid_session($this->pdo, $session);
+        $dispute = $this->disputeOf($session, 'lost');
+
+        $this->assertTrue(slowsunday_record_lost_dispute($this->pdo, $dispute));
+        $this->assertTrue(slowsunday_record_lost_dispute($this->pdo, $dispute));
+        $this->assertFalse(slowsunday_status($this->pdo, slowsunday_game('fishus'), $install));
+        $this->assertSame(1, $this->countRows("SELECT COUNT(*) FROM slowsunday_purchases WHERE session_id = ? AND status = 'refunded' AND refunded_at IS NOT NULL", [$session['id']]));
+    }
+
+    public function test_a_dispute_still_open_won_or_only_a_warning_changes_nothing(): void
+    {
+        $install = $this->install();
+        $session = $this->payAtStripe('fishus', $install);
+        slowsunday_record_paid_session($this->pdo, $session);
+
+        foreach (['warning_needs_response', 'warning_under_review', 'warning_closed', 'needs_response', 'under_review', 'won'] as $status) {
+            $this->assertFalse(slowsunday_record_lost_dispute($this->pdo, $this->disputeOf($session, $status)));
+        }
+        $this->assertTrue(slowsunday_status($this->pdo, slowsunday_game('fishus'), $install));
+    }
+
+    public function test_a_lost_dispute_from_the_other_mode_changes_nothing(): void
+    {
+        $install = $this->install();
+        $session = $this->payAtStripe('fishus', $install);
+        slowsunday_record_paid_session($this->pdo, $session);
+
+        $this->assertFalse(slowsunday_record_lost_dispute($this->pdo, $this->disputeOf($session, 'lost', true)));
+        $dispute = $this->disputeOf($session, 'lost');
+        $this->charges[$dispute['charge']]['livemode'] = true;
+        slowsunday_record_lost_dispute($this->pdo, $dispute);
+
+        $this->assertTrue(slowsunday_status($this->pdo, slowsunday_game('fishus'), $install));
+    }
+
+    public function test_a_lost_dispute_whose_charge_stripe_cannot_give_is_left_for_the_webhook_retry(): void
+    {
+        $install = $this->install();
+        $session = $this->payAtStripe('fishus', $install);
+        slowsunday_record_paid_session($this->pdo, $session);
+        $dispute = $this->disputeOf($session, 'lost');
+        unset($this->charges[$dispute['charge']]);
+
+        try {
+            slowsunday_record_lost_dispute($this->pdo, $dispute);
+            $this->fail('A charge Stripe could not give must fail the webhook so Stripe retries it.');
+        } catch (SlowSundayUnavailable) {
+        }
+        $this->assertTrue(slowsunday_status($this->pdo, slowsunday_game('fishus'), $install));
+    }
 }

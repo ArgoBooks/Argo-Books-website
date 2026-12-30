@@ -19,6 +19,8 @@ final class GiftTest extends DatabaseTestCase
     private bool $stripeDown = false;
     private bool $mailDown = false;
     private int $retrieves = 0;
+    /** @var array<string, array> Charges Stripe knows, by id. */
+    private array $charges = [];
 
     protected function setUp(): void
     {
@@ -41,6 +43,9 @@ final class GiftTest extends DatabaseTestCase
                     'amount_total' => $arg['line_items'][0]['price_data']['unit_amount'], 'currency' => 'cad',
                 ];
                 return ['id' => $id, 'url' => $this->sessions[$id]['url']];
+            }
+            if ($op === 'charge') {
+                return $this->charges[$arg] ?? null;
             }
             $this->retrieves++;
             return $this->sessions[$arg] ?? null;
@@ -364,6 +369,21 @@ final class GiftTest extends DatabaseTestCase
         $this->assertSame(0, pixeltwin_web_credits($this->pdo, $this->friend));
         $this->assertSame(0, (int) $this->order($made)['tries_left']);
         $this->assertNotNull($this->order($made)['refunded_at']);
+    }
+
+    public function test_a_lost_dispute_cancels_a_gift_like_a_full_refund(): void
+    {
+        require_once PROJECT_ROOT . '/slowsunday/lib/refunds.php';
+        $sessionId = $this->open();
+        $code = pixeltwin_record_gift_payment($this->pdo, $this->pay($sessionId))['code'];
+        $this->charges['ch_test_gift'] = ['id' => 'ch_test_gift', 'livemode' => false, 'refunded' => false, 'metadata' => $this->sessions[$sessionId]['metadata']];
+
+        $this->assertFalse(slowsunday_record_lost_dispute($this->pdo, ['charge' => 'ch_test_gift', 'status' => 'under_review', 'livemode' => false]));
+        $this->assertSame(['status' => 'paid', 'code' => pixeltwin_format_gift_code($code), 'pets' => 1], pixeltwin_gift_for_thanks($this->pdo, $sessionId));
+
+        $this->assertTrue(slowsunday_record_lost_dispute($this->pdo, ['charge' => 'ch_test_gift', 'status' => 'lost', 'livemode' => false]));
+        $this->assertSame('cancelled', pixeltwin_redeem_gift($this->pdo, $this->friend, $code)['result']);
+        $this->assertSame(['status' => 'refunded'], pixeltwin_gift_for_thanks($this->pdo, $sessionId));
     }
 
     public function test_a_partial_refund_changes_nothing(): void
