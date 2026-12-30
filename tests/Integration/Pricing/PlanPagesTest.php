@@ -194,6 +194,41 @@ final class PlanPagesTest extends TestCase
         $this->assertStringContainsString("Premium with payroll can't be bought from your country.", html_entity_decode($html, ENT_QUOTES));
     }
 
+    /** The text of the pricing page's FAQ answers for a visitor from $country. */
+    private function faqText(string $country): string
+    {
+        $html = $this->page('/pricing/?country=' . $country);
+        $start = strrpos($html, 'How does the Free plan work?');
+        $this->assertNotFalse($start);
+        return preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(substr($html, $start, 12000)), ENT_QUOTES));
+    }
+
+    public function test_the_faq_gives_each_plan_its_own_price_and_tax_note(): void
+    {
+        $us = $this->faqText('US');
+        $this->assertStringContainsString('Premium is $12 USD/month or $120 USD/year, sales tax added at checkout. Premium with payroll is $24 USD/month or $240 USD/year, sales tax added at checkout.', $us);
+
+        $india = $this->faqText('IN');
+        $this->assertStringContainsString('Premium with payroll is ₹799 INR/month or ₹7,999 INR/year, GST included.', $india);
+    }
+
+    public function test_the_faq_says_where_payroll_is_not_sold(): void
+    {
+        $text = $this->faqText('DE');
+
+        $this->assertStringContainsString('Premium is €9 EUR/month or €90 EUR/year, VAT included. Premium with payroll can\'t be bought from your country.', $text);
+        $this->assertStringContainsString('Premium is available at €9 EUR/month or €90 EUR/year, VAT included.', $text);
+    }
+
+    public function test_the_faq_offers_no_premium_price_where_premium_is_not_sold(): void
+    {
+        $text = $this->faqText('CN');
+
+        $this->assertStringNotContainsString('Premium is available at', $text);
+        $this->assertStringNotContainsString('Premium with payroll is $', $text);
+        $this->assertStringContainsString("Premium can't be bought from your country.", $text);
+    }
+
     public function test_pricing_faq_explains_both_plans(): void
     {
         $html = $this->page('/pricing/');
@@ -434,7 +469,7 @@ final class PlanPagesTest extends TestCase
         $this->assertStringContainsString('Premium with payroll, monthly: ₹799 a month', $html);
         $this->assertStringNotContainsString('billing=monthly&amp;plan=premium&amp;change=1', $html);
         $this->assertStringNotContainsString('>Add payroll</button>', $html);
-        $this->assertStringContainsString('the unused part of this one is refunded', $html);
+        $this->assertStringContainsString('starts a new subscription at its price, GST included, and the unused part of this one is refunded', $html);
         $this->assertStringContainsString('Monthly, ₹399.00 INR', $profile);
     }
 }

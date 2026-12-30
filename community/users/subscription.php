@@ -227,7 +227,7 @@ if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($
                                     <a href="<?= htmlspecialchars($change['url']) ?>" class="btn btn-outline-premium"><?= htmlspecialchars($change['label']) ?></a>
                                 <?php endforeach; ?>
                             </div>
-                            <p class="billing-hint">A new plan or billing cycle starts a new subscription at its price<?= $planChangeTaxNote !== null ? ', ' . htmlspecialchars(lcfirst($planChangeTaxNote)) : '' ?>, and the unused part of this one is refunded.</p>
+                            <p class="billing-hint">A new plan or billing cycle starts a new subscription at its price<?= $planChangeTaxNote !== null ? ', ' . htmlspecialchars(premium_tax_note_in_sentence($planChangeTaxNote)) : '' ?>, and the unused part of this one is refunded.</p>
                         <?php else: ?>
                             <p class="billing-hint">Update your card, switch plans or between monthly and yearly, download invoices or cancel.</p>
                         <?php endif; ?>

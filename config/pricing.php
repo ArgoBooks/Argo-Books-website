@@ -341,6 +341,12 @@ function premium_tax_note(?string $country, bool $taxIncluded): ?string
     return $tax . ($taxIncluded ? ' included' : ' added at checkout');
 }
 
+/** A tax note written inside a sentence, as in "..., sales tax added at checkout", with an acronym such as GST or VAT kept in capitals. */
+function premium_tax_note_in_sentence(string $note): string
+{
+    return preg_match('/^[A-Z]{2,}\b/', $note) ? $note : lcfirst($note);
+}
+
 /** How one plan's price shows to a visitor from $country: exact in the currency its checkout charges, or, where that is Canada's CAD price, converted at the day's rate plus the 3% Stripe adds on average when Stripe will charge it in the visitor's own currency. */
 function premium_plan_display(?string $country, string $plan, array $rates): array
 {
