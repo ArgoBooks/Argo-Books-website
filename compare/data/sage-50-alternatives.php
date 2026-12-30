@@ -69,7 +69,8 @@ return [
         ['AI spreadsheet import', 'yes', 'yes', 'no'],
         ['Predictive analytics', 'no', 'yes', 'no'],
         ['Biometric login security', 'no', 'yes', 'no'],
-        ['Advanced inventory (serial/BOM), job costing &amp; payroll', 'no', 'no', 'yes'],
+        ['Advanced inventory (serial/BOM) &amp; job costing', 'no', 'no', 'yes'],
+        ['Payroll', 'no', 'Premium with payroll', 'yes'],
     ],
 
     'pros_cons_h2' => 'Argo Books vs Sage 50: pros &amp; cons',
@@ -83,7 +84,7 @@ return [
     'argo_cons' => [
         'Not as deep as Sage for complex accounting: no job or project costing',
         'No serial-number or bill-of-materials inventory for advanced stock control',
-        'No departmental accounting or built-in payroll',
+        'No departmental accounting',
     ],
     'competitor_cons' => [
         '<strong>Expensive</strong>: from $' . $sage_pro_yr . ' a year for one user up to $' . $sage_quantum_yr . ' a year for Quantum, with a one-year commitment',
