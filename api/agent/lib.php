@@ -325,8 +325,24 @@ function agent_sql_problem(string $sql, array $allTables): ?string
         return 'Comments are not allowed in a query.';
     }
 
-    // Text inside quotes is data, not names. Backticked names stay.
-    $bare = preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'|\"(?:[^\"\\\\]|\\\\.|\"\")*\"/s", "''", $sql);
+    // Quoted text and backticked names are read in one pass from the left, as MySQL reads them, so a quote inside backticks cannot hide the words after it.
+    $oddName = false;
+    $bare = preg_replace_callback(
+        "/`((?:[^`]|``)*)`|'(?:[^'\\\\]|\\\\.|'')*'|\"(?:[^\"\\\\]|\\\\.|\"\")*\"/s",
+        static function (array $m) use (&$oddName): string {
+            if ($m[0][0] !== '`') {
+                return "''";
+            }
+            if (!preg_match('/^[A-Za-z0-9_$]+$/', $m[1])) {
+                $oddName = true;
+            }
+            return ' ' . $m[1] . ' ';
+        },
+        $sql
+    );
+    if ($oddName || str_contains($bare, '`')) {
+        return 'A name in backticks may hold only letters, digits, _ and $.';
+    }
     $bare = strtolower(rtrim(rtrim($bare), ';'));
 
     if (str_contains($bare, ';')) {

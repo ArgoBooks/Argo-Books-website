@@ -73,6 +73,8 @@ function api_handle_create_batch(array $auth): void
 {
     global $pdo;
 
+    api_require_desktop_key($auth);
+
     [$input, $raw] = api_request_body();
     $accountId = $auth['account_id'];
 
@@ -186,6 +188,8 @@ function api_handle_revert_batch(array $auth, string $publicId): void
 {
     global $pdo;
 
+    api_require_desktop_key($auth);
+
     [, $raw] = api_request_body();
     $accountId = $auth['account_id'];
 
@@ -282,6 +286,8 @@ function api_handle_retrieve_batch(array $auth, string $publicId): void
 function api_handle_reject(array $spec, array $auth, string $publicId): void
 {
     global $pdo;
+
+    api_require_desktop_key($auth);
 
     [, $raw] = api_request_body();
     $accountId = $auth['account_id'];

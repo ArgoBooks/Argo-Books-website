@@ -5,6 +5,17 @@ namespace {
     require_once __DIR__ . '/../../email_sender.php';
     require_once __DIR__ . '/../../rate_limit_helper.php';
 
+    /** The staff word a username holds, or null, so a member cannot pose as the team under a name like ArgoSupport. */
+    function username_restricted_term(string $username): ?string
+    {
+        foreach (['argo', 'admin', 'moderator', 'mod', 'staff', 'support', 'system'] as $term) {
+            if (stripos($username, $term) !== false) {
+                return $term;
+            }
+        }
+        return null;
+    }
+
     /**
      * Register a new user with verification code
      *

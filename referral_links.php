@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/referral_categories.php';
+require_once __DIR__ . '/url_host.php';
 
 /** The longest source code the referral_links table holds. */
 const REFERRAL_CODE_MAX_LENGTH = 100;
@@ -28,9 +29,8 @@ function referral_link_url(string $target, string $code): string
 /** Whether an address is a page on the site, which is the only place a link may lead. */
 function referral_is_site_url(string $url): bool
 {
-    $parts = parse_url($url);
-    $host = strtolower($parts['host'] ?? '');
-    return ($parts['scheme'] ?? '') === 'https' && ($host === 'argorobots.com' || $host === 'www.argorobots.com');
+    $host = strict_url_host($url, ['https']);
+    return $host !== null && host_is_within($host, 'argorobots.com');
 }
 
 /**

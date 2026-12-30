@@ -121,6 +121,27 @@ function api_host_is_public(string $host): bool
     return true;
 }
 
+/** The CURLOPT_RESOLVE list that holds a request to the address just checked, or null when the host is not public. */
+function api_pinned_resolve(string $url): ?array
+{
+    $parts = parse_url($url);
+    $host = api_normalise_host((string) ($parts['host'] ?? ''));
+    if ($host === '' || api_host_is_reserved_name($host)) {
+        return null;
+    }
+    $ips = api_resolve_host($host);
+    if ($ips === [] || count(array_filter($ips, 'api_ip_is_public')) !== count($ips)) {
+        return null;
+    }
+    if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+        return [];
+    }
+    $port = (int) ($parts['port'] ?? (strtolower((string) ($parts['scheme'] ?? '')) === 'http' ? 80 : 443));
+    usort($ips, static fn (string $a, string $b): int => str_contains($a, ':') <=> str_contains($b, ':'));
+    $addresses = array_map(static fn (string $ip): string => str_contains($ip, ':') ? "[$ip]" : $ip, $ips);
+    return ["$host:$port:" . implode(',', $addresses)];
+}
+
 /** Hostnames that never belong to a public endpoint, whatever DNS claims. */
 function api_host_is_reserved_name(string $host): bool
 {

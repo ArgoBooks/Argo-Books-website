@@ -162,6 +162,12 @@ final class IdempotencyAndBatchTest extends ApiIntegrationTestCase
         ));
     }
 
+    /** The key Argo Books mints for itself, which is the only one that imports. */
+    private function desktopAuth(): array
+    {
+        return $this->authenticateAs($this->makeKey($this->accountId, 'read,write', API_DESKTOP_KEY_LABEL));
+    }
+
     private function statusOf(string $table, string $publicId): string
     {
         $stmt = $this->pdo->prepare("SELECT import_status FROM $table WHERE public_id = ?");
@@ -176,7 +182,7 @@ final class IdempotencyAndBatchTest extends ApiIntegrationTestCase
             'description' => 'Hosting', 'amount' => 2400, 'currency' => 'USD', 'occurred_on' => '2026-08-01',
         ]);
 
-        $auth = $this->authenticateAs($this->writeKey);
+        $auth = $this->desktopAuth();
         $_SERVER['HTTP_IDEMPOTENCY_KEY'] = 'batch-1';
         $this->withBody(['objects' => [$cus, $exp], 'local_refs' => [$cus => 'CUS-001']], function () use ($auth) {
             [$status, $payload] = $this->capture(fn () => api_handle_create_batch($auth));
@@ -202,7 +208,7 @@ final class IdempotencyAndBatchTest extends ApiIntegrationTestCase
         $good = $this->seedPending('api_customers', 'cus', ['name' => 'Good']);
         $already = $this->seedPending('api_customers', 'cus', ['name' => 'Already', 'import_status' => 'imported']);
 
-        $auth = $this->authenticateAs($this->writeKey);
+        $auth = $this->desktopAuth();
         $_SERVER['HTTP_IDEMPOTENCY_KEY'] = 'batch-rollback-1';
 
         $this->withBody(['objects' => [$good, $already]], function () use ($auth) {
@@ -221,7 +227,7 @@ final class IdempotencyAndBatchTest extends ApiIntegrationTestCase
     public function testRevertReturnsObjectsToPending(): void
     {
         $cus = $this->seedPending('api_customers', 'cus', ['name' => 'Revert Co']);
-        $auth = $this->authenticateAs($this->writeKey);
+        $auth = $this->desktopAuth();
 
         $_SERVER['HTTP_IDEMPOTENCY_KEY'] = 'batch-2';
         $batchId = null;
@@ -239,6 +245,41 @@ final class IdempotencyAndBatchTest extends ApiIntegrationTestCase
         });
 
         $this->assertSame('pending', $this->statusOf('api_customers', $cus));
+    }
+
+    public function testADeveloperKeyCannotImportRevertOrReject(): void
+    {
+        $cus = $this->seedPending('api_customers', 'cus', ['name' => 'Not Yours Co']);
+        $developer = $this->authenticateAs($this->writeKey);
+
+        $_SERVER['HTTP_IDEMPOTENCY_KEY'] = 'batch-developer';
+        $this->withBody(['objects' => [$cus]], function () use ($developer) {
+            [$status, $payload] = $this->capture(fn () => api_handle_create_batch($developer));
+            $this->assertSame(403, $status);
+            $this->assertSame('insufficient_scope', $payload['error']['code']);
+        });
+        $this->assertSame('pending', $this->statusOf('api_customers', $cus), 'a developer key imported an object');
+
+        $_SERVER['HTTP_IDEMPOTENCY_KEY'] = 'reject-developer';
+        $this->withBody([], function () use ($developer, $cus) {
+            [$status] = $this->capture(fn () => api_handle_reject(api_resource_definitions()['customers'], $developer, $cus));
+            $this->assertSame(403, $status);
+        });
+        $this->assertSame('pending', $this->statusOf('api_customers', $cus), 'a developer key rejected an object');
+
+        $_SERVER['HTTP_IDEMPOTENCY_KEY'] = 'batch-desktop';
+        $batchId = null;
+        $this->withBody(['objects' => [$cus]], function () use (&$batchId) {
+            [, $payload] = $this->capture(fn () => api_handle_create_batch($this->desktopAuth()));
+            $batchId = $payload['id'];
+        });
+
+        $_SERVER['HTTP_IDEMPOTENCY_KEY'] = 'revert-developer';
+        $this->withBody([], function () use ($developer, $batchId) {
+            [$status] = $this->capture(fn () => api_handle_revert_batch($developer, $batchId));
+            $this->assertSame(403, $status);
+        });
+        $this->assertSame('imported', $this->statusOf('api_customers', $cus), 'a developer key reverted an import');
     }
 
     /** Drive a handler with a request body, via the API_TESTING seam. */

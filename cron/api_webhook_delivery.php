@@ -98,9 +98,9 @@ foreach ($due as $row) {
         continue;
     }
 
-    // Re-check the destination immediately before sending.
-    $host = (string) parse_url((string) $row['url'], PHP_URL_HOST);
-    if (api_host_is_reserved_name($host) || !api_host_is_public($host)) {
+    // Re-check the destination immediately before sending, and send to the address that was checked, so a name cannot answer differently the second time.
+    $resolve = api_pinned_resolve((string) $row['url']);
+    if ($resolve === null) {
         $pdo->prepare("
             UPDATE api_webhook_deliveries
                SET status = 'failed', attempts = ?, last_error = ?
@@ -112,7 +112,7 @@ foreach ($due as $row) {
         continue;
     }
 
-    [$statusCode, $error] = api_webhook_post((string) $row['url'], (string) $body, $signature);
+    [$statusCode, $error] = api_webhook_post((string) $row['url'], (string) $body, $signature, $resolve);
 
     // Anything other than 2xx retries, a 410 included, because the attempt limit catches an endpoint that has really gone.
     if ($statusCode !== null && $statusCode >= 200 && $statusCode < 300) {
@@ -177,10 +177,11 @@ cron_run_finish(
  * Short timeouts on purpose: a webhook receiver that takes more than ten seconds
  * is misusing the channel, and waiting on it holds up everyone else in the run.
  */
-function api_webhook_post(string $url, string $body, string $signature): array
+function api_webhook_post(string $url, string $body, string $signature, array $resolve): array
 {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
+        CURLOPT_RESOLVE        => $resolve,
         CURLOPT_POST           => true,
         CURLOPT_POSTFIELDS     => $body,
         CURLOPT_RETURNTRANSFER => true,
