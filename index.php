@@ -714,7 +714,8 @@ $lang_bar = $lang === 'en' && !isset($_COOKIE['lang_bar_dismissed'])
                     [t_raw('security.key_due_date'), '"2025-12-15"'],
                     [t_raw('security.key_reference'), '"INV-3847"'],
                 ];
-                $terminal_key_width = max(array_map(fn($row) => mb_strlen($row[0]), $terminal_rows)) + 1;
+                // Width rather than length, because a Japanese character takes two columns in the terminal's monospace font.
+                $terminal_key_width = max(array_map(fn($row) => mb_strwidth($row[0]), $terminal_rows)) + 1;
                 ?>
                 <div class="security-terminal-wrap animate-on-scroll">
                     <div class="security-terminal" id="securityTerminal">
@@ -742,7 +743,7 @@ $lang_bar = $lang === 'en' && !isset($_COOKIE['lang_bar_dismissed'])
                                 <div class="terminal-label"><?= t('security.on_disk') ?></div>
                                 <div class="terminal-cipher" id="termCipher">
                                     <?php foreach ($terminal_rows as [$terminal_key, $terminal_value]): ?>
-                                    <div class="terminal-row cipher-row"><span class="t-cipher" data-plain="<?= htmlspecialchars(mb_str_pad($terminal_key, $terminal_key_width) . $terminal_value) ?>"></span></div>
+                                    <div class="terminal-row cipher-row"><span class="t-cipher" data-plain="<?= htmlspecialchars($terminal_key . str_repeat(' ', $terminal_key_width - mb_strwidth($terminal_key)) . $terminal_value) ?>"></span></div>
                                     <?php endforeach; ?>
                                 </div>
                             </div>
