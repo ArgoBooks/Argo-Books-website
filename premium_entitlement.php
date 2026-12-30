@@ -1,7 +1,7 @@
 <?php
 // The app's launch check and every server-backed Premium feature read Premium through these, all on the database's clock, so they never disagree about one subscription.
 
-require_once __DIR__ . '/shared/currencies.php';
+require_once __DIR__ . '/config/pricing.php';
 
 /** Statuses that keep Premium until end_date: a cancelled subscription runs out the time paid for. */
 const PREMIUM_ENTITLED_STATUSES = ['active', 'cancelled'];
@@ -26,11 +26,12 @@ function premium_plan_name(string $tier): string
     };
 }
 
-/** A subscription's or payment's amount in the currency it was charged in, such as "₹338.14 INR", or in CAD when that is how it was charged. */
+/** A subscription's or payment's amount in the currency it was charged in, such as "₹338.14 INR" or "¥891 JPY", or in CAD when that is how it was charged. */
 function premium_amount_text(array $row): string
 {
     if (($row['charged_currency'] ?? null) !== null && ($row['charged_amount'] ?? null) !== null) {
-        return argo_currency_display_symbol($row['charged_currency']) . number_format((float) $row['charged_amount'], 2) . ' ' . $row['charged_currency'];
+        $currency = strtoupper((string) $row['charged_currency']);
+        return premium_money_with_code((float) $row['charged_amount'], $currency, argo_currencies_all()[$currency]['decimals'] ?? 2);
     }
     return '$' . number_format((float) $row['amount'], 2) . ' ' . $row['currency'];
 }

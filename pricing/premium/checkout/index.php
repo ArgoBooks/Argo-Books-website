@@ -16,69 +16,77 @@ if (!in_array($cycle, ['monthly', 'yearly'], true)) {
     exit;
 }
 
-// The click is counted before the sign-in step so the funnel shows how many buyers that step loses.
-try {
-    track_referral_event('premium_buy_click', ['event_data' => ['billing_cycle' => $cycle, 'plan' => $plan]]);
-} catch (Throwable $e) {
-    error_log('premium checkout: could not track the buy click: ' . $e->getMessage());
-}
-
-// require_login() falls back to REQUEST_URI, so ?billing= and ?plan= survive the login round-trip.
-require_login();
-
-$userId = (int) $_SESSION['user_id'];
-
-// A subscription whose renewal Stripe is still retrying is fixed on the billing page, since a second checkout would bill them twice.
-$stmt = $pdo->prepare("SELECT 1 FROM premium_subscriptions WHERE user_id = ? AND environment = ? AND (status = 'past_due' OR " . premium_entitled_sql() . ') LIMIT 1');
-$stmt->execute([$userId, current_environment()]);
-$replaces = null;
-if ($stmt->fetchColumn()) {
-    // A subscription billed in rupees changes plan or billing cycle through a new checkout, which ends the old subscription once it is paid.
-    $current = get_user_premium_subscription($userId);
-    $currentPlan = ($current['plan_tier'] ?? '') === 'premium_payroll' ? 'premium_payroll' : 'premium';
-    if (($_GET['change'] ?? '') !== '1' || $current === null || !premium_changes_by_checkout($current)
-        || ($currentPlan === $plan && ($current['billing_cycle'] ?? '') === $cycle)) {
-        header('Location: ../../../community/users/subscription.php');
-        exit;
-    }
-    $replaces = $current;
-}
-
-$stmt = $pdo->prepare('SELECT email FROM community_users WHERE id = ?');
-$stmt->execute([$userId]);
-$email = (string) $stmt->fetchColumn();
-
-$visitorId = $_COOKIE[ARGO_VISITOR_COOKIE] ?? null;
-$sourceCode = $_SESSION['referral_source'] ?? null;
-// Creating an account or logging in resets the session, so the visitor cookie's first-touch source is the fallback.
-if (empty($sourceCode) && !empty($visitorId)) {
-    $sourceCode = get_referral_source_for_visitor($visitorId);
-}
-// An affiliate is credited only when their click is recent enough to have driven this sale.
-if (!empty($sourceCode) && !affiliate_source_within_window($visitorId, $sourceCode, current_environment())) {
-    $sourceCode = null;
-}
-
-try {
-    $url = premium_start_checkout($pdo, $userId, $email, $cycle, [
-        'visitor_id' => $visitorId,
-        'source_code' => $sourceCode,
-        'ip' => $_SERVER['REMOTE_ADDR'] ?? null,
-        'country' => visitor_country(),
-    ], $plan, $replaces);
+$unsold = ($_GET['change'] ?? '') !== '1' && !premium_sold_in(visitor_country());
+if ($unsold) {
+    http_response_code(403);
+} else {
+    // The click is counted before the sign-in step so the funnel shows how many buyers that step loses.
     try {
-        track_referral_event('premium_checkout', [
-            'source_code' => $sourceCode,
-            'user_id' => $userId,
-            'event_data' => ['billing_cycle' => $cycle, 'plan' => $plan],
-        ]);
+        track_referral_event('premium_buy_click', ['event_data' => ['billing_cycle' => $cycle, 'plan' => $plan]]);
     } catch (Throwable $e) {
-        error_log('premium checkout: could not track the trip to Stripe: ' . $e->getMessage());
+        error_log('premium checkout: could not track the buy click: ' . $e->getMessage());
     }
-    header('Location: ' . $url, true, 303);
-    exit;
-} catch (PremiumStripeUnavailable $e) {
-    http_response_code(503);
+
+    // require_login() falls back to REQUEST_URI, so ?billing= and ?plan= survive the login round-trip.
+    require_login();
+
+    $userId = (int) $_SESSION['user_id'];
+
+    // A subscription whose renewal Stripe is still retrying is fixed on the billing page, since a second checkout would bill them twice.
+    $stmt = $pdo->prepare("SELECT 1 FROM premium_subscriptions WHERE user_id = ? AND environment = ? AND (status = 'past_due' OR " . premium_entitled_sql() . ') LIMIT 1');
+    $stmt->execute([$userId, current_environment()]);
+    $replaces = null;
+    if ($stmt->fetchColumn()) {
+        // A subscription billed in rupees changes plan or billing cycle through a new checkout, which ends the old subscription once it is paid.
+        $current = get_user_premium_subscription($userId);
+        $currentPlan = ($current['plan_tier'] ?? '') === 'premium_payroll' ? 'premium_payroll' : 'premium';
+        if (($_GET['change'] ?? '') !== '1' || $current === null || !premium_changes_by_checkout($current)
+            || ($currentPlan === $plan && ($current['billing_cycle'] ?? '') === $cycle)) {
+            header('Location: ../../../community/users/subscription.php');
+            exit;
+        }
+        $replaces = $current;
+    }
+
+    $stmt = $pdo->prepare('SELECT email FROM community_users WHERE id = ?');
+    $stmt->execute([$userId]);
+    $email = (string) $stmt->fetchColumn();
+
+    $visitorId = $_COOKIE[ARGO_VISITOR_COOKIE] ?? null;
+    $sourceCode = $_SESSION['referral_source'] ?? null;
+    // Creating an account or logging in resets the session, so the visitor cookie's first-touch source is the fallback.
+    if (empty($sourceCode) && !empty($visitorId)) {
+        $sourceCode = get_referral_source_for_visitor($visitorId);
+    }
+    // An affiliate is credited only when their click is recent enough to have driven this sale.
+    if (!empty($sourceCode) && !affiliate_source_within_window($visitorId, $sourceCode, current_environment())) {
+        $sourceCode = null;
+    }
+
+    try {
+        $url = premium_start_checkout($pdo, $userId, $email, $cycle, [
+            'visitor_id' => $visitorId,
+            'source_code' => $sourceCode,
+            'ip' => $_SERVER['REMOTE_ADDR'] ?? null,
+            'country' => visitor_country(),
+        ], $plan, $replaces);
+        try {
+            track_referral_event('premium_checkout', [
+                'source_code' => $sourceCode,
+                'user_id' => $userId,
+                'event_data' => ['billing_cycle' => $cycle, 'plan' => $plan],
+            ]);
+        } catch (Throwable $e) {
+            error_log('premium checkout: could not track the trip to Stripe: ' . $e->getMessage());
+        }
+        header('Location: ' . $url, true, 303);
+        exit;
+    } catch (PremiumNotSoldThere $e) {
+        $unsold = true;
+        http_response_code(403);
+    } catch (PremiumStripeUnavailable $e) {
+        http_response_code(503);
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -107,12 +115,21 @@ try {
     </header>
 
     <div class="thank-you-container">
+        <?php if ($unsold): ?>
+        <h1>Premium can't be bought from your country</h1>
+        <p class="subtitle">The Free plan is yours to use for as long as you like.</p>
+        <div class="cta-buttons">
+            <a href="../../../downloads/" class="btn btn-premium">Get Argo Books free</a>
+            <a href="../../../contact-us/" class="btn btn-outline-premium">Contact support</a>
+        </div>
+        <?php else: ?>
         <h1>Checkout isn't available right now</h1>
         <p class="subtitle">You haven't been charged. Please try again in a few minutes.</p>
         <div class="cta-buttons">
             <a href="?<?= htmlspecialchars(http_build_query(['billing' => $cycle, 'plan' => $plan] + ($replaces !== null ? ['change' => '1'] : []))) ?>" class="btn btn-premium">Try again</a>
             <a href="../../../contact-us/" class="btn btn-outline-premium">Contact support</a>
         </div>
+        <?php endif; ?>
     </div>
 
     <footer class="footer">

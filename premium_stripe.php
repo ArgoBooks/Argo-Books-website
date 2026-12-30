@@ -20,6 +20,29 @@ class PremiumStripeUnavailable extends RuntimeException
 {
 }
 
+/** The buyer is in a country Stripe Managed Payments can't sell to. */
+class PremiumNotSoldThere extends RuntimeException
+{
+}
+
+/** Whether Stripe counts $currency in whole units rather than hundredths. */
+function premium_stripe_zero_decimal(string $currency): bool
+{
+    return in_array(strtoupper($currency), ['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'], true);
+}
+
+/** An amount in $currency as Stripe's unit_amount, in the currency's smallest unit. */
+function premium_stripe_minor(float $amount, string $currency): int
+{
+    return (int) round($amount * (premium_stripe_zero_decimal($currency) ? 1 : 100));
+}
+
+/** A Stripe amount in $currency's smallest unit back in whole units of the currency. */
+function premium_stripe_major(int $amount, string $currency): float
+{
+    return premium_stripe_zero_decimal($currency) ? (float) $amount : $amount / 100;
+}
+
 /** Install (or with null remove) a stand-in for Stripe, called as fn($op, $arg) for every call premium_stripe() makes, so tests never touch the network. */
 function premium_stripe_fake(?callable $fn = null): void
 {
@@ -99,7 +122,7 @@ function premium_stripe(string $op, mixed $arg = null): array
                 'limit' => 1,
                 'expand' => ['data.invoice'],
             ]),
-            'price.for' => premium_stripe_price_for($client, $arg['plan'], $arg['cycle']),
+            'price.for' => premium_stripe_price_for($client, $arg['plan'], $arg['cycle'], $arg['group'] ?? 'cad'),
             'portal.create' => premium_stripe_portal_session($client, $arg),
             default => throw new InvalidArgumentException("Unknown Stripe call $op"),
         };
@@ -174,25 +197,36 @@ function premium_unused_refund(array $subscription, array $invoice, int $already
     return max(0, min($refund, $paid - $alreadyRefunded - 1));
 }
 
-/** The active price for a plan and billing cycle at the CAD amount and the rupee amount in config/pricing.php, made on first use and again whenever either amount changes. */
-function premium_stripe_price_for(\Stripe\StripeClient $client, string $plan, string $cycle): \Stripe\Price
+/** The active Stripe price for a plan and billing cycle in a price group from premium_price_groups(), made on first use and again whenever an amount in config/pricing.php or config/local_prices.php changes: the CAD price, plus the group's own amount as a currency option. */
+function premium_stripe_price_for(\Stripe\StripeClient $client, string $plan, string $cycle, string $groupKey = 'cad'): \Stripe\Price
 {
     $payroll = $plan === 'premium_payroll';
     $yearly = $cycle === 'yearly';
     $planKey = $payroll ? 'premium_payroll' : 'premium';
     $cycleKey = $yearly ? 'yearly' : 'monthly';
-    $amount = (int) round(premium_plan_price($planKey, $cycleKey) * 100);
-    $inrAmount = (int) round(premium_plan_price($planKey, $cycleKey, 'INR') * 100);
+    $group = premium_price_groups()[$groupKey] ?? null;
+    $local = $group === null ? null : premium_group_price($group, $planKey, $cycleKey);
+    if ($local === null) {
+        throw new InvalidArgumentException("No $planKey $cycleKey price in price group $groupKey");
+    }
+    $amount = premium_stripe_minor(premium_plan_price($planKey, $cycleKey), 'CAD');
+    $options = [];
+    if ($groupKey !== 'cad') {
+        $currency = strtolower($group['currency']);
+        $options[$currency] = [
+            'unit_amount' => premium_stripe_minor($local, $currency),
+            'tax_behavior' => $group['tax_included'] ? 'inclusive' : 'exclusive',
+        ];
+    }
     $interval = $yearly ? 'year' : 'month';
-    $lookupKey = 'argo_premium_' . ($payroll ? 'payroll_' : '') . ($yearly ? 'yearly' : 'monthly');
+    $lookupKey = 'argo_premium_' . ($payroll ? 'payroll_' : '') . $cycleKey . ($groupKey === 'cad' ? '' : '_' . $groupKey);
     $productId = $payroll ? PREMIUM_PAYROLL_STRIPE_PRODUCT_ID : PREMIUM_STRIPE_PRODUCT_ID;
 
     $found = $client->prices->all(['lookup_keys' => [$lookupKey], 'active' => true, 'limit' => 1, 'expand' => ['data.currency_options']]);
     $price = $found->data[0] ?? null;
-    $inr = $price === null ? [] : ($price->toArray()['currency_options']['inr'] ?? []);
     if ($price !== null && $price->unit_amount === $amount && $price->currency === 'cad'
         && ($price->recurring->interval ?? null) === $interval
-        && ($inr['unit_amount'] ?? null) === $inrAmount && ($inr['tax_behavior'] ?? null) === 'inclusive') {
+        && premium_stripe_price_options($price->toArray()) === $options) {
         return $price;
     }
 
@@ -209,45 +243,74 @@ function premium_stripe_price_for(\Stripe\StripeClient $client, string $plan, st
         ]);
     }
 
-    // Moving the lookup key leaves existing subscribers on the price they signed up at; India's rupee price has GST inside it, while tax is added on top of the CAD price.
-    return $client->prices->create([
+    // Moving the lookup key leaves existing subscribers on the price they signed up at; tax is added on top of the CAD price, and the group's own amount has tax inside it where shop prices there do.
+    $params = [
         'product' => $productId,
         'currency' => 'cad',
         'unit_amount' => $amount,
-        'currency_options' => ['inr' => ['unit_amount' => $inrAmount, 'tax_behavior' => 'inclusive']],
         'recurring' => ['interval' => $interval],
         'tax_behavior' => 'exclusive',
         'lookup_key' => $lookupKey,
         'transfer_lookup_key' => true,
-    ]);
+        'metadata' => ['argo_price_group' => $groupKey],
+    ];
+    if ($options !== []) {
+        $params['currency_options'] = $options;
+    }
+    return $client->prices->create($params);
 }
 
-/** A Stripe billing page session for a customer, using a page setup that offers both plans at their current prices, or no plan switching when $arg['plan_switching'] is false, opened at the confirm step of a plan switch when $arg['switch'] is given; $arg['current_price'] names the price the subscription is on. */
-function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg): \Stripe\BillingPortal\Session
+/** A price's currency options other than its CAD default, as currency => [unit_amount, tax_behavior], sorted by currency. */
+function premium_stripe_price_options(array $price): array
 {
-    $priceIds = [];
-    foreach (['premium', 'premium_payroll'] as $plan) {
-        foreach (['monthly', 'yearly'] as $cycle) {
-            $priceIds[$plan][$cycle] = premium_stripe_price_for($client, $plan, $cycle)->id;
+    $options = [];
+    foreach ($price['currency_options'] ?? [] as $currency => $option) {
+        if ($currency !== 'cad') {
+            $options[$currency] = ['unit_amount' => $option['unit_amount'] ?? null, 'tax_behavior' => $option['tax_behavior'] ?? null];
         }
     }
-    // Stripe lets a subscription change plan only from a price the page setup lists, so a subscriber kept on an older price gets it in place of the current one.
-    $current = $arg['current_price'] ?? [];
-    $currentPlan = match ($current['product'] ?? '') {
-        PREMIUM_STRIPE_PRODUCT_ID => 'premium',
-        PREMIUM_PAYROLL_STRIPE_PRODUCT_ID => 'premium_payroll',
-        default => null,
-    };
-    $currentCycle = match ($current['interval'] ?? '') {
-        'month' => 'monthly',
-        'year' => 'yearly',
-        default => null,
-    };
-    if ($currentPlan !== null && $currentCycle !== null && ($current['id'] ?? '') !== '') {
-        $priceIds[$currentPlan][$currentCycle] = $current['id'];
+    ksort($options);
+    return $options;
+}
+
+/** A Stripe billing page session for a customer, using a page setup that offers the plans of the subscriber's price group $arg['group'] at their current prices, or no plan switching when $arg['plan_switching'] is false or the group is unknown, opened at the confirm step of a plan switch when $arg['switch'] is given; $arg['current_price'] names the price the subscription is on. */
+function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg): \Stripe\BillingPortal\Session
+{
+    $group = array_key_exists('group', $arg) ? premium_price_groups()[(string) $arg['group']] ?? null : premium_price_groups()['cad'];
+    $switching = ($arg['plan_switching'] ?? true) && $group !== null ? '1' : '0';
+    $priceIds = [];
+    if ($switching === '1') {
+        // A subscription can't change currency, so Premium with payroll comes from the group that prices it in the subscriber's currency, and is left out where none does.
+        $payrollGroup = $group['payroll_monthly'] !== null ? $group : premium_payroll_price_group($group['currency']);
+        foreach (['monthly', 'yearly'] as $cycle) {
+            $priceIds['premium'][$cycle] = premium_stripe_price_for($client, 'premium', $cycle, $group['key'])->id;
+            if ($payrollGroup !== null) {
+                $priceIds['premium_payroll'][$cycle] = premium_stripe_price_for($client, 'premium_payroll', $cycle, $payrollGroup['key'])->id;
+            }
+        }
+        // Stripe lets a subscription change plan only from a price the page setup lists, so a subscriber kept on an older price gets it in place of the current one.
+        $current = $arg['current_price'] ?? [];
+        $currentPlan = match ($current['product'] ?? '') {
+            PREMIUM_STRIPE_PRODUCT_ID => 'premium',
+            PREMIUM_PAYROLL_STRIPE_PRODUCT_ID => 'premium_payroll',
+            default => null,
+        };
+        $currentCycle = match ($current['interval'] ?? '') {
+            'month' => 'monthly',
+            'year' => 'yearly',
+            default => null,
+        };
+        if (isset($priceIds[$currentPlan]) && $currentCycle !== null && ($current['id'] ?? '') !== '') {
+            $priceIds[$currentPlan][$currentCycle] = $current['id'];
+        }
     }
-    $prices = implode(',', [$priceIds['premium']['monthly'], $priceIds['premium']['yearly'], $priceIds['premium_payroll']['monthly'], $priceIds['premium_payroll']['yearly']]);
-    $switching = ($arg['plan_switching'] ?? true) ? '1' : '0';
+    $prices = implode(',', array_merge(...array_map('array_values', array_values($priceIds))));
+    $products = [];
+    foreach ([PREMIUM_STRIPE_PRODUCT_ID => 'premium', PREMIUM_PAYROLL_STRIPE_PRODUCT_ID => 'premium_payroll'] as $productId => $plan) {
+        if (isset($priceIds[$plan])) {
+            $products[] = ['product' => $productId, 'prices' => array_values($priceIds[$plan])];
+        }
+    }
 
     $configurationId = null;
     foreach ($client->billingPortal->configurations->all(['active' => true, 'limit' => 100])->data as $configuration) {
@@ -269,10 +332,7 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
                 'subscription_update' => $switching === '0' ? ['enabled' => false] : [
                     'enabled' => true,
                     'default_allowed_updates' => ['price'],
-                    'products' => [
-                        ['product' => PREMIUM_STRIPE_PRODUCT_ID, 'prices' => array_values($priceIds['premium'])],
-                        ['product' => PREMIUM_PAYROLL_STRIPE_PRODUCT_ID, 'prices' => array_values($priceIds['premium_payroll'])],
-                    ],
+                    'products' => $products,
                     'proration_behavior' => 'always_invoice',
                     // A move down keeps payroll to the end of the period already paid for, so switching up and straight back can't buy payroll for a few cents.
                     'schedule_at_period_end' => ['conditions' => [['type' => 'decreasing_item_amount']]],
@@ -290,15 +350,17 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
         'return_url' => $arg['return_url'],
         'configuration' => $configurationId,
     ];
-    if (isset($arg['switch'])) {
-        $switch = $arg['switch'];
+    $switch = $arg['switch'] ?? null;
+    $switchPrice = $switch === null ? null
+        : $priceIds[$switch['plan'] === 'premium_payroll' ? 'premium_payroll' : 'premium'][$switch['cycle'] === 'yearly' ? 'yearly' : 'monthly'] ?? null;
+    if ($switchPrice !== null) {
         $params['flow_data'] = [
             'type' => 'subscription_update_confirm',
             'subscription_update_confirm' => [
                 'subscription' => $switch['subscription'],
                 'items' => [[
                     'id' => $switch['item'],
-                    'price' => $priceIds[$switch['plan'] === 'premium_payroll' ? 'premium_payroll' : 'premium'][$switch['cycle'] === 'yearly' ? 'yearly' : 'monthly'],
+                    'price' => $switchPrice,
                     'quantity' => 1,
                 ]],
             ],
@@ -345,19 +407,41 @@ function premium_affiliate_trial_days(PDO $pdo, int $userId, string $sourceCode)
     return $stmt->fetchColumn() ? 0 : $days;
 }
 
-/** Whether Stripe bills a subscription in rupees, India's own price. */
-function premium_bills_in_rupees(array $row): bool
+/** The currency Stripe bills a subscription row in, which is CAD unless the row records another. */
+function premium_billed_currency(array $row): string
 {
-    return strtoupper((string) ($row['charged_currency'] ?? '')) === 'INR';
+    return strtoupper((string) ($row['charged_currency'] ?? '')) ?: 'CAD';
 }
 
-/** Whether a subscription can change plan or billing cycle now through a new checkout, which is how one billed in rupees changes, because its Indian e-mandate covers only the amount it was set up for. */
+/** Whether a subscription changes plan and billing cycle through a new checkout instead of the billing page, which is how one billed in rupees changes, because its Indian e-mandate covers only the amount it was set up for. */
+function premium_changes_by_new_checkout(array $row): bool
+{
+    return premium_billed_currency($row) === 'INR';
+}
+
+/** Whether a subscription can change plan or billing cycle now through a new checkout. */
 function premium_changes_by_checkout(array $row): bool
 {
     return ($row['payment_method'] ?? '') === 'stripe'
         && !empty($row['stripe_subscription_id'])
-        && premium_bills_in_rupees($row)
+        && premium_changes_by_new_checkout($row)
         && in_array($row['status'] ?? '', ['active', 'cancelled'], true);
+}
+
+/** The price group a subscription billed in $currency buys from: the one its Stripe price names when that group still exists, else $country's own group in that currency, else the only group in it; null when it can't be told. */
+function premium_subscription_price_group(string $currency, ?string $priceGroup = null, ?string $country = null): ?array
+{
+    $currency = strtoupper($currency);
+    $groups = premium_price_groups();
+    if ($priceGroup !== null && isset($groups[$priceGroup]) && $groups[$priceGroup]['currency'] === $currency) {
+        return $groups[$priceGroup];
+    }
+    $own = premium_country_price_group($country);
+    if ($own !== null && $own['currency'] === $currency) {
+        return $own;
+    }
+    $inCurrency = array_values(array_filter($groups, fn(array $group) => $group['currency'] === $currency));
+    return count($inCurrency) === 1 ? $inCurrency[0] : null;
 }
 
 /** Start a Stripe checkout for a logged-in user and return the address of Stripe's page; $attribution carries what only the buyer's browser knows (visitor_id, source_code, ip, country), and $replaces is the subscription row a plan change ends once the new one is paid. */
@@ -365,7 +449,25 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
 {
     $cycle = $cycle === 'yearly' ? 'yearly' : 'monthly';
     $plan = premium_checkout_plan($plan);
-    $price = premium_stripe('price.for', ['plan' => $plan, 'cycle' => $cycle]);
+    $country = strtoupper((string) ($attribution['country'] ?? '')) ?: null;
+    if ($replaces === null && !premium_sold_in($country)) {
+        throw new PremiumNotSoldThere("Premium is not sold in $country");
+    }
+    // A plan change stays in the currency of the subscription it replaces, since a Stripe customer can't hold subscriptions in two currencies.
+    if ($replaces !== null) {
+        $currency = premium_billed_currency($replaces);
+        $group = premium_subscription_price_group($currency, null, $country);
+        if ($group !== null && premium_group_price($group, $plan, $cycle) === null) {
+            $group = premium_payroll_price_group($currency);
+        }
+        if ($group === null) {
+            throw new InvalidArgumentException("No $plan price in $currency for a plan change");
+        }
+        $chargeCurrency = $group['key'] === 'cad' ? null : $currency;
+    } else {
+        ['group' => $group, 'currency' => $chargeCurrency] = premium_checkout_price($country, $plan);
+    }
+    $price = premium_stripe('price.for', ['plan' => $plan, 'cycle' => $cycle, 'group' => $group['key']]);
 
     $metadata = array_filter([
         'argo_product' => 'premium',
@@ -373,6 +475,8 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
         'environment' => current_environment(),
         'billing_cycle' => $cycle,
         'argo_plan' => $plan,
+        'argo_price_group' => $group['key'],
+        'argo_country' => (string) $country,
         'visitor_id' => (string) ($attribution['visitor_id'] ?? ''),
         'source_code' => (string) ($attribution['source_code'] ?? ''),
         'buyer_ip' => (string) ($attribution['ip'] ?? ''),
@@ -390,10 +494,9 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
         'success_url' => site_url('pricing/premium/thank-you/') . '?session_id={CHECKOUT_SESSION_ID}',
         'cancel_url' => site_url('pricing/'),
     ];
-    // India's rupee price is charged in rupees, which also offers UPI; everyone else's checkout is in the currency Stripe picks for where they are.
-    $rupees = $replaces !== null ? premium_bills_in_rupees($replaces) : strtoupper((string) ($attribution['country'] ?? '')) === 'IN';
-    if ($rupees) {
-        $params['currency'] = 'inr';
+    // Naming the currency charges the group's own amount wherever the buyer's address is; without it, Stripe charges the CAD price in the buyer's currency where it can.
+    if ($chargeCurrency !== null) {
+        $params['currency'] = strtolower($chargeCurrency);
     }
 
     $trialDays = $replaces !== null ? 0 : premium_affiliate_trial_days($pdo, $userId, (string) ($attribution['source_code'] ?? ''));
@@ -405,13 +508,14 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
         $customerId = $replaces['stripe_customer_id'] ?? null;
     } else {
         // Stripe refuses a subscription in another currency than the customer's earlier ones, so only a customer billed in this checkout's currency is reused.
+        $billed = strtoupper($chargeCurrency ?? 'CAD');
         $stmt = $pdo->prepare("
             SELECT stripe_customer_id FROM premium_subscriptions
             WHERE user_id = ? AND environment = ? AND payment_method = 'stripe' AND stripe_customer_id IS NOT NULL
-                AND " . ($rupees ? "charged_currency = 'INR'" : 'charged_currency IS NULL') . "
+                AND " . ($billed === 'CAD' ? 'charged_currency IS NULL' : 'charged_currency = ?') . "
             ORDER BY created_at DESC LIMIT 1
         ");
-        $stmt->execute([$userId, current_environment()]);
+        $stmt->execute($billed === 'CAD' ? [$userId, current_environment()] : [$userId, current_environment(), $billed]);
         $customerId = $stmt->fetchColumn();
     }
     if ($customerId) {
@@ -438,7 +542,7 @@ function premium_stripe_id(mixed $value): string
     return is_array($value) ? (string) ($value['id'] ?? '') : (string) $value;
 }
 
-/** The plan's price before tax as [amount, currency] in the currency Stripe bills the subscription in, which for India is the price's rupee option; null when Stripe's copy leaves it out, or leaves out the latest invoice that tells the tax inside a rupee price unless $beforeTax is false. */
+/** The plan's price before tax as [amount, currency] in the currency Stripe bills the subscription in, which outside Canada is one of the price's currency options; null when Stripe's copy leaves it out, or leaves out the latest invoice that tells the tax inside a tax-inclusive price unless $beforeTax is false. */
 function premium_subscription_plan_amount(array $subscription, bool $beforeTax = true): ?array
 {
     $price = $subscription['items']['data'][0]['price'] ?? [];
@@ -457,7 +561,7 @@ function premium_subscription_plan_amount(array $subscription, bool $beforeTax =
         }
         $amount = (int) round($amount * (int) $invoice['total_excluding_tax'] / $total);
     }
-    return [$amount / 100, strtoupper($currency)];
+    return [premium_stripe_major($amount, $currency), strtoupper($currency)];
 }
 
 /** An amount Stripe charged, as [CAD amount, amount charged, currency charged], the last two null for CAD; every total in the admin adds up the CAD amount. */
@@ -599,7 +703,7 @@ function premium_fulfil_checkout(PDO $pdo, array $session): ?array
     $item = $subscription['items']['data'][0] ?? [];
     $cycle = ($item['price']['recurring']['interval'] ?? 'month') === 'year' ? 'yearly' : 'monthly';
     $replacedRow = $replaced === '' ? null : premium_row_for_stripe_subscription($pdo, $replaced);
-    // A free trial's first invoice shows no tax, so a rupee price is stored with its GST until the first renewal syncs it.
+    // A free trial's first invoice shows no tax, so a tax-inclusive price is stored with its tax until the first renewal syncs it.
     $plan = premium_subscription_plan_amount($subscription) ?? premium_subscription_plan_amount($subscription, false) ?? [0.0, 'CAD'];
     [$price, $chargedPrice, $chargedCurrency] = premium_charged_amounts($plan[0], $plan[1], $replacedRow);
     $periodEnd = (int) ($item['current_period_end'] ?? 0);
@@ -754,14 +858,15 @@ function premium_invoice_period_end(array $invoice): int
     return $end;
 }
 
-/** The pre-tax share of what Stripe collected for an invoice, in dollars; customer credit can pay part or all of an invoice, and that part is no new money. */
+/** The pre-tax share of what Stripe collected for an invoice, in whole units of its currency; customer credit can pay part or all of an invoice, and that part is no new money. */
 function premium_invoice_collected_before_tax(array $invoice): float
 {
     $total = (int) ($invoice['total'] ?? 0);
     if ($total <= 0) {
         return 0.0;
     }
-    return round(((int) ($invoice['total_excluding_tax'] ?? 0)) * ((int) ($invoice['amount_paid'] ?? 0)) / $total) / 100;
+    $collected = (int) round(((int) ($invoice['total_excluding_tax'] ?? 0)) * ((int) ($invoice['amount_paid'] ?? 0)) / $total);
+    return premium_stripe_major($collected, (string) ($invoice['currency'] ?? 'cad'));
 }
 
 /** Record a paid renewal or plan change, which moves end_date to the end of the paid period. */
@@ -1004,13 +1109,14 @@ function premium_record_partial_refund(PDO $pdo, array $payment, array $invoice,
         ->execute([$amount, $chargedAmount, $payment['id']]);
 }
 
-/** Whether a subscription can move to Premium with payroll on Stripe's billing page. */
+/** Whether a subscription can move to Premium with payroll on Stripe's billing page, which needs a payroll price in the currency it is billed in. */
 function premium_can_add_payroll(array $row): bool
 {
     return ($row['payment_method'] ?? '') === 'stripe'
         && !empty($row['stripe_customer_id'])
         && ($row['status'] ?? '') !== 'expired'
-        && !premium_bills_in_rupees($row)
+        && !premium_changes_by_new_checkout($row)
+        && premium_payroll_price_group(premium_billed_currency($row)) !== null
         && in_array($row['plan_tier'] ?? 'premium', ['premium', 'premium_payroll_ca'], true);
 }
 
@@ -1020,16 +1126,23 @@ function premium_billing_portal_url(array $row, ?string $switchTo = null): strin
     $arg = [
         'customer' => $row['stripe_customer_id'],
         'return_url' => site_url('community/users/subscription.php'),
-        'plan_switching' => !premium_bills_in_rupees($row),
+        'plan_switching' => !premium_changes_by_new_checkout($row),
     ];
-    $item = [];
+    $subscription = [];
     if (!empty($row['stripe_subscription_id'])) {
         try {
-            $item = premium_stripe('subscription.retrieve', $row['stripe_subscription_id'])['items']['data'][0] ?? [];
+            $subscription = premium_stripe('subscription.retrieve', $row['stripe_subscription_id']);
         } catch (PremiumStripeUnavailable $e) {
             error_log("premium: subscription {$row['stripe_subscription_id']} not fetched for the billing page: " . $e->getMessage());
         }
     }
+    $item = $subscription['items']['data'][0] ?? [];
+    $group = premium_subscription_price_group(
+        (string) ($subscription['currency'] ?? premium_billed_currency($row)),
+        ($item['price']['metadata']['argo_price_group'] ?? null) ?: null,
+        ($subscription['metadata']['argo_country'] ?? null) ?: null
+    );
+    $arg['group'] = $group['key'] ?? null;
     if (isset($item['price']['id'])) {
         $arg['current_price'] = [
             'id' => (string) $item['price']['id'],

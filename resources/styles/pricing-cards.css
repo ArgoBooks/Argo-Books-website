@@ -108,6 +108,17 @@
     border-color: var(--premium-200);
 }
 
+/* Takes the place of both paid cards where Premium can't be bought. */
+.pcard-unavailable {
+    grid-column: span 2;
+}
+
+@media (max-width: 960px) {
+    .pcard-unavailable {
+        grid-column: auto;
+    }
+}
+
 /* Row alignment across the two cards.
    Each card exposes the same six children (name, pitch, price, CTA, list
    lead-in, features) and adopts the grid's rows via subgrid, so a pitch that

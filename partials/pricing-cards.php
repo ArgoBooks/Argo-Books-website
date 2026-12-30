@@ -23,25 +23,28 @@ require_once __DIR__ . '/../resources/icons.php';
 
 $pcPlans  = get_plan_features();
 $pcPrices = premium_display_prices(visitor_country());
-$pcExact  = $pcPrices['exact'];
-$pcSymbol = htmlspecialchars($pcPrices['symbol']);
-$pcCode   = htmlspecialchars($pcPrices['currency']);
-$pcCad    = $pcPrices['cad'];
-$pcSavings = premium_display_amount($pcPrices, $pcPrices['yearly_savings']);
-// An exact yearly price shows its monthly share to the cent, while a converted one is only ever an estimate in whole units.
-$pcPerMonthDecimals = $pcExact ? 2 : 0;
+$pcSellable = $pcPrices['sellable'];
+$pcFree = $pcPrices['plans']['premium'];
+$pcSavings = ($pcPrices['yearly_savings_exact'] ? '' : 'about ') . premium_display_amount($pcPrices, $pcPrices['yearly_savings']);
 $pcCards = [];
 foreach (['premium', 'premium_payroll'] as $pcPlan) {
-    $pcYearlyAmount = premium_display_amount($pcPrices, $pcPrices[$pcPlan . '_yearly_price']);
+    $pcPlanPrices = $pcPrices['plans'][$pcPlan];
+    $pcCurrency = $pcPlanPrices['currency'];
+    $pcYearlyAmount = premium_money_with_code($pcPlanPrices['yearly'], $pcCurrency);
     $pcCards[$pcPlan] = [
-        'monthly' => number_format($pcPrices[$pcPlan . '_monthly_price'], 0),
-        'per_month' => number_format($pcPrices[$pcPlan . '_yearly_per_month'], $pcPerMonthDecimals),
-        'billed_monthly' => $pcExact
+        // A symbol written after the number, as in 19 zł/month, moves into the period text.
+        'prefix' => ($pcPlanPrices['exact'] ? '' : '&asymp; ') . ($pcPlanPrices['symbol_after'] ? '' : htmlspecialchars($pcPlanPrices['symbol'])),
+        'monthly' => number_format($pcPlanPrices['monthly'], 0),
+        'per_month' => number_format($pcPlanPrices['yearly_per_month'], $pcPlanPrices['per_month_decimals']),
+        'period' => htmlspecialchars(($pcPlanPrices['symbol_after'] ? trim($pcPlanPrices['symbol']) : $pcPlanPrices['code_label']) . '/month'),
+        'strike' => htmlspecialchars(premium_money($pcPlanPrices['monthly'], $pcCurrency, 0) . '/month'),
+        'billed_monthly' => $pcPlanPrices['exact']
             ? 'Billed monthly'
-            : premium_cad_amount($pcCad[$pcPlan . '_monthly_price']) . " a month, charged in your currency at Stripe's rate, plus any sales tax",
-        'billed_yearly' => $pcExact
-            ? 'Billed annually at ' . $pcYearlyAmount . ' ' . $pcPrices['currency']
-            : 'Billed annually at ' . premium_cad_amount($pcCad[$pcPlan . '_yearly_price']) . ', about ' . $pcYearlyAmount . ' ' . $pcPrices['currency'],
+            : premium_cad_amount($pcPlanPrices['cad_monthly']) . " a month, charged in your currency at Stripe's rate, plus any sales tax",
+        'billed_yearly' => $pcPlanPrices['exact']
+            ? 'Billed annually at ' . $pcYearlyAmount
+            : 'Billed annually at ' . premium_cad_amount($pcPlanPrices['cad_yearly']) . ', about ' . $pcYearlyAmount,
+        'tax_note' => $pcPlanPrices['tax_note'],
     ];
 }
 
@@ -54,13 +57,15 @@ $pcPremiumText = $pcOpts['premium_cta_text'] ?? 'Buy now';
 // Base URL without a billing param; the toggle script appends the live cycle.
 $pcPremiumBase = $pcPremiumUrl;
 ?>
+<?php if ($pcSellable): ?>
 <div class="pcards-toggle" role="tablist" aria-label="Billing cycle">
     <button type="button" class="pcards-cycle-btn active" data-cycle="monthly" role="tab" aria-selected="true">Monthly</button>
     <button type="button" class="pcards-cycle-btn" data-cycle="yearly" role="tab" aria-selected="false">
         Annual
-        <span class="pcards-save">Save up to <?= $pcExact ? '' : 'about ' ?><?= htmlspecialchars($pcSavings) ?></span>
+        <span class="pcards-save">Save up to <?= htmlspecialchars($pcSavings) ?></span>
     </button>
 </div>
+<?php endif; ?>
 
 <!-- Each card's direct children are its six aligned rows: name, pitch, price,
      CTA, list lead-in, features. The grid lines them up across all three cards
@@ -75,8 +80,11 @@ $pcPremiumBase = $pcPremiumUrl;
         <div class="pcard-price-block">
             <div class="pcard-price">
                 <div class="pcard-amount-row">
-                    <span class="pcard-currency"><?= $pcSymbol ?></span>
+                    <span class="pcard-currency"><?= $pcFree['symbol_after'] ? '' : htmlspecialchars($pcFree['symbol']) ?></span>
                     <span class="pcard-number">0</span>
+                    <?php if ($pcFree['symbol_after']): ?>
+                    <span class="pcard-period"><?= htmlspecialchars(trim($pcFree['symbol'])) ?></span>
+                    <?php endif; ?>
                 </div>
                 <!-- Invisible copy of the Premium card's struck-out price line,
                      so the two price blocks are the same height. -->
@@ -96,6 +104,17 @@ $pcPremiumBase = $pcPremiumUrl;
         </ul>
     </div>
 
+    <?php if (!$pcSellable): ?>
+    <!-- Stripe can't sell to the visitor's country, so the paid plans give way to a note beside the Free plan. -->
+    <div class="pcard pcard-unavailable">
+        <p class="pcard-name"><span class="pcard-chip pcard-chip-premium">Premium</span> Plans</p>
+        <p class="pcard-pitch">Premium can't be bought from your country. The Free plan is yours to use for as long as you like.</p>
+        <div class="pcard-price-block" aria-hidden="true"></div>
+        <a href="<?= htmlspecialchars($pcFreeUrl) ?>" class="pcard-cta pcard-cta-free"><?= htmlspecialchars($pcFreeText) ?></a>
+        <p class="pcard-plus pcard-plus-spacer" aria-hidden="true">&nbsp;</p>
+        <ul class="pcard-features"></ul>
+    </div>
+    <?php else: ?>
     <!-- Premium -->
     <div class="pcard pcard-premium">
         <span class="pcard-badge">Recommended</span>
@@ -108,21 +127,21 @@ $pcPremiumBase = $pcPremiumUrl;
                  shifts the CTA underneath. -->
             <div class="pcard-price">
                 <div class="pcard-amount-row">
-                    <span class="pcard-currency"><?= $pcExact ? '' : '&asymp; ' ?><?= $pcSymbol ?></span>
+                    <span class="pcard-currency"><?= $pcCards['premium']['prefix'] ?></span>
                     <span class="pcard-number" data-cycle="monthly"><?= $pcCards['premium']['monthly'] ?></span>
                     <span class="pcard-number" data-cycle="yearly"><?= $pcCards['premium']['per_month'] ?></span>
-                    <span class="pcard-period"><?= $pcCode ?>/month</span>
+                    <span class="pcard-period"><?= $pcCards['premium']['period'] ?></span>
                 </div>
-                <div class="pcard-strike" data-cycle="yearly"><?= $pcSymbol . $pcCards['premium']['monthly'] ?>/month</div>
-                <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true"><?= $pcSymbol . $pcCards['premium']['monthly'] ?>/month</div>
+                <div class="pcard-strike" data-cycle="yearly"><?= $pcCards['premium']['strike'] ?></div>
+                <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true"><?= $pcCards['premium']['strike'] ?></div>
             </div>
             <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcCards['premium']['billed_monthly']) ?></p>
             <!-- The headline figure is the per-month equivalent so it compares
                  like-for-like against the monthly plan, but the amount actually
                  charged today has to be stated or checkout comes as a surprise. -->
             <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcCards['premium']['billed_yearly']) ?></p>
-            <?php if ($pcPrices['tax_included']): ?>
-            <p class="pcard-alt">GST included</p>
+            <?php if ($pcCards['premium']['tax_note'] !== null): ?>
+            <p class="pcard-alt"><?= htmlspecialchars($pcCards['premium']['tax_note']) ?></p>
             <?php endif; ?>
         </div>
         <a href="<?= htmlspecialchars($pcPremiumBase) ?>?billing=monthly"
@@ -147,18 +166,18 @@ $pcPremiumBase = $pcPremiumUrl;
         <div class="pcard-price-block">
             <div class="pcard-price">
                 <div class="pcard-amount-row">
-                    <span class="pcard-currency"><?= $pcExact ? '' : '&asymp; ' ?><?= $pcSymbol ?></span>
+                    <span class="pcard-currency"><?= $pcCards['premium_payroll']['prefix'] ?></span>
                     <span class="pcard-number" data-cycle="monthly"><?= $pcCards['premium_payroll']['monthly'] ?></span>
                     <span class="pcard-number" data-cycle="yearly"><?= $pcCards['premium_payroll']['per_month'] ?></span>
-                    <span class="pcard-period"><?= $pcCode ?>/month</span>
+                    <span class="pcard-period"><?= $pcCards['premium_payroll']['period'] ?></span>
                 </div>
-                <div class="pcard-strike" data-cycle="yearly"><?= $pcSymbol . $pcCards['premium_payroll']['monthly'] ?>/month</div>
-                <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true"><?= $pcSymbol . $pcCards['premium_payroll']['monthly'] ?>/month</div>
+                <div class="pcard-strike" data-cycle="yearly"><?= $pcCards['premium_payroll']['strike'] ?></div>
+                <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true"><?= $pcCards['premium_payroll']['strike'] ?></div>
             </div>
             <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcCards['premium_payroll']['billed_monthly']) ?></p>
             <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcCards['premium_payroll']['billed_yearly']) ?></p>
-            <?php if ($pcPrices['tax_included']): ?>
-            <p class="pcard-alt">GST included</p>
+            <?php if ($pcCards['premium_payroll']['tax_note'] !== null): ?>
+            <p class="pcard-alt"><?= htmlspecialchars($pcCards['premium_payroll']['tax_note']) ?></p>
             <?php endif; ?>
         </div>
         <a href="<?= htmlspecialchars($pcPremiumBase) ?>?billing=monthly&amp;plan=premium_payroll"
@@ -176,6 +195,7 @@ $pcPremiumBase = $pcPremiumUrl;
             <?php endforeach; ?>
         </ul>
     </div>
+    <?php endif; ?>
 </div>
 <?php
 // The script is printed once per page, and its click listener covers every set of cards on it.

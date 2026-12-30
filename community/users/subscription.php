@@ -9,7 +9,8 @@ require_once __DIR__ . '/../../shared/currencies.php';
 require_once __DIR__ . '/../../resources/icons.php';
 
 $localPrices = premium_display_prices(visitor_country());
-$localAmount = fn(float $amount) => htmlspecialchars(($localPrices['exact'] ? '' : '≈ ') . premium_display_amount($localPrices, $amount));
+$localPayroll = $localPrices['plans']['premium_payroll'];
+$localAmount = fn(float $amount) => htmlspecialchars(($localPayroll['exact'] ? '' : '≈ ') . premium_display_amount($localPayroll, $amount));
 
 require_login();
 
@@ -59,19 +60,29 @@ if ($planTier === 'premium_payroll') {
 $addPayrollLabel = $planTier === 'premium_payroll_ca' ? 'Add US payroll' : 'Add payroll';
 $isYearly = ($premium_subscription['billing_cycle'] ?? '') === 'yearly';
 $payrollCycle = $isYearly ? 'yearly' : 'monthly';
-$payrollDifference = premium_plan_price('premium_payroll', $payrollCycle) - premium_plan_price('premium', $payrollCycle);
-// A subscription billed in rupees changes plan through a new checkout, so it is offered every other plan and billing cycle at its rupee price.
+$billedCurrency = $premium_subscription ? premium_billed_currency($premium_subscription) : 'CAD';
+$payrollGroup = premium_payroll_price_group($billedCurrency);
+$ownGroup = premium_subscription_price_group($billedCurrency, null, visitor_country());
+$payrollAmount = $payrollGroup === null ? null : premium_group_price($payrollGroup, 'premium_payroll', $payrollCycle);
+$premiumAmount = $ownGroup === null ? null : premium_group_price($ownGroup, 'premium', $payrollCycle);
+$showMoney = fn(float $amount) => $billedCurrency === 'CAD' ? premium_cad_amount($amount) : premium_money_with_code($amount, $billedCurrency);
+$payrollDifference = $payrollAmount !== null && $premiumAmount !== null && $payrollAmount > $premiumAmount ? $showMoney($payrollAmount - $premiumAmount) : null;
+$payrollPrice = $payrollAmount === null ? null : $showMoney($payrollAmount);
+// A subscription that changes plan through a new checkout is offered every other plan and billing cycle at its own group's price.
 $planChanges = [];
-if ($premium_subscription && premium_changes_by_checkout($premium_subscription)) {
+$planChangeTaxNote = null;
+if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($premium_subscription)) {
     $currentPlan = $planTier === 'premium_payroll' ? 'premium_payroll' : 'premium';
+    $planChangeTaxNote = premium_tax_note($ownGroup['countries'][0] ?? null, $ownGroup['tax_included']);
     foreach (['premium', 'premium_payroll'] as $plan) {
         foreach (['monthly', 'yearly'] as $cycle) {
-            if ($plan === $currentPlan && $cycle === $payrollCycle) {
+            $amount = premium_group_price($ownGroup, $plan, $cycle) ?? premium_group_price($payrollGroup ?? $ownGroup, $plan, $cycle);
+            if (($plan === $currentPlan && $cycle === $payrollCycle) || $amount === null) {
                 continue;
             }
             $planChanges[] = [
                 'url' => '../../pricing/premium/checkout/?' . http_build_query(['billing' => $cycle, 'plan' => $plan, 'change' => '1']),
-                'label' => premium_plan_name($plan) . ', ' . $cycle . ': ₹' . number_format(premium_plan_price($plan, $cycle, 'INR'), 0) . ($cycle === 'yearly' ? ' a year' : ' a month'),
+                'label' => premium_plan_name($plan) . ', ' . $cycle . ': ' . premium_money($amount, $billedCurrency, 0) . ($cycle === 'yearly' ? ' a year' : ' a month'),
             ];
         }
     }
@@ -216,12 +227,14 @@ if ($premium_subscription && premium_changes_by_checkout($premium_subscription))
                                     <a href="<?= htmlspecialchars($change['url']) ?>" class="btn btn-outline-premium"><?= htmlspecialchars($change['label']) ?></a>
                                 <?php endforeach; ?>
                             </div>
-                            <p class="billing-hint">A new plan or billing cycle starts a new subscription at its price, GST included, and the unused part of this one is refunded.</p>
+                            <p class="billing-hint">A new plan or billing cycle starts a new subscription at its price<?= $planChangeTaxNote !== null ? ', ' . htmlspecialchars(lcfirst($planChangeTaxNote)) : '' ?>, and the unused part of this one is refunded.</p>
                         <?php else: ?>
                             <p class="billing-hint">Update your card, switch plans or between monthly and yearly, download invoices or cancel.</p>
                         <?php endif; ?>
-                        <?php if ($canAddPayroll): ?>
-                            <p class="billing-hint"><?= $addPayrollLabel ?> for CA$<?= number_format($payrollDifference, 0) ?> more a <?= $isYearly ? 'year' : 'month' ?>. You pay the difference for the rest of this period today.</p>
+                        <?php if ($canAddPayroll && $payrollDifference !== null): ?>
+                            <p class="billing-hint"><?= $addPayrollLabel ?> for <?= htmlspecialchars($payrollDifference) ?> more a <?= $isYearly ? 'year' : 'month' ?>. You pay the difference for the rest of this period today.</p>
+                        <?php elseif ($canAddPayroll && $payrollPrice !== null): ?>
+                            <p class="billing-hint">Premium with payroll is <?= htmlspecialchars($payrollPrice) ?> a <?= $isYearly ? 'year' : 'month' ?>. When you <?= lcfirst($addPayrollLabel) ?>, you pay the difference for the rest of this period today.</p>
                         <?php endif; ?>
                     <?php endif; ?>
                 </div>
@@ -247,19 +260,23 @@ if ($premium_subscription && premium_changes_by_checkout($premium_subscription))
                     <h3>No Subscription on This Account</h3>
                     <p>Premium with payroll includes everything in Premium and adds payroll for Canada and the US. It is a separate subscription from a license key or lifetime deal.</p>
                     <p>If you pay for Argo Books through the Shopify app, change your plan in your Shopify admin.</p>
+                    <?php if (!$localPrices['sellable']): ?>
+                        <p>Premium can't be bought from your country. The Free plan is yours to use for as long as you like.</p>
+                    <?php else: ?>
                     <div class="pricing-preview">
-                        <span class="price"><?= $localAmount($localPrices['premium_payroll_monthly_price']) ?></span>
-                        <span class="period"><?= htmlspecialchars($localPrices['currency']) ?>/month</span>
+                        <span class="price"><?= $localAmount($localPayroll['monthly']) ?></span>
+                        <span class="period"><?= htmlspecialchars($localPayroll['code_label']) ?>/month</span>
                         <span class="divider">or</span>
-                        <span class="price"><?= $localAmount($localPrices['premium_payroll_yearly_price']) ?></span>
-                        <span class="period"><?= htmlspecialchars($localPrices['currency']) ?>/year (save <?= $localAmount($localPrices['premium_payroll_monthly_price'] * 12 - $localPrices['premium_payroll_yearly_price']) ?>)</span>
+                        <span class="price"><?= $localAmount($localPayroll['yearly']) ?></span>
+                        <span class="period"><?= htmlspecialchars($localPayroll['code_label']) ?>/year (save <?= $localAmount($localPayroll['savings']) ?>)</span>
                     </div>
-                    <?php if (!$localPrices['exact']): ?>
-                        <p><?= premium_cad_amount($localPrices['cad']['premium_payroll_monthly_price']) ?> a month or <?= premium_cad_amount($localPrices['cad']['premium_payroll_yearly_price']) ?> a year, charged in your currency at Stripe's rate, plus any sales tax.</p>
-                    <?php elseif ($localPrices['tax_included']): ?>
-                        <p>GST included.</p>
+                    <?php if (!$localPayroll['exact']): ?>
+                        <p><?= premium_cad_amount($localPayroll['cad_monthly']) ?> a month or <?= premium_cad_amount($localPayroll['cad_yearly']) ?> a year, charged in your currency at Stripe's rate, plus any sales tax.</p>
+                    <?php elseif ($localPayroll['tax_note'] !== null): ?>
+                        <p><?= htmlspecialchars($localPayroll['tax_note']) ?>.</p>
                     <?php endif; ?>
                     <a href="../../pricing/?plan=premium_payroll#premium-payroll" class="btn btn-premium btn-subscribe">Get the payroll plan</a>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
         </div>

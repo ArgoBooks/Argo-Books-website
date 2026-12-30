@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../shared/currencies.php';
+require_once __DIR__ . '/local_prices.php';
 /**
  * Centralized Pricing Configuration
  *
@@ -12,10 +13,6 @@ require_once __DIR__ . '/../shared/currencies.php';
  *   PREMIUM_YEARLY_PRICE        - Premium yearly subscription (default: 150.00)
  *   PREMIUM_PAYROLL_MONTHLY_PRICE - Premium with payroll monthly subscription (default: 30.00)
  *   PREMIUM_PAYROLL_YEARLY_PRICE  - Premium with payroll yearly subscription (default: 300.00)
- *   PREMIUM_INR_MONTHLY_PRICE         - Premium monthly in India, in rupees with GST included (default: 399)
- *   PREMIUM_INR_YEARLY_PRICE          - Premium yearly in India (default: 3999)
- *   PREMIUM_PAYROLL_INR_MONTHLY_PRICE - Premium with payroll monthly in India (default: 799)
- *   PREMIUM_PAYROLL_INR_YEARLY_PRICE  - Premium with payroll yearly in India (default: 7999)
  *   PROCESSING_FEE_PERCENT      - Processing fee percentage added to portal invoice payments (default: 2.90)
  *   PROCESSING_FEE_FIXED        - Fixed processing fee in CAD added to portal invoice payments (default: 0.30)
  *   RECEIPT_SCAN_MONTHLY_LIMIT       - Monthly receipt scan limit for premium tier (default: 500)
@@ -55,10 +52,6 @@ function get_pricing_config() {
         'premium_yearly_price'  => _pricing_parse_env('PREMIUM_YEARLY_PRICE', 150.00),
         'premium_payroll_monthly_price' => _pricing_parse_env('PREMIUM_PAYROLL_MONTHLY_PRICE', 30.00),
         'premium_payroll_yearly_price'  => _pricing_parse_env('PREMIUM_PAYROLL_YEARLY_PRICE', 300.00),
-        'premium_inr_monthly_price' => _pricing_parse_env('PREMIUM_INR_MONTHLY_PRICE', 399.00),
-        'premium_inr_yearly_price'  => _pricing_parse_env('PREMIUM_INR_YEARLY_PRICE', 3999.00),
-        'premium_payroll_inr_monthly_price' => _pricing_parse_env('PREMIUM_PAYROLL_INR_MONTHLY_PRICE', 799.00),
-        'premium_payroll_inr_yearly_price'  => _pricing_parse_env('PREMIUM_PAYROLL_INR_YEARLY_PRICE', 7999.00),
         'catchup_price' => _pricing_parse_env('CATCHUP_PRICE', 99.00),
         'processing_fee_percent' => _pricing_parse_env('PROCESSING_FEE_PERCENT', 2.90),
         'processing_fee_fixed'   => _pricing_parse_env('PROCESSING_FEE_FIXED', 0.30),
@@ -121,27 +114,20 @@ function _pricing_parse_int_env($key, $default) {
     return $value;
 }
 
-/**
- * The price of a subscription plan for a billing cycle.
- *
- * @param string $plan     'premium_payroll' for the payroll plan; anything else prices as Premium
- * @param string $cycle    'yearly' or monthly
- * @param string $currency 'INR' for the price charged in India; anything else gives the CAD price
- */
-function premium_plan_price(string $plan, string $cycle, string $currency = 'CAD'): float {
+/** A plan's CAD price for a billing cycle; 'premium_payroll' is Premium with payroll and anything else prices as Premium. */
+function premium_plan_price(string $plan, string $cycle): float {
     $cfg = get_pricing_config();
     $prefix = $plan === 'premium_payroll' ? 'premium_payroll' : 'premium';
-    $prefix .= strtoupper($currency) === 'INR' ? '_inr' : '';
     return (float) $cfg[$prefix . ($cycle === 'yearly' ? '_yearly_price' : '_monthly_price')];
 }
 
 /**
  * The most a customer saves by paying yearly, across both plans (twelve months less the yearly price).
  */
-function premium_max_yearly_savings(string $currency = 'CAD'): float {
+function premium_max_yearly_savings(): float {
     $savings = [];
     foreach (['premium', 'premium_payroll'] as $plan) {
-        $savings[] = premium_plan_price($plan, 'monthly', $currency) * 12 - premium_plan_price($plan, 'yearly', $currency);
+        $savings[] = premium_plan_price($plan, 'monthly') * 12 - premium_plan_price($plan, 'yearly');
     }
     return max($savings);
 }
@@ -191,60 +177,247 @@ function premium_round_local(float $amount): float
     return round($amount / $factor) * $factor;
 }
 
-/** The Premium prices to show a visitor from $country: India's own rupee prices, the CAD prices for Canada, an unknown country or a currency with no rate, and otherwise the CAD price converted at the day's rate plus the 3% Stripe adds on average, marked as not exact; $rates replaces the latest day's rates from the database. */
-function premium_display_prices(?string $country, ?array $rates = null): array
+/** The key of the price group a table row belongs to, which names its Stripe prices: currency, amounts and whether tax is inside them. */
+function premium_price_group_key(array $row): string
 {
-    $cad = [
-        'premium_monthly_price' => premium_plan_price('premium', 'monthly'),
-        'premium_yearly_price' => premium_plan_price('premium', 'yearly'),
-        'premium_payroll_monthly_price' => premium_plan_price('premium_payroll', 'monthly'),
-        'premium_payroll_yearly_price' => premium_plan_price('premium_payroll', 'yearly'),
-        'yearly_savings' => premium_max_yearly_savings(),
-    ];
-    $country = strtoupper((string) $country);
-    $currency = $country === 'IN' ? 'INR' : (argo_country_currency($country) ?? 'CAD');
+    $amounts = [$row['monthly'], $row['yearly']];
+    if (isset($row['payroll_monthly'])) {
+        array_push($amounts, $row['payroll_monthly'], $row['payroll_yearly']);
+    }
+    return strtolower($row['currency']) . '_' . implode('_', $amounts) . '_' . ($row['tax_included'] ? 'incl' : 'excl');
+}
 
-    $exact = true;
-    $rate = null;
-    if ($currency === 'INR') {
-        $prices = [
-            'premium_monthly_price' => premium_plan_price('premium', 'monthly', 'INR'),
-            'premium_yearly_price' => premium_plan_price('premium', 'yearly', 'INR'),
-            'premium_payroll_monthly_price' => premium_plan_price('premium_payroll', 'monthly', 'INR'),
-            'premium_payroll_yearly_price' => premium_plan_price('premium_payroll', 'yearly', 'INR'),
-            'yearly_savings' => premium_max_yearly_savings('INR'),
+/** Every price group keyed by its key: 'cad' is Canada's CAD prices, which every country without a price of its own also buys, and each other group holds the countries that share a currency, amounts and tax treatment. */
+function premium_price_groups(): array
+{
+    static $groups = null;
+    if ($groups !== null) {
+        return $groups;
+    }
+    $groups = ['cad' => [
+        'key' => 'cad',
+        'currency' => 'CAD',
+        'monthly' => premium_plan_price('premium', 'monthly'),
+        'yearly' => premium_plan_price('premium', 'yearly'),
+        'payroll_monthly' => premium_plan_price('premium_payroll', 'monthly'),
+        'payroll_yearly' => premium_plan_price('premium_payroll', 'yearly'),
+        'tax_included' => false,
+        'countries' => [],
+        'cad_at_set' => premium_plan_price('premium', 'monthly'),
+        'set_on' => null,
+    ]];
+    foreach (premium_local_price_table() as $country => $row) {
+        if ($row['currency'] === 'CAD') {
+            $groups['cad']['countries'][] = $country;
+            continue;
+        }
+        $key = premium_price_group_key($row);
+        $groups[$key] ??= [
+            'key' => $key,
+            'currency' => $row['currency'],
+            'monthly' => (float) $row['monthly'],
+            'yearly' => (float) $row['yearly'],
+            'payroll_monthly' => isset($row['payroll_monthly']) ? (float) $row['payroll_monthly'] : null,
+            'payroll_yearly' => isset($row['payroll_yearly']) ? (float) $row['payroll_yearly'] : null,
+            'tax_included' => $row['tax_included'],
+            'countries' => [],
+            'cad_at_set' => (float) $row['cad_at_set'],
+            'set_on' => $row['set_on'],
         ];
-    } else {
-        $rate = $currency === 'CAD' ? null : pricing_cad_rate($currency, $rates ?? pricing_exchange_rates());
-        if ($rate === null) {
-            $currency = 'CAD';
-            $prices = $cad;
-        } else {
-            $exact = false;
-            $prices = array_map(fn(float $amount) => premium_round_local($amount * $rate * 1.03), $cad);
+        $groups[$key]['countries'][] = $country;
+    }
+    return $groups;
+}
+
+/** Whether Premium can be bought from a country; an unknown country can. */
+function premium_sold_in(?string $country): bool
+{
+    return !in_array(strtoupper((string) $country), PREMIUM_UNSOLD_COUNTRIES, true);
+}
+
+/** The price group of a country with a price of its own, or null for any other country. */
+function premium_country_price_group(?string $country): ?array
+{
+    $country = strtoupper((string) $country);
+    $row = premium_local_price_table()[$country] ?? null;
+    if ($row === null || !premium_sold_in($country)) {
+        return null;
+    }
+    return premium_price_groups()[$row['currency'] === 'CAD' ? 'cad' : premium_price_group_key($row)];
+}
+
+/** The group that holds Premium with payroll's price in $currency, or null when the plan has no price in it. */
+function premium_payroll_price_group(string $currency): ?array
+{
+    foreach (premium_price_groups() as $group) {
+        if ($group['currency'] === strtoupper($currency) && $group['payroll_monthly'] !== null) {
+            return $group;
         }
     }
+    return null;
+}
 
-    $perMonth = fn(string $yearlyKey) => $exact
-        ? round($prices[$yearlyKey] / 12, 2)
-        : premium_round_local($cad[$yearlyKey] / 12 * $rate * 1.03);
+/** The Stripe prices a checkout for $plan from $country uses, as ['group' => price group, 'currency' => what to charge]: the country's own group, for Premium with payroll the group with that plan's price in the same currency, and otherwise Canada's CAD prices with a null currency, which Stripe charges in the buyer's own currency where it can. */
+function premium_checkout_price(?string $country, string $plan): array
+{
+    $group = premium_country_price_group($country);
+    if ($group !== null && $plan === 'premium_payroll' && $group['payroll_monthly'] === null) {
+        $group = premium_payroll_price_group($group['currency']);
+    }
+    if ($group === null || $group['key'] === 'cad') {
+        return ['group' => premium_price_groups()['cad'], 'currency' => null];
+    }
+    return ['group' => $group, 'currency' => $group['currency']];
+}
+
+/** A group's price for a plan and billing cycle, or null when the group has no price for Premium with payroll. */
+function premium_group_price(array $group, string $plan, string $cycle): ?float
+{
+    return $group[($plan === 'premium_payroll' ? 'payroll_' : '') . ($cycle === 'yearly' ? 'yearly' : 'monthly')];
+}
+
+/** The symbol written before an amount of $currency in a price, or after it for the currencies listed in premium_currency_symbol_after(). */
+function premium_currency_symbol(string $currency): string
+{
+    $currency = strtoupper($currency);
+    return match ($currency) {
+        'THB' => '฿',
+        'PKR' => 'Rs ',
+        'ZAR' => 'R',
+        'BWP' => 'P',
+        default => argo_currency_display_symbol($currency),
+    };
+}
+
+/** Whether a price in $currency is written with the symbol after the number, as in "19 zł" and "99 kr". */
+function premium_currency_symbol_after(string $currency): bool
+{
+    return in_array(strtoupper($currency), ['CZK', 'DKK', 'HUF', 'ISK', 'NOK', 'PLN', 'RON', 'SEK'], true);
+}
+
+/** An amount of $currency as a price, e.g. "€9", "₹3,999" or "19 zł", in whole units unless it has cents or $decimals says otherwise. */
+function premium_money(float $amount, string $currency, int $decimals = -1): string
+{
+    $number = $decimals >= 0 ? number_format($amount, $decimals) : _pricing_format_amount($amount);
+    $symbol = premium_currency_symbol($currency);
+    return premium_currency_symbol_after($currency) ? $number . ' ' . trim($symbol) : $symbol . $number;
+}
+
+/** The currency code to write after a price, or '' when its symbol already names the currency, as "CHF" does, or follows the number. */
+function premium_currency_code_label(string $currency): string
+{
+    $currency = strtoupper($currency);
+    return premium_currency_symbol_after($currency) || trim(premium_currency_symbol($currency)) === $currency ? '' : $currency;
+}
+
+/** A price followed by its currency code where the symbol alone could be another currency's, e.g. "€90 EUR", "CHF 120" or "190 zł". */
+function premium_money_with_code(float $amount, string $currency, int $decimals = -1): string
+{
+    $code = premium_currency_code_label($currency);
+    return premium_money($amount, $currency, $decimals) . ($code === '' ? '' : ' ' . $code);
+}
+
+/** The note beside an exact price: whether tax is inside it or added at checkout, or null for an unknown country and where Stripe adds no tax. */
+function premium_tax_note(?string $country, bool $taxIncluded): ?string
+{
+    $country = strtoupper((string) $country);
+    if (!in_array($country, premium_stripe_tax_countries(), true)) {
+        return null;
+    }
+    $tax = premium_local_price_table()[$country]['tax'] ?? 'Tax';
+    return $tax . ($taxIncluded ? ' included' : ' added at checkout');
+}
+
+/** How one plan's price shows to a visitor from $country: exact in the currency its checkout charges, or, where that is Canada's CAD price, converted at the day's rate plus the 3% Stripe adds on average when Stripe will charge it in the visitor's own currency. */
+function premium_plan_display(?string $country, string $plan, array $rates): array
+{
+    $country = strtoupper((string) $country);
+    $cadMonthly = premium_plan_price($plan, 'monthly');
+    $cadYearly = premium_plan_price($plan, 'yearly');
+    ['group' => $group, 'currency' => $currency] = premium_checkout_price($country, $plan);
+    $rate = null;
+    if ($currency !== null) {
+        $monthly = premium_group_price($group, $plan, 'monthly');
+        $yearly = premium_group_price($group, $plan, 'yearly');
+        $taxIncluded = $group['tax_included'];
+    } else {
+        [$currency, $monthly, $yearly, $taxIncluded] = ['CAD', $cadMonthly, $cadYearly, false];
+        $local = argo_country_currency($country);
+        if ($local !== null && $local !== 'CAD' && premium_sold_in($country) && in_array($country, premium_adaptive_pricing_countries(), true)) {
+            $rate = pricing_cad_rate($local, $rates);
+        }
+        if ($rate !== null) {
+            $currency = $local;
+            $monthly = premium_round_local($cadMonthly * $rate * 1.03);
+            $yearly = premium_round_local($cadYearly * $rate * 1.03);
+        }
+    }
+    $exact = $rate === null;
+    $hasCents = (argo_currencies_all()[$currency]['decimals'] ?? 2) > 0;
+    $perMonthDecimals = $exact && $hasCents && $yearly / 12 < 1000 && fmod($yearly, 12) != 0 ? 2 : 0;
 
     return [
+        'plan' => $plan,
         'currency' => $currency,
-        'symbol' => argo_currency_display_symbol($currency),
+        'symbol' => premium_currency_symbol($currency),
+        'symbol_after' => premium_currency_symbol_after($currency),
+        'code_label' => premium_currency_code_label($currency),
         'exact' => $exact,
-        'tax_included' => $currency === 'INR',
-    ] + $prices + [
-        'premium_yearly_per_month' => $perMonth('premium_yearly_price'),
-        'premium_payroll_yearly_per_month' => $perMonth('premium_payroll_yearly_price'),
-        'cad' => $cad,
+        'monthly' => $monthly,
+        'yearly' => $yearly,
+        'yearly_per_month' => $exact ? round($yearly / 12, $perMonthDecimals) : premium_round_local($cadYearly / 12 * $rate * 1.03),
+        'per_month_decimals' => $perMonthDecimals,
+        'savings' => $exact ? $monthly * 12 - $yearly : premium_round_local(($cadMonthly * 12 - $cadYearly) * $rate * 1.03),
+        'tax_included' => $exact && $taxIncluded,
+        'tax_note' => $exact ? premium_tax_note($country, $taxIncluded) : null,
+        'cad_monthly' => $cadMonthly,
+        'cad_yearly' => $cadYearly,
     ];
 }
 
-/** An amount from premium_display_prices() with its symbol, e.g. "₹3,999" or "$11", in whole units unless it has cents. */
+/** The Premium prices to show a visitor from $country, each plan's in 'plans' and Premium's also at the top level, in the shape the app's upgrade window reads; $rates replaces the latest day's rates from the database. */
+function premium_display_prices(?string $country, ?array $rates = null): array
+{
+    $rates ??= pricing_exchange_rates();
+    $premium = premium_plan_display($country, 'premium', $rates);
+    $payroll = premium_plan_display($country, 'premium_payroll', $rates);
+    $sameCurrency = $payroll['currency'] === $premium['currency'];
+    // A single-currency reader such as the app gets 0 for Premium with payroll when its checkout charges another currency, so it never shows a price that can't be paid in that currency.
+    $inPremiumCurrency = fn(string $key) => $sameCurrency ? $payroll[$key] : 0.0;
+    $savingsPlan = $sameCurrency && $payroll['savings'] > $premium['savings'] ? $payroll : $premium;
+
+    return [
+        'country' => $country === null || $country === '' ? null : strtoupper($country),
+        'sellable' => premium_sold_in($country),
+        'currency' => $premium['currency'],
+        'symbol' => $premium['symbol'],
+        'exact' => $premium['exact'],
+        'tax_included' => $premium['tax_included'],
+        'tax_note' => $premium['tax_note'],
+        'premium_monthly_price' => $premium['monthly'],
+        'premium_yearly_price' => $premium['yearly'],
+        'premium_payroll_monthly_price' => $inPremiumCurrency('monthly'),
+        'premium_payroll_yearly_price' => $inPremiumCurrency('yearly'),
+        'payroll_exact' => $sameCurrency && $payroll['exact'],
+        'yearly_savings' => $savingsPlan['savings'],
+        'yearly_savings_exact' => $savingsPlan['exact'],
+        'premium_yearly_per_month' => $premium['yearly_per_month'],
+        'premium_payroll_yearly_per_month' => $inPremiumCurrency('yearly_per_month'),
+        'plans' => ['premium' => $premium, 'premium_payroll' => $payroll],
+        'cad' => [
+            'premium_monthly_price' => premium_plan_price('premium', 'monthly'),
+            'premium_yearly_price' => premium_plan_price('premium', 'yearly'),
+            'premium_payroll_monthly_price' => premium_plan_price('premium_payroll', 'monthly'),
+            'premium_payroll_yearly_price' => premium_plan_price('premium_payroll', 'yearly'),
+            'yearly_savings' => premium_max_yearly_savings(),
+        ],
+    ];
+}
+
+/** An amount from premium_display_prices() or one of its plans, with its currency's symbol, e.g. "₹3,999" or "19 zł", in whole units unless it has cents. */
 function premium_display_amount(array $prices, float $amount, int $decimals = -1): string
 {
-    return $prices['symbol'] . ($decimals >= 0 ? number_format($amount, $decimals) : _pricing_format_amount($amount));
+    return premium_money($amount, $prices['currency'], $decimals);
 }
 
 /** A CAD amount written as "CA$15", for the line that names the price Stripe actually charges. */

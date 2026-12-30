@@ -15,23 +15,24 @@ $payrollMonthlyPrice = premium_plan_price('premium_payroll', 'monthly');
 $payrollYearlyPrice = premium_plan_price('premium_payroll', 'yearly');
 // The visible prices follow the visitor's country, while the meta description and FAQ schema stay in CAD for search engines.
 $localPrices = premium_display_prices(visitor_country());
+$localPremium = $localPrices['plans']['premium'];
 $localAmount = fn(float $amount) => htmlspecialchars(premium_display_amount($localPrices, $amount));
-$localPlanPrices = function (string $plan) use ($localPrices, $localAmount): string {
-    $monthly = $localPrices[$plan . '_monthly_price'];
-    $yearly = $localPrices[$plan . '_yearly_price'];
-    if ($localPrices['exact']) {
-        $code = htmlspecialchars($localPrices['currency']);
-        return '<strong>' . $localAmount($monthly) . " $code/month</strong> or <strong>" . $localAmount($yearly) . " $code/year</strong>";
+$localPlanPrices = function (string $plan) use ($localPrices): string {
+    $plan = $localPrices['plans'][$plan];
+    $withCode = fn(float $amount) => htmlspecialchars(premium_money_with_code($amount, $plan['currency']));
+    if ($plan['exact']) {
+        return '<strong>' . $withCode($plan['monthly']) . '/month</strong> or <strong>' . $withCode($plan['yearly']) . '/year</strong>';
     }
-    return '<strong>' . premium_cad_amount($localPrices['cad'][$plan . '_monthly_price']) . '/month</strong> or <strong>'
-        . premium_cad_amount($localPrices['cad'][$plan . '_yearly_price']) . '/year</strong> (about ' . $localAmount($monthly)
-        . ' and ' . $localAmount($yearly) . ' ' . htmlspecialchars($localPrices['currency']) . ')';
+    return '<strong>' . premium_cad_amount($plan['cad_monthly']) . '/month</strong> or <strong>'
+        . premium_cad_amount($plan['cad_yearly']) . '/year</strong> (about ' . htmlspecialchars(premium_money($plan['monthly'], $plan['currency']))
+        . ' and ' . $withCode($plan['yearly']) . ')';
 };
-$localPremiumSavings = $localPrices['exact']
-    ? $localAmount($localPrices['premium_monthly_price'] * 12 - $localPrices['premium_yearly_price'])
-    : premium_cad_amount($localPrices['cad']['premium_monthly_price'] * 12 - $localPrices['cad']['premium_yearly_price']);
-$localPriceNote = $localPrices['tax_included'] ? ' GST is included.'
-    : ($localPrices['exact'] ? '' : " Stripe charges it in your currency at its rate on the day, plus any sales tax.");
+$localPremiumSavings = $localPremium['exact']
+    ? $localAmount($localPremium['savings'])
+    : premium_cad_amount($localPremium['cad_monthly'] * 12 - $localPremium['cad_yearly']);
+$localConverted = !$localPremium['exact'] || !$localPrices['plans']['premium_payroll']['exact'];
+$localPriceNote = ($localPremium['tax_note'] !== null ? ' ' . $localPremium['tax_note'] . '.' : '')
+    . ($localConverted ? " Stripe charges the CAD price in your currency at its rate on the day, plus any sales tax." : '');
 $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPrice, 0) . ' CAD/month for unlimited invoices, forecasts and biometric login. Premium with payroll is $' . number_format($payrollMonthlyPrice, 0) . ' CAD/month and adds payroll for Canada and the US with no per-employee fees.';
 ?>
 <!DOCTYPE html>
@@ -474,7 +475,17 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
         <section class="cta-section">
             <div class="container">
                 <div class="cta-card animate-on-scroll">
-                    <h2>Premium for <?= $localPrices['exact'] ? $localAmount($localPrices['premium_monthly_price']) : 'about ' . $localAmount($localPrices['premium_monthly_price']) . ' ' . htmlspecialchars($localPrices['currency']) ?>/month</h2>
+                    <?php if (!$localPrices['sellable']): ?>
+                    <h2>Argo Books is free to use</h2>
+                    <p>Premium can't be bought from your country. The Free plan is yours to use for as long as you like.</p>
+                    <div class="cta-buttons">
+                        <a href="../downloads/" class="btn-cta btn-cta-primary">
+                            <span>Download Free</span>
+                            <?= svg_icon('arrow-right', 18) ?>
+                        </a>
+                    </div>
+                    <?php else: ?>
+                    <h2>Premium for <?= $localPremium['exact'] ? $localAmount($localPremium['monthly']) : 'about ' . htmlspecialchars(premium_money_with_code($localPremium['monthly'], $localPremium['currency'])) ?>/month</h2>
                     <p>Everything in Free, plus AI receipt scanning, predictive analytics, unlimited invoices, and biometric login.</p>
                     <div class="cta-buttons">
                         <a href="premium/?billing=monthly" class="btn-cta btn-cta-primary" data-premium-cta data-base-url="premium/">
@@ -485,6 +496,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
                             <span>Download Free</span>
                         </a>
                     </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </section>
