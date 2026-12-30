@@ -93,7 +93,9 @@ Nothing else to create by hand. The first checkout of each plan creates its prod
 - Premium: product `argo_books_premium`, lookup keys `argo_premium_monthly` and `argo_premium_yearly`.
 - Premium with payroll: product `argo_books_premium_payroll`, lookup keys `argo_premium_payroll_monthly` and `argo_premium_payroll_yearly`. `PREMIUM_PAYROLL_MONTHLY_PRICE` and `PREMIUM_PAYROLL_YEARLY_PRICE` in `.env` set its amounts (\$30 and \$300 CAD when unset).
 
-The first visit to the customer billing page creates its settings, which offer both plans so a subscriber can switch between them. When a price in `config/pricing.php` changes, the next checkout creates a new price and moves the lookup key to it; existing subscribers stay on the price they signed up at.
+Countries with their own price in `config/local_prices.php` are sorted into price groups, one for each currency, set of amounts and tax treatment (`premium_price_groups()` in `config/pricing.php`). The first checkout from a group creates that group's prices the same way, with the group's key on the end of the lookup key, for example `argo_premium_monthly_eur_9_90_incl`. Each has the CAD price as its default and the group's own amount as a currency option, with tax included or added as the table says, and `metadata.argo_price_group` names the group. The checkout passes the group's currency, so the buyer pays exactly the price the site showed. Premium with payroll has its own amounts only in the currencies of `PREMIUM_PAYROLL_COUNTRIES`; a buyer from another group in that currency gets that price, and everyone else the CAD price.
+
+The first visit to the customer billing page creates its settings, which offer the subscriber's own group's prices so they can switch plans without changing currency. When a price in `config/pricing.php` or `config/local_prices.php` changes, the next checkout creates a new price; existing subscribers stay on the price they signed up at.
 
 ---
 
