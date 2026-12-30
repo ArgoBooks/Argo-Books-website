@@ -39,6 +39,12 @@ if (is_array($velopack_release) && is_string($velopack_release['version'] ?? nul
         $current_release_date = $velopack_release['date'];
     }
 }
+
+$market_heroes = require __DIR__ . '/shared/data/market-heroes.php';
+$hero = $market_heroes[visitor_country() ?? ''] ?? [
+    'lines' => ['Simple accounting', 'software for', 'small business'],
+    'subtitle' => 'Track income and expenses, send invoices, and scan receipts in minutes. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
+];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -161,31 +167,13 @@ if (is_array($velopack_release) && is_string($velopack_release['version'] ?? nul
     <section class="hero">
         <div class="container">
             <div class="hero-content">
-                <?php if (visitor_country() === 'CA'): ?>
                 <h1 class="hero-title animate-fade-in-up">
                     <span class="hero-app-title hero-title-line">Argo Books</span>
-                    <span class="hero-title-line">Canadian accounting</span>
-                    <span class="hero-title-line">and payroll for</span>
-                    <span class="hero-title-line">small business</span>
+                    <?php foreach ($hero['lines'] as $hero_line): ?>
+                    <span class="hero-title-line"><?= htmlspecialchars($hero_line) ?></span>
+                    <?php endforeach; ?>
                 </h1>
-                <p class="hero-subtitle animate-fade-in-up delay-1">
-                    Track income and expenses, send invoices, scan receipts, and run payroll with T4s.
-                    Works offline, and your books stay on your computer.
-                    Free to start, no accounting knowledge needed.
-                </p>
-                <?php else: ?>
-                <h1 class="hero-title animate-fade-in-up">
-                    <span class="hero-app-title hero-title-line">Argo Books</span>
-                    <span class="hero-title-line">Simple accounting</span>
-                    <span class="hero-title-line">software for</span>
-                    <span class="hero-title-line">small business</span>
-                </h1>
-                <p class="hero-subtitle animate-fade-in-up delay-1">
-                    Track income and expenses, send invoices, and scan receipts in minutes.
-                    Works offline, and your books stay on your computer.
-                    Free to start, no accounting knowledge needed.
-                </p>
-                <?php endif; ?>
+                <p class="hero-subtitle animate-fade-in-up delay-1"><?= htmlspecialchars($hero['subtitle']) ?></p>
                 <div class="hero-cta animate-fade-in-up delay-2">
                     <a href="downloads" class="btn btn-primary btn-lg">
                         <span>Get Started For Free</span>
