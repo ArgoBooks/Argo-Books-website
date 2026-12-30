@@ -137,9 +137,11 @@ final class MergeRulesTest extends TestCase
         $this->assertTrue(cu_same_account('VISA ****4521', ['Business Visa 4521']));
         $this->assertTrue(cu_same_account('Chequing', ['chequing']));
         $this->assertFalse(cu_same_account('Savings 9911', ['Chequing 4821']));
-        // A year in a name is not the end of an account number.
-        $this->assertSame(['label:statement 2026'], cu_account_marks('Statement 2026'));
+        // A year in a name is not the end of an account number, and months, dates and words for the file do not name the account.
+        $this->assertSame(['label:chequing'], cu_account_marks('Chequing statement March 2026'));
         $this->assertFalse(cu_same_account('Savings 2026', ['Chequing 2026']));
+        $this->assertTrue(cu_same_account('chequing-2026-02', ['chequing-2026-01']));
+        $this->assertSame([], cu_account_marks('export (1)'));
     }
 
     public function testAPaidJobTurnsAwayAFileForAnotherAccount(): void

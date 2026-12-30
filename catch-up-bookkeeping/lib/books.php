@@ -42,10 +42,18 @@ function cu_default_category(string $type): string
 
 const CU_OTHER_ACCOUNT_MESSAGE = 'This file is for a different account from the books you paid for, so it was not added. Start a new set of books for it, or email contact@argorobots.com if it is the same account.';
 
+/** Words of a label that name a period or the file rather than the account, as in a download called chequing-march-2026 or export (1). */
+const CU_LABEL_PERIOD_WORDS = '/^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december'
+    . '|statement|statements|estatement|export|exported|transactions|activity|history|download|csv|\d{1,2}|199\d|20[0-3]\d|(19|20)\d{4}|(19|20)\d{6})$/';
+
+/** Wording a bank prints on money moved between two accounts. An e-transfer is left out, since it usually goes to someone else. */
+const CU_TRANSFER_WORDS = '/(?<!\be[- ])\b(transfer|tfr|xfer|trf)\b|\b(to|from) (savings|chequing|checking)\b/i';
+
 /** What identifies an account in its label: the label itself in plain lowercase words, and the last digits of its number when the label shows them. */
 function cu_account_marks(string $label): array
 {
-    $plain = trim((string) preg_replace('/[^a-z0-9]+/', ' ', strtolower($label)));
+    $words = preg_split('/[^a-z0-9]+/', strtolower($label), -1, PREG_SPLIT_NO_EMPTY);
+    $plain = implode(' ', array_filter($words, fn(string $word): bool => !preg_match(CU_LABEL_PERIOD_WORDS, $word)));
     $marks = $plain === '' ? [] : ['label:' . $plain];
     preg_match_all('/(?<!\d)\d{3,5}(?!\d)/', $label, $m);
     // A year in a label, as in a file named for March 2026, is not the end of an account number.
@@ -259,8 +267,8 @@ function cu_keep_earlier_sorting(array $lines, array $earlier): array
 {
     $known = [];
     foreach ($earlier as $line) {
-        // Lines sorted by keywords while the model was out of reach go back to the model on a rebuild.
-        if ($line['type'] !== '' && !in_array('guessed', $line['flags'] ?? [], true)) {
+        // Lines sorted by keywords while the model was out of reach, and lines whose sorting came from a transfer pairing, are decided again on a rebuild.
+        if ($line['type'] !== '' && array_intersect($line['flags'] ?? [], ['guessed', 'paired', 'maybe_transfer']) === []) {
             $known[cu_line_key($line)] = $line;
         }
     }
@@ -270,9 +278,10 @@ function cu_keep_earlier_sorting(array $lines, array $earlier): array
             $line['type'] = $old['type'];
             $line['category'] = $old['category'];
             $line['payee'] = $line['payee'] !== '' ? $line['payee'] : $old['payee'];
-            $line['sure'] = $old['sure'];
+            $line['sure'] = $old['sure'] && !in_array('maybe_transfer', $line['flags'], true);
         }
     }
+    unset($line);
     return $lines;
 }
 
@@ -405,39 +414,81 @@ function cu_match_receipts(array $lines, array $receipts): array
     return $lines;
 }
 
-/** Money that leaves one uploaded account and lands in another within a few days is a transfer, not income or a cost. */
+/** Whether two lines are in one account: the same file, labels naming the same account, or files of the same kind of account where one ends before the other starts, as monthly downloads do. $spans holds each file's first and last date. */
+function cu_one_account(array $a, array $b, array $spans): bool
+{
+    $marksA = cu_account_marks($a['account']);
+    $marksB = cu_account_marks($b['account']);
+    if ($a['file'] === $b['file'] || array_intersect($marksA, $marksB) !== []) {
+        return true;
+    }
+    // Different last digits of an account number are two accounts, whatever their dates.
+    $digits = fn(array $marks): bool => preg_grep('/^digits:/', $marks) !== [];
+    if ($digits($marksA) && $digits($marksB)) {
+        return false;
+    }
+    [$fromA, $toA] = $spans[$a['file']];
+    [$fromB, $toB] = $spans[$b['file']];
+    return $a['card'] === $b['card'] && ($toA < $fromB || $toB < $fromA);
+}
+
+/** Whether both sides of a possible transfer say money moved between accounts, as a transfer or as a payment that lands on a card. */
+function cu_says_transfer(array $out, array $in): bool
+{
+    $paid = preg_match('/\bpayment\b/i', $in['desc']) === 1 && ($in['card'] || preg_match('/payment.{0,14}(thank|received)/i', $in['desc']) === 1);
+    return (preg_match(CU_TRANSFER_WORDS, $out['desc']) === 1 || preg_match('/\bpayment\b/i', $out['desc']) === 1)
+        && (preg_match(CU_TRANSFER_WORDS, $in['desc']) === 1 || $paid);
+}
+
+/** Money that leaves one uploaded account and lands in another within a few days is a transfer when both sides say so, and a pair that only shares an amount stays in the books, marked for the owner to confirm. */
 function cu_pair_transfers(array $lines): array
 {
     $ins = [];
+    $spans = [];
     foreach ($lines as $i => $line) {
-        if ($line['kind'] === 'bank' && $line['amount'] >= 10) {
+        if ($line['kind'] !== 'bank') {
+            continue;
+        }
+        $span = $spans[$line['file']] ?? [$line['date'], $line['date']];
+        $spans[$line['file']] = [min($span[0], $line['date']), max($span[1], $line['date'])];
+        if ($line['amount'] >= 10) {
             $ins[number_format($line['amount'], 2, '.', '')][] = $i;
         }
     }
-    foreach ($lines as $i => $line) {
-        if ($line['kind'] !== 'bank' || $line['amount'] > -10 || $line['type'] !== '') {
-            continue;
-        }
-        $key = number_format(-$line['amount'], 2, '.', '');
-        $best = null;
-        $bestGap = PHP_INT_MAX;
-        foreach ($ins[$key] ?? [] as $j) {
-            $other = $lines[$j];
-            if ($other['type'] !== '' || $other['file'] === $line['file'] || $other['account'] === $line['account'] || !cu_could_be_same_money($other, $line)) {
+    $taken = [];
+    // Pairs the wording vouches for are made first, so a match on amount alone never takes a line that has a real other side.
+    foreach ([true, false] as $vouched) {
+        foreach ($lines as $i => $line) {
+            if ($line['kind'] !== 'bank' || $line['amount'] > -10 || $line['type'] !== '' || isset($taken[$i])) {
                 continue;
             }
-            $days = abs((int) round((strtotime($other['date']) - strtotime($line['date'])) / 86400));
-            if ($days <= 3 && $days < $bestGap) {
-                $best = $j;
-                $bestGap = $days;
+            $best = null;
+            $bestGap = PHP_INT_MAX;
+            foreach ($ins[number_format(-$line['amount'], 2, '.', '')] ?? [] as $j) {
+                $other = $lines[$j];
+                if (isset($taken[$j]) || $other['type'] !== '' || cu_one_account($line, $other, $spans) || !cu_could_be_same_money($other, $line)
+                    || ($vouched && !cu_says_transfer($line, $other))) {
+                    continue;
+                }
+                $days = abs((int) round((strtotime($other['date']) - strtotime($line['date'])) / 86400));
+                if ($days <= 3 && $days < $bestGap) {
+                    $best = $j;
+                    $bestGap = $days;
+                }
             }
-        }
-        if ($best !== null) {
+            if ($best === null) {
+                continue;
+            }
+            $taken[$i] = $taken[$best] = true;
             foreach ([$i, $best] as $k) {
-                $lines[$k]['type'] = 'transfer';
-                $lines[$k]['category'] = cu_default_category('transfer');
-                $lines[$k]['sure'] = true;
-                $lines[$k]['flags'][] = 'paired';
+                if ($vouched) {
+                    $lines[$k]['type'] = 'transfer';
+                    $lines[$k]['category'] = cu_default_category('transfer');
+                    $lines[$k]['sure'] = true;
+                    $lines[$k]['flags'][] = 'paired';
+                } else {
+                    $lines[$k]['flags'][] = 'maybe_transfer';
+                }
             }
         }
     }
@@ -632,7 +683,7 @@ function cu_apply_rules(array $books): array
         $line['type'] = $rule['type'];
         $line['category'] = $rule['category'];
         $line['payee'] = $line['payee'] !== '' ? $line['payee'] : $rule['payee'];
-        $line['sure'] = $rule['sure'];
+        $line['sure'] = $rule['sure'] && !in_array('maybe_transfer', $line['flags'] ?? [], true);
         if (!empty($rule['guessed'])) {
             $line['flags'][] = 'guessed';
         }
@@ -674,7 +725,7 @@ function cu_edit_line(array &$books, int $id, string $type, string $category, bo
             $line['category'] = $category;
             $line['sure'] = $type !== 'review';
             $line['edited'] = true;
-            $line['flags'] = array_values(array_diff($line['flags'] ?? [], ['guessed']));
+            $line['flags'] = array_values(array_diff($line['flags'] ?? [], ['guessed', 'maybe_transfer']));
             $changed[] = $line['id'];
         }
     }
