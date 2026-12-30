@@ -18,6 +18,7 @@
 //   ]
 
 require_once __DIR__ . '/env_helper.php';
+require_once __DIR__ . '/resources/includes/i18n.php';
 
 /**
  * Queue one entry. <lastmod>/mtime are taken from $file's modification time
@@ -74,6 +75,12 @@ function sitemap_build_urls(): array
     ];
     foreach ($corePages as [$path, $file, $priority, $changefreq]) {
         sitemap_add_url($urls, site_url($path), $root . '/' . $file, $priority, $changefreq);
+    }
+
+    foreach (array_keys(site_languages()) as $lang) {
+        if ($lang !== 'en') {
+            sitemap_add_url($urls, site_url('/' . $lang . '/'), $root . '/' . $lang . '/index.php', '0.9', 'weekly', $root . '/shared/lang/' . $lang . '.php');
+        }
     }
 
     sitemap_add_url($urls, site_url('/affiliates/accountants/'), $root . '/affiliates/accountants/index.php', '0.6', 'monthly');
