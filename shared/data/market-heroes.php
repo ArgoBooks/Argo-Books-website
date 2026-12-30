@@ -455,8 +455,8 @@ return [
         ],
     ],
     'SG' => [
-        'lines' => ['Singapore accounting', 'with GST for', 'small business'],
-        'subtitle' => 'Send invoices, scan receipts, and get each quarter\'s GST worked out for your return. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
+        'lines' => ['Singapore accounting', 'and payroll for', 'small business'],
+        'subtitle' => 'Send invoices, scan receipts, and get each quarter\'s GST worked out for your return. Run payroll with CPF and IR8A. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
         'local' => null,
     ],
     'SI' => [

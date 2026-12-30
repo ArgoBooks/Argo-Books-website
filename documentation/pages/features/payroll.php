@@ -11,14 +11,15 @@ include __DIR__ . '/../../docs-header.php';
 ?>
 
         <div class="docs-content">
-            <p>Argo Books includes a payroll engine for employers in Canada, India and the United States. Add your
+            <p>Argo Books includes a payroll engine for employers in Canada, India, Singapore and the United States. Add your
             employees, run a pay period, and Argo Books calculates the withholdings, then posts the net pay
             straight into your books as an expense. In Canada that means CPP, EI and income tax. In the US it
             means federal income tax, Social Security and Medicare, plus state and local taxes. In India it
-            means PF, ESI, Professional Tax, Labour Welfare Fund and income tax (TDS) on salaries.</p>
+            means PF, ESI, Professional Tax, Labour Welfare Fund and income tax (TDS) on salaries. In Singapore
+            it means CPF, the Skills Development Levy and the community funds.</p>
 
             <div class="info-box">
-                <p><strong>Note:</strong> Payroll is part of the Premium with payroll plan, which covers companies in Canada, India and the US with any number of employees for $<?= number_format(premium_plan_price('premium_payroll', 'monthly'), 0) ?> CAD a month or $<?= number_format(premium_plan_price('premium_payroll', 'yearly'), 0) ?> CAD a year. Your company's country decides which payroll you run. A Canadian company follows CRA and Revenu Québec rules and produces T4, RL-1 and ROE forms. A US company follows IRS and state rules and produces W-2s and quarterly returns. An Indian company follows the Labour Codes and the Income-tax Act and produces Form V payslips, the EPFO and ESIC files and the Form 138 quarterly TDS file. Each company pays employees in its own country. <a href="../getting-started/version-comparison.php" class="link">See the version comparison</a> for what each plan includes.</p>
+                <p><strong>Note:</strong> Payroll is part of the Premium with payroll plan, which covers companies in Canada, India, Singapore and the US with any number of employees for $<?= number_format(premium_plan_price('premium_payroll', 'monthly'), 0) ?> CAD a month or $<?= number_format(premium_plan_price('premium_payroll', 'yearly'), 0) ?> CAD a year. Your company's country decides which payroll you run. A Canadian company follows CRA and Revenu Québec rules and produces T4, RL-1 and ROE forms. A US company follows IRS and state rules and produces W-2s and quarterly returns. An Indian company follows the Labour Codes and the Income-tax Act and produces Form V payslips, the EPFO and ESIC files and the Form 138 quarterly TDS file. A Singapore company follows CPF Board, MOM and IRAS rules and produces itemised payslips, the CPF EZPay file and the IR8A file. Each company pays employees in its own country. <a href="../getting-started/version-comparison.php" class="link">See the version comparison</a> for what each plan includes.</p>
                 <p>Without the payroll plan, your existing employees and pay runs stay listed, you can view and download pay stubs, open the payroll reports, and void a pay run. Running payroll, recording a remittance, payroll setup, year-end forms, and adding, editing, archiving or recording a Record of Employment for an employee open the upgrade window instead.</p>
             </div>
 
@@ -186,6 +187,18 @@ include __DIR__ . '/../../docs-header.php';
             </ul>
             <p>Tips appear on the pay stub, the W-2 and the Form 941 worksheet.</p>
 
+            <h2>Singapore</h2>
+            <p>Each Singapore employee's CPF follows their age and whether they are a citizen or a permanent
+            resident, and permanent residents in their first two years get the lower rates. Ordinary wages are
+            capped each month, and bonuses count toward the yearly ceiling, with any top-up worked out in December
+            or in the employee's last month.</p>
+            <ul>
+                <li><strong>Community funds:</strong> The CDAC, ECF, MBMF or SINDA contribution is taken for each employee who belongs to that community, unless they opt out</li>
+                <li><strong>CPF payment file:</strong> Each approved pay run makes the file you upload to CPF EZPay, with CPF, the Skills Development Levy and the funds. Payment is due by the 14th of the next month, and Argo Books works out the interest if you pay late</li>
+                <li><strong>Year end:</strong> Enter benefits in kind for Appendix 8A, then make the IR8A file to upload to IRAS and give each employee their IR8A by 1 March</li>
+                <li><strong>Leaving employees:</strong> For an employee who isn't a citizen, Argo Books tells you whether IR21 tax clearance is needed, holds their pay from the notice date, and works out their final pay</li>
+            </ul>
+
             <h2>What Payroll Does Not Cover</h2>
             <p>Argo Books handles the common case for small employers. It does not currently support:</p>
             <ul>
@@ -195,8 +208,9 @@ include __DIR__ . '/../../docs-header.php';
                 <li>A US employee working in more than one state in the same pay</li>
                 <li>US territories, household employees, or farm workers filed on Form 943</li>
                 <li>Indian payroll for tax years before 2026-27, weekly or fortnightly pay in India, employees who aren't resident in India, and minimum wage tables</li>
+                <li>The Foreign Worker Levy, Appendix 8B, pensionable or voluntary CPF, weekly or fortnightly pay in Singapore, and more than one CPF Submission Number</li>
                 <li>Direct deposit or paying employees from within the app</li>
-                <li>Filing or paying taxes for you, with CRA, Revenu Québec, the IRS, the SSA, a state, a local tax collector, the EPFO, ESIC or the Income Tax Department</li>
+                <li>Filing or paying taxes for you, with CRA, Revenu Québec, the IRS, the SSA, a state, a local tax collector, the EPFO, ESIC, the Income Tax Department, the CPF Board or IRAS</li>
             </ul>
             <p>Year-end forms are generated for you to file yourself. See <a href="payroll-year-end.php" class="link">Payroll Year-End</a>.</p>
 

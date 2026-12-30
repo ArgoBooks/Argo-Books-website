@@ -42,7 +42,7 @@ if (is_array($mileage)) {
         }
     }
 }
-$payrollCountries = ['CA' => true, 'IN' => true, 'US' => true];
+$payrollCountries = ['CA' => true, 'IN' => true, 'SG' => true, 'US' => true];
 
 $countryNotes = [
     'GB' => [
@@ -58,6 +58,13 @@ $countryNotes = [
             'Argo Books makes GST invoices with HSN codes and the total in words, bills of supply, credit and debit notes, self-invoices for reverse charge purchases and the e-way bill upload file. It works out GSTR-1, IFF, GSTR-1A, GSTR-3B, CMP-08 and GSTR-4, matches your purchases against GSTR-2B, and lays out the GSTR-9 annual return. Each return comes as the portal\'s own upload file or a worksheet with steps, which you or your CA upload on the GST portal.',
             'TDS on supplier bills is worked out with the yearly thresholds, with the Form 140 quarterly file. Payroll covers PF, ESI, Professional Tax, Labour Welfare Fund and TDS on salaries from the 2026-27 tax year, with Form V payslips, the EPFO ECR file, the ESIC file, the Form 138 file, bonus, gratuity and full and final settlement. The Tax Return Summary gives the figures for ITR-3 or ITR-4 and the advance tax instalments.',
             'Not included: e-invoices (IRN), which are needed above &#8377;5 crore of turnover; the GSTR-9C reconciliation statement, which your CA prepares; receipt and refund vouchers for advances, delivery challans and revised invoices; weekly or fortnightly pay, employees who aren\'t resident in India, payments to non-residents and minimum wage tables.',
+        ],
+    ],
+    'SG' => [
+        'title' => 'Payroll in Singapore',
+        'paragraphs' => [
+            'Payroll works out CPF for citizens and permanent residents, including the lower rates in the first two years of permanent residence, the Skills Development Levy and the CDAC, ECF, MBMF and SINDA funds. Each month it makes the CPF payment file for EZPay. At year end it makes the IR8A file for IRAS and Appendix 8A for benefits in kind, and it tells you when an employee who is leaving needs IR21 tax clearance.',
+            'Not included: the Foreign Worker Levy, which MOM bills you for directly; Appendix 8B; sending the IR8A or IR21 to IRAS from the app; pensionable and voluntary CPF; weekly or fortnightly pay; and more than one CPF Submission Number per company.',
         ],
     ],
 ];
@@ -174,7 +181,7 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>Currency:</strong> the currency the country uses. A company can keep its books in any currency, and Argo Books checks with you if it doesn't match the company's country.</li>
                 <li><strong>Sales tax:</strong> Argo Books knows the country's sales tax rules and files each period with its due date. See <a class="link" href="../features/sales-tax.php">Sales Tax</a>.</li>
-                <li><strong>Payroll:</strong> pay runs with the country's tax deductions, pay stubs and year-end forms. Payroll is available in Canada, India and the United States. See <a class="link" href="../features/payroll.php">Payroll</a>.</li>
+                <li><strong>Payroll:</strong> pay runs with the country's tax deductions, pay stubs and year-end forms. Payroll is available in Canada, India, Singapore and the United States. See <a class="link" href="../features/payroll.php">Payroll</a>.</li>
                 <li><strong>Mileage rates:</strong> trips are logged at the country's official rate per mile or kilometre. See <a class="link" href="../features/mileage-log.php">Mileage Log</a>.</li>
             </ul>
 
