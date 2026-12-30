@@ -182,6 +182,9 @@ function rate_limits(): array
         'community_password_reset' => [_rl_env('RL_COMMUNITY_PASSWORD_RESET_MAX', 5), _rl_env('RL_COMMUNITY_PASSWORD_RESET_WINDOW', 900)],
         'community_password_reset_email' => [_rl_env('RL_COMMUNITY_PASSWORD_RESET_EMAIL_MAX', 3), _rl_env('RL_COMMUNITY_PASSWORD_RESET_EMAIL_WINDOW', 3600)],
         'community_email_change' => [_rl_env('RL_COMMUNITY_EMAIL_CHANGE_MAX', 5), _rl_env('RL_COMMUNITY_EMAIL_CHANGE_WINDOW', 3600)],
+        // The sign-up code never expires, so guesses are also capped per day, which keeps a million codes out of reach.
+        'community_verify_code' => [_rl_env('RL_COMMUNITY_VERIFY_CODE_MAX', 5), _rl_env('RL_COMMUNITY_VERIFY_CODE_WINDOW', 900)],
+        'community_verify_code_daily' => [_rl_env('RL_COMMUNITY_VERIFY_CODE_DAILY_MAX', 20), _rl_env('RL_COMMUNITY_VERIFY_CODE_DAILY_WINDOW', 86400)],
 
         // Anything else a stranger can make us send email for.
         'community_register' => [_rl_env('RL_COMMUNITY_REGISTER_MAX', 5), _rl_env('RL_COMMUNITY_REGISTER_WINDOW', 3600)],

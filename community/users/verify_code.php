@@ -48,16 +48,12 @@ if (!$user) {
 
 // Process form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Rate limit verification attempts (max 5 attempts per 15 minutes)
-    if (!isset($_SESSION['verify_attempts'])) {
-        $_SESSION['verify_attempts'] = [];
-    }
-    $now = time();
-    $_SESSION['verify_attempts'] = array_filter($_SESSION['verify_attempts'], function ($t) use ($now) {
-        return ($now - $t) < 900; // 15-minute window
-    });
-    if (count($_SESSION['verify_attempts']) >= 5) {
-        $error = 'Too many verification attempts. Please wait 15 minutes before trying again.';
+    // Counted per account in the database, so signing in again with a fresh session brings no fresh guesses.
+    foreach (['community_verify_code', 'community_verify_code_daily'] as $limit) {
+        if (rate_limit_hit($limit, (string) $user_id)) {
+            $error = 'Too many verification attempts. Please try again in ' . rate_limit_wait_phrase($limit) . '.';
+            break;
+        }
     }
 
     if (empty($error)) {
@@ -67,8 +63,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $digits[] = isset($_POST["digit$i"]) ? trim($_POST["digit$i"]) : '';
     }
     $verification_code = implode('', $digits);
-
-    $_SESSION['verify_attempts'][] = $now;
 
     // Basic validation
     if (strlen($verification_code) !== 6 || !ctype_digit($verification_code)) {
