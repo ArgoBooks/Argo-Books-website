@@ -138,6 +138,19 @@ function onboarding_link(string $path, string $source): string
     return site_url($path) . '?source=' . rawurlencode($source);
 }
 
+/** One plan's price for a billing cycle as the email writes it, e.g. "$12 USD a month", or "about HK$88 HKD a month" when Stripe converts it at the day's rate. */
+function onboarding_plan_price(array $plan, string $cycle): string
+{
+    return ($plan['exact'] ? '' : 'about ') . premium_money_with_code($plan[$cycle], $plan['currency']) . ($cycle === 'yearly' ? ' a year' : ' a month');
+}
+
+/** One plan's monthly and yearly prices with its tax note, e.g. "€7 EUR a month or €70 EUR a year, VAT included". */
+function onboarding_plan_prices(array $plan): string
+{
+    return onboarding_plan_price($plan, 'monthly') . ' or ' . onboarding_plan_price($plan, 'yearly')
+        . ($plan['tax_note'] === null ? '' : ', ' . premium_tax_note_in_sentence($plan['tax_note']));
+}
+
 /**
  * The subject, preview line and body blocks of one step for one subscriber.
  *
@@ -147,6 +160,7 @@ function onboarding_email_content(string $step, array $subscriber): array
 {
     $country = strtoupper((string) ($subscriber['country'] ?? ''));
     $pricing = get_pricing_config();
+    $local = premium_display_prices($country === '' ? null : $country);
     $docs = '/documentation/pages/';
 
     switch ($step) {
@@ -218,7 +232,7 @@ function onboarding_email_content(string $step, array $subscriber): array
                         ['h2', 'Run payroll right in your books'],
                         ['p', 'Hi,'],
                         ['p', $what],
-                        ['p', 'Payroll is part of Premium with payroll, which is $' . number_format((float) $pricing['premium_payroll_monthly_price'], 0) . ' CAD a month for any number of employees. If your free 14-day Premium trial is still running, payroll is included, so you can try a pay run before you decide.'],
+                        ['p', 'Payroll is part of Premium with payroll, which is ' . onboarding_plan_price($local['plans']['premium_payroll'], 'monthly') . ' for any number of employees. If your free 14-day Premium trial is still running, payroll is included, so you can try a pay run before you decide.'],
                         ['button', 'How payroll works', onboarding_link($docs . 'features/payroll.php', $source)],
                         ['p', 'No employees yet? Then this one can wait until you hire.'],
                         ['sign'],
@@ -294,14 +308,16 @@ function onboarding_email_content(string $step, array $subscriber): array
             foreach (get_plan_features()['premium']['features'] as $feature) {
                 $features[] = is_array($feature) ? $feature['label'] : (string) $feature;
             }
-            $payrollCountry = $country === 'CA' || $country === 'US';
-            $prices = 'Premium is $' . number_format((float) $pricing['premium_monthly_price'], 0) . ' CAD a month or $'
-                . number_format((float) $pricing['premium_yearly_price'], 0) . ' CAD a year.';
-            if ($payrollCountry) {
-                $prices .= ' Premium with payroll adds payroll for Canada and the US, with any number of employees, for $'
-                    . number_format((float) $pricing['premium_payroll_monthly_price'], 0) . ' CAD a month or $'
-                    . number_format((float) $pricing['premium_payroll_yearly_price'], 0) . ' CAD a year.';
+            $prices = null;
+            if ($local['sellable']) {
+                $prices = 'Premium is ' . onboarding_plan_prices($local['plans']['premium']) . '.';
+                if (in_array($country, PREMIUM_PAYROLL_COUNTRIES, true)) {
+                    $payrollPlace = $country === 'CA' || $country === 'US' ? 'Canada and the US' : onboarding_country_phrase($country);
+                    $prices .= ' Premium with payroll adds payroll for ' . $payrollPlace . ', with any number of employees, for '
+                        . onboarding_plan_prices($local['plans']['premium_payroll']) . '.';
+                }
             }
+            $afterTrial = 'Once it ends, the free plan keeps working for as long as you like' . ($local['sellable'] ? ', and you can move to Premium whenever it suits you.' : '.');
             return [
                 'subject'   => 'What Premium adds',
                 'preheader' => 'A plain look at the paid plan, and what stays free.',
@@ -311,8 +327,8 @@ function onboarding_email_content(string $step, array $subscriber): array
                     ['p', 'Hi,'],
                     ['p', "You've had Argo Books for two weeks now, so here is a plain look at what Premium adds to the free plan:"],
                     ['bullets', $features],
-                    ['p', $prices],
-                    ['p', 'Your copy of Argo Books came with a free 14-day Premium trial, with no card needed, which started the first time you opened it, so you may have tried some of these already. Once it ends, the free plan keeps working for as long as you like, and you can move to Premium whenever it suits you.'],
+                    ...($prices === null ? [] : [['p', $prices]]),
+                    ['p', 'Your copy of Argo Books came with a free 14-day Premium trial, with no card needed, which started the first time you opened it, so you may have tried some of these already. ' . $afterTrial],
                     ['button', 'Compare the plans', onboarding_link('/pricing/', $source)],
                     ['p', "This is the last email in this series. If there's something you wish Argo Books did, reply and tell me. I read every one."],
                     ['sign'],
