@@ -65,4 +65,5 @@ cu_json(200, [
     'progress' => $books['sorted'] ? 1 : round(0.1 + 0.9 * (1 - count($books['todo']) / $total), 3),
     'stage' => 'sorting',
     'lines' => count($books['lines']),
+    'wait' => $books['sorted'] ? 0 : (int) ($books['wait'] ?? 0),
 ]);

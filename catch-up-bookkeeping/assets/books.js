@@ -90,7 +90,14 @@
             if (answer.lines) {
                 $('cuWaitText').textContent = 'Sorting ' + answer.lines.toLocaleString() + ' transactions into categories. This usually takes under a minute.';
             }
-            if (answer.done) { load(); } else { build(0); }
+            if (answer.done) {
+                load();
+            } else if (answer.wait > 0) {
+                $('cuWaitText').textContent = 'The sorting service is busy, so this takes a little longer. Trying again in a moment.';
+                setTimeout(() => build(0), answer.wait * 1000);
+            } else {
+                build(0);
+            }
         }).catch((error) => {
             if (error.code === 'too_many_lines') {
                 missing('Too many transactions for one set of books', error.message, home + '?job=' + token, 'Change the files');
@@ -242,6 +249,10 @@
         items.push([true, other.transfer + (other.transfer === 1 ? ' transfer set aside' : ' transfers set aside'), 'Not counted as income or spending']);
         if (counts.duplicates > 0) {
             items.push([true, counts.duplicates + ' repeated lines removed', 'Two files covered the same days']);
+        }
+        if (counts.guessed > 0) {
+            items.push([false, counts.guessed + (counts.guessed === 1 ? ' line was sorted by its wording alone' : ' lines were sorted by their wording alone'),
+                'The sorting service was busy, so they are best guesses. Find them under Needs a look.']);
         }
         const look = counts.review + counts.unsure;
         items.push([look === 0, look === 0 ? 'Nothing needs a look' : look + (look === 1 ? ' line needs a look' : ' lines need a look'), look === 0 ? 'Every line could be sorted' : 'Flagged for you, never hidden']);

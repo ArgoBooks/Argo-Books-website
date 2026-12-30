@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../profit-analyzer/lib/import/categorize.php';
 
 const CU_SORT_BATCH = 50;
 const CU_SORT_BATCHES_PER_STEP = 4;
+const CU_SORT_TRIES = 4;
 const CU_TYPES = ['income', 'expense', 'transfer', 'owner', 'tax', 'loan', 'review'];
 const CU_INCOME_CATEGORIES = ['Sales', 'Interest', 'Other income'];
 const CU_GUESS_CURRENCY = 'USD';
@@ -254,7 +255,8 @@ function cu_keep_earlier_sorting(array $lines, array $earlier): array
 {
     $known = [];
     foreach ($earlier as $line) {
-        if ($line['type'] !== '') {
+        // Lines sorted by keywords while the model was out of reach go back to the model on a rebuild.
+        if ($line['type'] !== '' && !in_array('guessed', $line['flags'] ?? [], true)) {
             $known[cu_line_key($line)] = $line;
         }
     }
@@ -527,16 +529,31 @@ PROMPT;
     return ['system' => $system, 'user' => $user];
 }
 
-/** Sorts the next few batches of wordings and returns the books, with "sorted" true once none are left. */
+/** Sorts the next few batches of wordings and returns the books, with "sorted" true once none are left and "wait" the seconds to pause before the next step. */
 function cu_sort_step(array $books): array
 {
     $batches = array_chunk(array_splice($books['todo'], 0, CU_SORT_BATCH * CU_SORT_BATCHES_PER_STEP), CU_SORT_BATCH);
+    $books['wait'] = 0;
     if ($batches !== []) {
         $chats = array_map(fn($batch) => cu_sort_prompt($batch, $books['business'], $books['currency']), $batches);
         $answers = cu_ai_chat_many($chats);
         foreach ($batches as $b => $batch) {
+            $answer = cu_ai_json($answers[$b] ?? null);
+            // A call that fails is usually the model being busy for a moment, so its wordings are asked again a few times before keywords sort them.
+            if ($answer === null) {
+                foreach ($batch as $group) {
+                    $group['tries'] = ($group['tries'] ?? 0) + 1;
+                    if ($group['tries'] < CU_SORT_TRIES) {
+                        $books['todo'][] = $group;
+                        $books['wait'] = max($books['wait'], min(30, 5 * 3 ** ($group['tries'] - 1)));
+                    } else {
+                        $books['rules'][$group['key']] = ['guessed' => true, 'sure' => false] + cu_keyword_rule($group['desc'], $group['dir']);
+                    }
+                }
+                continue;
+            }
             $items = [];
-            foreach (cu_ai_json($answers[$b] ?? null)['items'] ?? [] as $item) {
+            foreach ($answer['items'] ?? [] as $item) {
                 if (is_array($item) && isset($item['n'])) {
                     $items[(int) $item['n']] = $item;
                 }
@@ -612,6 +629,9 @@ function cu_apply_rules(array $books): array
         $line['category'] = $rule['category'];
         $line['payee'] = $line['payee'] !== '' ? $line['payee'] : $rule['payee'];
         $line['sure'] = $rule['sure'];
+        if (!empty($rule['guessed'])) {
+            $line['flags'][] = 'guessed';
+        }
     }
     unset($line);
     $books['rules'] = [];
@@ -650,6 +670,7 @@ function cu_edit_line(array &$books, int $id, string $type, string $category, bo
             $line['category'] = $category;
             $line['sure'] = $type !== 'review';
             $line['edited'] = true;
+            $line['flags'] = array_values(array_diff($line['flags'] ?? [], ['guessed']));
             $changed[] = $line['id'];
         }
     }
@@ -670,6 +691,7 @@ function cu_summary(array $books): array
     $incomeCategories = [];
     $payees = [];
     $unsure = 0;
+    $guessed = 0;
     $receipts = 0;
     $cashReceipts = 0;
     $receiptsToCheck = 0;
@@ -702,6 +724,7 @@ function cu_summary(array $books): array
             $otherCount[$line['type']]++;
         }
         $unsure += $line['type'] !== 'review' && !$line['sure'] ? 1 : 0;
+        $guessed += in_array('guessed', $line['flags'] ?? [], true) ? 1 : 0;
     }
     ksort($months);
     usort($categories, fn($a, $b) => $b['total'] <=> $a['total']);
@@ -756,6 +779,7 @@ function cu_summary(array $books): array
             'review' => $otherCount['review'],
             'unsure' => $unsure,
             'foreign' => array_sum($foreign),
+            'guessed' => $guessed,
         ],
     ];
 }
