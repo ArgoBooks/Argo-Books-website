@@ -39,6 +39,10 @@ function cu_page_sample(): array
  */
 function cu_render_landing(array $copy, string $root): void
 {
+    // A visitor back to add files has the key to their books in the address, so no page they go on to is told it.
+    if (isset($_GET['job']) && !headers_sent()) {
+        header('Referrer-Policy: no-referrer');
+    }
     $price = cu_price_label();
     $sample = cu_page_sample();
     $summary = $sample['summary'];
