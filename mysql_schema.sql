@@ -2378,6 +2378,7 @@ CREATE TABLE IF NOT EXISTS shopify_shops (
     currency CHAR(3) DEFAULT NULL COMMENT 'The shop''s own currency; every amount for the shop is in it.',
     iana_timezone VARCHAR(64) DEFAULT NULL COMMENT 'Shop.ianaTimezone, which decides the day and month an order belongs to.',
     country CHAR(2) DEFAULT NULL,
+    partner_development TINYINT(1) NULL COMMENT 'Shop.plan.partnerDevelopment: 1 for a Partner development store, which never pays for a plan; NULL until it is read.',
     access_token_enc TEXT NULL COMMENT 'portal_encrypt() of the expiring offline access token.',
     access_expires_at DATETIME NULL,
     refresh_token_enc TEXT NULL COMMENT 'portal_encrypt() of the refresh token.',

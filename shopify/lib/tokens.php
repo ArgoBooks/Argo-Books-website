@@ -191,12 +191,12 @@ function shopify_clear_access_token(PDO $pdo, int $shopId, string $refusedToken)
 }
 
 /**
- * Copy the shop's name, currency, time zone and country from Shopify into its row.
+ * Copy the shop's name, currency, time zone, country and whether it is a Partner development store from Shopify into its row.
  */
 function shopify_read_shop_facts(PDO $pdo, int $shopId): void
 {
     try {
-        $data = shopify_graphql($pdo, $shopId, 'query { shop { id name currencyCode ianaTimezone billingAddress { countryCodeV2 } } }');
+        $data = shopify_graphql($pdo, $shopId, 'query { shop { id name currencyCode ianaTimezone billingAddress { countryCodeV2 } plan { partnerDevelopment } } }');
     } catch (ShopifyApiError | ShopifyReauthNeeded $e) {
         // The token still works without these, and the next exchange reads them again.
         error_log('shopify_read_shop_facts: shop ' . $shopId . ': ' . $e->getMessage());
@@ -208,9 +208,10 @@ function shopify_read_shop_facts(PDO $pdo, int $shopId): void
         return;
     }
 
+    $development = $shop['plan']['partnerDevelopment'] ?? null;
     $pdo->prepare(
         'UPDATE shopify_shops
-         SET shop_gid = ?, shop_name = ?, currency = ?, iana_timezone = ?, country = ?
+         SET shop_gid = ?, shop_name = ?, currency = ?, iana_timezone = ?, country = ?, partner_development = ?
          WHERE id = ? AND environment = ?'
     )->execute([
         $shop['id'] ?? null,
@@ -218,6 +219,7 @@ function shopify_read_shop_facts(PDO $pdo, int $shopId): void
         $shop['currencyCode'] ?? null,
         $shop['ianaTimezone'] ?? null,
         $shop['billingAddress']['countryCodeV2'] ?? null,
+        is_bool($development) ? (int) $development : null,
         $shopId,
         current_environment(),
     ]);

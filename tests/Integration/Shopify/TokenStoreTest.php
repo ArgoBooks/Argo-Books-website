@@ -126,6 +126,7 @@ final class TokenStoreTest extends DatabaseTestCase
                 'currencyCode' => 'CAD',
                 'ianaTimezone' => 'America/Toronto',
                 'billingAddress' => ['countryCodeV2' => 'CA'],
+                'plan' => ['partnerDevelopment' => false],
             ]]])];
         });
 
@@ -142,6 +143,7 @@ final class TokenStoreTest extends DatabaseTestCase
         $this->assertSame('CAD', $row['currency']);
         $this->assertSame('America/Toronto', $row['iana_timezone']);
         $this->assertSame('CA', $row['country']);
+        $this->assertSame(0, (int) $row['partner_development']);
     }
 
     public function testFreshTokenIsReused(): void

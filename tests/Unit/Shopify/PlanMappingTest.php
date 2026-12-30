@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Shopify;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 require_once PROJECT_ROOT . '/shopify/lib/billing.php';
@@ -116,7 +117,7 @@ final class PlanMappingTest extends TestCase
     {
         $_ENV['APP_ENV'] = 'production';
 
-        $plan = shopify_plan_from_subscription(self::priced('premium-payroll', '0.0'), 'partner.myshopify.com');
+        $plan = shopify_plan_from_subscription(self::priced('premium-payroll', '0.0'), 'merchant.myshopify.com', false);
         $this->assertSame('free', $plan['handle']);
         $this->assertNull($plan['tier']);
         $this->assertNull($plan['ends_at']);
@@ -125,16 +126,66 @@ final class PlanMappingTest extends TestCase
             'handle' => 'premium',
             'price' => ['tiers' => [['amount' => '0', 'amountPerUnit' => null], ['amount' => null, 'amountPerUnit' => '0.00']]],
         ]]]);
-        $this->assertSame('free', shopify_plan_from_subscription($tiered, 'partner.myshopify.com')['handle']);
+        $this->assertSame('free', shopify_plan_from_subscription($tiered, 'merchant.myshopify.com', false)['handle']);
+    }
+
+    public function testDevelopmentStoreIsFreeInProductionWhateverThePrice(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+
+        $plan = shopify_plan_from_subscription(self::priced('premium-payroll', '22.00'), 'partner.myshopify.com', true);
+        $this->assertSame('free', $plan['handle']);
+        $this->assertNull($plan['tier']);
+    }
+
+    public function testStoreNotReadYetIsFreeInProduction(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+
+        $this->assertSame('free', shopify_plan_from_subscription(self::priced('premium', '11.00'), 'merchant.myshopify.com')['handle']);
+        $this->assertSame('free', shopify_plan_from_subscription(self::priced('premium', '11.00'), 'merchant.myshopify.com', null)['handle']);
+    }
+
+    /**
+     * @return array<string, array{0: mixed}>
+     */
+    public static function unreadablePrices(): array
+    {
+        return [
+            'no price' => [null],
+            'empty fragment' => [[]],
+            'amount not a number' => [['amount' => 'USD']],
+            'amount missing' => [['amount' => null]],
+            'negative amount' => [['amount' => '-11.00']],
+            'nested money object' => [['amount' => ['amount' => '11.00', 'currencyCode' => 'USD']]],
+            'empty tiers' => [['tiers' => []]],
+            'unreadable tiers' => [['tiers' => [['amount' => 'x', 'amountPerUnit' => null], 'oops']]],
+        ];
+    }
+
+    #[DataProvider('unreadablePrices')]
+    public function testUnreadablePriceIsFreeInProduction(mixed $price): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+
+        $item = ['handle' => 'premium'];
+        if ($price !== null) {
+            $item['price'] = $price;
+        }
+        $subscription = self::subscription('premium', ['items' => [$item]]);
+        $this->assertFalse(shopify_item_is_charged($item));
+        $this->assertSame('free', shopify_plan_from_subscription($subscription, 'merchant.myshopify.com', false)['handle']);
     }
 
     public function testNoChargePaidPlanKeepsItsHandleOnSandbox(): void
     {
         $_ENV['APP_ENV'] = 'sandbox';
 
-        $plan = shopify_plan_from_subscription(self::priced('premium', '0.0'), 'partner.myshopify.com');
+        $plan = shopify_plan_from_subscription(self::priced('premium', '0.0'), 'partner.myshopify.com', true);
         $this->assertSame('premium', $plan['handle']);
         $this->assertSame('premium', $plan['tier']);
+
+        $this->assertSame('premium', shopify_plan_from_subscription(self::subscription('premium'), 'partner.myshopify.com')['tier']);
     }
 
     public function testListedShopKeepsANoChargePaidPlan(): void
@@ -142,18 +193,19 @@ final class PlanMappingTest extends TestCase
         $_ENV['APP_ENV'] = 'production';
         $_ENV['SHOPIFY_NO_CHARGE_SHOPS'] = 'other.myshopify.com, Review-Store.myshopify.com';
 
-        $plan = shopify_plan_from_subscription(self::priced('premium-payroll', '0'), 'review-store.myshopify.com');
+        $plan = shopify_plan_from_subscription(self::priced('premium-payroll', '0'), 'review-store.myshopify.com', true);
         $this->assertSame('premium-payroll', $plan['handle']);
         $this->assertSame('premium_payroll', $plan['tier']);
 
-        $this->assertSame('free', shopify_plan_from_subscription(self::priced('premium-payroll', '0'), 'unlisted.myshopify.com')['handle']);
+        $this->assertSame('free', shopify_plan_from_subscription(self::priced('premium-payroll', '0'), 'unlisted.myshopify.com', false)['handle']);
+        $this->assertSame('free', shopify_plan_from_subscription(self::priced('premium-payroll', '22.00'), 'unlisted.myshopify.com', true)['handle']);
     }
 
     public function testChargedPaidPlanIsPaidInProduction(): void
     {
         $_ENV['APP_ENV'] = 'production';
 
-        $plan = shopify_plan_from_subscription(self::priced('premium', '11.0'), 'merchant.myshopify.com');
+        $plan = shopify_plan_from_subscription(self::priced('premium', '11.0'), 'merchant.myshopify.com', false);
         $this->assertSame('premium', $plan['handle']);
         $this->assertSame('premium', $plan['tier']);
 
@@ -161,6 +213,6 @@ final class PlanMappingTest extends TestCase
             'handle' => 'premium-payroll',
             'price' => ['tiers' => [['amount' => '22.00', 'amountPerUnit' => null]]],
         ]]]);
-        $this->assertSame('premium_payroll', shopify_plan_from_subscription($tiered, 'merchant.myshopify.com')['tier']);
+        $this->assertSame('premium_payroll', shopify_plan_from_subscription($tiered, 'merchant.myshopify.com', false)['tier']);
     }
 }

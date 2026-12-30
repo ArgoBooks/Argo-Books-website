@@ -147,7 +147,7 @@ function shopify_session_open(PDO $pdo, array $session, DateTimeImmutable $now):
     // The first token exchange also reads the shop's name, currency and time zone, which everything below uses.
     shopify_session_step('token', $shopId, static fn () => shopify_access_token($pdo, $shopId, $session['id_token']));
     $shop = shopify_shop($pdo, $shopId);
-    if ((string) ($shop['shop_gid'] ?? '') === '' && $shop['access_token_enc'] !== null) {
+    if (((string) ($shop['shop_gid'] ?? '') === '' || ($shop['partner_development'] ?? null) === null) && $shop['access_token_enc'] !== null) {
         shopify_session_step('shop facts', $shopId, static fn () => shopify_read_shop_facts($pdo, $shopId));
     }
     shopify_session_step('plan', $shopId, static fn () => shopify_plan_refresh($pdo, $shopId));
