@@ -330,7 +330,7 @@ function premium_money_with_code(float $amount, string $currency, int $decimals 
     return premium_money($amount, $currency, $decimals) . ($code === '' ? '' : ' ' . $code);
 }
 
-/** The note beside an exact price: whether tax is inside it or added at checkout, or null for an unknown country and where Stripe adds no tax. */
+/** The note beside a price: whether tax is inside it or added at checkout, or null for an unknown country and where Stripe adds no tax. */
 function premium_tax_note(?string $country, bool $taxIncluded): ?string
 {
     $country = strtoupper((string) $country);
@@ -382,7 +382,8 @@ function premium_plan_display(?string $country, string $plan, array $rates): arr
         'per_month_decimals' => $perMonthDecimals,
         'savings' => $exact ? $monthly * 12 - $yearly : premium_round_local(($cadMonthly * 12 - $cadYearly) * $rate * 1.03),
         'tax_included' => $exact && $taxIncluded,
-        'tax_note' => $exact ? premium_tax_note($country, $taxIncluded) : null,
+        // A converted price is Canada's CAD price, which has the tax added on top.
+        'tax_note' => premium_tax_note($country, $exact && $taxIncluded),
         'cad_monthly' => $cadMonthly,
         'cad_yearly' => $cadYearly,
     ];
@@ -407,7 +408,7 @@ function premium_display_prices(?string $country, ?array $rates = null): array
         'symbol' => $premium['symbol'],
         'exact' => $premium['exact'],
         'tax_included' => $premium['tax_included'],
-        'tax_note' => $premium['tax_note'],
+        'tax_note' => $premium['exact'] ? $premium['tax_note'] : null,
         'premium_monthly_price' => $premium['monthly'],
         'premium_yearly_price' => $premium['yearly'],
         'premium_payroll_monthly_price' => $inPremiumCurrency('monthly'),

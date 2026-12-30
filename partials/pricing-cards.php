@@ -47,7 +47,8 @@ foreach ($pcPayroll ? ['premium', 'premium_payroll'] : ['premium'] as $pcPlan) {
         'billed_yearly' => $pcPlanPrices['exact']
             ? 'Billed annually at ' . $pcYearlyAmount
             : 'Billed annually at ' . premium_cad_amount($pcPlanPrices['cad_yearly']) . ', about ' . $pcYearlyAmount,
-        'tax_note' => $pcPlanPrices['tax_note'],
+        // A converted price already says the sales tax is added, in its billed lines.
+        'tax_note' => $pcPlanPrices['exact'] ? $pcPlanPrices['tax_note'] : null,
     ];
 }
 
