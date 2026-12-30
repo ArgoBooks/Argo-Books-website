@@ -57,7 +57,8 @@ return [
         ['Predictive analytics', 'no', 'yes', 'yes'],
         ['Biometric login security', 'no', 'yes', 'no'],
         ['CRM &amp; sales pipeline', 'no', 'no', 'yes'],
-        ['HR &amp; payroll', 'no', 'no', 'yes'],
+        ['HR', 'no', 'no', 'yes'],
+        ['Payroll', 'no', 'Premium with payroll', 'yes'],
     ],
 
     'pros_cons_h2' => 'Argo Books vs Odoo: pros &amp; cons',
@@ -70,7 +71,7 @@ return [
     ],
     'argo_cons' => [
         'No CRM or sales pipeline, so Odoo is the better fit if you need those',
-        'No HR or payroll modules',
+        'No HR module',
         'A focused finance tool, not a full modular suite with hundreds of apps',
     ],
     'competitor_cons' => [

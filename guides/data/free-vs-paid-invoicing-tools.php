@@ -157,7 +157,7 @@ HTML,
   'faqs' => [
     [
       'q' => 'Is this article biased toward Argo Books?',
-      'a' => 'Yes, partly. This article lives on the Argo Books website, and we sell a paid product mentioned in the comparison, so a reader is right to read it with that in mind. Here is how we tried to mitigate the bias: Argo Books appears as one of six paid options, not the first, and the trade-offs section is honest about it being newer than the others and missing a payroll feature. The free section recommends competing free tools by name. The article was written so that, if Argo Books didn\'t exist, the rest of the advice would still be accurate. If you read the piece and the free section is the right answer for you, that\'s the right answer, and we\'d rather you save the money than buy software you don\'t need.',
+      'a' => 'Yes, partly. This article lives on the Argo Books website, and we sell a paid product mentioned in the comparison, so a reader is right to read it with that in mind. Here is how we tried to mitigate the bias: Argo Books appears as one of six paid options, not the first, and the trade-offs section is honest about it being newer than the others. The free section recommends competing free tools by name. The article was written so that, if Argo Books didn\'t exist, the rest of the advice would still be accurate. If you read the piece and the free section is the right answer for you, that\'s the right answer, and we\'d rather you save the money than buy software you don\'t need.',
     ],
     [
       'q' => 'Can I run a real small business on a free invoice generator forever?',

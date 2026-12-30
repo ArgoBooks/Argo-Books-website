@@ -190,9 +190,9 @@ final class OnboardingEmailsTest extends DatabaseTestCase
 
     public function test_day_14_quotes_the_prices_checkout_charges_in_each_country(): void
     {
-        $this->assertStringContainsString('Premium is $12 USD a month or $120 USD a year, sales tax added at checkout. Premium with payroll adds payroll for Canada and the US, with any number of employees, for $24 USD a month or $240 USD a year, sales tax added at checkout.', $this->emailText('day14', 'US'));
+        $this->assertStringContainsString('Premium is $12 USD a month or $120 USD a year, sales tax added at checkout. Premium with payroll adds payroll for the United States, with any number of employees, for $24 USD a month or $240 USD a year, sales tax added at checkout.', $this->emailText('day14', 'US'));
         $this->assertStringContainsString('Premium is ₹399 INR a month or ₹3,999 INR a year, GST included. Premium with payroll adds payroll for India, with any number of employees, for ₹799 INR a month or ₹7,999 INR a year, GST included.', $this->emailText('day14', 'IN'));
-        $this->assertStringContainsString('Premium is $15 CAD a month or $150 CAD a year, sales tax added at checkout. Premium with payroll adds payroll for Canada and the US', $this->emailText('day14', 'CA'));
+        $this->assertStringContainsString('Premium is $15 CAD a month or $150 CAD a year, sales tax added at checkout. Premium with payroll adds payroll for Canada, with any number of employees', $this->emailText('day14', 'CA'));
         $this->assertStringContainsString('Premium is €7 EUR a month or €70 EUR a year, VAT included.', $this->emailText('day14', 'FR'));
     }
 

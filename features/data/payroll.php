@@ -11,18 +11,18 @@ if (!defined('ARGO_TEMPLATE_RENDER')) {
 
 return [
     'breadcrumb' => 'Payroll',
-    'title' => 'Payroll for Canadian and US Businesses | Argo Books',
-    'meta_description' => 'Run payroll in Argo Books for Canada or the US. CPP, EI and income tax for every province with T4s at year end, or federal, state and local taxes for every US state with W-2s and quarterly return worksheets. Pay stubs for your staff either way.',
-    'meta_keywords' => 'Canadian payroll software, small business payroll Canada, CPP EI calculator, T4 software, payroll deductions Canada, RL-1 Quebec payroll, record of employment, US payroll software, small business payroll USA, W-2 software, state payroll tax, Form 941 worksheet, desktop payroll software, T4 XML filing',
-    'og_title' => 'Payroll for Canadian and US Businesses | Argo Books',
-    'og_description' => 'Pay your staff without a separate payroll service. CPP, EI and income tax in Canada, or federal, state and local taxes in the US, pay stubs, and T4s or W-2s at year end.',
+    'title' => 'Payroll for Canada, the US, India, Singapore and South Africa | Argo Books',
+    'meta_description' => 'Run payroll in Argo Books for Canada, the US, India, Singapore or South Africa. CPP, EI and T4s in Canada, federal, state and local taxes and W-2s in the US, PF, ESI and TDS in India, CPF in Singapore, and PAYE and UIF in South Africa, with pay stubs for your staff.',
+    'meta_keywords' => 'Canadian payroll software, small business payroll Canada, CPP EI calculator, T4 software, payroll deductions Canada, RL-1 Quebec payroll, record of employment, US payroll software, small business payroll USA, W-2 software, state payroll tax, Form 941 worksheet, desktop payroll software, T4 XML filing, India payroll software, PF ESI calculator, Singapore payroll software, CPF calculator, South Africa payroll software, PAYE UIF calculator',
+    'og_title' => 'Payroll for Canada, the US, India, Singapore and South Africa | Argo Books',
+    'og_description' => 'Pay your staff without a separate payroll service. CPP, EI and income tax in Canada, federal, state and local taxes in the US, and each country\'s own deductions in India, Singapore and South Africa, with pay stubs and year-end forms.',
     'offer_price' => $argo_payroll_monthly,
     'offer_description' => 'Payroll is on Premium with payroll at $' . $argo_payroll_monthly . '/month. Free plan available for the rest of Argo Books.',
-    'feature_list' => 'Canadian payroll deductions, US federal, state and local payroll taxes, Pay stubs, T4 slips and XML, RL-1 worksheet for Quebec, Record of Employment XML for ROE Web, W-2s and the SSA file, Form 941, 940 and state return worksheets',
+    'feature_list' => 'Canadian payroll deductions, US federal, state and local payroll taxes, Pay stubs, T4 slips and XML, RL-1 worksheet for Quebec, Record of Employment XML for ROE Web, W-2s and the SSA file, Form 941, 940 and state return worksheets, Indian payroll with PF, ESI, Professional Tax and TDS, Singapore payroll with CPF and the CPF EZPay file, South African payroll with PAYE, UIF and IRP5 certificates',
 
     'h1' => 'Pay your staff,<br>without a payroll service.',
     'hero_sub' => 'Argo Books works out CPP, EI and income tax from the CRA\'s own tables, or federal, state and local taxes for US staff, prints the pay stubs, posts the wages to your books, and has your T4s or W-2s ready in January.',
-    'hero_facts' => 'Payroll for Canada and the US, on Premium with payroll at $' . $argo_payroll_monthly . ' CAD a month. Every figure is worked out on your own computer.',
+    'hero_facts' => 'Payroll for Canada, the US, India, Singapore and South Africa, on Premium with payroll at $' . $argo_payroll_monthly . ' CAD a month. Every figure is worked out on your own computer.',
     'demo' => 'payroll',
 
     'steps_h2' => 'Three steps, every payday',
@@ -126,7 +126,11 @@ return [
     'faqs' => [
     [
         'q' => 'Which provinces and states does payroll cover?',
-        'a' => 'All of them. In Canada, Argo Books calculates federal and provincial income tax, CPP and EI for every province and territory, and Quebec is handled through its own system: QPP, QPIP, Quebec income tax and the federal abatement, and an RL-1 worksheet at year end. In the US, it covers all 50 states and Washington, DC: federal income tax, Social Security and Medicare, state income tax, state unemployment and programs such as California SDI and New York paid family leave, and local income taxes. Payroll follows your company\'s country, so a Canadian company pays Canadian staff and a US company pays US staff.',
+        'a' => 'All of them. In Canada, Argo Books calculates federal and provincial income tax, CPP and EI for every province and territory, and Quebec is handled through its own system: QPP, QPIP, Quebec income tax and the federal abatement, and an RL-1 worksheet at year end. In the US, it covers all 50 states and Washington, DC: federal income tax, Social Security and Medicare, state income tax, state unemployment and programs such as California SDI and New York paid family leave, and local income taxes. Payroll follows your company\'s country, so a Canadian company pays Canadian staff, a US company pays US staff, and the same goes for India, Singapore and South Africa.',
+    ],
+    [
+        'q' => 'Does payroll work in India, Singapore or South Africa?',
+        'a' => 'Yes, on the same plan. In India, Argo Books works out PF, ESI, Professional Tax, Labour Welfare Fund and TDS on salaries from the 2026-27 tax year, with Form V payslips, the EPFO ECR file, the ESIC file and the Form 138 quarterly TDS file, plus bonus, gratuity and full and final settlement. In Singapore, it works out CPF for citizens and permanent residents, with lower rates in a permanent resident\'s first two years, the Skills Development Levy and the CDAC, ECF, MBMF and SINDA funds, makes itemised payslips and the monthly CPF EZPay file, prepares the IR8A file and Appendix 8A at year end, and tells you when a leaver who isn\'t a citizen needs IR21 tax clearance. In South Africa, it works out PAYE, UIF, SDL and the Employment Tax Incentive, with payslips, the EMP201 figures, the UIF declaration file, the EMP501 check, the e@syFile import file, IRP5 and IT3(a) certificates, the UI-19 and a certificate of service for leavers, and the COIDA figures.',
     ],
     [
         'q' => 'Is payroll included in the Free plan?',
@@ -150,7 +154,7 @@ return [
     ],
     [
         'q' => 'Can I pay hourly staff, or people on different schedules?',
-        'a' => 'Yes. Each employee is salaried or hourly, on a weekly, biweekly, semi-monthly or monthly schedule, and one pay run can include people in different provinces or states and on different rates. Bonuses are entered on the run itself, along with vacation pay in Canada, or overtime, sick hours and tips in the US.',
+        'a' => 'Yes. In Canada and the US, each employee is salaried or hourly, on a weekly, biweekly, semi-monthly or monthly schedule, and one pay run can include people in different provinces or states and on different rates. Bonuses are entered on the run itself, along with vacation pay in Canada, or overtime, sick hours and tips in the US. Staff in India and Singapore are paid monthly, and staff in South Africa weekly, fortnightly or monthly.',
     ],
     ],
 

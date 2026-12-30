@@ -312,8 +312,7 @@ function onboarding_email_content(string $step, array $subscriber): array
             if ($local['sellable']) {
                 $prices = 'Premium is ' . onboarding_plan_prices($local['plans']['premium']) . '.';
                 if (in_array($country, PREMIUM_PAYROLL_COUNTRIES, true)) {
-                    $payrollPlace = $country === 'CA' || $country === 'US' ? 'Canada and the US' : onboarding_country_phrase($country);
-                    $prices .= ' Premium with payroll adds payroll for ' . $payrollPlace . ', with any number of employees, for '
+                    $prices .= ' Premium with payroll adds payroll for ' . onboarding_country_phrase($country) . ', with any number of employees, for '
                         . onboarding_plan_prices($local['plans']['premium_payroll']) . '.';
                 }
             }

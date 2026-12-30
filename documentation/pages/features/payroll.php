@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../resources/icons.php';
 $pageTitle = 'Payroll';
-$pageDescription = 'Run payroll in Argo Books for Canada or the US: add employees, calculate CPP, EI and income tax or federal, state and local taxes, approve pay runs, and keep rate tables current.';
+$pageDescription = 'Run payroll in Argo Books for Canada, the US, India, Singapore or South Africa: add employees, calculate each country\'s deductions, approve pay runs, and keep rate tables current.';
 $currentPage = 'payroll';
 $pageCategory = 'features';
 
