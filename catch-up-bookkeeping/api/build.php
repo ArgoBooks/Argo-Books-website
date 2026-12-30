@@ -41,6 +41,10 @@ if ($job['status'] === 'uploading') {
     if ($books['lines'] === []) {
         cu_fail(400, 'nothing_to_build', 'No transactions were found in these files. Add a bank statement or a bank export.');
     }
+    if (count($books['lines']) > CU_MAX_LINES) {
+        cu_fail(400, 'too_many_lines', 'These files hold ' . number_format(count($books['lines'])) . ' transactions, more than the ' . number_format(CU_MAX_LINES)
+            . ' one set of books takes. Take some files out, or split them into two sets of books, such as one per account.');
+    }
     $books['total_groups'] = count($books['todo']);
     cu_save_books($pdo, (int) $job['id'], $books, 'building');
     cu_json(200, ['ok' => true, 'done' => false, 'progress' => 0.1, 'stage' => 'sorting', 'lines' => count($books['lines'])]);

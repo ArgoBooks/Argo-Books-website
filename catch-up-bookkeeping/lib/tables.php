@@ -11,7 +11,11 @@ function cu_read_table(string $path, string $type, string $name): array
 {
     $bank = [];
     $unsigned = [];
-    foreach (cu_table_matrices($path, $type, $name) as $table) {
+    $tables = cu_table_matrices($path, $type, $name);
+    if (in_array(true, array_column($tables, 'cut'), true)) {
+        return cu_result('other', 'failed', 'This file has more than ' . number_format(CU_TABLE_MAX_ROWS) . ' rows, more than one set of books takes. Split it into smaller files, such as one per half year.');
+    }
+    foreach ($tables as $table) {
         $columns = cu_bank_columns($table['matrix']) ?? cu_bank_columns_ai($table['matrix']);
         if ($columns === null) {
             continue;
@@ -53,13 +57,13 @@ function cu_read_table(string $path, string $type, string $name): array
     return $result;
 }
 
-/** @return list<array{name: string, matrix: list<list<string>>}> every sheet as rows of text cells */
+/** @return list<array{name: string, matrix: list<list<string>>, cut: bool}> every sheet as rows of text cells, cut when it held more rows than are read */
 function cu_table_matrices(string $path, string $type, string $name): array
 {
     if ($type === 'xlsx') {
         $tables = [];
         foreach (pa_read_xlsx($path) ?? [] as $sheet) {
-            $tables[] = ['name' => (string) $sheet['name'], 'matrix' => array_slice($sheet['matrix'], 0, CU_TABLE_MAX_ROWS)];
+            $tables[] = ['name' => (string) $sheet['name'], 'matrix' => array_slice($sheet['matrix'], 0, CU_TABLE_MAX_ROWS), 'cut' => cu_rows_over_limit($sheet['matrix'])];
         }
         return $tables;
     }
@@ -71,7 +75,20 @@ function cu_table_matrices(string $path, string $type, string $name): array
     }
     $firstLine = strtok($content, "\r\n") ?: '';
     $matrix = pa_csv_parse($content, pa_csv_detect_delimiter($firstLine));
-    return [['name' => pathinfo($name, PATHINFO_FILENAME), 'matrix' => array_slice($matrix, 0, CU_TABLE_MAX_ROWS)]];
+    return [['name' => pathinfo($name, PATHINFO_FILENAME), 'matrix' => array_slice($matrix, 0, CU_TABLE_MAX_ROWS), 'cut' => cu_rows_over_limit($matrix)]];
+}
+
+/** Whether a sheet holds more transactions than are read from one file, allowing a few rows above them for a bank's header block. */
+function cu_rows_over_limit(array $matrix): bool
+{
+    if (count($matrix) <= CU_TABLE_MAX_ROWS + 15) {
+        return false;
+    }
+    $filled = 0;
+    foreach ($matrix as $row) {
+        $filled += implode('', array_map('trim', array_map('strval', $row))) !== '' ? 1 : 0;
+    }
+    return $filled > CU_TABLE_MAX_ROWS + 15;
 }
 
 /** A date in any of the layouts banks export, as YYYY-MM-DD, or null. $order says whether 03/04 is March 4 (mdy) or 3 April (dmy). */

@@ -92,7 +92,9 @@
             }
             if (answer.done) { load(); } else { build(0); }
         }).catch((error) => {
-            if (error.code === 'nothing_to_build' || error.code === 'not_found') {
+            if (error.code === 'too_many_lines') {
+                missing('Too many transactions for one set of books', error.message, home + '?job=' + token, 'Change the files');
+            } else if (error.code === 'nothing_to_build' || error.code === 'not_found') {
                 missing('There is nothing to build yet', error.message, home + '?job=' + token, 'Add files');
             } else if (tries < 3) {
                 setTimeout(() => build(tries + 1), 2500);
