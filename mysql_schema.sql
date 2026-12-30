@@ -2708,6 +2708,7 @@ CREATE TABLE IF NOT EXISTS catchup_files (
     check_status VARCHAR(20) DEFAULT NULL COMMENT 'balanced, off or unchecked: whether a statement adds up to the balances it prints.',
     message VARCHAR(255) DEFAULT NULL,
     detail MEDIUMTEXT DEFAULT NULL COMMENT 'What was read from the file as compressed JSON, encrypted with portal_encrypt().',
+    paid_for TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Set when a payment covers this file. A paid file cannot be removed, and only files for the same accounts can join it.',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_cuf_job_hash (job_id, content_hash),
     CONSTRAINT fk_cuf_job FOREIGN KEY (job_id) REFERENCES catchup_jobs(id) ON DELETE CASCADE

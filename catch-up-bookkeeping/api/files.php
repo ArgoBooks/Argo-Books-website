@@ -11,5 +11,5 @@ cu_json(200, [
     'status' => $job['status'],
     'paid' => cu_is_paid($job),
     'business' => cu_job_business($job),
-    'files' => array_map('cu_api_file', cu_job_files($pdo, (int) $job['id'], false)),
+    'files' => array_map(fn(array $file) => cu_api_file($file, cu_is_paid($job)), cu_job_files($pdo, (int) $job['id'], false)),
 ]);

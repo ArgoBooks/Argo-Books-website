@@ -30,8 +30,8 @@ function cu_api_job(PDO $pdo, mixed $token): array
     return $job;
 }
 
-/** A file as the page shows it in the upload list. */
-function cu_api_file(array $file): array
+/** A file as the page shows it in the upload list. $paidJob marks the files a payment covers, which cannot be removed. */
+function cu_api_file(array $file, bool $paidJob = false): array
 {
     return [
         'id' => (int) $file['id'],
@@ -41,5 +41,6 @@ function cu_api_file(array $file): array
         'lines' => (int) $file['line_count'],
         'check' => $file['check_status'],
         'message' => (string) ($file['message'] ?? ''),
+        'locked' => $paidJob && (int) ($file['paid_for'] ?? 0) === 1,
     ];
 }

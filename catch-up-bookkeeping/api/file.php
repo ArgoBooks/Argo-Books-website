@@ -3,6 +3,7 @@
 
 require_once __DIR__ . '/_common.php';
 require_once __DIR__ . '/../lib/read.php';
+require_once __DIR__ . '/../lib/books.php';
 
 @set_time_limit(300);
 ignore_user_abort(true);
@@ -27,7 +28,7 @@ $hash = hash_file('sha256', $upload['tmp_name']);
 $files = cu_job_files($pdo, (int) $job['id'], false);
 foreach ($files as $file) {
     if ($file['content_hash'] === $hash) {
-        cu_json(200, ['ok' => true, 'duplicate' => true, 'file' => cu_api_file($file)]);
+        cu_json(200, ['ok' => true, 'duplicate' => true, 'file' => cu_api_file($file, cu_is_paid($job))]);
     }
 }
 if (count($files) >= CU_MAX_FILES) {
@@ -41,6 +42,11 @@ if (!cu_is_local($ip) && (rate_limit_hit('catchup_files', $ip) || rate_limit_hit
 cu_ai_deadline(microtime(true) + 270);
 $result = cu_read_file($upload['tmp_name'], $name);
 @unlink($upload['tmp_name']);
+
+// One payment is one set of books, so paid books take new files only for the accounts they already hold.
+if (cu_is_paid($job) && cu_is_other_account($result, cu_paid_accounts(cu_job_files($pdo, (int) $job['id'])))) {
+    $result = ['status' => 'skipped', 'message' => CU_OTHER_ACCOUNT_MESSAGE, 'lines' => [], 'receipt' => null] + $result;
+}
 
 try {
     $id = cu_save_file($pdo, (int) $job['id'], $name, (int) $upload['size'], $hash, $result);

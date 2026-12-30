@@ -37,6 +37,71 @@ function cu_default_category(string $type): string
     };
 }
 
+const CU_OTHER_ACCOUNT_MESSAGE = 'This file is for a different account from the books you paid for, so it was not added. Start a new set of books for it, or email contact@argorobots.com if it is the same account.';
+
+/** What identifies an account in its label: the label itself in plain lowercase words, and the last digits of its number when the label shows them. */
+function cu_account_marks(string $label): array
+{
+    $plain = trim((string) preg_replace('/[^a-z0-9]+/', ' ', strtolower($label)));
+    $marks = $plain === '' ? [] : ['label:' . $plain];
+    preg_match_all('/(?<!\d)\d{3,5}(?!\d)/', $label, $m);
+    // A year in a label, as in a file named for March 2026, is not the end of an account number.
+    foreach (array_reverse($m[0]) as $digits) {
+        if (!preg_match('/^(199\d|20[0-3]\d)$/', $digits)) {
+            $marks[] = 'digits:' . $digits;
+            break;
+        }
+    }
+    return $marks;
+}
+
+/** Whether an account label names one of the paid accounts, by the same label or the same last digits. */
+function cu_same_account(string $label, array $paidLabels): bool
+{
+    $mine = cu_account_marks($label);
+    foreach ($paidLabels as $paid) {
+        if (array_intersect($mine, cu_account_marks((string) $paid)) !== []) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** @return list<string> the accounts a payment covered, from the job's paid files */
+function cu_paid_accounts(array $files): array
+{
+    $accounts = [];
+    foreach ($files as $file) {
+        if ((int) ($file['paid_for'] ?? 0) === 1 && $file['status'] === 'done' && $file['kind'] !== 'receipt') {
+            $accounts[] = (string) ($file['detail']['account'] ?? '');
+        }
+    }
+    return $accounts;
+}
+
+/** Whether a file read into paid books would add an account the payment did not cover. Receipts have no account and are always welcome. */
+function cu_is_other_account(array $result, array $paidAccounts): bool
+{
+    return $result['status'] === 'done' && $result['kind'] !== 'receipt' && !cu_same_account((string) ($result['account'] ?? ''), $paidAccounts);
+}
+
+/** @return array{files: list<array>, refused: list<int>} the files, with any the payment did not cover that add a new account marked skipped, since one payment is one set of books */
+function cu_refuse_other_accounts(array $files): array
+{
+    $paid = cu_paid_accounts($files);
+    $refused = [];
+    foreach ($files as &$file) {
+        if ((int) ($file['paid_for'] ?? 0) === 0 && cu_is_other_account(['status' => $file['status'], 'kind' => $file['kind']] + $file['detail'], $paid)) {
+            $file['status'] = 'skipped';
+            $file['message'] = CU_OTHER_ACCOUNT_MESSAGE;
+            $file['detail'] = ['status' => 'skipped', 'message' => CU_OTHER_ACCOUNT_MESSAGE, 'lines' => []] + $file['detail'];
+            $refused[] = (int) $file['id'];
+        }
+    }
+    unset($file);
+    return ['files' => $files, 'refused' => $refused];
+}
+
 /**
  * Puts every file's transactions into one list and does the checks that need no model.
  *

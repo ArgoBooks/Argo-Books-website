@@ -16,6 +16,16 @@ if ($job['status'] === 'ready') {
 
 if ($job['status'] === 'uploading') {
     $files = cu_job_files($pdo, (int) $job['id']);
+    if (cu_is_paid($job)) {
+        $checked = cu_refuse_other_accounts($files);
+        $files = $checked['files'];
+        $refuse = $pdo->prepare("UPDATE catchup_files SET status = 'skipped', message = ?, line_count = 0, detail = ? WHERE id = ? AND job_id = ?");
+        foreach ($files as $file) {
+            if (in_array((int) $file['id'], $checked['refused'], true)) {
+                $refuse->execute([CU_OTHER_ACCOUNT_MESSAGE, cu_pack($file['detail']), $file['id'], $job['id']]);
+            }
+        }
+    }
     $readable = array_filter($files, fn($file) => $file['status'] === 'done');
     if ($readable === []) {
         cu_fail(400, 'nothing_to_build', 'None of the files could be read, so there is nothing to build yet. Add a bank statement or a bank export.');
