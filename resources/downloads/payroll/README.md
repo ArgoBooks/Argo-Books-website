@@ -29,6 +29,10 @@ Full process, including where the numbers come from and how to verify them again
 
 The US rates live in the `us/` folder next to this one, as gzipped files named `{edition}.json.gz`. See `us/README.md`.
 
+## Singapore
+
+The Singapore rates live in the `sg/` folder next to this one, as gzipped files named `{year}.json.gz`. See `sg/README.md`.
+
 ## What is here
 
 The 2026 editions, which every current build already carries embedded. They are uploaded anyway so the path is live and provably working rather than first exercised on a deadline.
