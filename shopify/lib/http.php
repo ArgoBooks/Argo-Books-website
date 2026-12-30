@@ -16,6 +16,13 @@ class ShopifyTokenRevoked extends ShopifyReauthNeeded
 }
 
 /**
+ * Shopify refused a grant with invalid_grant, as it does for a refresh token that is used up, expired or revoked.
+ */
+class ShopifyGrantRefused extends ShopifyReauthNeeded
+{
+}
+
+/**
  * Shopify answered a call with errors; $errors holds them as Shopify sent them.
  */
 class ShopifyApiError extends RuntimeException
@@ -33,6 +40,13 @@ class ShopifyApiError extends RuntimeException
  * A token could not be renewed right now; the call can be tried again later.
  */
 class ShopifyTokenUnavailable extends RuntimeException
+{
+}
+
+/**
+ * Shopify refused this server's own client id or secret, so no shop's token can be renewed until the app settings are fixed.
+ */
+class ShopifyClientRefused extends ShopifyTokenUnavailable
 {
 }
 

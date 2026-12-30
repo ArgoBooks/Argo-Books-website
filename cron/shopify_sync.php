@@ -31,7 +31,7 @@ if (!defined('SHOPIFY_SYNC_BUDGET_SECONDS')) {
 }
 
 /**
- * Bring one store up to date, counting what it did; returns ok, failed, revoked (Shopify refused its token with 401) or reopen.
+ * Bring one store up to date, counting what it did; returns ok, failed, revoked (Shopify refused its token with 401), reopen or client_refused (Shopify refused this server's client secret).
  */
 function shopify_sync_shop(PDO $pdo, int $shopId, float $deadline): string
 {
@@ -40,7 +40,7 @@ function shopify_sync_shop(PDO $pdo, int $shopId, float $deadline): string
     $step = static function (string $name, callable $work) use ($shopId, &$failed): void {
         try {
             $work();
-        } catch (ShopifyReauthNeeded $e) {
+        } catch (ShopifyReauthNeeded | ShopifyClientRefused $e) {
             throw $e;
         } catch (Throwable $e) {
             error_log('shopify_sync: ' . $name . ' for shop ' . $shopId . ' failed: ' . $e->getMessage());
@@ -111,6 +111,9 @@ function shopify_sync_shop(PDO $pdo, int $shopId, float $deadline): string
     } catch (ShopifyReauthNeeded $e) {
         error_log('shopify_sync: shop ' . $shopId . ' needs the merchant to open the app again: ' . $e->getMessage());
         return 'reopen';
+    } catch (ShopifyClientRefused $e) {
+        error_log('shopify_sync: shop ' . $shopId . ': ' . $e->getMessage());
+        return 'client_refused';
     }
 
     if ($deferred) {
@@ -303,6 +306,7 @@ try {
     $checkedShops = 0;
     $revoked = [];
     $tokenRenewed = false;
+    $clientRefused = false;
     foreach ($shopIds as $shopId) {
         if (microtime(true) >= $deadline) {
             cron_metric_incr('shops_deferred');
@@ -324,7 +328,8 @@ try {
             $revoked[] = $shopId;
         } elseif ($outcome === 'reopen') {
             cron_metric_incr('shops_need_reopen');
-        } elseif ($outcome === 'failed') {
+        } elseif ($outcome === 'failed' || $outcome === 'client_refused') {
+            $clientRefused = $clientRefused || $outcome === 'client_refused';
             $failedShops++;
             cron_metric_incr('shop_errors');
         }
@@ -336,6 +341,9 @@ try {
 
     $everyShopFailed = $checkedShops > 0 && $failedShops === $checkedShops;
     $note ??= $everyShopFailed ? 'Every store failed; see the error log.' : null;
+    if ($clientRefused) {
+        $note = trim(($note ?? '') . ' Shopify refused the app\'s client id or secret; check SHOPIFY_API_KEY and SHOPIFY_API_SECRET.');
+    }
     // The store reads use each store's own token, so they keep working while a bad Partner API setting stops every plan renewal.
     if ($plansTried > 0 && $plansFailed === $plansTried) {
         $note = trim(($note ?? '') . ' Every plan check failed; check SHOPIFY_PARTNER_TOKEN and SHOPIFY_APP_GID.');

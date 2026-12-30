@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Shopify;
 
 use PHPUnit\Framework\AssertionFailedError;
+use ShopifyClientRefused;
 use ShopifyReauthNeeded;
 use ShopifyTokenUnavailable;
 use Tests\Helpers\DatabaseTestCase;
@@ -203,6 +204,36 @@ final class TokenStoreTest extends DatabaseTestCase
         }
 
         $this->assertNull($this->storedRow()['refresh_token_enc']);
+    }
+
+    public function testWrongClientSecretKeepsTheRefreshToken(): void
+    {
+        $this->leaveTransaction();
+        $this->setTokens('shpat_old', -60, 'shprt_old', 86400);
+        shopify_http_fake(fn (): array => ['status' => 401, 'headers' => [], 'body' => json_encode(['error' => 'invalid_client'])]);
+
+        try {
+            shopify_access_token($this->pdo, $this->shopId);
+            $this->fail('Expected ShopifyClientRefused');
+        } catch (ShopifyClientRefused) {
+        }
+
+        $this->assertSame('shprt_old', portal_decrypt($this->storedRow()['refresh_token_enc']));
+    }
+
+    public function testOtherRefusalKeepsTheRefreshToken(): void
+    {
+        $this->leaveTransaction();
+        $this->setTokens('shpat_old', -60, 'shprt_old', 86400);
+        shopify_http_fake(fn (): array => ['status' => 400, 'headers' => [], 'body' => json_encode(['error' => 'invalid_request'])]);
+
+        try {
+            shopify_access_token($this->pdo, $this->shopId);
+            $this->fail('Expected ShopifyReauthNeeded');
+        } catch (ShopifyReauthNeeded) {
+        }
+
+        $this->assertSame('shprt_old', portal_decrypt($this->storedRow()['refresh_token_enc']));
     }
 
     public function testRefusedRefreshKeepsNewerToken(): void

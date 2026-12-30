@@ -23,8 +23,8 @@ function shopify_token_state(PDO $pdo, int $shopId): ?array
 /**
  * An access token for the shop's Admin API, exchanged or refreshed when the stored one is about to expire.
  *
- * @throws ShopifyReauthNeeded when there is neither a session token nor a live refresh token
- * @throws ShopifyTokenUnavailable when another request holds the token lock too long, or a refresh is asked for inside a transaction
+ * @throws ShopifyReauthNeeded when there is neither a session token nor a live refresh token, or Shopify refuses the one there is
+ * @throws ShopifyTokenUnavailable when another request holds the token lock too long, a refresh is asked for inside a transaction, or Shopify refuses this server's client secret
  */
 function shopify_access_token(PDO $pdo, int $shopId, ?string $idToken = null): string
 {
@@ -74,7 +74,7 @@ function shopify_access_token(PDO $pdo, int $shopId, ?string $idToken = null): s
                     'grant_type' => 'refresh_token',
                     'refresh_token' => portal_decrypt($state['refresh_token_enc']),
                 ]);
-            } catch (ShopifyReauthNeeded $e) {
+            } catch (ShopifyTokenRevoked | ShopifyGrantRefused $e) {
                 // A refused refresh token never works again, so later calls skip straight to asking for a session.
                 $pdo->prepare(
                     'UPDATE shopify_shops SET refresh_token_enc = NULL, refresh_expires_at = NULL
@@ -129,9 +129,16 @@ function shopify_token_request(string $shopDomain, array $grant): array
     if ($response['status'] === 400 || $response['status'] === 401) {
         error_log('shopify_token_request: ' . $grant['grant_type'] . ' refused for ' . $shopDomain . ': ' . json_encode($reason));
         $message = 'Shopify refused the ' . $grant['grant_type'] . ' grant for ' . $shopDomain;
+        $error = $reason['error'] ?? '';
         // invalid_client means this server's own client id or secret is wrong, which says nothing about the shop.
-        if ($response['status'] === 401 && ($reason['error'] ?? '') !== 'invalid_client') {
+        if ($error === 'invalid_client') {
+            throw new ShopifyClientRefused($message . ' with invalid_client; check SHOPIFY_API_KEY and SHOPIFY_API_SECRET', $response['status']);
+        }
+        if ($response['status'] === 401) {
             throw new ShopifyTokenRevoked($message, 401);
+        }
+        if ($error === 'invalid_grant') {
+            throw new ShopifyGrantRefused($message, 400);
         }
         throw new ShopifyReauthNeeded($message, $response['status']);
     }
