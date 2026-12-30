@@ -311,6 +311,34 @@ final class AgentTest extends DatabaseTestCase
         $this->assertSame(2, $calls);
     }
 
+    public function test_a_second_approval_arriving_mid_decision_publishes_nothing(): void
+    {
+        $calls = 0;
+        $http = function (string $method, string $url) use (&$calls) {
+            $calls++;
+            return str_contains($url, 'createSession')
+                ? [200, [], json_encode(['accessJwt' => 'jwt', 'did' => 'did:plc:test'])]
+                : [200, [], json_encode(['uri' => 'at://did:plc:test/app.bsky.feed.post/abc'])];
+        };
+        $id = agent_propose_post($this->pdo, null, $this->post(), $http)['proposal_id'];
+
+        // The edited text is read between the status check and the write, which is where another tab's approval lands.
+        $otherTab = new class ($this->pdo, $id) {
+            public function __construct(private \PDO $pdo, private int $id)
+            {
+            }
+
+            public function __toString(): string
+            {
+                $this->pdo->exec("UPDATE agent_proposals SET status = 'approved' WHERE id = {$this->id}");
+                return 'How to price a job: start from what an hour of your time costs you.';
+            }
+        };
+
+        $this->expectRefusal('NOT_PENDING', fn () => agent_decide($this->pdo, $id, true, ['text' => $otherTab], '', $http));
+        $this->assertSame(0, $calls, 'the post went out from both approvals');
+    }
+
     // ── Limits ──────────────────────────────────────────────────────────────
 
     public function test_the_switches_and_the_daily_caps_hold(): void

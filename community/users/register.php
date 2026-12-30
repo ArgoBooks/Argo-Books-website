@@ -48,17 +48,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $terms_agreed = isset($_POST['terms']);
     $email_marketing_consent = isset($_POST['email_marketing']);
 
-    // Define restricted terms for usernames
-    $restricted_terms = ['argo', 'admin', 'moderator', 'mod', 'staff', 'support', 'system'];
-
-    // Check if username contains any restricted terms
-    $contains_restricted = false;
-    foreach ($restricted_terms as $term) {
-        if (stripos($username, $term) !== false) {
-            $contains_restricted = true;
-            $error = 'Username cannot contain "' . $term . '"';
-            break;
-        }
+    $restricted_term = username_restricted_term($username);
+    $contains_restricted = $restricted_term !== null;
+    if ($contains_restricted) {
+        $error = 'Username cannot contain "' . $restricted_term . '"';
     }
 
     // Basic validation

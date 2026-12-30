@@ -78,6 +78,15 @@ final class RenderFormattedTextTest extends TestCase
         $this->assertTrue(is_allowed_url('HTTPS://argorobots.com/'));
     }
 
+    public function test_a_link_a_browser_would_open_elsewhere_is_not_allowed(): void
+    {
+        $this->assertFalse(is_allowed_url('https://evil.com\\@github.com/'));
+        $this->assertFalse(is_allowed_url('https://evil.com@github.com/'));
+        $this->assertFalse(is_allowed_url("https://evil.com\t@github.com/"));
+        $this->assertStringNotContainsString('<a ', render_formatted_text('[docs](https://evil.com\\@github.com/)'));
+        $this->assertTrue(is_allowed_url('https://en.wikipedia.org/wiki/Café'));
+    }
+
     public function test_typed_markup_is_shown_as_text(): void
     {
         $html = render_formatted_text('<a href="x<a href=" autofocus onfocus=alert(document.domain) x=');

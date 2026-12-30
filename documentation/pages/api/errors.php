@@ -30,7 +30,7 @@ $errorGroups = [
         'codes' => [
             'account_inactive' => ['status' => 403, 'cause' => 'The Argo Books account behind the key is not active.', 'fix' => 'The merchant needs to re-enable the API in Settings.'],
             'premium_required' => ['status' => 403, 'cause' => 'The merchant behind the key does not have Argo Books Premium, or it has ended.', 'fix' => 'Ask the merchant to upgrade or renew. The key starts working again as soon as they do.'],
-            'insufficient_scope' => ['status' => 403, 'cause' => 'The key lacks <code>read</code> or <code>write</code> for this call.', 'fix' => 'Ask the merchant for a key with the scope you need.'],
+            'insufficient_scope' => ['status' => 403, 'cause' => 'The key lacks <code>read</code> or <code>write</code> for this call, or the call imports, reverts or rejects, which only Argo Books itself does.', 'fix' => 'Ask the merchant for a key with the scope you need. Imports and rejections are made by the merchant in Argo Books.'],
             'unknown_route' => ['status' => 404, 'cause' => 'No such path.', 'fix' => 'Check the resource name against the list in Resources.'],
             'resource_missing' => ['status' => 404, 'cause' => 'No object with that id on this account.', 'fix' => 'Confirm the id, and that it belongs to the same merchant as the key.'],
             'method_not_allowed' => ['status' => 405, 'cause' => 'Wrong verb for a valid path.', 'fix' => 'Read the <code>Allow</code> header. Note updates are <code>POST</code>, not <code>PUT</code> or <code>PATCH</code>.'],

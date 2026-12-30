@@ -90,6 +90,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (!$post) {
             $response['message'] = 'Post not found';
+        } elseif (in_array($post['status'] ?? '', ['completed', 'declined'], true)) {
+            $response['message'] = 'Comments are closed on this post.';
         } else {
             // Add the comment with the logged-in user_id so the row is associated correctly from the start (and so the post-author self-reply guard inside add_comment() works).
             $comment = add_comment($post_id, $username, $email, $content, $user_id);

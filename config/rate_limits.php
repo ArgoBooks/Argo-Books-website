@@ -185,6 +185,9 @@ function rate_limits(): array
         'community_password_reset' => [_rl_env('RL_COMMUNITY_PASSWORD_RESET_MAX', 5), _rl_env('RL_COMMUNITY_PASSWORD_RESET_WINDOW', 900)],
         'community_password_reset_email' => [_rl_env('RL_COMMUNITY_PASSWORD_RESET_EMAIL_MAX', 3), _rl_env('RL_COMMUNITY_PASSWORD_RESET_EMAIL_WINDOW', 3600)],
         'community_email_change' => [_rl_env('RL_COMMUNITY_EMAIL_CHANGE_MAX', 5), _rl_env('RL_COMMUNITY_EMAIL_CHANGE_WINDOW', 3600)],
+        // The sign-up code never expires, so guesses are also capped per day, which keeps a million codes out of reach.
+        'community_verify_code' => [_rl_env('RL_COMMUNITY_VERIFY_CODE_MAX', 5), _rl_env('RL_COMMUNITY_VERIFY_CODE_WINDOW', 900)],
+        'community_verify_code_daily' => [_rl_env('RL_COMMUNITY_VERIFY_CODE_DAILY_MAX', 20), _rl_env('RL_COMMUNITY_VERIFY_CODE_DAILY_WINDOW', 86400)],
 
         // Anything else a stranger can make us send email for.
         'community_register' => [_rl_env('RL_COMMUNITY_REGISTER_MAX', 5), _rl_env('RL_COMMUNITY_REGISTER_WINDOW', 3600)],
@@ -206,6 +209,11 @@ function rate_limits(): array
         'community_post_long' => [_rl_env('RL_COMMUNITY_POST_LONG_MAX', 5), _rl_env('RL_COMMUNITY_POST_LONG_WINDOW', 3600)],
         'community_comment_short' => [_rl_env('RL_COMMUNITY_COMMENT_SHORT_MAX', 3), _rl_env('RL_COMMUNITY_COMMENT_SHORT_WINDOW', 300)],
         'community_comment_long' => [_rl_env('RL_COMMUNITY_COMMENT_LONG_MAX', 20), _rl_env('RL_COMMUNITY_COMMENT_LONG_WINDOW', 3600)],
+        'community_comment_edit' => [_rl_env('RL_COMMUNITY_COMMENT_EDIT_MAX', 10), _rl_env('RL_COMMUNITY_COMMENT_EDIT_WINDOW', 3600)],
+
+        // Mention emails, per member: in one post and its comments, and across the whole forum in an hour.
+        'community_mention_email_post' => [_rl_env('RL_COMMUNITY_MENTION_EMAIL_POST_MAX', 10), _rl_env('RL_COMMUNITY_MENTION_EMAIL_POST_WINDOW', 86400)],
+        'community_mention_email' => [_rl_env('RL_COMMUNITY_MENTION_EMAIL_MAX', 30), _rl_env('RL_COMMUNITY_MENTION_EMAIL_WINDOW', 3600)],
 
         // The public API, counted per key per minute and advertised in the account endpoint.
         'api_v1_per_minute' => [_rl_env('RL_API_V1_PER_MINUTE_MAX', 120), _rl_env('RL_API_V1_PER_MINUTE_WINDOW', 60)],

@@ -123,6 +123,35 @@ AGENT_DB_PASS="<its password>"
 
 Without these the agent gets no SQL at all. There is no fallback to the site's own database user, on purpose.
 
+Then narrow that user, in HeidiSQL, to the columns the agent may read. The check in `api/agent/lib.php` works on the words in a query, and a query can reach a column by position without naming it (`UNION`, a CTE column list), so MySQL is what keeps the hidden columns out. Log in as the cPanel account's main MySQL user, since the site's own database user cannot grant. Replace `<database>` and `<agent_reader>` with the real names, run this, and run each statement it returns:
+
+```sql
+SET SESSION group_concat_max_len = 8192;
+SELECT CONCAT('GRANT SELECT (', GROUP_CONCAT(CONCAT('`', COLUMN_NAME, '`') ORDER BY ORDINAL_POSITION SEPARATOR ', '),
+              ') ON `', TABLE_SCHEMA, '`.`', TABLE_NAME, '` TO ''<agent_reader>''@''localhost'';') AS grant_statement
+  FROM information_schema.COLUMNS
+ WHERE TABLE_SCHEMA = '<database>'
+   AND TABLE_NAME IN ('statistics', 'referral_links', 'referral_visits', 'referral_events', 'campaign_spend',
+                      'outreach_leads', 'outreach_activity_log', 'outreach_email_events', 'outreach_followups',
+                      'uninstall_feedback', 'cron_runs',
+                      'agent_runs', 'agent_actions', 'agent_journal', 'agent_notes', 'agent_proposals')
+   AND COLUMN_NAME NOT IN ('ip_address', 'ip', 'license_key', 'unsubscribe_token', 'subscription_id', 'user_id',
+                           'source_survey_other_text', 'survey_goal_other_text', 'exit_survey_text', 'comment')
+ GROUP BY TABLE_SCHEMA, TABLE_NAME;
+```
+
+The table list is `AGENT_READABLE_TABLES` and the excluded names are `AGENT_HIDDEN_COLUMNS`, both in `api/agent/lib.php`; change them together. Then take away the database-wide SELECT, copying the database name exactly as `SHOW GRANTS FOR '<agent_reader>'@'localhost';` prints it, backslash included:
+
+```sql
+REVOKE SELECT ON `<database>`.* FROM '<agent_reader>'@'localhost';
+```
+
+What follows from it:
+
+- `SELECT *` is refused on the tables that hold a hidden column, so the playbook tells the agent to name columns.
+- A column added to one of these tables later is unreadable to the agent until it is granted. Run the query again after a schema change.
+- Ticking privileges for this user again on cPanel's MySQL Databases page puts the database-wide SELECT back.
+
 ### 3. Bluesky
 
 In Bluesky, under Settings, Privacy and security, App passwords, create an app password. Add to `.env`:

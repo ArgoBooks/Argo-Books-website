@@ -1,10 +1,15 @@
 # User-uploaded files (avatars, etc.) live here. They are never code.
-# Deny serving/executing any script type, whatever the server's PHP handler is.
+# Deny any script, page or SVG type, which would run code on the server or in a visitor's browser on this site's origin.
 # Images and other static files are still served normally.
-<FilesMatch "(?i)\.(php|phtml|phar|phps|php[0-9]|cgi|pl|py|rb|asp|aspx|sh|htaccess)$">
+<FilesMatch "(?i)\.(php|phtml|phar|phps|php[0-9]|cgi|pl|py|rb|asp|aspx|sh|htaccess|html|htm|svg|svgz|xhtml|xml|js|mjs)$">
     Order allow,deny
     Deny from all
 </FilesMatch>
+
+# Browsers must take each file as the type it is served as, never guess a page from its bytes.
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>
 
 # Belt-and-suspenders for mod_php hosts (skipped under PHP-FPM/FastCGI so this
 # never triggers an "Invalid command 'php_flag'" 500).
