@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\SlowSunday;
 
+require_once PROJECT_ROOT . '/pixeltwin/lib/gifts.php';
+
 final class RestoreCodeTest extends StoreTestCase
 {
     private const EMAIL = 'player@example.test';
@@ -138,6 +140,24 @@ final class RestoreCodeTest extends StoreTestCase
         $this->assertCount(1, $this->mails);
         foreach (['/download/fishus/windows', '/download/fishus/mac', '/download/mosaicus/windows', '/download/mosaicus/mac', '9.99 CAD', '4.99 CAD'] as $needle) {
             $this->assertStringContainsString($needle, $this->mails[0]['text']);
+        }
+    }
+
+    public function test_a_failed_code_email_is_logged_by_its_kind_and_domain_without_the_code_or_address(): void
+    {
+        slowsunday_send_restore_code(self::EMAIL, '481516');
+        slowsunday_send_creator_code_email(self::EMAIL, '481516');
+        pixeltwin_send_recovery_code(self::EMAIL, '481516');
+        pixeltwin_send_gift_email(['email' => self::EMAIL, 'code' => 'ABCDEFGHJKLM', 'pets' => 1]);
+
+        $this->assertCount(4, $this->mails);
+        foreach ($this->mails as $mail) {
+            $note = slowsunday_mail_failure_note((string) ($mail['opts']['kind'] ?? 'Slow Sunday'), $mail['to'], 'SMTP is down');
+            $this->assertNotSame('Slow Sunday', $mail['opts']['kind'] ?? 'Slow Sunday', $mail['subject']);
+            $this->assertStringContainsString('@example.test', $note);
+            $this->assertStringNotContainsString('player@', $note);
+            $this->assertStringNotContainsString('481516', $note);
+            $this->assertStringNotContainsString('ABCD', $note);
         }
     }
 }

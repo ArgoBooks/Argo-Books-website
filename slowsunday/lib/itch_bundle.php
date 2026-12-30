@@ -169,5 +169,5 @@ function slowsunday_send_itch_email(string $email, array $game): bool
     $text = "$intro\n\n$steps\n\n" . slowsunday_downloads_text($game)
         . "\nIf anything is not right, just reply to this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail($email, $game['name'] . ' is unlocked', $html, $text);
+    return slowsunday_send_mail($email, $game['name'] . ' is unlocked', $html, $text, ['kind' => 'itch.io key']);
 }

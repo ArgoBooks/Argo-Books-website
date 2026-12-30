@@ -28,7 +28,7 @@ function slowsunday_mail_from(): array
 }
 
 /**
- * @param array{fromEmail?:string, fromName?:string, headers?:array} $opts overrides of the sender and extra raw header lines
+ * @param array{kind?:string, fromEmail?:string, fromName?:string, headers?:array} $opts the kind of email a failure is logged as, overrides of the sender and extra raw header lines
  */
 function slowsunday_send_mail(string $to, string $subject, string $html, string $text, array $opts = []): bool
 {
@@ -37,6 +37,8 @@ function slowsunday_send_mail(string $to, string $subject, string $html, string 
         return (bool) $fake($to, $subject, $html, $text, $opts);
     }
 
+    $kind = (string) ($opts['kind'] ?? 'Slow Sunday');
+    unset($opts['kind']);
     $from = slowsunday_mail_from();
     $result = argo_send_html_email($to, $subject, $html, array_merge([
         'fromEmail' => $from['email'],
@@ -45,9 +47,18 @@ function slowsunday_send_mail(string $to, string $subject, string $html, string 
         'textBody' => $text,
     ], $opts));
     if (!$result['success']) {
-        error_log('slowsunday: email "' . $subject . '" failed: ' . ($result['error'] ?? 'unknown'));
+        error_log(slowsunday_mail_failure_note($kind, $to, (string) ($result['error'] ?? 'unknown')));
     }
     return $result['success'];
+}
+
+/**
+ * The log line for an email that failed, naming its kind and the recipient's domain but never the subject, which can carry a sign-in, restore or gift code.
+ */
+function slowsunday_mail_failure_note(string $kind, string $to, string $error): string
+{
+    $at = strrpos($to, '@');
+    return 'slowsunday: ' . $kind . ' email to ' . ($at === false ? 'an address with no domain' : '@' . substr($to, $at + 1)) . ' failed: ' . $error;
 }
 
 function slowsunday_h(string $s): string
@@ -138,7 +149,7 @@ function slowsunday_send_receipt(array $purchase, array $game): bool
         . slowsunday_game_block_text($purchase, $game)
         . "\n$restore\n\nIf anything is not right, just reply to this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail((string) $purchase['email'], 'Your copy of ' . $game['name'], $html, $text);
+    return slowsunday_send_mail((string) $purchase['email'], 'Your copy of ' . $game['name'], $html, $text, ['kind' => 'receipt']);
 }
 
 /**
@@ -186,7 +197,7 @@ function slowsunday_send_bundle_receipt(array $purchases): bool
     );
     $text = "$intro\n\n$text\n$how\n$gamesText\nIf anything is not right, just reply to this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail((string) $first['email'], 'Your Maximus Bundle', $html, $text);
+    return slowsunday_send_mail((string) $first['email'], 'Your Maximus Bundle', $html, $text, ['kind' => 'bundle receipt']);
 }
 
 function slowsunday_send_restore_code(string $email, string $code): bool
@@ -199,7 +210,7 @@ function slowsunday_send_restore_code(string $email, string $code): bool
     $text = "Here is your code to restore your purchase: $code\n\n"
         . "Type it into the game within 15 minutes. If you did not ask for it, you can ignore this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail($email, 'Your restore code: ' . $code, $html, $text);
+    return slowsunday_send_mail($email, 'Your restore code: ' . $code, $html, $text, ['kind' => 'restore code']);
 }
 
 function slowsunday_send_creator_code_email(string $email, string $code): bool
@@ -212,7 +223,7 @@ function slowsunday_send_creator_code_email(string $email, string $code): bool
     $text = "Here is your code to sign in to your creator dashboard: $code\n\n"
         . "It works for 15 minutes. If you did not ask for it, you can ignore this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail($email, 'Your Slow Sunday Games sign-in code', $html, $text);
+    return slowsunday_send_mail($email, 'Your Slow Sunday Games sign-in code', $html, $text, ['kind' => 'creator sign-in code']);
 }
 
 /**
@@ -242,7 +253,7 @@ function slowsunday_send_links(string $email, array $purchases): bool
     $text = "Here is your receipt for the games you bought with this email, with their downloads.\n" . $text
         . "\n$restore\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail($email, 'Your Slow Sunday Games receipt', $html, $text);
+    return slowsunday_send_mail($email, 'Your Slow Sunday Games receipt', $html, $text, ['kind' => 'lost receipt']);
 }
 
 /**
@@ -275,7 +286,7 @@ function slowsunday_send_download_link(string $email, string $gameId, string $re
     $text = "Here is $name. Open this email on your computer and choose your download there.\n\n"
         . "Get $name: $url\n\n$price\n\n$ignore\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail($email, $name . ' for your computer', $html, $text);
+    return slowsunday_send_mail($email, $name . ' for your computer', $html, $text, ['kind' => 'download link']);
 }
 
 /**
@@ -301,7 +312,8 @@ function slowsunday_send_affiliate_application(array $affiliate): bool
         SLOWSUNDAY_REPLY_TO,
         'New creator application: ' . $affiliate['name'],
         slowsunday_mail_html($html . '<p>' . $where . '</p>'),
-        "$text\n$where\n"
+        "$text\n$where\n",
+        ['kind' => 'creator application']
     );
 }
 
@@ -332,7 +344,7 @@ function slowsunday_send_affiliate_approved(array $affiliate): bool
     $text = "$hello\n\n$intro\n$link\n\n" . implode("\n\n", $rest) . "\n\n$see\n$dashboard\n\n$reply\n\n"
         . "Evan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail((string) $affiliate['email'], "You're in: your Slow Sunday Games link", $html, $text);
+    return slowsunday_send_mail((string) $affiliate['email'], "You're in: your Slow Sunday Games link", $html, $text, ['kind' => 'creator approval']);
 }
 
 function slowsunday_send_affiliate_declined(array $affiliate): bool
@@ -342,5 +354,5 @@ function slowsunday_send_affiliate_declined(array $affiliate): bool
     $html = slowsunday_mail_html('<p>' . slowsunday_h($hello) . '</p><p>' . slowsunday_h($body) . '</p>', 'Evan');
     $text = "$hello\n\n$body\n\nEvan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail((string) $affiliate['email'], 'Thanks for applying to Slow Sunday Games', $html, $text);
+    return slowsunday_send_mail((string) $affiliate['email'], 'Thanks for applying to Slow Sunday Games', $html, $text, ['kind' => 'creator decline']);
 }

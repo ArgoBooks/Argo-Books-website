@@ -82,7 +82,7 @@ function pixeltwin_send_recovery_code(string $email, string $code): bool
     $text = "Here is your code to get your photo pets back: $code\n\n"
         . "Type it into Pixel Twin within 15 minutes. If you did not ask for it, you can ignore this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail($email, 'Your Pixel Twin code: ' . $code, $html, $text);
+    return slowsunday_send_mail($email, 'Your Pixel Twin code: ' . $code, $html, $text, ['kind' => 'Pixel Twin recovery code']);
 }
 
 // A caller answers the same whether or not this returns a code, so the endpoint never shows who has bought.

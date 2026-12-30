@@ -183,7 +183,7 @@ function pixeltwin_send_gift_email(array $gift): bool
     $text = "Thank you for giving $what in Pixel Twin! Here is the gift code:\n\n$code\n\n$how\n\n"
         . "Stripe has emailed your receipt. If anything is not right, just reply to this email.\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
-    return slowsunday_send_mail((string) $gift['email'], 'Your Pixel Twin gift code: ' . $code, $html, $text);
+    return slowsunday_send_mail((string) $gift['email'], 'Your Pixel Twin gift code: ' . $code, $html, $text, ['kind' => 'gift code']);
 }
 
 /**

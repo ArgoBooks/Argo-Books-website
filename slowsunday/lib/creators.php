@@ -466,6 +466,7 @@ function slowsunday_send_creator(PDO $pdo, int $id): array
         }
         $mail = slowsunday_creator_mail_body($creator, $game, $creator['draft_body'], $classCode, $affiliate);
         $sent = $given !== 'bad_email' && slowsunday_send_mail($creator['email'], $creator['draft_subject'], $mail['html'], $mail['text'], [
+            'kind' => 'creator outreach',
             'fromEmail' => SLOWSUNDAY_REPLY_TO,
             'fromName' => 'Evan',
             'headers' => array_merge(['Message-ID: ' . $messageId], slowsunday_unsubscribe_headers($creator)),
@@ -578,6 +579,7 @@ function slowsunday_send_followup(PDO $pdo, int $id, string $subject, string $bo
             . '<p style="font-size:13px;color:#7a6a58;">Not interested? <a href="' . slowsunday_h($unsubscribe) . '" style="color:#7a6a58;">Unsubscribe</a></p>';
         $text = $body . "\n\nNot interested? Unsubscribe: $unsubscribe\n\nEvan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
         $sent = slowsunday_send_mail($creator['email'], $subject, slowsunday_mail_html($html, 'Evan'), $text, [
+            'kind' => 'creator follow-up',
             'fromEmail' => SLOWSUNDAY_REPLY_TO,
             'fromName' => 'Evan',
             'headers' => array_merge([

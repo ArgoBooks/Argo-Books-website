@@ -77,6 +77,7 @@ function slowsunday_send_news_confirmation(array $subscriber): bool
         . "Unsubscribe: $unsubscribe\n\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
 
     return slowsunday_send_mail((string) $subscriber['email'], 'Confirm your email for Slow Sunday Games news', $html, $text, [
+        'kind' => 'news confirmation',
         'headers' => ['List-Unsubscribe: <' . $unsubscribe . '>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'],
     ]);
 }
