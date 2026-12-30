@@ -533,8 +533,8 @@ return [
         ],
     ],
     'ZA' => [
-        'lines' => ['South African', 'accounting for', 'small business'],
-        'subtitle' => 'Send invoices, scan receipts, log trips at the SARS rate per km, and see the VAT you owe each period. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
+        'lines' => ['Accounting and payroll', 'for South African', 'small business'],
+        'subtitle' => 'Send invoices, scan receipts, see the VAT you owe each period, and run payroll with PAYE, UIF and IRP5s. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
         'local' => null,
     ],
     'ZW' => [

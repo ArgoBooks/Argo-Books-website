@@ -11,15 +11,16 @@ include __DIR__ . '/../../docs-header.php';
 ?>
 
         <div class="docs-content">
-            <p>Argo Books includes a payroll engine for employers in Canada, India, Singapore and the United States. Add your
+            <p>Argo Books includes a payroll engine for employers in Canada, India, Singapore, South Africa and the United States. Add your
             employees, run a pay period, and Argo Books calculates the withholdings, then posts the net pay
             straight into your books as an expense. In Canada that means CPP, EI and income tax. In the US it
             means federal income tax, Social Security and Medicare, plus state and local taxes. In India it
             means PF, ESI, Professional Tax, Labour Welfare Fund and income tax (TDS) on salaries. In Singapore
-            it means CPF, the Skills Development Levy and the community funds.</p>
+            it means CPF, the Skills Development Levy and the community funds. In South Africa it means PAYE,
+            UIF, SDL and the Employment Tax Incentive.</p>
 
             <div class="info-box">
-                <p><strong>Note:</strong> Payroll is part of the Premium with payroll plan, which covers companies in Canada, India, Singapore and the US with any number of employees for $<?= number_format(premium_plan_price('premium_payroll', 'monthly'), 0) ?> CAD a month or $<?= number_format(premium_plan_price('premium_payroll', 'yearly'), 0) ?> CAD a year. Your company's country decides which payroll you run. A Canadian company follows CRA and Revenu Québec rules and produces T4, RL-1 and ROE forms. A US company follows IRS and state rules and produces W-2s and quarterly returns. An Indian company follows the Labour Codes and the Income-tax Act and produces Form V payslips, the EPFO and ESIC files and the Form 138 quarterly TDS file. A Singapore company follows CPF Board, MOM and IRAS rules and produces itemised payslips, the CPF EZPay file and the IR8A file. Each company pays employees in its own country. <a href="../getting-started/version-comparison.php" class="link">See the version comparison</a> for what each plan includes.</p>
+                <p><strong>Note:</strong> Payroll is part of the Premium with payroll plan, which covers companies in Canada, India, Singapore, South Africa and the US with any number of employees for $<?= number_format(premium_plan_price('premium_payroll', 'monthly'), 0) ?> CAD a month or $<?= number_format(premium_plan_price('premium_payroll', 'yearly'), 0) ?> CAD a year. Your company's country decides which payroll you run. A Canadian company follows CRA and Revenu Québec rules and produces T4, RL-1 and ROE forms. A US company follows IRS and state rules and produces W-2s and quarterly returns. An Indian company follows the Labour Codes and the Income-tax Act and produces Form V payslips, the EPFO and ESIC files and the Form 138 quarterly TDS file. A Singapore company follows CPF Board, MOM and IRAS rules and produces itemised payslips, the CPF EZPay file and the IR8A file. A South African company follows SARS and Department of Employment and Labour rules and produces payslips, the EMP201 figures, the UIF declaration file, the e@syFile import file and IRP5 certificates. Each company pays employees in its own country. <a href="../getting-started/version-comparison.php" class="link">See the version comparison</a> for what each plan includes.</p>
                 <p>Without the payroll plan, your existing employees and pay runs stay listed, you can view and download pay stubs, open the payroll reports, and void a pay run. Running payroll, recording a remittance, payroll setup, year-end forms, and adding, editing, archiving or recording a Record of Employment for an employee open the upgrade window instead.</p>
             </div>
 
@@ -199,6 +200,18 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Leaving employees:</strong> For an employee who isn't a citizen, Argo Books tells you whether IR21 tax clearance is needed, holds their pay from the notice date, and works out their final pay</li>
             </ul>
 
+            <h2>South Africa</h2>
+            <p>South African employees can be paid weekly, fortnightly or monthly. PAYE follows the SARS tables
+            with the tax rebates and medical credits, and each pay is checked against the tax year so far. UIF
+            is worked out up to its monthly ceiling, and SDL is added once your yearly payroll is above the
+            limit.</p>
+            <ul>
+                <li><strong>Employment Tax Incentive:</strong> For qualifying young employees, Argo Books works out the incentive each month and takes it off what you pay SARS, carrying any unused amount forward</li>
+                <li><strong>Each month:</strong> Copy the EMP201 figures into eFiling, record the payment with its PRN, and make the UIF declaration file to email or upload</li>
+                <li><strong>Year end:</strong> The EMP501 check compares your EMP201s, payments and certificates, then Argo Books makes the e@syFile import file and prints each IRP5 or IT3(a)</li>
+                <li><strong>Leaving employees:</strong> Work out the final pay with unused leave, then print the UI-19, their certificate and a certificate of service</li>
+            </ul>
+
             <h2>What Payroll Does Not Cover</h2>
             <p>Argo Books handles the common case for small employers. It does not currently support:</p>
             <ul>
@@ -209,8 +222,9 @@ include __DIR__ . '/../../docs-header.php';
                 <li>US territories, household employees, or farm workers filed on Form 943</li>
                 <li>Indian payroll for tax years before 2026-27, weekly or fortnightly pay in India, employees who aren't resident in India, and minimum wage tables</li>
                 <li>The Foreign Worker Levy, Appendix 8B, pensionable or voluntary CPF, weekly or fortnightly pay in Singapore, and more than one CPF Submission Number</li>
+                <li>South African tax directive applications, defined benefit pension funds, share schemes, employer-provided accommodation, sick leave balances, and more than one PAYE reference</li>
                 <li>Direct deposit or paying employees from within the app</li>
-                <li>Filing or paying taxes for you, with CRA, Revenu Québec, the IRS, the SSA, a state, a local tax collector, the EPFO, ESIC, the Income Tax Department, the CPF Board or IRAS</li>
+                <li>Filing or paying taxes for you, with CRA, Revenu Québec, the IRS, the SSA, a state, a local tax collector, the EPFO, ESIC, the Income Tax Department, the CPF Board, IRAS, SARS or the Department of Employment and Labour</li>
             </ul>
             <p>Year-end forms are generated for you to file yourself. See <a href="payroll-year-end.php" class="link">Payroll Year-End</a>.</p>
 

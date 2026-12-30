@@ -42,7 +42,7 @@ if (is_array($mileage)) {
         }
     }
 }
-$payrollCountries = ['CA' => true, 'IN' => true, 'SG' => true, 'US' => true];
+$payrollCountries = ['CA' => true, 'IN' => true, 'SG' => true, 'US' => true, 'ZA' => true];
 
 $countryNotes = [
     'GB' => [
@@ -65,6 +65,13 @@ $countryNotes = [
         'paragraphs' => [
             'Payroll works out CPF for citizens and permanent residents, including the lower rates in the first two years of permanent residence, the Skills Development Levy and the CDAC, ECF, MBMF and SINDA funds. Each month it makes the CPF payment file for EZPay. At year end it makes the IR8A file for IRAS and Appendix 8A for benefits in kind, and it tells you when an employee who is leaving needs IR21 tax clearance.',
             'Not included: the Foreign Worker Levy, which MOM bills you for directly; Appendix 8B; sending the IR8A or IR21 to IRAS from the app; pensionable and voluntary CPF; weekly or fortnightly pay; and more than one CPF Submission Number per company.',
+        ],
+    ],
+    'ZA' => [
+        'title' => 'Payroll in South Africa',
+        'paragraphs' => [
+            'Payroll runs weekly, fortnightly or monthly pay with PAYE, UIF, SDL and the Employment Tax Incentive, plus travel and other allowances, company cars, staff loans, retirement funds and medical aid. It gives you payslips, the EMP201 figures to type into eFiling, the UIF declaration file, and at year end the EMP501 check, the e@syFile import file and printed IRP5 and IT3(a) certificates. For someone leaving it works out the final pay and prints the UI-19 and a certificate of service, and it gives the COIDA Return of Earnings figures.',
+            'Not included: sending returns straight to SARS or the Department of Employment and Labour; online COIDA filing; applying for tax directives, so severance and retirement lump sum tax is typed in from the directive; defined benefit pension funds; donations through payroll; long service awards; share schemes and employer-provided accommodation; the Employment Tax Incentive in special economic zones; the foreign employment exemption; more than one PAYE reference per company; and sick leave and family responsibility leave balances.',
         ],
     ],
 ];
@@ -181,7 +188,7 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>Currency:</strong> the currency the country uses. A company can keep its books in any currency, and Argo Books checks with you if it doesn't match the company's country.</li>
                 <li><strong>Sales tax:</strong> Argo Books knows the country's sales tax rules and files each period with its due date. See <a class="link" href="../features/sales-tax.php">Sales Tax</a>.</li>
-                <li><strong>Payroll:</strong> pay runs with the country's tax deductions, pay stubs and year-end forms. Payroll is available in Canada, India, Singapore and the United States. See <a class="link" href="../features/payroll.php">Payroll</a>.</li>
+                <li><strong>Payroll:</strong> pay runs with the country's tax deductions, pay stubs and year-end forms. Payroll is available in Canada, India, Singapore, South Africa and the United States. See <a class="link" href="../features/payroll.php">Payroll</a>.</li>
                 <li><strong>Mileage rates:</strong> trips are logged at the country's official rate per mile or kilometre. See <a class="link" href="../features/mileage-log.php">Mileage Log</a>.</li>
             </ul>
 
