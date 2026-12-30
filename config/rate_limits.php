@@ -204,6 +204,10 @@ function rate_limits(): array
         'community_comment_short' => [_rl_env('RL_COMMUNITY_COMMENT_SHORT_MAX', 3), _rl_env('RL_COMMUNITY_COMMENT_SHORT_WINDOW', 300)],
         'community_comment_long' => [_rl_env('RL_COMMUNITY_COMMENT_LONG_MAX', 20), _rl_env('RL_COMMUNITY_COMMENT_LONG_WINDOW', 3600)],
 
+        // Mention emails, per member: in one post and its comments, and across the whole forum in an hour.
+        'community_mention_email_post' => [_rl_env('RL_COMMUNITY_MENTION_EMAIL_POST_MAX', 10), _rl_env('RL_COMMUNITY_MENTION_EMAIL_POST_WINDOW', 86400)],
+        'community_mention_email' => [_rl_env('RL_COMMUNITY_MENTION_EMAIL_MAX', 30), _rl_env('RL_COMMUNITY_MENTION_EMAIL_WINDOW', 3600)],
+
         // The public API, counted per key per minute and advertised in the account endpoint.
         'api_v1_per_minute' => [_rl_env('RL_API_V1_PER_MINUTE_MAX', 120), _rl_env('RL_API_V1_PER_MINUTE_WINDOW', 60)],
 

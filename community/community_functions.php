@@ -1,6 +1,26 @@
 <?php
 require_once __DIR__ . '/../email_sender.php';
 require_once __DIR__ . '/../email_marketing.php';
+require_once __DIR__ . '/../rate_limit_helper.php';
+
+/** Emails the members a post or comment mentions, within the mention limits in config/rate_limits.php, and returns the ids emailed. */
+function send_mention_emails(array $mentions, int $author_id, int $post_id, int $comment_id, string $author_name, string $post_title, string $content): array
+{
+    $emailed = [];
+    foreach (array_unique($mentions) as $mention_username) {
+        $mentioned_id = function_exists('get_user_id_by_username') ? (int) get_user_id_by_username($mention_username) : 0;
+        if ($mentioned_id === 0 || $mentioned_id === $author_id || isset($emailed[$mentioned_id])) {
+            continue;
+        }
+        // A post with a long list of names, or one member mentioning people all day, would otherwise send mail to everyone named.
+        if (rate_limit_hit('community_mention_email_post', $author_id . ':' . $post_id) || rate_limit_hit('community_mention_email', (string) $author_id)) {
+            break;
+        }
+        send_mention_email($mentioned_id, $post_id, $comment_id, $author_name, $post_title, $content);
+        $emailed[$mentioned_id] = true;
+    }
+    return $emailed;
+}
 
 /**
  * Get all posts with vote counts, ordered by creation date (newest first)
@@ -82,17 +102,8 @@ function add_post($user_id, $user_name, $user_email, $title, $content, $post_typ
         if ($has_mentions && function_exists('create_mention_notifications')) {
             create_mention_notifications($mentions, $post_id, 0, $user_id);
 
-            // Email each mentioned user (skipping the author themselves).
             // Gated by community_digest preference inside send_mention_email().
-            foreach (array_unique($mentions) as $mention_username) {
-                $mentioned_id = function_exists('get_user_id_by_username')
-                    ? get_user_id_by_username($mention_username)
-                    : null;
-                if (!$mentioned_id || (int) $mentioned_id === (int) $user_id) {
-                    continue;
-                }
-                send_mention_email((int) $mentioned_id, (int) $post_id, 0, $user_name, $title, $content);
-            }
+            send_mention_emails($mentions, (int) $user_id, (int) $post_id, 0, $user_name, $title, $content);
         }
 
         send_notification_email('new_post', [
@@ -211,16 +222,7 @@ function add_comment($post_id, $user_name, $user_email, $content, $user_id = nul
         if ($has_mentions && function_exists('create_mention_notifications')) {
             create_mention_notifications($mentions, $post_id, $comment_id, $user_id);
 
-            foreach (array_unique($mentions) as $mention_username) {
-                $mentioned_id = function_exists('get_user_id_by_username')
-                    ? get_user_id_by_username($mention_username)
-                    : null;
-                if (!$mentioned_id || (int) $mentioned_id === (int) $user_id) {
-                    continue;
-                }
-                send_mention_email((int) $mentioned_id, (int) $post_id, (int) $comment_id, $user_name, $post['title'] ?? '', $content);
-                $emailed_user_ids[(int) $mentioned_id] = true;
-            }
+            $emailed_user_ids = send_mention_emails($mentions, (int) $user_id, (int) $post_id, (int) $comment_id, $user_name, $post['title'] ?? '', $content);
         }
 
         // Email the post author about the new reply, unless they ARE the
