@@ -297,7 +297,7 @@ final class BooksTest extends TestCase
 
         $this->assertSame(
             ['id' => 1, 'date' => '2026-01-03', 'desc' => 'AMZN', 'payee' => 'Amazon', 'amount' => -20.0, 'account' => 'Visa', 'type' => 'expense',
-                'category' => 'Supplies', 'sure' => true, 'receipt' => false, 'paired' => false],
+                'category' => 'Supplies', 'sure' => true, 'receipt' => false, 'paired' => false, 'currency' => null],
             cu_public_line($books['lines'][0])
         );
     }
