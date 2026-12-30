@@ -149,7 +149,7 @@ final class PlanPagesTest extends TestCase
         $pdo = $GLOBALS['pdo'];
         $saved = $pdo->query('SELECT rates, source FROM exchange_rates WHERE rate_date = CURDATE()')->fetch(\PDO::FETCH_ASSOC);
         $pdo->prepare("REPLACE INTO exchange_rates (rate_date, rates, source) VALUES (CURDATE(), ?, 'openexchangerates')")
-            ->execute([json_encode(['USD' => 1, 'CAD' => 1.37, 'INR' => 85])]);
+            ->execute([json_encode(['USD' => 1, 'CAD' => 1.37, 'INR' => 85, 'HKD' => 7.8])]);
         return function () use ($pdo, $saved): void {
             if ($saved === false) {
                 $pdo->exec('DELETE FROM exchange_rates WHERE rate_date = CURDATE()');
@@ -181,19 +181,64 @@ final class PlanPagesTest extends TestCase
     {
         $restore = $this->useRates();
         try {
-            $html = $this->page('/pricing/?country=US');
+            $html = $this->page('/pricing/?country=HK');
         } finally {
             $restore();
         }
 
-        $this->assertStringContainsString('<span class="pcard-currency">&asymp; $</span>', $html);
-        $this->assertStringContainsString('data-cycle="monthly">11</span>', $html);
-        $this->assertStringContainsString('USD/month', $html);
+        $this->assertStringContainsString('<span class="pcard-currency">&asymp; HK$</span>', $html);
+        $this->assertStringContainsString('data-cycle="monthly">88</span>', $html);
+        $this->assertStringContainsString('HKD/month', $html);
         $this->assertStringContainsString("CA$15 a month, charged in your currency at Stripe&#039;s rate, plus any sales tax", $html);
-        $this->assertStringContainsString('Billed annually at CA$150, about $113 USD', $html);
-        $this->assertStringContainsString('Save up to about $45', $html);
-        $this->assertStringContainsString('Premium for about $11 USD/month', $html);
-        $this->assertStringNotContainsString('GST included', $html);
+        $this->assertStringContainsString('Billed annually at CA$150, about HK$880 HKD', $html);
+        $this->assertStringContainsString('Save up to about HK$352', $html);
+        $this->assertStringContainsString('Premium for about HK$88 HKD/month', $html);
+        $this->assertStringNotContainsString('included</p>', $html);
+    }
+
+    public function test_a_visitor_from_the_us_sees_dollar_prices_with_tax_added_at_checkout(): void
+    {
+        $html = $this->page('/pricing/?country=US');
+
+        $this->assertStringContainsString('<span class="pcard-currency">$</span>', $html);
+        $this->assertStringContainsString('data-cycle="monthly">12</span>', $html);
+        $this->assertStringContainsString('data-cycle="monthly">24</span>', $html);
+        $this->assertStringContainsString('USD/month', $html);
+        $this->assertStringContainsString('Billed annually at $120 USD', $html);
+        $this->assertStringContainsString('Billed annually at $240 USD', $html);
+        $this->assertStringContainsString('<p class="pcard-alt">Sales tax added at checkout</p>', $html);
+        $this->assertStringNotContainsString('&asymp;', $html);
+    }
+
+    public function test_a_visitor_from_germany_sees_euro_prices_with_vat_included(): void
+    {
+        $html = $this->page('/pricing/?country=DE');
+
+        $this->assertStringContainsString('<span class="pcard-currency">€</span>', $html);
+        $this->assertStringContainsString('data-cycle="monthly">9</span>', $html);
+        $this->assertStringContainsString('data-cycle="yearly">7.50</span>', $html);
+        $this->assertStringContainsString('Billed annually at €90 EUR', $html);
+        $this->assertStringContainsString('<p class="pcard-alt">VAT included</p>', $html);
+    }
+
+    public function test_a_currency_written_after_the_number_keeps_its_place(): void
+    {
+        $html = $this->page('/pricing/?country=PL');
+
+        $this->assertStringContainsString('data-cycle="monthly">19</span>', $html);
+        $this->assertStringContainsString('<span class="pcard-period">zł/month</span>', $html);
+        $this->assertStringContainsString('19 zł/month', $html);
+        $this->assertStringContainsString('Billed annually at 190 zł', $html);
+    }
+
+    public function test_a_visitor_where_premium_is_not_sold_gets_the_free_plan_and_no_checkout(): void
+    {
+        $html = $this->page('/pricing/?country=CN');
+
+        $this->assertStringContainsString('class="pcard pcard-unavailable"', $html);
+        $this->assertStringContainsString("Premium can't be bought from your country.", html_entity_decode($html, ENT_QUOTES));
+        $this->assertStringNotContainsString('href="premium/?billing', $html);
+        $this->assertStringContainsString('class="pcard pcard-free"', $html);
     }
 
     public function test_the_plans_api_keeps_its_cad_fields_and_adds_the_local_prices(): void
@@ -215,6 +260,29 @@ final class PlanPagesTest extends TestCase
         $this->assertEquals(15, $local['cad']['premium_monthly_price']);
     }
 
+    public function test_the_plans_api_gives_a_table_price_and_its_tax_note(): void
+    {
+        $local = json_decode($this->page('/api/pricing/plans.php?country=DE'), true)['pricing']['local'];
+
+        $this->assertSame('EUR', $local['currency']);
+        $this->assertSame('€', $local['symbol']);
+        $this->assertTrue($local['exact']);
+        $this->assertTrue($local['sellable']);
+        $this->assertEquals(9, $local['premium_monthly_price']);
+        $this->assertEquals(90, $local['premium_yearly_price']);
+        $this->assertSame('VAT included', $local['tax_note']);
+        // Older app versions write "GST included" whenever this is true.
+        $this->assertFalse($local['tax_included']);
+    }
+
+    public function test_the_plans_api_says_where_premium_is_not_sold(): void
+    {
+        $local = json_decode($this->page('/api/pricing/plans.php?country=CN'), true)['pricing']['local'];
+
+        $this->assertFalse($local['sellable']);
+        $this->assertSame('CAD', $local['currency']);
+    }
+
     public function test_the_plans_api_starts_no_session_for_an_app_that_sends_no_user_agent(): void
     {
         $body = file_get_contents(self::$baseUrl . '/api/pricing/plans.php?country=IN', false, stream_context_create(['http' => ['user_agent' => '']]));
@@ -233,11 +301,12 @@ final class PlanPagesTest extends TestCase
         $this->assertEquals(30, $local['premium_payroll_monthly_price']);
     }
 
-    public function test_the_terms_state_the_rupee_prices(): void
+    public function test_the_terms_say_local_prices_are_charged_as_shown(): void
     {
-        $text = html_entity_decode(strip_tags($this->page('/legal/terms.php')));
+        $text = preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($this->page('/legal/terms.php')), ENT_QUOTES));
 
-        $this->assertStringContainsString('In India, Premium is ₹399 a month or ₹3,999 a year and Premium with payroll ₹799 a month or ₹7,999 a year, GST included.', $text);
+        $this->assertStringContainsString('Where we offer Premium in your own currency, you pay the price shown in that currency on our pricing page, which also says whether tax is included in it or added at checkout.', $text);
+        $this->assertStringNotContainsString('₹', $text);
     }
 
     public function test_a_rupee_subscriber_changes_plan_by_checkout(): void

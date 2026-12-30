@@ -795,10 +795,12 @@ final class StripePremiumTest extends IntegrationTestCase
     /** Today's rates against the US dollar: one Canadian dollar buys 85 / 1.37 rupees. */
     private function useRates(): void
     {
-        $this->savedRates = $this->pdo->query('SELECT rates, source FROM exchange_rates WHERE rate_date = CURDATE()')->fetch(\PDO::FETCH_ASSOC);
+        if (!$this->ratesSet) {
+            $this->savedRates = $this->pdo->query('SELECT rates, source FROM exchange_rates WHERE rate_date = CURDATE()')->fetch(\PDO::FETCH_ASSOC);
+        }
         $this->ratesSet = true;
         $this->pdo->prepare("REPLACE INTO exchange_rates (rate_date, rates, source) VALUES (CURDATE(), ?, 'openexchangerates')")
-            ->execute([json_encode(['USD' => 1, 'CAD' => 1.37, 'INR' => 85])]);
+            ->execute([json_encode(['USD' => 1, 'CAD' => 1.37, 'INR' => 85, 'EUR' => 0.92, 'JPY' => 150])]);
     }
 
     /** A subscription Stripe bills in rupees from the CAD price's INR option, with its first invoice paid and GST inside the total. */
@@ -824,14 +826,171 @@ final class StripePremiumTest extends IntegrationTestCase
         return $row;
     }
 
-    public function test_a_checkout_from_india_is_charged_in_rupees_and_others_in_the_currency_stripe_picks(): void
+    /** The checkouts started so far, each with the price group its price was asked for. */
+    private function checkouts(): array
     {
-        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'IN']);
-        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'US']);
+        $checkouts = [];
+        $group = null;
+        foreach ($this->stripeCalls as [$op, $arg]) {
+            if ($op === 'price.for') {
+                $group = $arg['group'] ?? null;
+            } elseif ($op === 'checkout.create') {
+                $checkouts[] = ['group' => $group, 'params' => $arg];
+            }
+        }
+        return $checkouts;
+    }
 
-        $calls = array_values(array_filter($this->stripeCalls, fn($call) => $call[0] === 'checkout.create'));
-        $this->assertSame('inr', $calls[0][1]['currency']);
-        $this->assertArrayNotHasKey('currency', $calls[1][1]);
+    public function test_a_checkout_charges_the_buyers_own_price_in_its_currency(): void
+    {
+        foreach (['IN', 'US', 'DE', 'JP'] as $country) {
+            premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => $country]);
+        }
+
+        $checkouts = $this->checkouts();
+        $this->assertSame(['inr_399_3999_799_7999_incl', 'inr'], [$checkouts[0]['group'], $checkouts[0]['params']['currency']]);
+        $this->assertSame(['usd_12_120_24_240_excl', 'usd'], [$checkouts[1]['group'], $checkouts[1]['params']['currency']]);
+        $this->assertSame(['eur_9_90_incl', 'eur'], [$checkouts[2]['group'], $checkouts[2]['params']['currency']]);
+        $this->assertSame(['jpy_980_9800_incl', 'jpy'], [$checkouts[3]['group'], $checkouts[3]['params']['currency']]);
+        $this->assertSame('eur_9_90_incl', $checkouts[2]['params']['metadata']['argo_price_group']);
+        $this->assertSame('DE', $checkouts[2]['params']['subscription_data']['metadata']['argo_country']);
+    }
+
+    public function test_a_checkout_without_a_price_of_its_own_leaves_the_currency_to_stripe(): void
+    {
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'HK']);
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'CA']);
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', []);
+
+        foreach ($this->checkouts() as $checkout) {
+            $this->assertSame('cad', $checkout['group']);
+            $this->assertArrayNotHasKey('currency', $checkout['params']);
+        }
+    }
+
+    public function test_payroll_comes_from_the_same_currency_where_it_has_a_price_and_from_cad_elsewhere(): void
+    {
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['country' => 'PR'], 'premium_payroll');
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['country' => 'DE'], 'premium_payroll');
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['country' => 'ZA'], 'premium_payroll');
+
+        $checkouts = $this->checkouts();
+        $this->assertSame(['usd_12_120_24_240_excl', 'usd'], [$checkouts[0]['group'], $checkouts[0]['params']['currency']]);
+        $this->assertSame('cad', $checkouts[1]['group']);
+        $this->assertArrayNotHasKey('currency', $checkouts[1]['params']);
+        $this->assertSame(['zar_99_990_199_1990_incl', 'zar'], [$checkouts[2]['group'], $checkouts[2]['params']['currency']]);
+    }
+
+    public function test_premium_cannot_be_bought_from_a_country_stripe_does_not_sell_to(): void
+    {
+        foreach (['CN', 'RU', 'ir'] as $country) {
+            try {
+                premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => $country]);
+                $this->fail("a checkout started from $country");
+            } catch (\PremiumNotSoldThere) {
+            }
+        }
+        $this->assertSame([], $this->checkouts());
+    }
+
+    public function test_a_customer_billed_in_one_currency_is_only_reused_for_the_same_currency(): void
+    {
+        $this->useRates();
+        $this->stripeSubscriptions['sub_eur_first'] = $this->localSubscription('sub_eur_first', 'eur', 900, 756, 'eur_9_90_incl');
+        premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_eur_first'));
+
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'AT']);
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'FR']);
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'US']);
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'CA']);
+
+        $checkouts = $this->checkouts();
+        $this->assertSame('cus_test_1', $checkouts[0]['params']['customer']);
+        $this->assertSame('cus_test_1', $checkouts[1]['params']['customer']);
+        $this->assertSame('eur_7_70_incl', $checkouts[1]['group']);
+        $this->assertArrayNotHasKey('customer', $checkouts[2]['params']);
+        $this->assertArrayNotHasKey('customer', $checkouts[3]['params']);
+    }
+
+    /** A subscription Stripe bills in $currency from a group price's currency option, with its first invoice paid and the tax inside the total. */
+    private function localSubscription(string $id, string $currency, int $amount, int $beforeTax, string $group, string $interval = 'month', string $product = 'argo_books_premium'): array
+    {
+        $subscription = $this->stripeSubscription($id, $interval, $interval === 'year' ? 15000 : 1500, product: $product);
+        $subscription['currency'] = $currency;
+        $subscription['items']['data'][0]['price']['id'] = "price_$group";
+        $subscription['items']['data'][0]['price']['currency'] = 'cad';
+        $subscription['items']['data'][0]['price']['metadata'] = ['argo_price_group' => $group];
+        $subscription['items']['data'][0]['price']['currency_options'] = [
+            'cad' => ['unit_amount' => $interval === 'year' ? 15000 : 1500, 'tax_behavior' => 'exclusive'],
+            $currency => ['unit_amount' => $amount, 'tax_behavior' => 'inclusive'],
+        ];
+        $subscription['latest_invoice'] = ['id' => "in_first_$id", 'total_excluding_tax' => $beforeTax, 'total' => $amount, 'amount_paid' => $amount, 'currency' => $currency];
+        return $subscription;
+    }
+
+    public function test_a_paid_checkout_in_a_zero_decimal_currency_stores_whole_yen(): void
+    {
+        $this->useRates();
+        $this->stripeSubscriptions['sub_jpy'] = $this->localSubscription('sub_jpy', 'jpy', 980, 891, 'jpy_980_9800_incl');
+
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_jpy'));
+
+        // 891 yen before the 10% consumption tax is 8.14 CAD at 150 / 1.37 yen a dollar.
+        $this->assertSame('891.00', $row['charged_amount']);
+        $this->assertSame('JPY', $row['charged_currency']);
+        $this->assertSame('8.14', $row['amount']);
+        $this->assertSame('CAD', $row['currency']);
+        $this->assertSame('891.00', $this->payments($row['subscription_id'])[0]['charged_amount']);
+    }
+
+    public function test_a_paid_checkout_in_euros_stores_the_cad_value_and_the_euros_charged(): void
+    {
+        $this->useRates();
+        $this->stripeSubscriptions['sub_eur'] = $this->localSubscription('sub_eur', 'eur', 900, 756, 'eur_9_90_incl');
+
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_eur'));
+
+        // 7.56 euros before VAT is 11.26 CAD at 0.92 / 1.37 euros a dollar.
+        $this->assertSame('7.56', $row['charged_amount']);
+        $this->assertSame('EUR', $row['charged_currency']);
+        $this->assertSame('11.26', $row['amount']);
+    }
+
+    public function test_the_billing_page_offers_the_subscribers_own_price_group(): void
+    {
+        $this->useRates();
+        $this->stripeSubscriptions['sub_eur_portal'] = $this->localSubscription('sub_eur_portal', 'eur', 900, 756, 'eur_9_90_incl');
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_eur_portal'));
+
+        premium_billing_portal_url($row);
+
+        $call = $this->portalCalls()[0];
+        $this->assertSame('eur_9_90_incl', $call['group']);
+        $this->assertTrue($call['plan_switching']);
+        $this->assertFalse(premium_can_add_payroll($row));
+    }
+
+    public function test_a_dollar_subscriber_can_add_payroll_at_the_us_payroll_price(): void
+    {
+        $this->useRates();
+        $this->stripeSubscriptions['sub_usd_portal'] = $this->localSubscription('sub_usd_portal', 'usd', 900, 900, 'usd_9_90_excl');
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_usd_portal'));
+
+        $this->assertTrue(premium_can_add_payroll($row));
+        premium_billing_portal_url($row, 'premium_payroll');
+
+        $call = $this->portalCalls()[0];
+        $this->assertSame('usd_9_90_excl', $call['group']);
+        $this->assertSame('premium_payroll', $call['switch']['plan']);
+    }
+
+    public function test_a_billing_page_for_a_cad_subscriber_uses_the_cad_prices(): void
+    {
+        $row = $this->buy('sub_cad_portal');
+
+        premium_billing_portal_url($row);
+
+        $this->assertSame('cad', $this->portalCalls()[0]['group']);
     }
 
     public function test_a_past_cad_buyer_now_in_india_checks_out_as_a_new_stripe_customer(): void
@@ -850,7 +1009,7 @@ final class StripePremiumTest extends IntegrationTestCase
     {
         $this->buyInRupees('sub_inr_before_us');
 
-        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'US']);
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'HK']);
 
         $params = $this->checkoutParams();
         $this->assertArrayNotHasKey('currency', $params);
