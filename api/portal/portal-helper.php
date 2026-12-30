@@ -456,7 +456,7 @@ function portal_iso_datetime(?string $value): ?string
 /** The extension to save a logo under, from the type its bytes show, or null when it is not a raster image a page can only display. */
 function portal_logo_extension(string $path): ?string
 {
-    $extensions = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+    $extensions = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp', 'image/bmp' => 'bmp', 'image/x-ms-bmp' => 'bmp'];
     $detected = (new finfo(FILEINFO_MIME_TYPE))->file($path);
     return is_string($detected) ? ($extensions[$detected] ?? null) : null;
 }

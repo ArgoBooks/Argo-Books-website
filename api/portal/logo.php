@@ -8,7 +8,7 @@
  * Requires API key authentication (Argo Books -> Server).
  *
  * POST expects a multipart/form-data request with a 'logo' file field.
- * Accepted formats: PNG, JPEG, GIF, WebP.
+ * Accepted formats: PNG, JPEG, GIF, WebP, BMP.
  * Max file size: 2MB.
  *
  * On upload, any existing logo file is deleted from disk before saving the new one.
@@ -65,7 +65,7 @@ if ($file['size'] > $maxSize) {
 // SVG is refused outright: it can carry script, which a browser runs on this site when the file is opened.
 $extension = portal_logo_extension($file['tmp_name']);
 if ($extension === null) {
-    send_error_response(400, 'Invalid file type. Allowed: PNG, JPEG, GIF, WebP.', 'INVALID_FILE_TYPE');
+    send_error_response(400, 'Invalid file type. Allowed: PNG, JPEG, GIF, WebP, BMP.', 'INVALID_FILE_TYPE');
 }
 
 // Delete the old logo file if one exists
