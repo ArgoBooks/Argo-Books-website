@@ -37,7 +37,7 @@ function api_presented_secret(): string
 /**
  * Resolve the caller, or emit 401 and stop.
  *
- * Returns ['key_id','key_scopes','account_id','account_public_id','company_uid'].
+ * Returns ['key_id','key_scopes','is_desktop','account_id','account_public_id','company_uid'].
  */
 function api_authenticate(): array
 {
@@ -73,7 +73,7 @@ function api_authenticate(): array
     }
 
     $stmt = $pdo->prepare(
-        'SELECT k.id AS key_id, k.scopes, k.revoked_at, k.last_used_at,
+        'SELECT k.id AS key_id, k.scopes, k.label, k.revoked_at, k.last_used_at,
                 a.id AS account_id, a.public_id AS account_public_id,
                 a.company_uid, a.is_active,
                 s.status AS subscription_status, ' . premium_entitlement_columns('s.') . ',
@@ -113,6 +113,7 @@ function api_authenticate(): array
     return [
         'key_id'            => (int) $row['key_id'],
         'key_scopes'        => array_map('trim', explode(',', (string) $row['scopes'])),
+        'is_desktop'        => $row['label'] === API_DESKTOP_KEY_LABEL,
         'account_id'        => (int) $row['account_id'],
         'account_public_id' => (string) $row['account_public_id'],
         'company_uid'       => (string) $row['company_uid'],
@@ -138,6 +139,22 @@ function api_touch_key_usage(int $keyId, ?string $lastUsedAt): void
     } catch (PDOException $e) {
         // A failed usage stamp must never fail the caller's request.
         error_log('api/v1: last_used_at update failed for key ' . $keyId . ': ' . $e->getMessage());
+    }
+}
+
+/** The label Argo Books gives the key it mints for itself, which only the merchant's app can set. */
+const API_DESKTOP_KEY_LABEL = 'Argo Books desktop';
+
+/** Importing, reverting and rejecting are the merchant's decisions, so only the key Argo Books uses for itself may make them. */
+function api_require_desktop_key(array $auth): void
+{
+    if (empty($auth['is_desktop'])) {
+        api_error(
+            403,
+            'invalid_request_error',
+            'insufficient_scope',
+            'Only the merchant can import, revert or reject objects, from Argo Books itself.'
+        );
     }
 }
 

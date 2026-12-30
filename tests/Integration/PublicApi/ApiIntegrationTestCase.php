@@ -109,7 +109,7 @@ abstract class ApiIntegrationTestCase extends TestCase
         return [(int) $this->pdo->lastInsertId(), $publicId];
     }
 
-    protected function makeKey(int $accountId, string $scopes): string
+    protected function makeKey(int $accountId, string $scopes, string $label = 'phpunit'): string
     {
         $secret = api_generate_secret_key();
         $this->pdo->prepare(
@@ -120,7 +120,7 @@ abstract class ApiIntegrationTestCase extends TestCase
             api_generate_id('key'),
             hash('sha256', $secret),
             api_key_hint($secret),
-            'phpunit',
+            $label,
             $scopes,
         ]);
 

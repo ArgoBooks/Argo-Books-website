@@ -86,6 +86,8 @@ The desktop drives it:
 
 A merchant can also decline a single object with `POST /v1/<resource>/<id>/reject`. That is distinct from delete: delete is the developer withdrawing their own push, reject tells the developer their data was seen and refused.
 
+Creating a batch, reverting one and rejecting an object are the merchant's decisions, so they need the key Argo Books mints for itself, recognised by its label `Argo Books desktop` (`API_DESKTOP_KEY_LABEL` in `api/v1/lib/auth.php`). Any other key, write scope or not, gets 403 `insufficient_scope`. Only the merchant's app can set a key's label, so a developer cannot give their key that one.
+
 ## Webhooks
 
 Events describe what the **merchant** did, never what the developer did. There is deliberately no `<object>.created` event: the developer who created it already knows, and it would be noise on a channel whose whole value is telling them something they could not otherwise learn.

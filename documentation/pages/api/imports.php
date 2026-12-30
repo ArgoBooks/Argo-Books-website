@@ -136,14 +136,14 @@ CODE],
 CODE, 'json') ?>
 
             <h2>Import Batches</h2>
-            <p>When the merchant approves an import, Argo Books creates a batch that claims every approved object in one transaction. You will normally only read these, but the endpoints are public because seeing them makes your own state easier to reason about.</p>
+            <p>When the merchant approves an import, Argo Books creates a batch that claims every approved object in one transaction. You can list and read batches, because seeing them makes your own state easier to reason about. Creating, reverting and rejecting are the merchant's decisions, so only Argo Books itself can make those calls; any other key gets <code>403 insufficient_scope</code>.</p>
             <table>
                 <thead><tr><th>Endpoint</th><th>Does</th></tr></thead>
                 <tbody>
                     <tr><td><code>GET /v1/import_batches</code></td><td>List batches, newest first. Filter with <code>status=open|completed|reverted</code>.</td></tr>
                     <tr><td><code>GET /v1/import_batches/&lt;id&gt;</code></td><td>Retrieve one, including per-type counts.</td></tr>
-                    <tr><td><code>POST /v1/import_batches</code></td><td>Claim objects. This is what Argo Books calls on approval.</td></tr>
-                    <tr><td><code>POST /v1/import_batches/&lt;id&gt;/revert</code></td><td>Release a batch, returning its objects to <code>pending</code>.</td></tr>
+                    <tr><td><code>POST /v1/import_batches</code></td><td>Claim objects. Only Argo Books calls this, on approval.</td></tr>
+                    <tr><td><code>POST /v1/import_batches/&lt;id&gt;/revert</code></td><td>Release a batch, returning its objects to <code>pending</code>. Only Argo Books calls this.</td></tr>
                 </tbody>
             </table>
             <p>A batch is all-or-nothing. If any object in it is not claimable, the whole batch rolls back with <code>409 object_not_claimable</code>. A half-imported batch would leave the merchant's books and this queue disagreeing about what was taken, which is a far worse problem than a failed import.</p>
@@ -156,7 +156,7 @@ CODE, 'json') ?>
             <p>Two different things, and the difference is who acted:</p>
             <ul>
                 <li><code>DELETE /v1/&lt;resource&gt;/&lt;id&gt;</code> is <strong>you</strong> withdrawing something you sent. Use it when you pushed by mistake.</li>
-                <li><code>POST /v1/&lt;resource&gt;/&lt;id&gt;/reject</code> records that <strong>the merchant</strong> saw it and said no.</li>
+                <li><code>POST /v1/&lt;resource&gt;/&lt;id&gt;/reject</code> records that <strong>the merchant</strong> saw it and said no. Only Argo Books calls this.</li>
             </ul>
             <p>A rejection is worth surfacing to your user. It usually means your mapping is producing something they do not want, and it is the only signal you get.</p>
 
