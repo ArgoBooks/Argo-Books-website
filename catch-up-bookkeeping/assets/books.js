@@ -165,7 +165,8 @@
         rows();
         files();
 
-        $('cuUnlock').hidden = data.paid;
+        $('cuUnlock').hidden = data.paid || data.refunded;
+        $('cuLocked').querySelector('[data-unlock]').hidden = !!data.refunded;
         $('cuDownloads').hidden = !data.paid;
         $('cuSearch').hidden = !data.paid;
         $('cuAllWrap').hidden = !data.paid || data.sample;
@@ -192,7 +193,7 @@
                 + '<a class="cu-btn cu-btn-primary cu-btn-sm" href="' + esc(home) + '#start">Build my own books</a>';
         } else if (data.refunded) {
             box.classList.add('is-warn');
-            box.innerHTML = '<p><b>This purchase was refunded</b>, so the books are locked again. The preview stays here until it expires.</p>';
+            box.innerHTML = '<p><b>This purchase was refunded</b>, so the books are locked again. The preview stays here until it expires. To buy these books again, email <a href="mailto:contact@argorobots.com">contact@argorobots.com</a>.</p>';
         } else if (justPaid) {
             box.classList.add('is-good');
             box.innerHTML = '<p><b>Thank you. Your books are unlocked.</b> We have emailed you this link. Your receipt comes separately from Stripe.</p>';

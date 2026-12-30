@@ -112,6 +112,7 @@ function premium_stripe(string $op, mixed $arg = null): array
         $result = match ($op) {
             'checkout.create' => $client->checkout->sessions->create($arg),
             'checkout.retrieve' => $client->checkout->sessions->retrieve($arg),
+            'checkout.expire' => $client->checkout->sessions->expire($arg),
             'subscription.retrieve' => $client->subscriptions->retrieve($arg, ['expand' => ['latest_invoice', 'items.data.price.currency_options']]),
             'subscription.tag' => $client->subscriptions->update($arg['id'], ['metadata' => $arg['metadata']]),
             'subscription.cancel' => $client->subscriptions->cancel($arg),

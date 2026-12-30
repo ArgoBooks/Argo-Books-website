@@ -41,7 +41,7 @@ try {
         case 'checkout.session.async_payment_succeeded':
             // Catch-up bookkeeping is a one-time payment on the same Stripe account, told apart by the product named in its metadata.
             if (($object['metadata']['argo_product'] ?? '') === 'catchup') {
-                cu_fulfil_checkout($pdo, $object);
+                cu_fulfil_checkout($pdo, $object, true);
                 break;
             }
             premium_fulfil_checkout($pdo, $object);
