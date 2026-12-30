@@ -47,6 +47,12 @@ $lang = site_lang();
 $base = site_base_path();
 $hero = home_hero(visitor_country(), $lang);
 $hero_lang = $hero['language'] !== $lang ? ' lang="' . htmlspecialchars($hero['language']) . '"' : '';
+
+// The English page offers the browser's own language when it has a page of its own, until the visitor closes the offer.
+header('Vary: Accept-Language');
+$lang_bar = $lang === 'en' && !isset($_COOKIE['lang_bar_dismissed'])
+    ? preferred_site_lang($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')
+    : null;
 ?>
 <!DOCTYPE html>
 <html lang="<?= $lang ?>">
@@ -164,6 +170,26 @@ $hero_lang = $hero['language'] !== $lang ? ' lang="' . htmlspecialchars($hero['l
 </head>
 
 <body>
+<?php if ($lang_bar !== null): ?>
+    <div class="lang-bar" id="langBar" lang="<?= $lang_bar ?>">
+        <span><?= htmlspecialchars(t_in($lang_bar, 'langbar.text')) ?></span>
+        <a class="lang-bar-link" href="<?= $base . site_home_path($lang_bar) ?>" hreflang="<?= $lang_bar ?>"><?= htmlspecialchars(t_in($lang_bar, 'langbar.link')) ?></a>
+        <button type="button" class="lang-bar-close" aria-label="<?= htmlspecialchars(t_in($lang_bar, 'langbar.close')) ?>">&times;</button>
+    </div>
+    <script>
+    (function () {
+        const bar = document.getElementById('langBar');
+        function forget() {
+            document.cookie = 'lang_bar_dismissed=1; max-age=31536000; path=/; SameSite=Lax';
+        }
+        bar.querySelector('.lang-bar-link').addEventListener('click', forget);
+        bar.querySelector('.lang-bar-close').addEventListener('click', function () {
+            forget();
+            bar.remove();
+        });
+    })();
+    </script>
+<?php endif; ?>
     <header>
         <?php include __DIR__ . '/resources/header/header.php'; ?>
     </header>

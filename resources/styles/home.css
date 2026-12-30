@@ -2009,3 +2009,59 @@ a {
         padding: 16px;
     }
 }
+
+/* The offer of the visitor's own language floats at the bottom so it never pushes the hero down. */
+.lang-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: calc(100% - 32px);
+    padding: 10px 10px 10px 18px;
+    border-radius: var(--radius-pill);
+    background: var(--gray-900);
+    color: var(--white);
+    font-size: var(--text-xs);
+    box-shadow: var(--elevation-lg);
+}
+
+.lang-bar-link {
+    color: var(--white);
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+    border-bottom: 1px solid var(--white-alpha-30);
+}
+
+.lang-bar-link:hover {
+    border-bottom-color: var(--white);
+}
+
+.lang-bar-close {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: var(--radius-round);
+    background: var(--white-alpha-15);
+    color: var(--white);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.lang-bar-close:hover {
+    background: var(--white-alpha-30);
+}
+
+@media (max-width: 600px) {
+    .lang-bar {
+        border-radius: var(--radius-md);
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+}
