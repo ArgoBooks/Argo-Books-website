@@ -7,6 +7,8 @@ require_once __DIR__ . '/resources/icons.php';
 require_once __DIR__ . '/partials/feature-demo.php';
 require_once __DIR__ . '/partials/award-badge.php';
 require_once __DIR__ . '/partials/fonts.php';
+require_once __DIR__ . '/resources/includes/i18n.php';
+require_once __DIR__ . '/shared/home-hero.php';
 
 track_page_view($_SERVER['REQUEST_URI']);
 
@@ -40,14 +42,20 @@ if (is_array($velopack_release) && is_string($velopack_release['version'] ?? nul
     }
 }
 
-$market_heroes = require __DIR__ . '/shared/data/market-heroes.php';
-$hero = $market_heroes[visitor_country() ?? ''] ?? [
-    'lines' => ['Simple accounting', 'software for', 'small business'],
-    'subtitle' => 'Track income and expenses, send invoices, and scan receipts in minutes. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
-];
+// The translated home pages in es/, fr/ and the other language folders set their language and then render this page.
+$lang = site_lang();
+$base = site_base_path();
+$hero = home_hero(visitor_country(), $lang);
+$hero_lang = $hero['language'] !== $lang ? ' lang="' . htmlspecialchars($hero['language']) . '"' : '';
+
+// The English page offers the browser's own language when it has a page of its own, until the visitor closes the offer.
+header('Vary: Accept-Language');
+$lang_bar = $lang === 'en' && !isset($_COOKIE['lang_bar_dismissed'])
+    ? preferred_site_lang($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')
+    : null;
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= $lang ?>">
 
 <head>
     <meta charset="UTF-8">
@@ -57,24 +65,24 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
 
     <!-- SEO Meta Tags -->
     <meta name="description"
-        content="Argo Books is free accounting and invoicing software for small business. Track income and expenses, send invoices, and scan receipts in minutes.">
+        content="<?= t('meta.description') ?>">
     <meta name="keywords"
-        content="receipt scanning, smart spreadsheet import, predictive analytics, business software, inventory management, rental management, invoice generator, small business automation, data import">
+        content="<?= t('meta.keywords') ?>">
 
     <!-- Open Graph Meta Tags -->
-    <meta property="og:title" content="Argo Books: Free Accounting Software for Small Business">
+    <meta property="og:title" content="<?= t('meta.title') ?>">
     <meta property="og:description"
-        content="Free accounting and invoicing software for small business. Track income and expenses, send invoices, and scan receipts in minutes.">
-    <meta property="og:url" content="https://argorobots.com/">
+        content="<?= t('meta.share_description') ?>">
+    <meta property="og:url" content="<?= site_home_url($lang) ?>">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Argo Books">
-    <meta property="og:locale" content="en_CA">
+    <meta property="og:locale" content="<?= t('meta.og_locale') ?>">
 
     <!-- Twitter Meta Tags -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Argo Books: Free Accounting Software for Small Business">
+    <meta name="twitter:title" content="<?= t('meta.title') ?>">
     <meta name="twitter:description"
-        content="Free accounting and invoicing software for small business. Track income and expenses, send invoices, and scan receipts in minutes.">
+        content="<?= t('meta.share_description') ?>">
     <meta property="og:image" content="https://argorobots.com/resources/images/og/og-home.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -87,7 +95,11 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
     <meta name="ICBM" content="52.1579, -106.6702">
 
      <!-- Canonical URL -->
-    <link rel="canonical" href="https://argorobots.com/">
+    <link rel="canonical" href="<?= site_home_url($lang) ?>">
+<?php foreach (array_keys(site_languages()) as $alternate_lang): ?>
+    <link rel="alternate" hreflang="<?= $alternate_lang ?>" href="<?= site_home_url($alternate_lang) ?>">
+<?php endforeach; ?>
+    <link rel="alternate" hreflang="x-default" href="<?= site_home_url('en') ?>">
 
     <!-- Preconnect hints -->
     <link rel="preconnect" href="https://www.googletagmanager.com">
@@ -98,7 +110,7 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
             "@context": "https://schema.org",
             "@type": "SoftwareApplication",
             "name": "Argo Books",
-            "description": "Free accounting and invoicing software for small business, with receipt scanning, spreadsheet import, and inventory management",
+            "description": <?= json_encode(t_raw('meta.schema_description'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>,
             "url": "https://argorobots.com/",
             "applicationCategory": "BusinessApplication",
             "operatingSystem": "Windows, macOS, Linux",
@@ -141,23 +153,43 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
         }
     </script>
 
-    <link rel="shortcut icon" type="image/x-icon" href="resources/images/argo-logo/argo-icon.ico">
-    <title>Argo Books: Free Accounting Software for Small Business</title>
+    <link rel="shortcut icon" type="image/x-icon" href="<?= $base ?>resources/images/argo-logo/argo-icon.ico">
+    <title><?= t('meta.title') ?></title>
 
-    <script defer src="resources/scripts/main.js"></script>
-    <script defer src="resources/scripts/reveal.js"></script>
+    <script defer src="<?= $base ?>resources/scripts/main.js"></script>
+    <script defer src="<?= $base ?>resources/scripts/reveal.js"></script>
 
     <?= argo_font_links('default', '    ') ?>
-    <link rel="stylesheet" href="resources/styles/home.css?v=<?= @filemtime(__DIR__ . '/resources/styles/home.css') ?>">
-    <link rel="stylesheet" href="resources/styles/award-badge.css">
-    <link rel="stylesheet" href="resources/styles/custom-colors.css">
-    <link rel="stylesheet" href="resources/styles/button.css">
-    <link rel="stylesheet" href="resources/styles/pricing-cards.css">
-    <link rel="stylesheet" href="resources/header/style.css">
-    <link rel="stylesheet" href="resources/footer/style.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/styles/home.css?v=<?= @filemtime(__DIR__ . '/resources/styles/home.css') ?>">
+    <link rel="stylesheet" href="<?= $base ?>resources/styles/award-badge.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/styles/custom-colors.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/styles/button.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/styles/pricing-cards.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/header/style.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/footer/style.css">
 </head>
 
 <body>
+<?php if ($lang_bar !== null): ?>
+    <div class="lang-bar" id="langBar" lang="<?= $lang_bar ?>">
+        <span><?= htmlspecialchars(t_in($lang_bar, 'langbar.text')) ?></span>
+        <a class="lang-bar-link" href="<?= $base . site_home_path($lang_bar) ?>" hreflang="<?= $lang_bar ?>"><?= htmlspecialchars(t_in($lang_bar, 'langbar.link')) ?></a>
+        <button type="button" class="lang-bar-close" aria-label="<?= htmlspecialchars(t_in($lang_bar, 'langbar.close')) ?>">&times;</button>
+    </div>
+    <script>
+    (function () {
+        const bar = document.getElementById('langBar');
+        function forget() {
+            document.cookie = 'lang_bar_dismissed=1; max-age=31536000; path=/; SameSite=Lax';
+        }
+        bar.querySelector('.lang-bar-link').addEventListener('click', forget);
+        bar.querySelector('.lang-bar-close').addEventListener('click', function () {
+            forget();
+            bar.remove();
+        });
+    })();
+    </script>
+<?php endif; ?>
     <header>
         <?php include __DIR__ . '/resources/header/header.php'; ?>
     </header>
@@ -167,31 +199,31 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
     <section class="hero">
         <div class="container">
             <div class="hero-content">
-                <h1 class="hero-title animate-fade-in-up">
+                <h1 class="hero-title animate-fade-in-up"<?= $hero_lang ?>>
                     <span class="hero-app-title hero-title-line">Argo Books</span>
                     <?php foreach ($hero['lines'] as $hero_line): ?>
                     <span class="hero-title-line"><?= htmlspecialchars($hero_line) ?></span>
                     <?php endforeach; ?>
                 </h1>
-                <p class="hero-subtitle animate-fade-in-up delay-1"><?= htmlspecialchars($hero['subtitle']) ?></p>
+                <p class="hero-subtitle animate-fade-in-up delay-1"<?= $hero_lang ?>><?= htmlspecialchars($hero['subtitle']) ?></p>
                 <div class="hero-cta animate-fade-in-up delay-2">
-                    <a href="downloads" class="btn btn-primary btn-lg">
-                        <span>Get Started For Free</span>
+                    <a href="<?= $base ?>downloads" class="btn btn-primary btn-lg">
+                        <span><?= t('hero.cta') ?></span>
                         <?= svg_icon('arrow-right', 20) ?>
                     </a>
-                    <a href="pricing" class="hero-textlink">See pricing</a>
+                    <a href="<?= $base ?>pricing" class="hero-textlink"><?= t('hero.see_pricing') ?></a>
                 </div>
-                <p class="hero-facts animate-fade-in-up delay-2">Free for Windows, Mac and Linux. No account needed to get started.</p>
+                <p class="hero-facts animate-fade-in-up delay-2"><?= t('hero.facts') ?></p>
                 <?= argo_award_badge('animate-fade-in-up delay-2') ?>
             </div>
             <div class="hero-visual animate-fade-in-up delay-2">
                 <div class="hero-device">
                     <div class="device-frame">
-                        <img src="resources/images/dashboard.webp"
-                             srcset="resources/images/dashboard-800.webp 800w, resources/images/dashboard-1200.webp 1200w, resources/images/dashboard-1600.webp 1600w, resources/images/dashboard.webp 2400w"
+                        <img src="<?= $base ?>resources/images/dashboard.webp"
+                             srcset="<?= $base ?>resources/images/dashboard-800.webp 800w, <?= $base ?>resources/images/dashboard-1200.webp 1200w, <?= $base ?>resources/images/dashboard-1600.webp 1600w, <?= $base ?>resources/images/dashboard.webp 2400w"
                              sizes="(max-width: 768px) 90vw, (max-width: 1200px) 760px, 860px"
-                             alt="Argo Books Dashboard" class="device-screen" width="2400" height="1528" fetchpriority="high">
-                        <button class="hero-play-btn" id="heroPlayBtn" aria-label="Watch demo video">
+                             alt="<?= t('hero.screenshot_alt') ?>" class="device-screen" width="2400" height="1528" fetchpriority="high">
+                        <button class="hero-play-btn" id="heroPlayBtn" aria-label="<?= t('hero.play') ?>">
                             <?= svg_icon('play-filled', 28) ?>
                         </button>
                     </div>
@@ -204,8 +236,8 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
     <section id="features" class="features-section">
         <div class="container">
             <div class="section-header animate-on-scroll">
-                <h2 class="section-title">The tools your business actually runs on</h2>
-                <p class="section-description">Receipt scanning, invoicing, analytics, and inventory tracking, in the same app you keep your books in.</p>
+                <h2 class="section-title"><?= t('features.title') ?></h2>
+                <p class="section-description"><?= t('features.description') ?></p>
             </div>
 
             <div class="features-tabs">
@@ -215,8 +247,8 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <?= svg_icon('receipt-scan-detail', 24) ?>
                         </div>
                         <div class="tab-text">
-                            <span class="tab-title">Receipt Scanning</span>
-                            <span class="tab-subtitle">Snap a photo and your books update instantly</span>
+                            <span class="tab-title"><?= t('feature.receipt_scanning') ?></span>
+                            <span class="tab-subtitle"><?= t('tab.receipts') ?></span>
                         </div>
                     </button>
                     <button class="tab-btn" data-tab="invoices">
@@ -224,8 +256,8 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <?= svg_icon('document', 24) ?>
                         </div>
                         <div class="tab-text">
-                            <span class="tab-title">Invoicing</span>
-                            <span class="tab-subtitle">Create, send, and track invoices to get paid</span>
+                            <span class="tab-title"><?= t('feature.invoicing') ?></span>
+                            <span class="tab-subtitle"><?= t('tab.invoices') ?></span>
                         </div>
                     </button>
                     <button class="tab-btn" data-tab="expenses">
@@ -233,8 +265,8 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <?= svg_icon('dollar', 24) ?>
                         </div>
                         <div class="tab-text">
-                            <span class="tab-title">Expense & Revenue Tracking</span>
-                            <span class="tab-subtitle">Every dollar in and out, auto-categorized</span>
+                            <span class="tab-title"><?= t('feature.expense_revenue') ?></span>
+                            <span class="tab-subtitle"><?= t('tab.expenses') ?></span>
                         </div>
                     </button>
                     <button class="tab-btn" data-tab="customers">
@@ -242,8 +274,8 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <?= svg_icon('users', 24) ?>
                         </div>
                         <div class="tab-text">
-                            <span class="tab-title">Customer Management</span>
-                            <span class="tab-subtitle">Contacts, purchase history, and balances</span>
+                            <span class="tab-title"><?= t('feature.customers') ?></span>
+                            <span class="tab-subtitle"><?= t('tab.customers') ?></span>
                         </div>
                     </button>
                     <button class="tab-btn" data-tab="predictive">
@@ -251,8 +283,8 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <?= svg_icon('analytics', 24) ?>
                         </div>
                         <div class="tab-text">
-                            <span class="tab-title">Predictive Analytics</span>
-                            <span class="tab-subtitle">See next month's cash flow in advance</span>
+                            <span class="tab-title"><?= t('feature.predictive') ?></span>
+                            <span class="tab-subtitle"><?= t('tab.predictive') ?></span>
                         </div>
                     </button>
                     <button class="tab-btn" data-tab="inventory">
@@ -260,8 +292,8 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <?= svg_icon('package', 24) ?>
                         </div>
                         <div class="tab-text">
-                            <span class="tab-title">Inventory Management</span>
-                            <span class="tab-subtitle">Stock counts that stay accurate as you sell</span>
+                            <span class="tab-title"><?= t('feature.inventory') ?></span>
+                            <span class="tab-subtitle"><?= t('tab.inventory') ?></span>
                         </div>
                     </button>
                     <button class="tab-btn" data-tab="rental">
@@ -269,8 +301,8 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <?= svg_icon('calendar', 24) ?>
                         </div>
                         <div class="tab-text">
-                            <span class="tab-title">Rental Management</span>
-                            <span class="tab-subtitle">Bookings, availability, and returns tracked</span>
+                            <span class="tab-title"><?= t('feature.rental') ?></span>
+                            <span class="tab-subtitle"><?= t('tab.rental') ?></span>
                         </div>
                     </button>
                 </div>
@@ -295,45 +327,45 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
     <section class="ai-import-section">
         <div class="container">
             <div class="ai-import-header animate-on-scroll">
-                <h2 class="section-title">Switch in minutes, not weekends</h2>
-                <p class="section-description">Bring your history with you. Drop in a spreadsheet or a bank statement and Argo Books turns it into clean, organized books. No reformatting, no manual mapping, no re-typing.</p>
+                <h2 class="section-title"><?= t('import.title') ?></h2>
+                <p class="section-description"><?= t('import.description') ?></p>
             </div>
 
             <div class="imp-demo animate-on-scroll" id="aiImportDemo">
                 <div class="imp-sheet">
                     <div class="imp-sheet-head">
-                        <span class="imp-file"><?= svg_icon('table', 16) ?> bill_export.xlsx</span>
-                        <span class="imp-pill" id="impPill"><?= svg_icon('check', 12) ?> Auto-mapped</span>
+                        <span class="imp-file"><?= svg_icon('table', 16) ?> <?= t('import.file') ?></span>
+                        <span class="imp-pill" id="impPill"><?= svg_icon('check', 12) ?> <?= t('import.mapped') ?></span>
                     </div>
                     <div class="imp-table">
                         <div class="imp-row imp-row-head">
-                            <div class="imp-col" data-c="0"><span class="imp-raw">Supplier</span><span class="imp-clean">Supplier Name<i class="imp-tag">Text</i></span></div>
-                            <div class="imp-col" data-c="1"><span class="imp-raw">Amt Owed</span><span class="imp-clean">Balance Due<i class="imp-tag">Currency</i></span></div>
-                            <div class="imp-col" data-c="2"><span class="imp-raw">Pay By</span><span class="imp-clean">Due Date<i class="imp-tag">Date</i></span></div>
-                            <div class="imp-col" data-c="3"><span class="imp-raw">Memo</span><span class="imp-clean">Reference #<i class="imp-tag">ID</i></span></div>
+                            <div class="imp-col" data-c="0"><span class="imp-raw"><?= t('import.raw_supplier') ?></span><span class="imp-clean"><?= t('import.supplier') ?><i class="imp-tag"><?= t('import.tag_text') ?></i></span></div>
+                            <div class="imp-col" data-c="1"><span class="imp-raw"><?= t('import.raw_owed') ?></span><span class="imp-clean"><?= t('import.balance_due') ?><i class="imp-tag"><?= t('import.tag_currency') ?></i></span></div>
+                            <div class="imp-col" data-c="2"><span class="imp-raw"><?= t('import.raw_pay_by') ?></span><span class="imp-clean"><?= t('import.due_date') ?><i class="imp-tag"><?= t('import.tag_date') ?></i></span></div>
+                            <div class="imp-col" data-c="3"><span class="imp-raw"><?= t('import.raw_memo') ?></span><span class="imp-clean"><?= t('import.reference') ?><i class="imp-tag"><?= t('import.tag_id') ?></i></span></div>
                         </div>
                         <div class="imp-row">
                             <span>Acme Supply Co</span>
                             <span class="imp-cell" data-c="1"><span class="imp-raw">4280</span><span class="imp-clean">$4,280.00</span></span>
-                            <span class="imp-cell" data-c="2"><span class="imp-raw">12/15/2025</span><span class="imp-clean">Dec 15, 2025</span></span>
+                            <span class="imp-cell" data-c="2"><span class="imp-raw">12/15/2025</span><span class="imp-clean"><?= t('import.date1') ?></span></span>
                             <span>INV-3847</span>
                         </div>
                         <div class="imp-row">
                             <span>TechFlow LLC</span>
                             <span class="imp-cell" data-c="1"><span class="imp-raw">950.5</span><span class="imp-clean">$950.50</span></span>
-                            <span class="imp-cell" data-c="2"><span class="imp-raw">01/02/2026</span><span class="imp-clean">Jan 2, 2026</span></span>
+                            <span class="imp-cell" data-c="2"><span class="imp-raw">01/02/2026</span><span class="imp-clean"><?= t('import.date2') ?></span></span>
                             <span>PO-9912</span>
                         </div>
                         <div class="imp-row imp-row-faded">
                             <span>NovaCorp Int'l</span>
                             <span class="imp-cell" data-c="1"><span class="imp-raw">12100</span><span class="imp-clean">$12,100.00</span></span>
-                            <span class="imp-cell" data-c="2"><span class="imp-raw">11/30/2025</span><span class="imp-clean">Nov 30, 2025</span></span>
-                            <span>Contract #441</span>
+                            <span class="imp-cell" data-c="2"><span class="imp-raw">11/30/2025</span><span class="imp-clean"><?= t('import.date3') ?></span></span>
+                            <span><?= t('import.contract') ?></span>
                         </div>
                     </div>
                     <div class="imp-foot">
-                        <span class="imp-rows">+384 more rows</span>
-                        <span class="imp-done" id="impDone"><?= svg_icon('check', 14) ?> Ready to import 387 rows</span>
+                        <span class="imp-rows"><?= t('import.more_rows') ?></span>
+                        <span class="imp-done" id="impDone"><?= svg_icon('check', 14) ?> <?= t('import.ready') ?></span>
                     </div>
                 </div>
             </div>
@@ -341,16 +373,16 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
             <!-- Capability strip -->
             <div class="ai-import-points animate-on-scroll">
                 <div class="ai-point">
-                    <strong>Bring your whole history</strong>
-                    <span>Import months of spreadsheets or bank statements at once. CSV, Excel, or PDF.</span>
+                    <strong><?= t('import.point1_title') ?></strong>
+                    <span><?= t('import.point1') ?></span>
                 </div>
                 <div class="ai-point">
-                    <strong>Categorized for you</strong>
-                    <span>Statement lines become sorted expenses and revenue, and it learns your preferences as you go.</span>
+                    <strong><?= t('import.point2_title') ?></strong>
+                    <span><?= t('import.point2') ?></span>
                 </div>
                 <div class="ai-point">
-                    <strong>No bank login required</strong>
-                    <span>Just the file you download from your bank. Encrypted on your device, never stored or used for training.</span>
+                    <strong><?= t('import.point3_title') ?></strong>
+                    <span><?= t('import.point3') ?></span>
                 </div>
             </div>
         </div>
@@ -360,8 +392,8 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
     <section class="tax-ready-section">
         <div class="container">
             <div class="section-header animate-on-scroll">
-                <h2 class="section-title">Stay tax-ready with clean books and instant reports</h2>
-                <p class="section-description">Every transaction is categorized and matched to its receipt as you go. Generate any report you need in seconds.</p>
+                <h2 class="section-title"><?= t('tax.title') ?></h2>
+                <p class="section-description"><?= t('tax.description') ?></p>
             </div>
 
             <div class="tax-ready-grid">
@@ -374,11 +406,11 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                                 <rect width="150" height="190" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
                                 <rect width="150" height="30" rx="10" fill="#eff6ff"/>
                                 <rect y="20" width="150" height="10" fill="#eff6ff"/>
-                                <text x="12" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#1d4ed8" letter-spacing="0.3">CASH FLOW</text>
-                                <text x="100" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#60a5fa">Q4 2025</text>
-                                <text x="12" y="48" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8" letter-spacing="0.3">INFLOW</text>
+                                <text x="12" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#1d4ed8" letter-spacing="0.3"><?= t('tax.cash_flow') ?></text>
+                                <text x="100" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#60a5fa"><?= t('tax.quarter') ?></text>
+                                <text x="12" y="48" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8" letter-spacing="0.3"><?= t('tax.inflow') ?></text>
                                 <text x="12" y="62" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#15803d">$84.2k</text>
-                                <text x="80" y="48" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8" letter-spacing="0.3">OUTFLOW</text>
+                                <text x="80" y="48" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8" letter-spacing="0.3"><?= t('tax.outflow') ?></text>
                                 <text x="80" y="62" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#dc2626">$36.0k</text>
                                 <line x1="12" y1="80" x2="138" y2="80" stroke="#f1f5f9"/>
                                 <line x1="12" y1="100" x2="138" y2="100" stroke="#f1f5f9"/>
@@ -390,11 +422,11 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                                 <circle cx="102" cy="108" r="1.5" fill="#22c55e"/>
                                 <circle cx="138" cy="96" r="1.5" fill="#22c55e"/>
                                 <polyline points="14,140 36,134 58,136 80,130 102,132 124,128 138,130" stroke="#fca5a5" stroke-width="1.4" fill="none" stroke-dasharray="2 2"/>
-                                <text x="14" y="154" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8">Oct</text>
-                                <text x="80" y="154" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8">Nov</text>
-                                <text x="124" y="154" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8">Dec</text>
+                                <text x="14" y="154" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8"><?= t('month.oct') ?></text>
+                                <text x="80" y="154" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8"><?= t('month.nov') ?></text>
+                                <text x="124" y="154" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8"><?= t('month.dec') ?></text>
                                 <line x1="12" y1="166" x2="138" y2="166" stroke="#e2e8f0"/>
-                                <text x="12" y="178" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b">Net change</text>
+                                <text x="12" y="178" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b"><?= t('tax.net_change') ?></text>
                                 <text x="138" y="178" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#15803d" text-anchor="end">+$48.2k</text>
                             </g>
                             <!-- Back doc, tilted right: Balance Sheet -->
@@ -402,46 +434,46 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                                 <rect width="150" height="190" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
                                 <rect width="150" height="30" rx="10" fill="#faf5ff"/>
                                 <rect y="20" width="150" height="10" fill="#faf5ff"/>
-                                <text x="12" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#7c3aed" letter-spacing="0.3">BALANCE SHEET</text>
+                                <text x="12" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#7c3aed" letter-spacing="0.3"><?= t('tax.balance_sheet') ?></text>
                                 <text x="108" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#a78bfa">2025</text>
-                                <text x="12" y="46" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8" letter-spacing="0.3">ASSETS</text>
-                                <text x="138" y="46" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8" letter-spacing="0.3" text-anchor="end">LIABILITIES</text>
+                                <text x="12" y="46" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8" letter-spacing="0.3"><?= t('tax.assets') ?></text>
+                                <text x="138" y="46" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8" letter-spacing="0.3" text-anchor="end"><?= t('tax.liabilities') ?></text>
                                 <g font-family="-apple-system,system-ui,sans-serif" font-size="7">
-                                    <text x="12" y="62" fill="#334155">Cash</text>
+                                    <text x="12" y="62" fill="#334155"><?= t('tax.cash') ?></text>
                                     <text x="76" y="62" text-anchor="end" font-weight="600" fill="#0f172a">$24,800</text>
-                                    <text x="82" y="62" fill="#334155">Loans</text>
+                                    <text x="82" y="62" fill="#334155"><?= t('tax.loans') ?></text>
                                     <text x="138" y="62" text-anchor="end" font-weight="600" fill="#0f172a">$8,400</text>
-                                    <text x="12" y="78" fill="#334155">Receivable</text>
+                                    <text x="12" y="78" fill="#334155"><?= t('tax.receivable') ?></text>
                                     <text x="76" y="78" text-anchor="end" font-weight="600" fill="#0f172a">$12,300</text>
-                                    <text x="82" y="78" fill="#334155">Cards</text>
+                                    <text x="82" y="78" fill="#334155"><?= t('tax.cards') ?></text>
                                     <text x="138" y="78" text-anchor="end" font-weight="600" fill="#0f172a">$3,210</text>
-                                    <text x="12" y="94" fill="#334155">Inventory</text>
+                                    <text x="12" y="94" fill="#334155"><?= t('tax.inventory') ?></text>
                                     <text x="76" y="94" text-anchor="end" font-weight="600" fill="#0f172a">$18,500</text>
-                                    <text x="82" y="94" fill="#334155">Tax owed</text>
+                                    <text x="82" y="94" fill="#334155"><?= t('tax.tax_owed') ?></text>
                                     <text x="138" y="94" text-anchor="end" font-weight="600" fill="#0f172a">$4,120</text>
-                                    <text x="12" y="110" fill="#334155">Equipment</text>
+                                    <text x="12" y="110" fill="#334155"><?= t('tax.equipment') ?></text>
                                     <text x="76" y="110" text-anchor="end" font-weight="600" fill="#0f172a">$9,200</text>
-                                    <text x="82" y="110" fill="#334155">Vendors</text>
+                                    <text x="82" y="110" fill="#334155"><?= t('tax.vendors') ?></text>
                                     <text x="138" y="110" text-anchor="end" font-weight="600" fill="#0f172a">$2,800</text>
                                 </g>
                                 <line x1="12" y1="120" x2="138" y2="120" stroke="#e2e8f0"/>
-                                <text x="12" y="134" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" font-weight="700" fill="#0f172a">TOTAL</text>
+                                <text x="12" y="134" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" font-weight="700" fill="#0f172a"><?= t('tax.total') ?></text>
                                 <text x="76" y="134" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" font-weight="700" fill="#7c3aed" text-anchor="end">$64,800</text>
                                 <text x="138" y="134" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" font-weight="700" fill="#7c3aed" text-anchor="end">$18,530</text>
-                                <text x="12" y="152" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8" letter-spacing="0.3">EQUITY RATIO</text>
+                                <text x="12" y="152" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8" letter-spacing="0.3"><?= t('tax.equity_ratio') ?></text>
                                 <text x="138" y="152" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" font-weight="700" fill="#7c3aed" text-anchor="end">71%</text>
                                 <rect x="12" y="158" width="126" height="7" rx="3.5" fill="#f3e8ff"/>
                                 <rect x="12" y="158" width="89" height="7" rx="3.5" fill="#a78bfa"/>
-                                <text x="12" y="178" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8">Healthy &gt; 60%</text>
+                                <text x="12" y="178" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8"><?= t('tax.healthy') ?></text>
                             </g>
                             <!-- Front doc: Income Statement -->
                             <g transform="translate(85 18)">
                                 <rect width="150" height="200" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
                                 <rect width="150" height="32" rx="12" fill="#eff6ff"/>
                                 <rect y="22" width="150" height="10" fill="#eff6ff"/>
-                                <text x="12" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#1d4ed8" letter-spacing="0.3">INCOME STATEMENT</text>
-                                <text x="106" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#60a5fa">Q4 2025</text>
-                                <text x="14" y="52" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#94a3b8">Net income</text>
+                                <text x="12" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#1d4ed8" letter-spacing="0.3"><?= t('tax.income_statement') ?></text>
+                                <text x="106" y="20" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#60a5fa"><?= t('tax.quarter') ?></text>
+                                <text x="14" y="52" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#94a3b8"><?= t('tax.net_income') ?></text>
                                 <text x="14" y="76" font-family="-apple-system,system-ui,sans-serif" font-size="20" font-weight="700" fill="#0f172a">$48,210</text>
                                 <rect x="100" y="62" width="38" height="16" rx="8" fill="#dbeafe"/>
                                 <path d="M 106 73 l 3 -4 l 3 4 z" fill="#1d4ed8"/>
@@ -454,21 +486,21 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                                 <rect x="96" y="80" width="14" height="72" rx="2" fill="#2563eb"/>
                                 <rect x="116" y="86" width="14" height="66" rx="2" fill="#1d4ed8"/>
                                 <line x1="14" y1="152" x2="136" y2="152" stroke="#e2e8f0"/>
-                                <text x="22" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle">F</text>
-                                <text x="42" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle">M</text>
-                                <text x="62" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle">A</text>
-                                <text x="82" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle">M</text>
-                                <text x="102" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle">J</text>
-                                <text x="122" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle">J</text>
-                                <text x="14" y="174" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b">Revenue</text>
+                                <text x="22" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle"><?= t('tax.initial_feb') ?></text>
+                                <text x="42" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle"><?= t('tax.initial_mar') ?></text>
+                                <text x="62" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle"><?= t('tax.initial_apr') ?></text>
+                                <text x="82" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle"><?= t('tax.initial_may') ?></text>
+                                <text x="102" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle"><?= t('tax.initial_jun') ?></text>
+                                <text x="122" y="160" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8" text-anchor="middle"><?= t('tax.initial_jul') ?></text>
+                                <text x="14" y="174" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b"><?= t('tax.revenue') ?></text>
                                 <text x="136" y="174" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#0f172a" text-anchor="end">$128.4k</text>
-                                <text x="14" y="186" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b">Expenses</text>
+                                <text x="14" y="186" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b"><?= t('tax.expenses') ?></text>
                                 <text x="136" y="186" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#0f172a" text-anchor="end">$80.2k</text>
                             </g>
                         </svg>
                     </div>
-                    <h3>Automatic tax reports</h3>
-                    <p>Every statement and tax summary, generated in real time.</p>
+                    <h3><?= t('tax.card1_title') ?></h3>
+                    <p><?= t('tax.card1') ?></p>
                 </div>
 
                 <!-- Card 2: Dashboard -->
@@ -494,7 +526,7 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <circle cx="26" cy="28" r="3" fill="#cbd5e1"/>
                             <circle cx="36" cy="28" r="3" fill="#cbd5e1"/>
                             <circle cx="46" cy="28" r="3" fill="#cbd5e1"/>
-                            <text x="160" y="32" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="600" fill="#64748b" text-anchor="middle">Argo Books: Dashboard</text>
+                            <text x="160" y="32" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="600" fill="#64748b" text-anchor="middle"><?= t('tax.window_title') ?></text>
                             <!-- Sidebar -->
                             <rect x="12" y="42" width="42" height="184" fill="#fbfbfd"/>
                             <line x1="54" y1="42" x2="54" y2="226" stroke="#f1f5f9"/>
@@ -517,25 +549,25 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <circle cx="33" cy="178" r="3" fill="#94a3b8"/>
                             <path d="M 27 188 q 6 -7 12 0" stroke="#94a3b8" stroke-width="1.4" fill="none"/>
                             <!-- Header -->
-                            <text x="64" y="62" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#0f172a">Welcome back</text>
-                            <text x="64" y="74" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" fill="#94a3b8">April 2026, Q2 update</text>
+                            <text x="64" y="62" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#0f172a"><?= t('tax.welcome') ?></text>
+                            <text x="64" y="74" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" fill="#94a3b8"><?= t('tax.update') ?></text>
                             <rect x="252" y="60" width="46" height="14" rx="7" fill="#f1f5f9"/>
-                            <text x="275" y="70" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="600" fill="#475569" text-anchor="middle">Apr 2026</text>
+                            <text x="275" y="70" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="600" fill="#475569" text-anchor="middle"><?= t('tax.period') ?></text>
                             <!-- KPI tile: revenue -->
                             <rect x="64" y="90" width="74" height="34" rx="8" fill="#eff6ff" stroke="#dbeafe"/>
-                            <text x="71" y="102" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#60a5fa" letter-spacing="0.3">REVENUE</text>
+                            <text x="71" y="102" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#60a5fa" letter-spacing="0.3"><?= t('tax.kpi_revenue') ?></text>
                             <text x="71" y="117" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#1d4ed8">$12,840</text>
                             <!-- KPI tile: expenses -->
                             <rect x="146" y="90" width="74" height="34" rx="8" fill="#fef2f2" stroke="#fee2e2"/>
-                            <text x="153" y="102" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#fca5a5" letter-spacing="0.3">EXPENSES</text>
+                            <text x="153" y="102" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#fca5a5" letter-spacing="0.3"><?= t('tax.kpi_expenses') ?></text>
                             <text x="153" y="117" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#b91c1c">$4,120</text>
                             <!-- KPI tile: profit -->
                             <rect x="228" y="90" width="74" height="34" rx="8" fill="#f0fdf4" stroke="#dcfce7"/>
-                            <text x="235" y="102" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#4ade80" letter-spacing="0.3">PROFIT</text>
+                            <text x="235" y="102" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#4ade80" letter-spacing="0.3"><?= t('tax.kpi_profit') ?></text>
                             <text x="235" y="117" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#15803d">$8,720</text>
                             <!-- Main chart panel -->
                             <rect x="64" y="130" width="238" height="90" rx="9" fill="#fcfcfd" stroke="#f1f5f9"/>
-                            <text x="74" y="144" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" font-weight="700" fill="#0f172a">Revenue this month</text>
+                            <text x="74" y="144" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" font-weight="700" fill="#0f172a"><?= t('tax.revenue_month') ?></text>
                             <circle cx="252" cy="142" r="2.5" fill="#3b82f6"/>
                             <text x="258" y="144" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#64748b">2026</text>
                             <circle cx="278" cy="142" r="2.5" fill="#a78bfa"/>
@@ -553,14 +585,14 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <path d="M 84 198 L 102 192 L 120 194 L 138 184 L 156 186 L 174 174 L 192 178 L 210 164 L 228 168 L 246 156 L 264 160 L 282 152 L 296 156 L 296 210 L 84 210 Z" fill="url(#dashAreaGrad)"/>
                             <polyline points="84,198 102,192 120,194 138,184 156,186 174,174 192,178 210,164 228,168 246,156 264,160 282,152 296,156" stroke="#3b82f6" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
                             <!-- X axis -->
-                            <text x="84" y="220" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8">Mon</text>
-                            <text x="138" y="220" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8">Wed</text>
-                            <text x="192" y="220" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8">Fri</text>
-                            <text x="246" y="220" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8">Sun</text>
+                            <text x="84" y="220" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8"><?= t('tax.mon') ?></text>
+                            <text x="138" y="220" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8"><?= t('tax.wed') ?></text>
+                            <text x="192" y="220" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8"><?= t('tax.fri') ?></text>
+                            <text x="246" y="220" font-family="-apple-system,system-ui,sans-serif" font-size="6" fill="#94a3b8"><?= t('tax.sun') ?></text>
                         </svg>
                     </div>
-                    <h3>A dashboard worth checking</h3>
-                    <p>Revenue, expenses, and profit at a glance.</p>
+                    <h3><?= t('tax.card2_title') ?></h3>
+                    <p><?= t('tax.card2') ?></p>
                 </div>
 
                 <!-- Card 3: Audit-ready -->
@@ -570,30 +602,30 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <!-- Container -->
                             <rect x="14" y="14" width="292" height="212" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
                             <!-- Header -->
-                            <text x="28" y="38" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#0f172a">Transactions</text>
-                            <text x="28" y="52" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#94a3b8">April 2026 · 247 entries</text>
+                            <text x="28" y="38" font-family="-apple-system,system-ui,sans-serif" font-size="11" font-weight="700" fill="#0f172a"><?= t('tax.transactions') ?></text>
+                            <text x="28" y="52" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#94a3b8"><?= t('tax.entries') ?></text>
                             <rect x="218" y="26" width="76" height="20" rx="10" fill="#dcfce7"/>
                             <path d="M 224 36 l 3 3 l 6 -6" stroke="#15803d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                            <text x="242" y="39" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#15803d">All matched</text>
+                            <text x="242" y="39" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#15803d"><?= t('tax.all_matched') ?></text>
                             <!-- Column headers -->
-                            <text x="28" y="74" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#94a3b8" letter-spacing="0.3">DATE</text>
-                            <text x="74" y="74" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#94a3b8" letter-spacing="0.3">DESCRIPTION</text>
-                            <text x="160" y="74" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#94a3b8" letter-spacing="0.3">CATEGORY</text>
-                            <text x="288" y="74" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#94a3b8" letter-spacing="0.3" text-anchor="end">AMOUNT</text>
+                            <text x="28" y="74" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#94a3b8" letter-spacing="0.3"><?= t('tax.col_date') ?></text>
+                            <text x="74" y="74" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#94a3b8" letter-spacing="0.3"><?= t('tax.col_description') ?></text>
+                            <text x="160" y="74" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#94a3b8" letter-spacing="0.3"><?= t('tax.col_category') ?></text>
+                            <text x="288" y="74" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" font-weight="700" fill="#94a3b8" letter-spacing="0.3" text-anchor="end"><?= t('tax.col_amount') ?></text>
                             <line x1="28" y1="80" x2="292" y2="80" stroke="#e2e8f0"/>
                             <!-- Row 1: Office -->
                             <g transform="translate(0 92)">
-                                <text x="28" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b">Apr 12</text>
+                                <text x="28" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b"><?= t('date.apr_day', ['{day}' => '12']) ?></text>
                                 <path d="M 60 -8 L 67 -8 L 70 -5 L 70 4 L 60 4 Z" fill="#ffffff" stroke="#cbd5e1"/>
                                 <path d="M 67 -8 L 67 -5 L 70 -5 Z" fill="#cbd5e1"/>
                                 <line x1="62" y1="-2" x2="68" y2="-2" stroke="#cbd5e1" stroke-width="0.8"/>
                                 <line x1="62" y1="0" x2="68" y2="0" stroke="#cbd5e1" stroke-width="0.8"/>
                                 <line x1="62" y1="2" x2="65" y2="2" stroke="#cbd5e1" stroke-width="0.8"/>
                                 <text x="74" y="-1" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" font-weight="700" fill="#0f172a">Bright Office Co.</text>
-                                <text x="74" y="9" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8">Card •• 4242</text>
+                                <text x="74" y="9" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8"><?= t('tax.card') ?></text>
                                 <rect x="160" y="-8" width="40" height="14" rx="7" fill="#eff6ff"/>
                                 <circle cx="167" cy="-1" r="2" fill="#3b82f6"/>
-                                <text x="172" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#1d4ed8">Office</text>
+                                <text x="172" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#1d4ed8"><?= t('tax.cat_office') ?></text>
                                 <text x="270" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#0f172a" text-anchor="end">$248.30</text>
                                 <circle cx="284" cy="-1" r="6" fill="#f0fdf4"/>
                                 <path d="M 281 -1 l 2 2 l 4 -4" stroke="#15803d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
@@ -601,7 +633,7 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <line x1="28" y1="106" x2="292" y2="106" stroke="#f1f5f9"/>
                             <!-- Row 2: Travel -->
                             <g transform="translate(0 122)">
-                                <text x="28" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b">Apr 14</text>
+                                <text x="28" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b"><?= t('date.apr_day', ['{day}' => '14']) ?></text>
                                 <path d="M 60 -8 L 67 -8 L 70 -5 L 70 4 L 60 4 Z" fill="#ffffff" stroke="#cbd5e1"/>
                                 <path d="M 67 -8 L 67 -5 L 70 -5 Z" fill="#cbd5e1"/>
                                 <line x1="62" y1="-2" x2="68" y2="-2" stroke="#cbd5e1" stroke-width="0.8"/>
@@ -611,7 +643,7 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                                 <text x="74" y="9" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8">YYZ → SFO</text>
                                 <rect x="160" y="-8" width="40" height="14" rx="7" fill="#faf5ff"/>
                                 <circle cx="167" cy="-1" r="2" fill="#7c3aed"/>
-                                <text x="172" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#7c3aed">Travel</text>
+                                <text x="172" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#7c3aed"><?= t('tax.cat_travel') ?></text>
                                 <text x="270" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#0f172a" text-anchor="end">$1,420.00</text>
                                 <circle cx="284" cy="-1" r="6" fill="#f0fdf4"/>
                                 <path d="M 281 -1 l 2 2 l 4 -4" stroke="#15803d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
@@ -619,17 +651,17 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <line x1="28" y1="136" x2="292" y2="136" stroke="#f1f5f9"/>
                             <!-- Row 3: Meals -->
                             <g transform="translate(0 152)">
-                                <text x="28" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b">Apr 18</text>
+                                <text x="28" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b"><?= t('date.apr_day', ['{day}' => '18']) ?></text>
                                 <path d="M 60 -8 L 67 -8 L 70 -5 L 70 4 L 60 4 Z" fill="#ffffff" stroke="#cbd5e1"/>
                                 <path d="M 67 -8 L 67 -5 L 70 -5 Z" fill="#cbd5e1"/>
                                 <line x1="62" y1="-2" x2="68" y2="-2" stroke="#cbd5e1" stroke-width="0.8"/>
                                 <line x1="62" y1="0" x2="68" y2="0" stroke="#cbd5e1" stroke-width="0.8"/>
                                 <line x1="62" y1="2" x2="65" y2="2" stroke="#cbd5e1" stroke-width="0.8"/>
                                 <text x="74" y="-1" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" font-weight="700" fill="#0f172a">The Corner Café</text>
-                                <text x="74" y="9" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8">Client meeting</text>
+                                <text x="74" y="9" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8"><?= t('tax.client_meeting') ?></text>
                                 <rect x="160" y="-8" width="36" height="14" rx="7" fill="#fffbeb"/>
                                 <circle cx="167" cy="-1" r="2" fill="#f59e0b"/>
-                                <text x="172" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#b45309">Meals</text>
+                                <text x="172" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#b45309"><?= t('tax.cat_meals') ?></text>
                                 <text x="270" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#0f172a" text-anchor="end">$84.50</text>
                                 <circle cx="284" cy="-1" r="6" fill="#f0fdf4"/>
                                 <path d="M 281 -1 l 2 2 l 4 -4" stroke="#15803d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
@@ -637,29 +669,29 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                             <line x1="28" y1="166" x2="292" y2="166" stroke="#f1f5f9"/>
                             <!-- Row 4: Software -->
                             <g transform="translate(0 182)">
-                                <text x="28" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b">Apr 22</text>
+                                <text x="28" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#64748b"><?= t('date.apr_day', ['{day}' => '22']) ?></text>
                                 <path d="M 60 -8 L 67 -8 L 70 -5 L 70 4 L 60 4 Z" fill="#ffffff" stroke="#cbd5e1"/>
                                 <path d="M 67 -8 L 67 -5 L 70 -5 Z" fill="#cbd5e1"/>
                                 <line x1="62" y1="-2" x2="68" y2="-2" stroke="#cbd5e1" stroke-width="0.8"/>
                                 <line x1="62" y1="0" x2="68" y2="0" stroke="#cbd5e1" stroke-width="0.8"/>
                                 <line x1="62" y1="2" x2="65" y2="2" stroke="#cbd5e1" stroke-width="0.8"/>
                                 <text x="74" y="-1" font-family="-apple-system,system-ui,sans-serif" font-size="7.5" font-weight="700" fill="#0f172a">PixelSuite Pro</text>
-                                <text x="74" y="9" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8">Monthly · auto-pay</text>
+                                <text x="74" y="9" font-family="-apple-system,system-ui,sans-serif" font-size="6.5" fill="#94a3b8"><?= t('tax.monthly_autopay') ?></text>
                                 <rect x="160" y="-8" width="50" height="14" rx="7" fill="#ecfeff"/>
                                 <circle cx="167" cy="-1" r="2" fill="#06b6d4"/>
-                                <text x="172" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#0369a1">Software</text>
+                                <text x="172" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="700" fill="#0369a1"><?= t('tax.cat_software') ?></text>
                                 <text x="270" y="2" font-family="-apple-system,system-ui,sans-serif" font-size="8" font-weight="700" fill="#0f172a" text-anchor="end">$54.99</text>
                                 <circle cx="284" cy="-1" r="6" fill="#f0fdf4"/>
                                 <path d="M 281 -1 l 2 2 l 4 -4" stroke="#15803d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
                             </g>
                             <line x1="28" y1="200" x2="292" y2="200" stroke="#f1f5f9"/>
                             <!-- Footer -->
-                            <text x="28" y="216" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#94a3b8">Showing 4 of 247</text>
-                            <text x="292" y="216" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="600" fill="#3b82f6" text-anchor="end">Next →</text>
+                            <text x="28" y="216" font-family="-apple-system,system-ui,sans-serif" font-size="7" fill="#94a3b8"><?= t('tax.showing') ?></text>
+                            <text x="292" y="216" font-family="-apple-system,system-ui,sans-serif" font-size="7" font-weight="600" fill="#3b82f6" text-anchor="end"><?= t('tax.next') ?></text>
                         </svg>
                     </div>
-                    <h3>Know where every dollar goes</h3>
-                    <p>Every receipt matched, every transaction categorized.</p>
+                    <h3><?= t('tax.card3_title') ?></h3>
+                    <p><?= t('tax.card3') ?></p>
                 </div>
             </div>
         </div>
@@ -670,41 +702,49 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
         <div class="container">
             <div class="security-layout">
                 <div class="security-text animate-on-scroll">
-                    <h2 class="section-title text-left">This is what your data looks like on disk</h2>
-                    <p class="section-description text-left">Every transaction, invoice, and customer record is encrypted with AES-256-GCM before it's saved. Even if someone copied your files, they'd see nothing useful.</p>
-                    <p class="section-description text-left">Your company file stays on your computer, and you can unlock it with your fingerprint or face.</p>
+                    <h2 class="section-title text-left"><?= t('security.title') ?></h2>
+                    <p class="section-description text-left"><?= t('security.text1') ?></p>
+                    <p class="section-description text-left"><?= t('security.text2') ?></p>
                 </div>
 
+                <?php
+                $terminal_rows = [
+                    [t_raw('security.key_supplier'), '"Acme Supply Co"'],
+                    [t_raw('security.key_amount'), '"$4,280.00"'],
+                    [t_raw('security.key_due_date'), '"2025-12-15"'],
+                    [t_raw('security.key_reference'), '"INV-3847"'],
+                ];
+                // Width rather than length, because a Japanese character takes two columns in the terminal's monospace font.
+                $terminal_key_width = max(array_map(fn($row) => mb_strwidth($row[0]), $terminal_rows)) + 1;
+                ?>
                 <div class="security-terminal-wrap animate-on-scroll">
                     <div class="security-terminal" id="securityTerminal">
                         <div class="terminal-bar">
                             <div class="terminal-dots">
                                 <span></span><span></span><span></span>
                             </div>
-                            <span class="terminal-title">your_company.argo, encrypted view</span>
+                            <span class="terminal-title"><?= t('security.file') ?></span>
                         </div>
                         <div class="terminal-body">
                             <div class="terminal-section">
-                                <div class="terminal-label">Your data</div>
+                                <div class="terminal-label"><?= t('security.your_data') ?></div>
                                 <div class="terminal-plain" id="termPlain">
-                                    <div class="terminal-row"><span class="t-key">supplier</span> <span class="t-val">"Acme Supply Co"</span></div>
-                                    <div class="terminal-row"><span class="t-key">amount</span> <span class="t-val">"$4,280.00"</span></div>
-                                    <div class="terminal-row"><span class="t-key">due_date</span> <span class="t-val">"2025-12-15"</span></div>
-                                    <div class="terminal-row"><span class="t-key">reference</span> <span class="t-val">"INV-3847"</span></div>
+                                    <?php foreach ($terminal_rows as [$terminal_key, $terminal_value]): ?>
+                                    <div class="terminal-row"><span class="t-key"><?= htmlspecialchars($terminal_key) ?></span> <span class="t-val"><?= htmlspecialchars($terminal_value) ?></span></div>
+                                    <?php endforeach; ?>
                                 </div>
                             </div>
                             <div class="terminal-encrypt-bar" id="termEncryptBar">
                                 <div class="terminal-encrypt-icon"><?= svg_icon('lock', 14) ?></div>
-                                <span id="termEncryptLabel">AES-256-GCM encrypting...</span>
+                                <span id="termEncryptLabel"><?= t('security.encrypting') ?></span>
                                 <div class="terminal-encrypt-progress"><div class="terminal-encrypt-fill" id="termEncryptFill"></div></div>
                             </div>
                             <div class="terminal-section">
-                                <div class="terminal-label">What's stored on disk</div>
+                                <div class="terminal-label"><?= t('security.on_disk') ?></div>
                                 <div class="terminal-cipher" id="termCipher">
-                                    <div class="terminal-row cipher-row"><span class="t-cipher" data-plain="supplier  &quot;Acme Supply Co&quot;"></span></div>
-                                    <div class="terminal-row cipher-row"><span class="t-cipher" data-plain="amount    &quot;$4,280.00&quot;"></span></div>
-                                    <div class="terminal-row cipher-row"><span class="t-cipher" data-plain="due_date  &quot;2025-12-15&quot;"></span></div>
-                                    <div class="terminal-row cipher-row"><span class="t-cipher" data-plain="reference &quot;INV-3847&quot;"></span></div>
+                                    <?php foreach ($terminal_rows as [$terminal_key, $terminal_value]): ?>
+                                    <div class="terminal-row cipher-row"><span class="t-cipher" data-plain="<?= htmlspecialchars($terminal_key . str_repeat(' ', $terminal_key_width - mb_strwidth($terminal_key)) . $terminal_value) ?>"></span></div>
+                                    <?php endforeach; ?>
                                 </div>
                             </div>
                         </div>
@@ -718,13 +758,13 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
     <section class="pricing-section">
         <div class="container">
             <div class="section-header animate-on-scroll">
-                <h2 class="section-title">Free to start. Upgrade when you need more.</h2>
+                <h2 class="section-title"><?= t('pricing.title') ?></h2>
             </div>
 
             <?php
             $pricingCardsOptions = [
-                'free_cta_url'     => 'downloads',
-                'premium_cta_url'  => 'pricing/premium/',
+                'free_cta_url'     => $base . 'downloads',
+                'premium_cta_url'  => $base . 'pricing/premium/',
             ];
             include __DIR__ . '/partials/pricing-cards.php';
             ?>
@@ -735,9 +775,9 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
     <section class="contact-section">
         <div class="container">
             <div class="contact-block animate-on-scroll">
-                <h2>Questions?</h2>
-                <p>Send me a message through the <a href="contact-us/?subject=support#contact">contact form</a> for help with the app or your account, or to share an idea for a feature.</p>
-                <p>Guides and how-tos are in the <a href="documentation/">documentation</a>.</p>
+                <h2><?= t('contact.title') ?></h2>
+                <p><?= t('contact.text', ['{link}' => '<a href="' . $base . 'contact-us/?subject=support#contact">', '{/link}' => '</a>']) ?></p>
+                <p><?= t('contact.docs', ['{link}' => '<a href="' . $base . 'documentation/">', '{/link}' => '</a>']) ?></p>
             </div>
         </div>
     </section>
@@ -748,7 +788,7 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
     <div class="video-modal" id="videoModal">
         <div class="video-modal-backdrop"></div>
         <div class="video-modal-content">
-            <button class="video-modal-close" aria-label="Close video">&times;</button>
+            <button class="video-modal-close" aria-label="<?= t('video.close') ?>">&times;</button>
             <div class="video-modal-player">
                 <iframe id="videoIframe" allowfullscreen allow="autoplay; encrypted-media"></iframe>
             </div>
@@ -761,15 +801,15 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
         <section class="cta-section">
             <div class="container">
                 <div class="cta-content animate-on-scroll">
-                    <h2>Download Argo Books</h2>
-                    <p>Free for Windows, Mac and Linux. No account needed to get started.</p>
+                    <h2><?= t('cta.title') ?></h2>
+                    <p><?= t('hero.facts') ?></p>
                     <div class="cta-buttons">
-                        <a href="downloads" class="btn btn-white btn-lg">
-                            <span>Get Started For Free</span>
+                        <a href="<?= $base ?>downloads" class="btn btn-white btn-lg">
+                            <span><?= t('hero.cta') ?></span>
                             <?= svg_icon('arrow-right', 20) ?>
                         </a>
-                        <a href="pricing/" class="btn btn-outline-white btn-lg">
-                            <span>View Pricing</span>
+                        <a href="<?= $base ?>pricing/" class="btn btn-outline-white btn-lg">
+                            <span><?= t('cta.pricing') ?></span>
                         </a>
                     </div>
                 </div>
@@ -782,6 +822,7 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
     </div>
 
     <script>
+    const homeText = <?= json_encode(['encrypting' => t_raw('security.encrypting'), 'encrypted' => t_raw('security.encrypted')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
     document.addEventListener('DOMContentLoaded', function() {
         // Video modal
         const videoModal = document.getElementById('videoModal');
@@ -875,7 +916,7 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
         });
 
         // Download conversion tracking
-        const downloadLinks = document.querySelectorAll('a[href="downloads"]');
+        const downloadLinks = document.querySelectorAll('a[href="<?= $base ?>downloads"]');
         downloadLinks.forEach(function(link) {
             link.addEventListener('click', function(e) {
                 gtag('event', 'conversion', {
@@ -1421,7 +1462,7 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                 bar.classList.remove('active', 'done');
                 fill.style.transition = 'none';
                 fill.style.width = '0%';
-                label.textContent = 'AES-256-GCM encrypting...';
+                label.textContent = homeText.encrypting;
                 ciphers.forEach(el => {
                     if (el._cycleInterval) clearInterval(el._cycleInterval);
                     el.textContent = el.dataset.plain;
@@ -1444,7 +1485,7 @@ $hero = $market_heroes[visitor_country() ?? ''] ?? [
                 // Step 3: Mark complete (7.6s, when last row finishes scrambling)
                 setTimeout(() => {
                     bar.classList.add('done');
-                    label.textContent = 'Encryption complete. Stored locally';
+                    label.textContent = homeText.encrypted;
                 }, 7600);
 
                 // Step 4: Hold, then restart (12s)

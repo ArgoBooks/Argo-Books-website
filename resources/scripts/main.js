@@ -30,7 +30,8 @@ function getBasePath() {
                    '/for-local-wholesalers/', '/for-resellers/',
                    '/for-auto-detailing/', '/for-solo-operators/',
                    '/for-software-companies/',
-                   '/who-its-for/', '/catch-up-bookkeeping/'];
+                   '/who-its-for/', '/catch-up-bookkeeping/',
+                   '/es/', '/fr/', '/de/', '/nl/', '/ja/', '/pt/', '/it/', '/sv/'];
 
   var isRootPath = sitePaths.some(function(p) { return path.startsWith(p); }) || path === '/' || path === '/index.php';
 

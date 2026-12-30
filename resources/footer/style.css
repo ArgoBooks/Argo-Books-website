@@ -79,6 +79,31 @@
   margin: 0;
 }
 
+.footer-languages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  margin-bottom: 16px;
+}
+
+.footer-languages a {
+  color: var(--white);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  opacity: 0.75;
+  transition: opacity 0.2s ease;
+}
+
+.footer-languages a:hover,
+.footer-languages a[aria-current] {
+  opacity: 1;
+}
+
+.footer-languages a[aria-current] {
+  font-weight: 600;
+}
+
 @media (max-width: 1200px) {
   .footer-content {
     grid-template-columns: repeat(3, minmax(0, 1fr));
