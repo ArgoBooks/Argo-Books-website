@@ -367,10 +367,13 @@
     }
 
     function pickFor(line) {
-        const option = (value, label) => '<option value="' + esc(value) + '"' + (value === line.type + '|' + (line.type === 'income' || line.type === 'expense' ? line.category : '') ? ' selected' : '') + '>' + esc(label) + '</option>';
+        const current = line.type + '|' + (line.type === 'income' || line.type === 'expense' ? line.category : '');
+        const option = (value, label) => '<option value="' + esc(value) + '"' + (value === current ? ' selected' : '') + '>' + esc(label) + '</option>';
+        // A category that is not on the list is shown as it is, so the picker never claims the line is in the first category.
+        const own = (type, list) => line.type === type && !list.includes(line.category) ? option(current, line.category) : '';
         return '<select class="cu-pick' + (line.type === 'review' ? ' is-review' : '') + '" data-id="' + line.id + '" aria-label="Category for ' + esc(line.desc) + '">'
-            + '<optgroup label="Expense">' + data.expense_categories.map((name) => option('expense|' + name, name)).join('') + '</optgroup>'
-            + '<optgroup label="Income">' + data.income_categories.map((name) => option('income|' + name, name)).join('') + '</optgroup>'
+            + '<optgroup label="Expense">' + own('expense', data.expense_categories) + data.expense_categories.map((name) => option('expense|' + name, name)).join('') + '</optgroup>'
+            + '<optgroup label="Income">' + own('income', data.income_categories) + data.income_categories.map((name) => option('income|' + name, name)).join('') + '</optgroup>'
             + '<optgroup label="Left out of profit">' + ['transfer', 'owner', 'tax', 'loan'].map((type) => option(type + '|', data.types[type])).join('') + '</optgroup>'
             + '<optgroup label="Not sorted">' + option('review|', data.types.review) + '</optgroup></select>';
     }

@@ -142,6 +142,8 @@ function cu_merge_files(array $files, string $business, array $earlier = [], ?st
         }
         foreach ($detail['lines'] ?? [] as $line) {
             $preset = $file['kind'] === 'sheet' && ($line['amount'] > 0 || ($line['category'] ?? '') !== '');
+            // A sheet can name its own categories, and one outside the list is swapped for the nearest listed one and left for a check.
+            $listed = !$preset || $line['amount'] > 0 || in_array($line['category'] ?? '', pa_expense_categories(), true);
             $lines[] = [
                 'date' => $line['date'],
                 'desc' => $line['desc'],
@@ -151,9 +153,9 @@ function cu_merge_files(array $files, string $business, array $earlier = [], ?st
                 'kind' => $file['kind'] === 'sheet' ? 'sheet' : 'bank',
                 'card' => (bool) ($detail['credit_card'] ?? false),
                 'type' => $preset ? ($line['amount'] > 0 ? 'income' : 'expense') : '',
-                'category' => $preset ? ($line['amount'] > 0 ? 'Sales' : ($line['category'] ?? 'Other')) : '',
+                'category' => $preset ? ($line['amount'] > 0 ? 'Sales' : ($listed ? $line['category'] : pa_categorize_heuristic($line['desc']))) : '',
                 'payee' => (string) ($line['payee'] ?? ''),
-                'sure' => $preset,
+                'sure' => $preset && $listed,
                 'flags' => [],
                 'cur' => $currency,
             ];
