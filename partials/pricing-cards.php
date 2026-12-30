@@ -20,12 +20,14 @@
 require_once __DIR__ . '/../config/pricing.php';
 require_once __DIR__ . '/../statistics.php';
 require_once __DIR__ . '/../resources/icons.php';
+require_once __DIR__ . '/../resources/includes/i18n.php';
 
 $pcPlans  = get_plan_features();
 $pcPrices = premium_display_prices(visitor_country());
 $pcSellable = $pcPrices['sellable'];
 $pcFree = $pcPrices['plans']['premium'];
-$pcSavings = ($pcPrices['yearly_savings_exact'] ? '' : 'about ') . premium_display_amount($pcPrices, $pcPrices['yearly_savings']);
+$pcSavingsAmount = premium_display_amount($pcPrices, $pcPrices['yearly_savings']);
+$pcSavings = $pcPrices['yearly_savings_exact'] ? $pcSavingsAmount : t_raw('pricing.about_amount', ['{amount}' => $pcSavingsAmount]);
 $pcCards = [];
 foreach (['premium', 'premium_payroll'] as $pcPlan) {
     $pcPlanPrices = $pcPrices['plans'][$pcPlan];
@@ -36,33 +38,33 @@ foreach (['premium', 'premium_payroll'] as $pcPlan) {
         'prefix' => ($pcPlanPrices['exact'] ? '' : '&asymp; ') . ($pcPlanPrices['symbol_after'] ? '' : htmlspecialchars($pcPlanPrices['symbol'])),
         'monthly' => number_format($pcPlanPrices['monthly'], 0),
         'per_month' => number_format($pcPlanPrices['yearly_per_month'], $pcPlanPrices['per_month_decimals']),
-        'period' => htmlspecialchars(($pcPlanPrices['symbol_after'] ? trim($pcPlanPrices['symbol']) : $pcPlanPrices['code_label']) . '/month'),
-        'strike' => htmlspecialchars(premium_money($pcPlanPrices['monthly'], $pcCurrency, 0) . '/month'),
+        'period' => htmlspecialchars(($pcPlanPrices['symbol_after'] ? trim($pcPlanPrices['symbol']) : $pcPlanPrices['code_label']) . t_raw('pricing.per_month')),
+        'strike' => htmlspecialchars(premium_money($pcPlanPrices['monthly'], $pcCurrency, 0) . t_raw('pricing.per_month')),
         'billed_monthly' => $pcPlanPrices['exact']
-            ? 'Billed monthly'
-            : premium_cad_amount($pcPlanPrices['cad_monthly']) . " a month, charged in your currency at Stripe's rate, plus any sales tax",
+            ? t_raw('pricing.billed_monthly')
+            : t_raw('pricing.billed_monthly_cad', ['{amount}' => premium_cad_amount($pcPlanPrices['cad_monthly'])]),
         'billed_yearly' => $pcPlanPrices['exact']
-            ? 'Billed annually at ' . $pcYearlyAmount
-            : 'Billed annually at ' . premium_cad_amount($pcPlanPrices['cad_yearly']) . ', about ' . $pcYearlyAmount,
-        'tax_note' => $pcPlanPrices['tax_note'],
+            ? t_raw('pricing.billed_yearly', ['{amount}' => $pcYearlyAmount])
+            : t_raw('pricing.billed_yearly_cad', ['{amount}' => premium_cad_amount($pcPlanPrices['cad_yearly']), '{local}' => $pcYearlyAmount]),
+        'tax_note' => $pcPlanPrices['tax_note'] === null ? null : t_text($pcPlanPrices['tax_note']),
     ];
 }
 
 $pcOpts        = $pricingCardsOptions ?? [];
 $pcFreeUrl     = $pcOpts['free_cta_url']     ?? '/downloads/';
-$pcFreeText    = $pcOpts['free_cta_text']    ?? 'Get Started';
+$pcFreeText    = $pcOpts['free_cta_text']    ?? t_raw('pricing.free_cta');
 $pcPremiumUrl  = $pcOpts['premium_cta_url']  ?? '/pricing/premium/';
-$pcPremiumText = $pcOpts['premium_cta_text'] ?? 'Buy now';
+$pcPremiumText = $pcOpts['premium_cta_text'] ?? t_raw('pricing.premium_cta');
 
 // Base URL without a billing param; the toggle script appends the live cycle.
 $pcPremiumBase = $pcPremiumUrl;
 ?>
 <?php if ($pcSellable): ?>
-<div class="pcards-toggle" role="tablist" aria-label="Billing cycle">
-    <button type="button" class="pcards-cycle-btn active" data-cycle="monthly" role="tab" aria-selected="true">Monthly</button>
+<div class="pcards-toggle" role="tablist" aria-label="<?= t('pricing.cycle') ?>">
+    <button type="button" class="pcards-cycle-btn active" data-cycle="monthly" role="tab" aria-selected="true"><?= t('pricing.monthly') ?></button>
     <button type="button" class="pcards-cycle-btn" data-cycle="yearly" role="tab" aria-selected="false">
-        Annual
-        <span class="pcards-save">Save up to <?= htmlspecialchars($pcSavings) ?></span>
+        <?= t('pricing.annual') ?>
+        <span class="pcards-save"><?= t('pricing.save_up_to', ['{amount}' => htmlspecialchars($pcSavings)]) ?></span>
     </button>
 </div>
 <?php endif; ?>
@@ -75,8 +77,8 @@ $pcPremiumBase = $pcPremiumUrl;
 <div class="pcards-grid" data-active-cycle="monthly">
     <!-- Free -->
     <div class="pcard pcard-free">
-        <p class="pcard-name"><span class="pcard-chip">Free</span> Plan</p>
-        <p class="pcard-pitch">Just starting out, or you only need the basics? This is the place.</p>
+        <p class="pcard-name"><?= t('pricing.free_name', ['{chip}' => '<span class="pcard-chip">', '{/chip}' => '</span>']) ?></p>
+        <p class="pcard-pitch"><?= t('pricing.free_pitch') ?></p>
         <div class="pcard-price-block">
             <div class="pcard-price">
                 <div class="pcard-amount-row">
@@ -90,7 +92,7 @@ $pcPremiumBase = $pcPremiumUrl;
                      so the two price blocks are the same height. -->
                 <div class="pcard-strike pcard-strike-spacer" aria-hidden="true">&nbsp;</div>
             </div>
-            <p class="pcard-alt">Free forever</p>
+            <p class="pcard-alt"><?= t('pricing.free_forever') ?></p>
         </div>
         <a href="<?= htmlspecialchars($pcFreeUrl) ?>" class="pcard-cta pcard-cta-free"><?= htmlspecialchars($pcFreeText) ?></a>
         <p class="pcard-plus pcard-plus-spacer" aria-hidden="true">&nbsp;</p>
@@ -98,7 +100,7 @@ $pcPremiumBase = $pcPremiumUrl;
             <?php foreach ($pcPlans['free']['features'] as $feature): ?>
             <li>
                 <?= svg_icon('check', 20) ?>
-                <span><?= render_feature_label($feature) ?></span>
+                <span><?= render_feature_label(t_feature($feature)) ?></span>
             </li>
             <?php endforeach; ?>
         </ul>
@@ -107,8 +109,8 @@ $pcPremiumBase = $pcPremiumUrl;
     <?php if (!$pcSellable): ?>
     <!-- Stripe can't sell to the visitor's country, so the paid plans give way to a note beside the Free plan. -->
     <div class="pcard pcard-unavailable">
-        <p class="pcard-name"><span class="pcard-chip pcard-chip-premium">Premium</span> Plans</p>
-        <p class="pcard-pitch">Premium can't be bought from your country. The Free plan is yours to use for as long as you like.</p>
+        <p class="pcard-name"><?= t('pricing.unavailable_name', ['{chip}' => '<span class="pcard-chip pcard-chip-premium">', '{/chip}' => '</span>']) ?></p>
+        <p class="pcard-pitch"><?= t('pricing.unavailable_pitch') ?></p>
         <div class="pcard-price-block" aria-hidden="true"></div>
         <a href="<?= htmlspecialchars($pcFreeUrl) ?>" class="pcard-cta pcard-cta-free"><?= htmlspecialchars($pcFreeText) ?></a>
         <p class="pcard-plus pcard-plus-spacer" aria-hidden="true">&nbsp;</p>
@@ -117,9 +119,9 @@ $pcPremiumBase = $pcPremiumUrl;
     <?php else: ?>
     <!-- Premium -->
     <div class="pcard pcard-premium">
-        <span class="pcard-badge">Recommended</span>
-        <p class="pcard-name"><span class="pcard-chip pcard-chip-premium">Premium</span> Plan</p>
-        <p class="pcard-pitch">Want unlimited invoicing, bigger monthly limits, and forecasts you can act on? Go Premium.</p>
+        <span class="pcard-badge"><?= t('pricing.recommended') ?></span>
+        <p class="pcard-name"><?= t('pricing.premium_name', ['{chip}' => '<span class="pcard-chip pcard-chip-premium">', '{/chip}' => '</span>']) ?></p>
+        <p class="pcard-pitch"><?= t('pricing.premium_pitch') ?></p>
         <div class="pcard-price-block">
             <!-- One price block for both cycles rather than two swapped blocks:
                  only the number changes, and the struck-out line below always
@@ -148,12 +150,12 @@ $pcPremiumBase = $pcPremiumUrl;
            class="pcard-cta pcard-cta-premium"
            data-premium-cta
            data-base-url="<?= htmlspecialchars($pcPremiumBase) ?>"><?= htmlspecialchars($pcPremiumText) ?></a>
-        <p class="pcard-plus">Everything in Free, plus&hellip;</p>
+        <p class="pcard-plus"><?= t('pricing.premium_plus') ?></p>
         <ul class="pcard-features">
             <?php foreach ($pcPlans['premium']['features'] as $feature): ?>
             <li>
                 <?= svg_icon('check', 20) ?>
-                <span><?= render_feature_label($feature) ?></span>
+                <span><?= render_feature_label(t_feature($feature)) ?></span>
             </li>
             <?php endforeach; ?>
         </ul>
@@ -161,8 +163,8 @@ $pcPremiumBase = $pcPremiumUrl;
 
     <!-- Premium with payroll; the desktop app links straight to this card by its id. -->
     <div class="pcard pcard-payroll" id="premium-payroll">
-        <p class="pcard-name"><span class="pcard-chip pcard-chip-premium">Premium</span> with payroll</p>
-        <p class="pcard-pitch">Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file.</p>
+        <p class="pcard-name"><?= t('pricing.payroll_name', ['{chip}' => '<span class="pcard-chip pcard-chip-premium">', '{/chip}' => '</span>']) ?></p>
+        <p class="pcard-pitch"><?= t('pricing.payroll_pitch') ?></p>
         <div class="pcard-price-block">
             <div class="pcard-price">
                 <div class="pcard-amount-row">
@@ -185,12 +187,12 @@ $pcPremiumBase = $pcPremiumUrl;
            data-premium-cta
            data-base-url="<?= htmlspecialchars($pcPremiumBase) ?>"
            data-plan="premium_payroll"><?= htmlspecialchars($pcPremiumText) ?></a>
-        <p class="pcard-plus">Everything in Premium, plus&hellip;</p>
+        <p class="pcard-plus"><?= t('pricing.payroll_plus') ?></p>
         <ul class="pcard-features">
             <?php foreach ($pcPlans['premium_payroll']['features'] as $feature): ?>
             <li>
                 <?= svg_icon('check', 20) ?>
-                <span><?= render_feature_label($feature) ?></span>
+                <span><?= render_feature_label(t_feature($feature)) ?></span>
             </li>
             <?php endforeach; ?>
         </ul>
