@@ -3,7 +3,7 @@
 return [
     'AE' => [
         'lines' => ['UAE accounting', 'and VAT for', 'small business'],
-        'subtitle' => 'Send tax invoices with your TRN, track income and expenses in dirhams or any currency, and see the 5% VAT you owe each quarter. Works offline, and your books stay on your computer. Free to start.',
+        'subtitle' => 'Track income and expenses in dirhams or any currency, scan receipts, import bank statements and see the 5% VAT you owe each quarter. Works offline, and your books stay on your computer. Free to start.',
         'local' => null,
     ],
     'AR' => [
@@ -66,8 +66,8 @@ return [
         ],
     ],
     'BW' => [
-        'lines' => ['Botswana accounting', 'and invoicing for', 'small business'],
-        'subtitle' => 'Send invoices, scan receipts and see the VAT you owe BURS for each period, with a reminder before it\'s due. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
+        'lines' => ['Botswana accounting', 'and VAT for', 'small business'],
+        'subtitle' => 'Track income and expenses in pula, scan receipts, import bank statements and see the VAT you owe BURS for each period, with a reminder before it\'s due. Works offline, and your books stay on your computer. Free to start.',
         'local' => null,
     ],
     'CA' => [
@@ -189,8 +189,8 @@ return [
         'local' => null,
     ],
     'GH' => [
-        'lines' => ['Ghanaian accounting', 'and invoicing for', 'small business'],
-        'subtitle' => 'Send invoices with VAT, NHIL and GETFund worked out, track stock, and see what you owe GRA each month. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
+        'lines' => ['Ghanaian accounting', 'and VAT for', 'small business'],
+        'subtitle' => 'Track income, expenses and stock, scan receipts, and see the VAT, NHIL and GETFund you owe GRA each month before it is due. Works offline, and your books stay on your computer. Free to start.',
         'local' => null,
     ],
     'GR' => [
@@ -222,11 +222,11 @@ return [
     ],
     'ID' => [
         'lines' => ['Simple accounting', 'for Indonesian', 'small business'],
-        'subtitle' => 'Track sales, expenses and stock in rupiah, send invoices, scan receipts, and get your monthly PPN worked out. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
+        'subtitle' => 'Track sales, expenses and stock in rupiah, scan receipts, import bank statements and get your monthly PPN worked out. Works offline, and your books stay on your computer. Free to start, no accounting knowledge needed.',
         'local' => [
             'language' => 'id',
             'lines' => ['Aplikasi akuntansi', 'mudah untuk', 'UMKM Indonesia'],
-            'subtitle' => 'Catat penjualan, pengeluaran, dan stok, kirim invoice, scan struk, dan hitung PPN bulanan otomatis. Bisa dipakai offline, data tetap di komputer Anda. Gratis untuk mulai, tanpa perlu paham akuntansi.',
+            'subtitle' => 'Catat penjualan, pengeluaran, dan stok dalam rupiah, scan struk, impor mutasi bank, dan hitung PPN bulanan otomatis. Bisa dipakai offline, data tetap di komputer Anda. Gratis untuk mulai, tanpa perlu paham akuntansi.',
         ],
     ],
     'IE' => [
@@ -285,17 +285,17 @@ return [
         ],
     ],
     'KE' => [
-        'lines' => ['Kenyan accounting', 'and invoicing for', 'small business'],
-        'subtitle' => 'Send invoices, track stock and see the VAT or Turnover Tax you owe KRA each month, with a reminder before the 20th. Works offline, and your books stay on your computer. Free to start.',
+        'lines' => ['Kenyan accounting', 'with tax worked out', 'for small business'],
+        'subtitle' => 'Track income, expenses and stock, scan receipts and see the VAT or Turnover Tax you owe KRA each month, with a reminder before the 20th. Works offline, and your books stay on your computer. Free to start.',
         'local' => null,
     ],
     'KR' => [
         'lines' => ['Korean accounting', 'and VAT for', 'small business'],
-        'subtitle' => 'Track sales and expenses, send invoices, scan receipts, and work out VAT as a general or simplified taxpayer, with a reminder before each return is due. Works offline, and your books stay on your computer. Free to start.',
+        'subtitle' => 'Track sales and expenses, scan receipts, import bank statements and work out VAT as a general or simplified taxpayer, with a reminder before it is due. Works offline, and your books stay on your computer. Free to start.',
         'local' => [
             'language' => 'ko',
             'lines' => ['사장님을 위한', '쉬운 장부와', '부가세 관리'],
-            'subtitle' => '매출·매입 기록, 청구서 발송, 영수증 자동 인식까지 한 번에. 일반과세자도 간이과세자도 부가세를 자동으로 계산하고, 신고 기한 전에 알려드려요. 인터넷 없이도 쓰고 데이터는 내 PC에 저장돼요. 무료로 시작하세요.',
+            'subtitle' => '매출·매입 기록, 영수증 자동 인식, 은행 거래내역 가져오기까지 한 번에. 일반과세자도 간이과세자도 부가세를 자동으로 계산하고, 신고 기한 전에 알려드려요. 인터넷 없이도 쓰고 데이터는 내 PC에 저장돼요. 무료로 시작하세요.',
         ],
     ],
     'LK' => [
@@ -354,8 +354,8 @@ return [
         ],
     ],
     'NG' => [
-        'lines' => ['Nigerian accounting', 'and invoicing for', 'small business'],
-        'subtitle' => 'Send invoices with 7.5% VAT, track your stock and see the VAT you owe NRS each month. Works offline, so a weak network never stops you, and your books stay on your computer. Free to start.',
+        'lines' => ['Nigerian accounting', 'and VAT for', 'small business'],
+        'subtitle' => 'Track income, expenses and stock, scan receipts and see the 7.5% VAT you owe NRS each month. Works offline, so a weak network never stops you, and your books stay on your computer. Free to start.',
         'local' => null,
     ],
     'NL' => [
@@ -369,11 +369,11 @@ return [
     ],
     'NO' => [
         'lines' => ['Simple Norwegian', 'accounting and VAT', 'for small business'],
-        'subtitle' => 'Track income and expenses, send invoices, scan receipts, and see the MVA you owe for each term, with a reminder before Skatteetaten\'s due date. Works offline, and your books stay on your computer. Free to start.',
+        'subtitle' => 'Track income and expenses, scan receipts, import bank statements, and see the MVA you owe for each term, with a reminder before Skatteetaten\'s due date. Works offline, and your books stay on your computer. Free to start.',
         'local' => [
             'language' => 'no',
             'lines' => ['Enkelt regnskap', 'og mva for små', 'bedrifter'],
-            'subtitle' => 'Før inntekter og utgifter, send fakturaer, skann kvitteringer og se hva du skal betale i mva for hver termin, med påminnelse før fristen. Virker uten nett, og regnskapet ligger på din egen PC. Gratis å komme i gang.',
+            'subtitle' => 'Før inntekter og utgifter, skann kvitteringer, importer kontoutskrifter og se hva du skal betale i mva for hver termin, med påminnelse før fristen. Virker uten nett, og regnskapet ligger på din egen PC. Gratis å starte.',
         ],
     ],
     'NZ' => [
@@ -397,16 +397,16 @@ return [
     ],
     'PK' => [
         'lines' => ['Pakistani accounting', 'and sales tax for', 'small business'],
-        'subtitle' => 'Send invoices, scan receipts and track stock in rupees, with sales tax worked out for FBR and your province\'s PRA, SRB, KPRA or BRA. Works offline, and your books stay on your computer. Free to start.',
+        'subtitle' => 'Import bank statements, scan receipts and track stock in rupees, with sales tax worked out for FBR and your province\'s PRA, SRB, KPRA or BRA. Works offline, and your books stay on your computer. Free to start.',
         'local' => null,
     ],
     'PL' => [
         'lines' => ['Polish bookkeeping', 'for sole traders', 'and small firms'],
-        'subtitle' => 'Scan receipts and cost invoices, import bank statements and see the VAT you owe by the 25th. Send it all to your accountant in one file. Works offline, your books stay on your computer, free to start.',
+        'subtitle' => 'Scan receipts, import bank statements, track income and costs, and see the VAT you owe by the 25th. Send it all to your accountant in one file. Works offline, your books stay on your computer, free to start.',
         'local' => [
             'language' => 'pl',
             'lines' => ['Prosta księgowość', 'dla JDG', 'i małych firm'],
-            'subtitle' => 'Skanuj paragony i faktury kosztowe, importuj wyciągi z banku i sprawdzaj, ile VAT zapłacisz do 25. dnia miesiąca. Całość wyślesz księgowej w jednym pliku. Działa offline i na start nic nie kosztuje.',
+            'subtitle' => 'Skanuj paragony, importuj wyciągi z banku, śledź przychody i koszty oraz sprawdzaj, ile VAT zapłacisz do 25. dnia miesiąca. Całość wyślesz księgowej w jednym pliku. Działa offline i na start nic nie kosztuje.',
         ],
     ],
     'PR' => [
