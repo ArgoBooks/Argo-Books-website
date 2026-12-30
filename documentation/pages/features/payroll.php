@@ -11,13 +11,14 @@ include __DIR__ . '/../../docs-header.php';
 ?>
 
         <div class="docs-content">
-            <p>Argo Books includes a payroll engine for employers in Canada and the United States. Add your
+            <p>Argo Books includes a payroll engine for employers in Canada, India and the United States. Add your
             employees, run a pay period, and Argo Books calculates the withholdings, then posts the net pay
             straight into your books as an expense. In Canada that means CPP, EI and income tax. In the US it
-            means federal income tax, Social Security and Medicare, plus state and local taxes.</p>
+            means federal income tax, Social Security and Medicare, plus state and local taxes. In India it
+            means PF, ESI, Professional Tax, Labour Welfare Fund and income tax (TDS) on salaries.</p>
 
             <div class="info-box">
-                <p><strong>Note:</strong> Payroll is part of the Premium with payroll plan, which covers companies in Canada and the US with any number of employees for $<?= number_format(premium_plan_price('premium_payroll', 'monthly'), 0) ?> CAD a month or $<?= number_format(premium_plan_price('premium_payroll', 'yearly'), 0) ?> CAD a year. Your company's country decides which payroll you run. A Canadian company follows CRA and Revenu Québec rules and produces T4, RL-1 and ROE forms. A US company follows IRS and state rules and produces W-2s and quarterly returns. Each company pays employees in its own country. <a href="../getting-started/version-comparison.php" class="link">See the version comparison</a> for what each plan includes.</p>
+                <p><strong>Note:</strong> Payroll is part of the Premium with payroll plan, which covers companies in Canada, India and the US with any number of employees for $<?= number_format(premium_plan_price('premium_payroll', 'monthly'), 0) ?> CAD a month or $<?= number_format(premium_plan_price('premium_payroll', 'yearly'), 0) ?> CAD a year. Your company's country decides which payroll you run. A Canadian company follows CRA and Revenu Québec rules and produces T4, RL-1 and ROE forms. A US company follows IRS and state rules and produces W-2s and quarterly returns. An Indian company follows the Labour Codes and the Income-tax Act and produces Form V payslips, the EPFO and ESIC files and the Form 138 quarterly TDS file. Each company pays employees in its own country. <a href="../getting-started/version-comparison.php" class="link">See the version comparison</a> for what each plan includes.</p>
                 <p>Without the payroll plan, your existing employees and pay runs stay listed, you can view and download pay stubs, open the payroll reports, and void a pay run. Running payroll, recording a remittance, payroll setup, year-end forms, and adding, editing, archiving or recording a Record of Employment for an employee open the upgrade window instead.</p>
             </div>
 
@@ -193,8 +194,9 @@ include __DIR__ . '/../../docs-header.php';
                 <li>After-tax deductions such as a Roth 401(k) or wage garnishments</li>
                 <li>A US employee working in more than one state in the same pay</li>
                 <li>US territories, household employees, or farm workers filed on Form 943</li>
+                <li>Indian payroll for tax years before 2026-27, weekly or fortnightly pay in India, employees who aren't resident in India, and minimum wage tables</li>
                 <li>Direct deposit or paying employees from within the app</li>
-                <li>Filing or paying taxes for you, with CRA, Revenu Québec, the IRS, the SSA, a state or a local tax collector</li>
+                <li>Filing or paying taxes for you, with CRA, Revenu Québec, the IRS, the SSA, a state, a local tax collector, the EPFO, ESIC or the Income Tax Department</li>
             </ul>
             <p>Year-end forms are generated for you to file yourself. See <a href="payroll-year-end.php" class="link">Payroll Year-End</a>.</p>
 

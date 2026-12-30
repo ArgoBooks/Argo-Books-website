@@ -42,7 +42,7 @@ if (is_array($mileage)) {
         }
     }
 }
-$payrollCountries = ['CA' => true, 'US' => true];
+$payrollCountries = ['CA' => true, 'IN' => true, 'US' => true];
 
 $countryNotes = [
     'GB' => [
@@ -50,6 +50,14 @@ $countryNotes = [
         'paragraphs' => [
             'Argo Books works out the figures for each VAT return, but it can\'t send them to HMRC. VAT returns must be sent from software HMRC recognises, so your return goes through your accountant or a product on HMRC\'s list.',
             'Sole traders and landlords with income from self-employment and property over &pound;50,000 must also send HMRC quarterly updates from Making Tax Digital software, and from April 2027 the limit is &pound;30,000. HMRC isn\'t taking on new software for these updates at the moment and expects to share its plans in early 2027, so Argo Books can\'t send them yet. Below the limit, you file your Self Assessment return as before, and the <a class="link" href="../features/tax-return-summary.php">Tax Return Summary</a> lays out your self-employment pages for it.',
+        ],
+    ],
+    'IN' => [
+        'title' => 'GST, TDS and payroll in India',
+        'paragraphs' => [
+            'Argo Books makes GST invoices with HSN codes and the total in words, bills of supply, credit and debit notes, self-invoices for reverse charge purchases and the e-way bill upload file. It works out GSTR-1, IFF, GSTR-1A, GSTR-3B, CMP-08 and GSTR-4, matches your purchases against GSTR-2B, and lays out the GSTR-9 annual return. Each return comes as the portal\'s own upload file or a worksheet with steps, which you or your CA upload on the GST portal.',
+            'TDS on supplier bills is worked out with the yearly thresholds, with the Form 140 quarterly file. Payroll covers PF, ESI, Professional Tax, Labour Welfare Fund and TDS on salaries from the 2026-27 tax year, with Form V payslips, the EPFO ECR file, the ESIC file, the Form 138 file, bonus, gratuity and full and final settlement. The Tax Return Summary gives the figures for ITR-3 or ITR-4 and the advance tax instalments.',
+            'Not included: e-invoices (IRN), which are needed above &#8377;5 crore of turnover; the GSTR-9C reconciliation statement, which your CA prepares; receipt and refund vouchers for advances, delivery challans and revised invoices; weekly or fortnightly pay, employees who aren\'t resident in India, payments to non-residents and minimum wage tables.',
         ],
     ],
 ];
@@ -166,7 +174,7 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>Currency:</strong> the currency the country uses. A company can keep its books in any currency, and Argo Books checks with you if it doesn't match the company's country.</li>
                 <li><strong>Sales tax:</strong> Argo Books knows the country's sales tax rules and files each period with its due date. See <a class="link" href="../features/sales-tax.php">Sales Tax</a>.</li>
-                <li><strong>Payroll:</strong> pay runs with the country's tax deductions, pay stubs and year-end forms. Payroll is available in Canada and the United States. See <a class="link" href="../features/payroll.php">Payroll</a>.</li>
+                <li><strong>Payroll:</strong> pay runs with the country's tax deductions, pay stubs and year-end forms. Payroll is available in Canada, India and the United States. See <a class="link" href="../features/payroll.php">Payroll</a>.</li>
                 <li><strong>Mileage rates:</strong> trips are logged at the country's official rate per mile or kilometre. See <a class="link" href="../features/mileage-log.php">Mileage Log</a>.</li>
             </ul>
 
