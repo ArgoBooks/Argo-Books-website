@@ -13,7 +13,9 @@ function cu_export_row(array $line, array $files, string $currency = ''): array
         $note[] = 'In ' . $line['cur'] . ', not added to the totals';
     }
     if (isset($line['receipt'])) {
-        $note[] = $line['kind'] === 'receipt' ? 'From a receipt, no matching bank line' : 'Receipt attached';
+        $note[] = $line['kind'] !== 'receipt' ? 'Receipt attached' : (in_array('not_cash', $line['flags'], true)
+            ? 'From a receipt with no matching bank line, so not counted. It may have been paid from an account that was not uploaded'
+            : 'From a receipt, no matching bank line');
     }
     if (in_array('paired', $line['flags'], true)) {
         $note[] = 'Matched with the other side of the transfer';
@@ -64,6 +66,7 @@ function cu_books_workbook(array $books): array
         ['Files read', (string) ($counts['files'] - $counts['failed_files'])],
         ['Statements that add up to their printed balances', $counts['balanced'] . ' of ' . $counts['statements']],
         ['Receipts matched to a bank line', (string) $counts['receipts_matched']],
+        ['Receipts with no bank line, left to check', (string) $counts['receipts_review']],
         ['Repeated lines removed', (string) $counts['duplicates']],
         ['Lines that need a look', (string) ($counts['review'] + $counts['unsure'])],
         ['Lines in another currency, not added to the totals', (string) $counts['foreign']],

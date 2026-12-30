@@ -232,8 +232,12 @@
                 'They are listed, but not added to the totals, which are in ' + data.summary.currency + '.']);
         }
         if (counts.receipt_files > 0) {
-            items.push([true, counts.receipts_matched + ' of ' + counts.receipt_files + (counts.receipt_files === 1 ? ' receipt matched' : ' receipts matched'),
-                counts.receipts_unmatched > 0 ? 'The other ' + counts.receipts_unmatched + (counts.receipts_unmatched === 1 ? ' is kept as a cash purchase' : ' are kept as cash purchases') : 'Attached to the payment they belong to']);
+            const notes = [];
+            if (counts.receipts_unmatched > 0) { notes.push(counts.receipts_unmatched + (counts.receipts_unmatched === 1 ? ' is kept as a cash purchase' : ' are kept as cash purchases')); }
+            if (counts.receipts_review > 0) { notes.push(counts.receipts_review + (counts.receipts_review === 1 ? ' has no bank line and needs a look' : ' have no bank line and need a look')); }
+            if (counts.receipts_repeated > 0) { notes.push(counts.receipts_repeated + (counts.receipts_repeated === 1 ? ' was a second copy, counted once' : ' were second copies, counted once')); }
+            items.push([!counts.receipts_review, counts.receipts_matched + ' of ' + counts.receipt_files + (counts.receipt_files === 1 ? ' receipt matched' : ' receipts matched'),
+                notes.length > 0 ? notes.join('. ') + '.' : 'Attached to the payment they belong to']);
         }
         items.push([true, other.transfer + (other.transfer === 1 ? ' transfer set aside' : ' transfers set aside'), 'Not counted as income or spending']);
         if (counts.duplicates > 0) {

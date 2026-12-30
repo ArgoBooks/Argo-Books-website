@@ -160,7 +160,12 @@ function cu_merge_files(array $files, string $business, array $earlier = [], ?st
     }
 
     $lines = cu_drop_overlaps($lines, $summaries);
-    $lines = cu_match_receipts($lines, $receipts);
+    $receipts = cu_dedupe_receipts($receipts);
+    foreach ($receipts['repeats'] as $index) {
+        $summaries[$index]['repeat'] = true;
+        $summaries[$index]['message'] = 'This receipt is also in another file, so it was counted once.';
+    }
+    $lines = cu_match_receipts($lines, $receipts['kept']);
     $lines = cu_keep_hand_edits($lines, $earlier);
     $lines = cu_pair_transfers($lines);
     $lines = cu_keep_earlier_sorting($lines, $earlier);
@@ -330,7 +335,23 @@ function cu_names_supplier(string $desc, string $supplier): bool
     return false;
 }
 
-/** Attaches each receipt to the bank line that paid it, and keeps a receipt with no bank line as a purchase of its own. */
+/** @return array{kept: list<array>, repeats: list<int>} the receipts with a second photo of the same one left out, going by supplier, date and total, and the files of those left out */
+function cu_dedupe_receipts(array $receipts): array
+{
+    $kept = [];
+    $repeats = [];
+    foreach ($receipts as $receipt) {
+        $key = trim((string) preg_replace('/[^a-z0-9]+/', ' ', strtolower((string) $receipt['supplier']))) . '|' . $receipt['date'] . '|' . number_format((float) $receipt['total'], 2, '.', '');
+        if (isset($kept[$key])) {
+            $repeats[] = $receipt['file'];
+            continue;
+        }
+        $kept[$key] = $receipt;
+    }
+    return ['kept' => array_values($kept), 'repeats' => $repeats];
+}
+
+/** Attaches each receipt to the bank line that paid it. A cash receipt with no bank line is a purchase of its own, and any other is set aside for a look. */
 function cu_match_receipts(array $lines, array $receipts): array
 {
     foreach ($receipts as $receipt) {
@@ -356,6 +377,8 @@ function cu_match_receipts(array $lines, array $receipts): array
             $lines[$best]['payee'] = $lines[$best]['payee'] !== '' ? $lines[$best]['payee'] : $receipt['supplier'];
             continue;
         }
+        // A card receipt or a bill with no bank line may be paid later or from an account that was not uploaded, so counting it could count the cost twice.
+        $cash = ($receipt['method'] ?? '') === 'Cash';
         $lines[] = [
             'date' => $receipt['date'],
             'desc' => trim($receipt['supplier'] . ($receipt['summary'] !== '' ? ': ' . $receipt['summary'] : '')),
@@ -364,11 +387,11 @@ function cu_match_receipts(array $lines, array $receipts): array
             'account' => 'Receipts',
             'kind' => 'receipt',
             'card' => false,
-            'type' => '',
-            'category' => '',
+            'type' => $cash ? '' : 'review',
+            'category' => $cash ? '' : cu_default_category('review'),
             'payee' => $receipt['supplier'],
             'sure' => false,
-            'flags' => ['no_bank_line'],
+            'flags' => $cash ? ['no_bank_line'] : ['no_bank_line', 'not_cash'],
             'receipt' => $info,
             'cur' => $receipt['cur'] ?? null,
         ];
@@ -649,9 +672,12 @@ function cu_summary(array $books): array
     $unsure = 0;
     $receipts = 0;
     $cashReceipts = 0;
+    $receiptsToCheck = 0;
     foreach ($lines as $line) {
+        $notCash = in_array('not_cash', $line['flags'] ?? [], true);
         $receipts += isset($line['receipt']) && $line['kind'] !== 'receipt' ? 1 : 0;
-        $cashReceipts += $line['kind'] === 'receipt' ? 1 : 0;
+        $cashReceipts += $line['kind'] === 'receipt' && !$notCash ? 1 : 0;
+        $receiptsToCheck += $line['kind'] === 'receipt' && $notCash ? 1 : 0;
         if (cu_is_foreign($line, $currency)) {
             $foreign[$line['cur']] = ($foreign[$line['cur']] ?? 0) + 1;
             continue;
@@ -687,9 +713,10 @@ function cu_summary(array $books): array
     arsort($payees);
     arsort($incomeCategories);
 
-    $statements = $balanced = $off = $duplicates = $receiptFiles = $failed = 0;
+    $statements = $balanced = $off = $duplicates = $receiptFiles = $failed = $repeats = 0;
     foreach ($books['files'] ?? [] as $file) {
         $duplicates += $file['duplicates'];
+        $repeats += !empty($file['repeat']) ? 1 : 0;
         $failed += $file['status'] !== 'done' ? 1 : 0;
         $receiptFiles += $file['kind'] === 'receipt' && $file['status'] === 'done' ? 1 : 0;
         if ($file['kind'] === 'statement' && $file['status'] === 'done') {
@@ -723,6 +750,8 @@ function cu_summary(array $books): array
             'receipt_files' => $receiptFiles,
             'receipts_matched' => $receipts,
             'receipts_unmatched' => $cashReceipts,
+            'receipts_review' => $receiptsToCheck,
+            'receipts_repeated' => $repeats,
             'duplicates' => $duplicates,
             'review' => $otherCount['review'],
             'unsure' => $unsure,
