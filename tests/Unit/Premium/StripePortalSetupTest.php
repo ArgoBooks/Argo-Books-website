@@ -181,6 +181,25 @@ final class StripePortalSetupTest extends TestCase
 
         $this->assertSame(['argo_books_premium'], array_keys($this->offered()));
     }
+
+    public function test_a_page_setup_past_the_first_hundred_is_found_and_reused(): void
+    {
+        $prices = 'price_argo_premium_monthly,price_argo_premium_yearly,price_argo_premium_payroll_monthly,price_argo_premium_payroll_yearly';
+        $other = fn(int $i) => ['id' => "bpc_other_$i", 'object' => 'billing_portal.configuration', 'metadata' => ['argo_premium_prices' => "price_other_$i"]];
+        $this->stripe->configurationPages = [
+            ['object' => 'list', 'url' => '/v1/billing_portal/configurations', 'has_more' => true, 'data' => array_map($other, range(1, 100))],
+            ['object' => 'list', 'url' => '/v1/billing_portal/configurations', 'has_more' => false, 'data' => [[
+                'id' => 'bpc_found', 'object' => 'billing_portal.configuration',
+                'metadata' => ['argo_premium_prices' => $prices, 'argo_portal_version' => PREMIUM_PORTAL_VERSION, 'argo_plan_switching' => '1'],
+            ]]],
+        ];
+
+        $this->openPage();
+
+        $creates = array_filter($this->stripe->requests, fn(array $r) => $r['method'] === 'post' && str_ends_with((string) parse_url($r['url'], PHP_URL_PATH), '/configurations'));
+        $this->assertSame([], $creates);
+        $this->assertSame('bpc_found', $this->posted('/v1/billing_portal/sessions')['params']['configuration']);
+    }
 }
 
 /** Answers the Stripe calls a billing page makes: each plan's current price, no existing page setup, and a new setup and session. */
@@ -188,13 +207,16 @@ final class FakePortalStripe implements ClientInterface
 {
     /** @var list<array{method: string, url: string, headers: array, params: array}> */
     public array $requests = [];
+    /** The pages of existing page setups Stripe lists, one per request in turn. */
+    public array $configurationPages = [['object' => 'list', 'url' => '/v1/billing_portal/configurations', 'data' => []]];
+    private int $configurationPage = 0;
 
     public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
     {
         $this->requests[] = ['method' => $method, 'url' => $absUrl, 'headers' => $headers, 'params' => $params];
         $body = match ([$method, parse_url($absUrl, PHP_URL_PATH)]) {
             ['get', '/v1/prices'] => ['object' => 'list', 'data' => [$this->price((string) $params['lookup_keys'][0])]],
-            ['get', '/v1/billing_portal/configurations'] => ['object' => 'list', 'data' => []],
+            ['get', '/v1/billing_portal/configurations'] => $this->configurationPages[$this->configurationPage++] ?? ['object' => 'list', 'data' => []],
             ['post', '/v1/billing_portal/configurations'] => ['id' => 'bpc_test', 'object' => 'billing_portal.configuration'],
             ['post', '/v1/billing_portal/sessions'] => ['id' => 'bps_test', 'object' => 'billing_portal.session', 'url' => 'https://billing.stripe.com/p/session/test'],
             default => throw new \RuntimeException("Unexpected Stripe request: $method $absUrl"),

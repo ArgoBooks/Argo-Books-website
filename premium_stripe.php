@@ -324,7 +324,7 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
     }
 
     $configurationId = null;
-    foreach ($client->billingPortal->configurations->all(['active' => true, 'limit' => 100])->data as $configuration) {
+    foreach ($client->billingPortal->configurations->all(['active' => true, 'limit' => 100])->autoPagingIterator() as $configuration) {
         // A page setup made before the settings below last changed has an older version, so a fresh one replaces it.
         if (($configuration->metadata['argo_premium_prices'] ?? '') === $prices
             && ($configuration->metadata['argo_portal_version'] ?? '') === PREMIUM_PORTAL_VERSION
