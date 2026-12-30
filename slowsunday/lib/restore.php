@@ -15,11 +15,16 @@ function slowsunday_code_hash(string $email, string $code): string
 }
 
 // Only codes of the same scope are retired, so a store code and a photo pet code for one email can both be live.
+function slowsunday_retire_codes(PDO $pdo, string $email, string $scope): void
+{
+    $pdo->prepare('UPDATE slowsunday_restore_codes SET used_at = NOW() WHERE email = ? AND environment = ? AND scope = ? AND used_at IS NULL')
+        ->execute([$email, current_environment(), $scope]);
+}
+
 function slowsunday_new_code(PDO $pdo, string $email, string $scope): string
 {
     $env = current_environment();
-    $pdo->prepare('UPDATE slowsunday_restore_codes SET used_at = NOW() WHERE email = ? AND environment = ? AND scope = ? AND used_at IS NULL')
-        ->execute([$email, $env, $scope]);
+    slowsunday_retire_codes($pdo, $email, $scope);
 
     $code = slowsunday_generate_code();
     $pdo->prepare(

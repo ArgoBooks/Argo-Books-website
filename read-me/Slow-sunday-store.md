@@ -123,6 +123,8 @@ Defined in `config/rate_limits.php`. Each one can be overridden with `RL_<NAME>_
 | `RL_SLOWSUNDAY_CREATOR_APPLY_IP_*` | 5 per hour | `creator-apply`, per IP |
 | `RL_SLOWSUNDAY_CREATOR_CODE_IP_*` | 10 per 15 minutes | Sign-in codes for the creator dashboard, per IP |
 | `RL_SLOWSUNDAY_CREATOR_CODE_EMAIL_*` | 3 per 15 minutes | Sign-in codes for the creator dashboard, per email |
+| `RL_SLOWSUNDAY_CREATOR_SIGNIN_EMAIL_*` | 10 per day | Wrong sign-in codes typed on the creator dashboard, per email. The one that reaches the limit burns the live code, and the email gets no new code and cannot sign in until the day is over. |
+| `RL_SLOWSUNDAY_CREATOR_SIGNIN_IP_*` | 30 per day | Sign-in codes typed on the creator dashboard, per IP |
 | `RL_SLOWSUNDAY_LINKS_IP_*` | 10 per hour | `links`, per IP |
 | `RL_SLOWSUNDAY_LINKS_EMAIL_*` | 3 per hour | `links`, per email |
 | `RL_SLOWSUNDAY_SEND_LINK_IP_*` | 10 per hour | `send-link`, per IP |
@@ -178,7 +180,7 @@ All of them go through `create_smtp_mailer()` (Resend), with HTML and plain text
 - **Free weekend**, "Legionus Maximus is yours to keep": how to unlock it (download, open settings, choose Restore purchase and enter this email) and the Windows, Mac and Linux downloads. Sent only when `free-weekend` gives a new copy. See [Free weekend](#free-weekend).
 - **itch.io key**, "Fishus Maximus is unlocked": the same unlock steps and downloads. Sent only when `itch-redeem` gives a new copy. See [itch.io bundle keys](#itchio-bundle-keys).
 - **Download link**, "Farmus Maximus for your computer": a button to the game's page with `?from=emailed`, so the visit and its download show under `emailed` in Sources. A creator's code from the phone is added as `&ref=<code>`, since the computer has no cookie from the phone. On a phone or tablet, `assets/site.js` in the slowsunday repo swaps each game's download buttons for an email box that calls `send-link`, since the games run only on computers. The email address is used only to send this and is not stored.
-- **Creator program**: the application notice to `hello@slowsundaygames.com`, "You're in: your Slow Sunday Games link" on approval, "Thanks for applying to Slow Sunday Games" when turned down, and "Your Slow Sunday Games sign-in code" for the dashboard. See [Affiliates](#affiliates).
+- **Creator program**: the application notice to `hello@slowsundaygames.com`, "You're in: your Slow Sunday Games link" on approval, "Thanks for applying to Slow Sunday Games" when turned down, "Your Slow Sunday Games sign-in code" for the dashboard, and "Your Slow Sunday Games payout email was changed" when the PayPal email on the dashboard changes. See [Affiliates](#affiliates).
 
 A receipt is marked sent only once it has gone, and a lock on the purchase stops two calls from sending it at the same time. A receipt that fails to send goes out when Stripe retries the webhook: the webhook answers 500 while the receipt is unsent, including while `status` or `bundle-status` is still sending it, and Stripe retries a live webhook for up to three days. `status` and `bundle-status` do not resend it, since they only ask about checkouts that are still open.
 
@@ -359,14 +361,14 @@ The form on `/creators/` posts to `creator-apply`. A new email becomes a `pendin
 
 ### The creator dashboard
 
-`https://slowsundaygames.com/creators/dashboard/` (`api/slowsunday/creator-dashboard.php`). An active affiliate types their email and then the 6-digit code emailed to it. The code lasts 15 minutes with 5 tries, and is kept in `slowsunday_restore_codes` with the scope `creator`. The sign-in is a session cookie named `ssgcreator`, limited to `/creators/`, and every form carries a CSRF token.
+`https://slowsundaygames.com/creators/dashboard/` (`api/slowsunday/creator-dashboard.php`). An active affiliate types their email and then the 6-digit code emailed to it. The code lasts 15 minutes with 5 tries, and is kept in `slowsunday_restore_codes` with the scope `creator`. Ten wrong codes for one email in a day burn its live code, and that email gets no new code and cannot sign in until the day is over, so a code cannot be guessed slowly over months. One IP can type 30 codes a day. The sign-in is a session cookie named `ssgcreator`, limited to `/creators/`, and every form carries a CSRF token.
 
 The page shows:
 
 - The creator's links: the home page and each game's page.
 - Clicks, downloads, sales and earnings for 7 days, 30 days and all time. A click is a visitor whose first page of the day came through the link.
 - Pending, payable and paid totals, and the last 50 sales with date, product, amount and state. Nothing about the buyer is shown.
-- A box for the PayPal email payouts go to.
+- A box for the PayPal email payouts go to. Saving a different address emails the creator at their sign-in address, "Your Slow Sunday Games payout email was changed", with the old and the new address and a request to reply if they did not change it.
 
 ### The Affiliates admin page
 

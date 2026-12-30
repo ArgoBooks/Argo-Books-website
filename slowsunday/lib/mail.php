@@ -347,6 +347,24 @@ function slowsunday_send_affiliate_approved(array $affiliate): bool
     return slowsunday_send_mail((string) $affiliate['email'], "You're in: your Slow Sunday Games link", $html, $text, ['kind' => 'creator approval']);
 }
 
+/**
+ * Tells a creator at their sign-in address that the PayPal email their payouts go to has changed, and to reply if they did not change it.
+ */
+function slowsunday_send_paypal_changed(array $affiliate, string $newPaypal): bool
+{
+    $old = (string) ($affiliate['paypal_email'] ?? '');
+    $hello = 'Hi ' . $affiliate['name'] . ',';
+    $what = $old === ''
+        ? "The PayPal email your Slow Sunday Games payouts go to was set to $newPaypal on your creator dashboard."
+        : "The PayPal email your Slow Sunday Games payouts go to was changed from $old to $newPaypal on your creator dashboard.";
+    $check = 'If you made this change, there is nothing to do. If you did not, reply to this email so I can put it right before any payout goes out.';
+
+    $html = slowsunday_mail_html('<p>' . slowsunday_h($hello) . '</p><p>' . slowsunday_h($what) . '</p><p>' . slowsunday_h($check) . '</p>', 'Evan');
+    $text = "$hello\n\n$what\n\n$check\n\nEvan\nSlow Sunday Games\n" . slowsunday_site_url() . "\n";
+
+    return slowsunday_send_mail((string) $affiliate['email'], 'Your Slow Sunday Games payout email was changed', $html, $text, ['kind' => 'payout email change']);
+}
+
 function slowsunday_send_affiliate_declined(array $affiliate): bool
 {
     $hello = 'Hi ' . $affiliate['name'] . ',';
