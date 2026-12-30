@@ -181,8 +181,9 @@ function handle_avatar_change()
         chmod($avatar_dir, 0755);
     }
 
-    // Generate unique filename
-    $extension = pathinfo($file['name'], PATHINFO_EXTENSION);
+    // The extension comes from the detected type, so a file the browser would read as a page can never be saved under a page's name.
+    $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+    $extension = $extensions[$mime_type];
     $filename = 'avatar_' . $user_id . '_' . time() . '.' . $extension;
     $filepath = $avatar_dir . $filename;
 
