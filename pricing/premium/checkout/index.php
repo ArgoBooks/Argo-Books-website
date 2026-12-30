@@ -16,7 +16,8 @@ if (!in_array($cycle, ['monthly', 'yearly'], true)) {
     exit;
 }
 
-$unsold = ($_GET['change'] ?? '') !== '1' && !premium_sold_in(visitor_country());
+$premiumSold = premium_sold_in(visitor_country());
+$unsold = !$premiumSold || ($plan === 'premium_payroll' && !premium_payroll_offered_in(visitor_country()));
 if ($unsold) {
     http_response_code(403);
 } else {
@@ -40,7 +41,7 @@ if ($unsold) {
         // A subscription billed in rupees changes plan or billing cycle through a new checkout, which ends the old subscription once it is paid.
         $current = get_user_premium_subscription($userId);
         $currentPlan = ($current['plan_tier'] ?? '') === 'premium_payroll' ? 'premium_payroll' : 'premium';
-        if (($_GET['change'] ?? '') !== '1' || $current === null || !premium_changes_by_checkout($current)
+        if (($_GET['change'] ?? '') !== '1' || $current === null || !premium_changes_by_checkout($current, visitor_country())
             || ($currentPlan === $plan && ($current['billing_cycle'] ?? '') === $cycle)) {
             header('Location: ../../../community/users/subscription.php');
             exit;
@@ -83,6 +84,7 @@ if ($unsold) {
         exit;
     } catch (PremiumNotSoldThere $e) {
         $unsold = true;
+        $premiumSold = premium_sold_in(visitor_country());
         http_response_code(403);
     } catch (PremiumStripeUnavailable $e) {
         http_response_code(503);
@@ -115,7 +117,14 @@ if ($unsold) {
     </header>
 
     <div class="thank-you-container">
-        <?php if ($unsold): ?>
+        <?php if ($unsold && $premiumSold): ?>
+        <h1>Premium with payroll can't be bought from your country</h1>
+        <p class="subtitle">Premium, with everything but payroll, is on the pricing page.</p>
+        <div class="cta-buttons">
+            <a href="../../" class="btn btn-premium">See Premium</a>
+            <a href="../../../contact-us/" class="btn btn-outline-premium">Contact support</a>
+        </div>
+        <?php elseif ($unsold): ?>
         <h1>Premium can't be bought from your country</h1>
         <p class="subtitle">The Free plan is yours to use for as long as you like.</p>
         <div class="cta-buttons">

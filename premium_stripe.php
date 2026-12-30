@@ -273,15 +273,21 @@ function premium_stripe_price_options(array $price): array
     return $options;
 }
 
-/** A Stripe billing page session for a customer, using a page setup that offers the plans of the subscriber's price group $arg['group'] at their current prices, or no plan switching when $arg['plan_switching'] is false or the group is unknown, opened at the confirm step of a plan switch when $arg['switch'] is given; $arg['current_price'] names the price the subscription is on. */
+/** A Stripe billing page session for a customer, using a page setup that offers Premium from price group $arg['premium_group'] and Premium with payroll from $arg['payroll_group'] at their current prices, or no plan switching when $arg['plan_switching'] is false or the Premium group is unknown, opened at the confirm step of a plan switch when $arg['switch'] is given; $arg['current_price'] names the price the subscription is on. */
 function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg): \Stripe\BillingPortal\Session
 {
-    $group = array_key_exists('group', $arg) ? premium_price_groups()[(string) $arg['group']] ?? null : premium_price_groups()['cad'];
+    $groups = premium_price_groups();
+    $group = array_key_exists('premium_group', $arg) ? $groups[(string) $arg['premium_group']] ?? null : $groups['cad'];
     $switching = ($arg['plan_switching'] ?? true) && $group !== null ? '1' : '0';
     $priceIds = [];
     if ($switching === '1') {
-        // A subscription can't change currency, so Premium with payroll comes from the group that prices it in the subscriber's currency, and is left out where none does.
-        $payrollGroup = $group['payroll_monthly'] !== null ? $group : premium_payroll_price_group($group['currency']);
+        // A subscription can't change currency, so Premium with payroll is offered only from a group that prices it in the subscriber's currency.
+        $payrollGroup = array_key_exists('payroll_group', $arg)
+            ? $groups[(string) $arg['payroll_group']] ?? null
+            : premium_payroll_price_group($group['currency']);
+        if ($payrollGroup !== null && ($payrollGroup['currency'] !== $group['currency'] || $payrollGroup['payroll_monthly'] === null)) {
+            $payrollGroup = null;
+        }
         foreach (['monthly', 'yearly'] as $cycle) {
             $priceIds['premium'][$cycle] = premium_stripe_price_for($client, 'premium', $cycle, $group['key'])->id;
             if ($payrollGroup !== null) {
@@ -300,8 +306,13 @@ function premium_stripe_portal_session(\Stripe\StripeClient $client, array $arg)
             'year' => 'yearly',
             default => null,
         };
-        if (isset($priceIds[$currentPlan]) && $currentCycle !== null && ($current['id'] ?? '') !== '') {
-            $priceIds[$currentPlan][$currentCycle] = $current['id'];
+        if ($currentPlan !== null && $currentCycle !== null && ($current['id'] ?? '') !== '') {
+            // A payroll subscriber where payroll isn't offered keeps only their own payroll price, so they can still move down to Premium.
+            if (isset($priceIds[$currentPlan])) {
+                $priceIds[$currentPlan][$currentCycle] = $current['id'];
+            } elseif ($currentPlan === 'premium_payroll') {
+                $priceIds['premium_payroll'] = [$currentCycle => $current['id']];
+            }
         }
     }
     $prices = implode(',', array_merge(...array_map('array_values', array_values($priceIds))));
@@ -419,12 +430,13 @@ function premium_changes_by_new_checkout(array $row): bool
     return premium_billed_currency($row) === 'INR';
 }
 
-/** Whether a subscription can change plan or billing cycle now through a new checkout. */
-function premium_changes_by_checkout(array $row): bool
+/** Whether a subscription can change plan or billing cycle now through a new checkout, from a visitor in $country. */
+function premium_changes_by_checkout(array $row, ?string $country = null): bool
 {
     return ($row['payment_method'] ?? '') === 'stripe'
         && !empty($row['stripe_subscription_id'])
         && premium_changes_by_new_checkout($row)
+        && premium_sold_in($country)
         && in_array($row['status'] ?? '', ['active', 'cancelled'], true);
 }
 
@@ -450,8 +462,11 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
     $cycle = $cycle === 'yearly' ? 'yearly' : 'monthly';
     $plan = premium_checkout_plan($plan);
     $country = strtoupper((string) ($attribution['country'] ?? '')) ?: null;
-    if ($replaces === null && !premium_sold_in($country)) {
+    if (!premium_sold_in($country)) {
         throw new PremiumNotSoldThere("Premium is not sold in $country");
+    }
+    if ($plan === 'premium_payroll' && !premium_payroll_offered_in($country)) {
+        throw new PremiumNotSoldThere("Premium with payroll is not sold in $country");
     }
     // A plan change stays in the currency of the subscription it replaces, since a Stripe customer can't hold subscriptions in two currencies.
     if ($replaces !== null) {
@@ -1109,24 +1124,38 @@ function premium_record_partial_refund(PDO $pdo, array $payment, array $invoice,
         ->execute([$amount, $chargedAmount, $payment['id']]);
 }
 
-/** Whether a subscription can move to Premium with payroll on Stripe's billing page, which needs a payroll price in the currency it is billed in. */
-function premium_can_add_payroll(array $row): bool
+/** Whether a subscription can move to Premium with payroll on Stripe's billing page from a visitor in $country, which needs payroll sold there and priced in the currency the subscription is billed in. */
+function premium_can_add_payroll(array $row, ?string $country = null): bool
 {
     return ($row['payment_method'] ?? '') === 'stripe'
         && !empty($row['stripe_customer_id'])
         && ($row['status'] ?? '') !== 'expired'
         && !premium_changes_by_new_checkout($row)
+        && premium_sold_in($country)
+        && premium_payroll_offered_in($country)
         && premium_payroll_price_group(premium_billed_currency($row)) !== null
         && in_array($row['plan_tier'] ?? 'premium', ['premium', 'premium_payroll_ca'], true);
 }
 
-/** The address of Stripe's billing page for a subscription's customer, opened at the confirm step of a switch to Premium with payroll when $switchTo asks for it. */
-function premium_billing_portal_url(array $row, ?string $switchTo = null): string
+/** The price group keys a subscription switches between on Stripe's billing page: Premium at the price of the country it was bought from when that is in the subscription's currency, else of the group its Stripe price names, and Premium with payroll at the payroll price in that currency where it is sold to $country. */
+function premium_billing_page_groups(array $row, array $subscription, ?string $country): array
+{
+    $currency = strtoupper((string) ($subscription['currency'] ?? premium_billed_currency($row)));
+    $own = premium_country_price_group(($subscription['metadata']['argo_country'] ?? null) ?: null);
+    $premium = $own !== null && $own['currency'] === $currency
+        ? $own
+        : premium_subscription_price_group($currency, ($subscription['items']['data'][0]['price']['metadata']['argo_price_group'] ?? null) ?: null);
+    $payroll = premium_payroll_offered_in($country) ? premium_payroll_price_group($currency) : null;
+    return ['premium' => $premium['key'] ?? null, 'payroll' => $payroll['key'] ?? null];
+}
+
+/** The address of Stripe's billing page for a subscription's customer visiting from $country, opened at the confirm step of a switch to Premium with payroll when $switchTo asks for it. */
+function premium_billing_portal_url(array $row, ?string $switchTo = null, ?string $country = null): string
 {
     $arg = [
         'customer' => $row['stripe_customer_id'],
         'return_url' => site_url('community/users/subscription.php'),
-        'plan_switching' => !premium_changes_by_new_checkout($row),
+        'plan_switching' => !premium_changes_by_new_checkout($row) && premium_sold_in($country),
     ];
     $subscription = [];
     if (!empty($row['stripe_subscription_id'])) {
@@ -1137,12 +1166,7 @@ function premium_billing_portal_url(array $row, ?string $switchTo = null): strin
         }
     }
     $item = $subscription['items']['data'][0] ?? [];
-    $group = premium_subscription_price_group(
-        (string) ($subscription['currency'] ?? premium_billed_currency($row)),
-        ($item['price']['metadata']['argo_price_group'] ?? null) ?: null,
-        ($subscription['metadata']['argo_country'] ?? null) ?: null
-    );
-    $arg['group'] = $group['key'] ?? null;
+    ['premium' => $arg['premium_group'], 'payroll' => $arg['payroll_group']] = premium_billing_page_groups($row, $subscription, $country);
     if (isset($item['price']['id'])) {
         $arg['current_price'] = [
             'id' => (string) $item['price']['id'],
@@ -1151,7 +1175,7 @@ function premium_billing_portal_url(array $row, ?string $switchTo = null): strin
         ];
     }
     $itemId = (string) ($item['id'] ?? '');
-    if ($switchTo === 'premium_payroll' && premium_can_add_payroll($row) && $itemId !== '') {
+    if ($switchTo === 'premium_payroll' && premium_can_add_payroll($row, $country) && $itemId !== '') {
         try {
             $session = premium_stripe('portal.create', $arg + ['switch' => [
                 'subscription' => $row['stripe_subscription_id'],

@@ -106,7 +106,7 @@ final class StripePortalSetupTest extends TestCase
 
     public function test_a_subscriber_in_a_price_group_switches_between_that_groups_prices(): void
     {
-        $this->openPage(['group' => 'inr_399_3999_799_7999_incl']);
+        $this->openPage(['premium_group' => 'inr_399_3999_799_7999_incl']);
 
         $this->assertSame([
             'argo_books_premium' => ['price_argo_premium_monthly_inr_399_3999_799_7999_incl', 'price_argo_premium_yearly_inr_399_3999_799_7999_incl'],
@@ -116,7 +116,7 @@ final class StripePortalSetupTest extends TestCase
 
     public function test_a_group_takes_payroll_from_the_group_that_prices_it_in_the_same_currency(): void
     {
-        $this->openPage(['group' => 'usd_9_90_excl']);
+        $this->openPage(['premium_group' => 'usd_9_90_excl']);
 
         $offered = $this->offered();
         $this->assertSame(['price_argo_premium_monthly_usd_9_90_excl', 'price_argo_premium_yearly_usd_9_90_excl'], $offered['argo_books_premium']);
@@ -126,7 +126,7 @@ final class StripePortalSetupTest extends TestCase
     public function test_a_group_with_no_payroll_price_in_its_currency_offers_premium_only(): void
     {
         $this->openPage([
-            'group' => 'eur_9_90_incl',
+            'premium_group' => 'eur_9_90_incl',
             'switch' => ['subscription' => 'sub_test', 'item' => 'si_test', 'plan' => 'premium_payroll', 'cycle' => 'monthly'],
         ]);
 
@@ -138,12 +138,48 @@ final class StripePortalSetupTest extends TestCase
     {
         foreach (['no_longer_a_group', null] as $group) {
             $this->stripe->requests = [];
-            $this->openPage(['group' => $group]);
+            $this->openPage(['premium_group' => $group]);
 
             $setup = $this->posted('/v1/billing_portal/configurations');
             $this->assertSame(['enabled' => 'false'], $setup['params']['features']['subscription_update']);
         }
         $this->assertSame([], array_filter($this->stripe->requests, fn(array $request) => str_contains($request['url'], '/v1/prices')));
+    }
+
+    public function test_premium_and_payroll_come_from_the_groups_they_are_named_from(): void
+    {
+        $this->openPage(['premium_group' => 'usd_5_50_incl', 'payroll_group' => 'usd_12_120_24_240_excl']);
+
+        $offered = $this->offered();
+        $this->assertSame(['price_argo_premium_monthly_usd_5_50_incl', 'price_argo_premium_yearly_usd_5_50_incl'], $offered['argo_books_premium']);
+        $this->assertSame(['price_argo_premium_payroll_monthly_usd_12_120_24_240_excl', 'price_argo_premium_payroll_yearly_usd_12_120_24_240_excl'], $offered['argo_books_premium_payroll']);
+    }
+
+    public function test_a_payroll_subscriber_where_payroll_is_not_offered_can_still_move_down_to_premium(): void
+    {
+        $this->openPage([
+            'premium_group' => 'usd_5_50_incl',
+            'payroll_group' => null,
+            'current_price' => ['id' => 'price_us_payroll_monthly', 'product' => 'argo_books_premium_payroll', 'interval' => 'month'],
+        ]);
+
+        $offered = $this->offered();
+        $this->assertSame(['price_argo_premium_monthly_usd_5_50_incl', 'price_argo_premium_yearly_usd_5_50_incl'], $offered['argo_books_premium']);
+        $this->assertSame(['price_us_payroll_monthly'], $offered['argo_books_premium_payroll']);
+    }
+
+    public function test_a_premium_subscriber_where_payroll_is_not_offered_gets_premium_only(): void
+    {
+        $this->openPage(['premium_group' => 'cad', 'payroll_group' => null]);
+
+        $this->assertSame(['argo_books_premium'], array_keys($this->offered()));
+    }
+
+    public function test_a_payroll_group_in_another_currency_is_not_offered(): void
+    {
+        $this->openPage(['premium_group' => 'eur_9_90_incl', 'payroll_group' => 'cad']);
+
+        $this->assertSame(['argo_books_premium'], array_keys($this->offered()));
     }
 }
 

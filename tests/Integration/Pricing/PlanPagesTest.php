@@ -124,6 +124,76 @@ final class PlanPagesTest extends TestCase
         $this->assertStringNotContainsString('Subscribe to Premium', $html);
     }
 
+    /** A signed-in user with an active Stripe subscription row, for the subscription page to show; returns the user's id and a function that removes both. */
+    private function subscriber(string $currency = 'CAD', ?float $charged = null, string $tier = 'premium'): array
+    {
+        $pdo = $GLOBALS['pdo'];
+        $tag = bin2hex(random_bytes(4));
+        $pdo->prepare("INSERT INTO community_users (username, email, password_hash, email_verified) VALUES (?, ?, 'x', 1)")
+            ->execute(["sub$tag", "sub$tag@example.test"]);
+        $userId = (int) $pdo->lastInsertId();
+        $pdo->prepare(
+            "INSERT INTO premium_subscriptions
+             (subscription_id, user_id, email, billing_cycle, amount, currency, charged_amount, charged_currency, start_date, end_date, status, payment_method,
+              stripe_customer_id, stripe_subscription_id, auto_renew, plan_tier, environment, created_at)
+             VALUES (?, ?, ?, 'monthly', 10.00, 'CAD', ?, ?, NOW(), DATE_ADD(NOW(), INTERVAL 1 MONTH), 'active', 'stripe',
+              'cus_sub', ?, 1, ?, ?, NOW())"
+        )->execute(["PREM-TEST-SUB-$tag", $userId, "sub$tag@example.test", $charged, $currency === 'CAD' ? null : $currency, "sub_$tag", $tier, current_environment()]);
+        return [$userId, function () use ($pdo, $tag, $userId): void {
+            $pdo->prepare('DELETE FROM premium_subscriptions WHERE subscription_id = ?')->execute(["PREM-TEST-SUB-$tag"]);
+            $pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$userId]);
+        }];
+    }
+
+    public function test_a_subscriber_where_premium_is_not_sold_is_offered_no_plan_change(): void
+    {
+        [$rupees, $removeRupees] = $this->subscriber('INR', 338.14);
+        [$dollars, $removeDollars] = $this->subscriber();
+        try {
+            $rupeePage = $this->page('/community/users/subscription.php?country=CN', $rupees);
+            $dollarPage = $this->page('/community/users/subscription.php?country=CN', $dollars);
+        } finally {
+            $removeRupees();
+            $removeDollars();
+        }
+
+        $this->assertStringNotContainsString('change=1', $rupeePage);
+        $this->assertStringContainsString('>Manage Billing</button>', $rupeePage);
+        $this->assertStringNotContainsString('>Add payroll</button>', $dollarPage);
+        $this->assertStringContainsString('>Manage Billing</button>', $dollarPage);
+    }
+
+    public function test_payroll_is_not_offered_to_a_subscriber_outside_the_payroll_countries(): void
+    {
+        [$userId, $remove] = $this->subscriber();
+        try {
+            $germany = $this->page('/community/users/subscription.php?country=DE', $userId);
+            $us = $this->page('/community/users/subscription.php?country=US', $userId);
+        } finally {
+            $remove();
+        }
+
+        $this->assertStringNotContainsString('>Add payroll</button>', $germany);
+        $this->assertStringContainsString('>Add payroll</button>', $us);
+    }
+
+    public function test_an_account_without_a_subscription_outside_the_payroll_countries_is_not_offered_payroll(): void
+    {
+        $pdo = $GLOBALS['pdo'];
+        $tag = bin2hex(random_bytes(4));
+        $pdo->prepare("INSERT INTO community_users (username, email, password_hash, email_verified) VALUES (?, ?, 'x', 1)")
+            ->execute(["nopay$tag", "nopay$tag@example.test"]);
+        $userId = (int) $pdo->lastInsertId();
+        try {
+            $html = $this->page('/community/users/subscription.php?country=DE', $userId);
+        } finally {
+            $pdo->prepare('DELETE FROM community_users WHERE id = ?')->execute([$userId]);
+        }
+
+        $this->assertStringNotContainsString('Get the payroll plan', $html);
+        $this->assertStringContainsString("Premium with payroll can't be bought from your country.", html_entity_decode($html, ENT_QUOTES));
+    }
+
     public function test_pricing_faq_explains_both_plans(): void
     {
         $html = $this->page('/pricing/');
@@ -191,7 +261,7 @@ final class PlanPagesTest extends TestCase
         $this->assertStringContainsString('HKD/month', $html);
         $this->assertStringContainsString("CA$15 a month, charged in your currency at Stripe&#039;s rate, plus any sales tax", $html);
         $this->assertStringContainsString('Billed annually at CA$150, about HK$880 HKD', $html);
-        $this->assertStringContainsString('Save up to about HK$352', $html);
+        $this->assertStringContainsString('Save up to about HK$176', $html);
         $this->assertStringContainsString('Premium for about HK$88 HKD/month', $html);
         $this->assertStringNotContainsString('included</p>', $html);
     }
@@ -219,6 +289,33 @@ final class PlanPagesTest extends TestCase
         $this->assertStringContainsString('data-cycle="yearly">7.50</span>', $html);
         $this->assertStringContainsString('Billed annually at €90 EUR', $html);
         $this->assertStringContainsString('<p class="pcard-alt">VAT included</p>', $html);
+    }
+
+    public function test_payroll_is_left_off_the_cards_outside_the_payroll_countries(): void
+    {
+        $html = $this->page('/pricing/?country=DE');
+
+        $this->assertSame(2, substr_count($html, 'class="pcard '));
+        $this->assertStringContainsString('class="pcards-grid pcards-grid-two"', $html);
+        $this->assertStringNotContainsString('id="premium-payroll"', $html);
+        $this->assertStringNotContainsString('plan=premium_payroll', $html);
+        $this->assertStringContainsString('Save up to €18', $html);
+    }
+
+    public function test_a_payroll_country_gets_its_own_payroll_price_on_the_cards(): void
+    {
+        $html = $this->page('/pricing/?country=ZA');
+
+        $this->assertSame(3, substr_count($html, 'class="pcard '));
+        $this->assertStringContainsString('data-cycle="monthly">199</span>', $html);
+        $this->assertStringContainsString('Billed annually at R1,990 ZAR', $html);
+    }
+
+    public function test_the_plans_api_says_whether_payroll_is_offered(): void
+    {
+        $this->assertFalse(json_decode($this->page('/api/pricing/plans.php?country=DE'), true)['pricing']['local']['payroll_offered']);
+        $this->assertTrue(json_decode($this->page('/api/pricing/plans.php?country=ZA'), true)['pricing']['local']['payroll_offered']);
+        $this->assertTrue(json_decode($this->page('/api/pricing/plans.php'), true)['pricing']['local']['payroll_offered']);
     }
 
     public function test_a_currency_written_after_the_number_keeps_its_place(): void

@@ -868,17 +868,34 @@ final class StripePremiumTest extends IntegrationTestCase
         }
     }
 
-    public function test_payroll_comes_from_the_same_currency_where_it_has_a_price_and_from_cad_elsewhere(): void
+    public function test_payroll_is_charged_in_each_payroll_countrys_own_currency(): void
     {
-        premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['country' => 'PR'], 'premium_payroll');
-        premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['country' => 'DE'], 'premium_payroll');
-        premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['country' => 'ZA'], 'premium_payroll');
+        foreach (['US', 'ZA', 'SG', 'IN'] as $country) {
+            premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['country' => $country], 'premium_payroll');
+        }
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', [], 'premium_payroll');
 
         $checkouts = $this->checkouts();
         $this->assertSame(['usd_12_120_24_240_excl', 'usd'], [$checkouts[0]['group'], $checkouts[0]['params']['currency']]);
-        $this->assertSame('cad', $checkouts[1]['group']);
-        $this->assertArrayNotHasKey('currency', $checkouts[1]['params']);
-        $this->assertSame(['zar_99_990_199_1990_incl', 'zar'], [$checkouts[2]['group'], $checkouts[2]['params']['currency']]);
+        $this->assertSame(['zar_99_990_199_1990_incl', 'zar'], [$checkouts[1]['group'], $checkouts[1]['params']['currency']]);
+        $this->assertSame(['sgd_12_120_24_240_incl', 'sgd'], [$checkouts[2]['group'], $checkouts[2]['params']['currency']]);
+        $this->assertSame(['inr_399_3999_799_7999_incl', 'inr'], [$checkouts[3]['group'], $checkouts[3]['params']['currency']]);
+        $this->assertSame('cad', $checkouts[4]['group']);
+        $this->assertArrayNotHasKey('currency', $checkouts[4]['params']);
+    }
+
+    public function test_payroll_cannot_be_bought_outside_the_payroll_countries(): void
+    {
+        foreach (['DE', 'PR', 'GH'] as $country) {
+            try {
+                premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => $country], 'premium_payroll');
+                $this->fail("a payroll checkout started from $country");
+            } catch (\PremiumNotSoldThere) {
+            }
+        }
+        $this->assertSame([], $this->checkouts());
+        premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => 'DE']);
+        $this->assertCount(1, $this->checkouts());
     }
 
     public function test_premium_cannot_be_bought_from_a_country_stripe_does_not_sell_to(): void
@@ -962,26 +979,83 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->stripeSubscriptions['sub_eur_portal'] = $this->localSubscription('sub_eur_portal', 'eur', 900, 756, 'eur_9_90_incl');
         $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_eur_portal'));
 
-        premium_billing_portal_url($row);
+        premium_billing_portal_url($row, null, 'DE');
 
         $call = $this->portalCalls()[0];
-        $this->assertSame('eur_9_90_incl', $call['group']);
+        $this->assertSame('eur_9_90_incl', $call['premium_group']);
+        $this->assertNull($call['payroll_group']);
         $this->assertTrue($call['plan_switching']);
-        $this->assertFalse(premium_can_add_payroll($row));
+        $this->assertFalse(premium_can_add_payroll($row, 'DE'));
     }
 
-    public function test_a_dollar_subscriber_can_add_payroll_at_the_us_payroll_price(): void
+    public function test_a_payroll_subscriber_moves_down_to_their_own_countrys_premium_price(): void
     {
         $this->useRates();
-        $this->stripeSubscriptions['sub_usd_portal'] = $this->localSubscription('sub_usd_portal', 'usd', 900, 900, 'usd_9_90_excl');
-        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_usd_portal'));
+        $subscription = $this->localSubscription('sub_gh_payroll', 'usd', 2400, 2400, 'usd_12_120_24_240_excl', product: 'argo_books_premium_payroll');
+        $subscription['metadata'] = ['argo_country' => 'GH'];
+        $this->stripeSubscriptions['sub_gh_payroll'] = $subscription;
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_gh_payroll'));
 
-        $this->assertTrue(premium_can_add_payroll($row));
-        premium_billing_portal_url($row, 'premium_payroll');
+        premium_billing_portal_url($row, null, 'GH');
 
         $call = $this->portalCalls()[0];
-        $this->assertSame('usd_9_90_excl', $call['group']);
+        $this->assertSame('usd_5_50_incl', $call['premium_group']);
+        $this->assertNull($call['payroll_group']);
+        $this->assertSame('argo_books_premium_payroll', $call['current_price']['product']);
+    }
+
+    public function test_a_dollar_subscriber_in_the_us_can_add_payroll_at_the_us_payroll_price(): void
+    {
+        $this->useRates();
+        $subscription = $this->localSubscription('sub_usd_portal', 'usd', 1200, 1200, 'usd_12_120_24_240_excl');
+        $subscription['metadata'] = ['argo_country' => 'US'];
+        $this->stripeSubscriptions['sub_usd_portal'] = $subscription;
+        $row = premium_fulfil_checkout($this->pdo, $this->checkoutSession('sub_usd_portal'));
+
+        $this->assertTrue(premium_can_add_payroll($row, 'US'));
+        $this->assertTrue(premium_can_add_payroll($row));
+        $this->assertFalse(premium_can_add_payroll($row, 'PR'));
+        premium_billing_portal_url($row, 'premium_payroll', 'US');
+
+        $call = $this->portalCalls()[0];
+        $this->assertSame('usd_12_120_24_240_excl', $call['premium_group']);
+        $this->assertSame('usd_12_120_24_240_excl', $call['payroll_group']);
         $this->assertSame('premium_payroll', $call['switch']['plan']);
+    }
+
+    public function test_a_cad_subscriber_can_add_payroll_only_where_it_is_offered(): void
+    {
+        $row = $this->buy('sub_cad_where');
+
+        $this->assertTrue(premium_can_add_payroll($row, 'CA'));
+        $this->assertTrue(premium_can_add_payroll($row, 'US'));
+        $this->assertFalse(premium_can_add_payroll($row, 'DE'));
+        premium_billing_portal_url($row, 'premium_payroll', 'DE');
+
+        $call = $this->portalCalls()[0];
+        $this->assertSame('cad', $call['premium_group']);
+        $this->assertNull($call['payroll_group']);
+        $this->assertArrayNotHasKey('switch', $call);
+    }
+
+    public function test_a_subscriber_in_a_country_premium_is_not_sold_in_cannot_change_plan(): void
+    {
+        $row = $this->buy('sub_cad_unsold');
+
+        $this->assertFalse(premium_can_add_payroll($row, 'RU'));
+        premium_billing_portal_url($row, 'premium_payroll', 'RU');
+        $call = $this->portalCalls()[0];
+        $this->assertFalse($call['plan_switching']);
+        $this->assertArrayNotHasKey('switch', $call);
+
+        $rupees = $this->buyInRupees('sub_inr_unsold');
+        $this->assertTrue(premium_changes_by_checkout($rupees, 'IN'));
+        $this->assertFalse(premium_changes_by_checkout($rupees, 'CN'));
+        try {
+            premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['country' => 'CN'], 'premium', $rupees);
+            $this->fail('a plan change started from China');
+        } catch (\PremiumNotSoldThere) {
+        }
     }
 
     public function test_a_billing_page_for_a_cad_subscriber_uses_the_cad_prices(): void
@@ -990,7 +1064,8 @@ final class StripePremiumTest extends IntegrationTestCase
 
         premium_billing_portal_url($row);
 
-        $this->assertSame('cad', $this->portalCalls()[0]['group']);
+        $this->assertSame('cad', $this->portalCalls()[0]['premium_group']);
+        $this->assertSame('cad', $this->portalCalls()[0]['payroll_group']);
     }
 
     public function test_a_past_cad_buyer_now_in_india_checks_out_as_a_new_stripe_customer(): void

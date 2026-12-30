@@ -48,7 +48,7 @@ $hasBillingPage = $premium_subscription
     && ($premium_subscription['payment_method'] ?? '') === 'stripe'
     && !empty($premium_subscription['stripe_customer_id'])
     && $status !== 'expired';
-$canAddPayroll = $premium_subscription && premium_can_add_payroll($premium_subscription);
+$canAddPayroll = $premium_subscription && premium_can_add_payroll($premium_subscription, visitor_country());
 $planTier = premium_plan_tier($premium_subscription['plan_tier'] ?? null);
 $planFeatures = get_plan_features()['premium']['features'];
 if ($planTier === 'premium_payroll') {
@@ -71,7 +71,7 @@ $payrollPrice = $payrollAmount === null ? null : $showMoney($payrollAmount);
 // A subscription that changes plan through a new checkout is offered every other plan and billing cycle at its own group's price.
 $planChanges = [];
 $planChangeTaxNote = null;
-if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($premium_subscription)) {
+if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($premium_subscription, visitor_country())) {
     $currentPlan = $planTier === 'premium_payroll' ? 'premium_payroll' : 'premium';
     $planChangeTaxNote = premium_tax_note($ownGroup['countries'][0] ?? null, $ownGroup['tax_included']);
     foreach (['premium', 'premium_payroll'] as $plan) {
@@ -262,6 +262,9 @@ if ($premium_subscription && $ownGroup !== null && premium_changes_by_checkout($
                     <p>If you pay for Argo Books through the Shopify app, change your plan in your Shopify admin.</p>
                     <?php if (!$localPrices['sellable']): ?>
                         <p>Premium can't be bought from your country. The Free plan is yours to use for as long as you like.</p>
+                    <?php elseif (!$localPrices['payroll_offered']): ?>
+                        <p>Premium with payroll can't be bought from your country.</p>
+                        <a href="../../pricing/" class="btn btn-premium btn-subscribe">See Premium</a>
                     <?php else: ?>
                     <div class="pricing-preview">
                         <span class="price"><?= $localAmount($localPayroll['monthly']) ?></span>
