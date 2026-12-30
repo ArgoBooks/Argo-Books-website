@@ -170,6 +170,45 @@ final class PurchaseTest extends StoreTestCase
         $this->assertCount(1, $this->mails);
     }
 
+    public function test_a_receipt_still_being_sent_reads_as_owed_so_the_webhook_asks_stripe_to_retry(): void
+    {
+        $session = $this->payAtStripe('fishus', $this->install());
+        $this->mailWorks = false;
+        $id = slowsunday_record_paid_session($this->pdo, $session);
+
+        $owedWhileSending = null;
+        slowsunday_mail_fake(function () use (&$owedWhileSending, $id): bool {
+            $owedWhileSending = slowsunday_receipt_pending($this->pdo, $id);
+            return false;
+        });
+        slowsunday_record_paid_session($this->pdo, $session);
+
+        $this->assertTrue($owedWhileSending);
+        $this->assertTrue(slowsunday_receipt_pending($this->pdo, $id));
+    }
+
+    public function test_a_receipt_another_call_is_sending_is_not_sent_twice_and_goes_out_after_it_fails(): void
+    {
+        $session = $this->payAtStripe('fishus', $this->install());
+        $this->mailWorks = false;
+        $id = slowsunday_record_paid_session($this->pdo, $session);
+        $this->mailWorks = true;
+
+        $other = $this->otherConnection();
+        $this->assertSame('1', (string) $other->query("SELECT GET_LOCK('slowsunday_receipt_$id', 0)")->fetchColumn());
+        try {
+            slowsunday_record_paid_session($this->pdo, $session);
+            $this->assertCount(0, $this->mails);
+            $this->assertTrue(slowsunday_receipt_pending($this->pdo, $id));
+        } finally {
+            $other->query("SELECT RELEASE_LOCK('slowsunday_receipt_$id')")->fetchColumn();
+        }
+
+        slowsunday_record_paid_session($this->pdo, $session);
+        $this->assertCount(1, $this->mails);
+        $this->assertFalse(slowsunday_receipt_pending($this->pdo, $id));
+    }
+
     public function test_the_receipt_gives_what_was_paid_and_how_to_restore(): void
     {
         $session = $this->payAtStripe('mosaicus', $this->install());

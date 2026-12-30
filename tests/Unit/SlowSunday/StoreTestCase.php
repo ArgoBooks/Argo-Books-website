@@ -95,6 +95,19 @@ abstract class StoreTestCase extends DatabaseTestCase
         return (string) $stmt->fetchColumn();
     }
 
+    /**
+     * A second database connection, standing in for another request running at the same time.
+     */
+    protected function otherConnection(): \PDO
+    {
+        return new \PDO(
+            "mysql:host={$_ENV['DB_HOST']};dbname={$_ENV['DB_NAME']};charset=utf8mb4",
+            $_ENV['DB_USERNAME'],
+            $_ENV['DB_PASSWORD'],
+            [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
+        );
+    }
+
     protected function countRows(string $sql, array $params = []): int
     {
         $stmt = $this->pdo->prepare($sql);

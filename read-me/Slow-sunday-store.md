@@ -180,7 +180,7 @@ All of them go through `create_smtp_mailer()` (Resend), with HTML and plain text
 - **Download link**, "Farmus Maximus for your computer": a button to the game's page with `?from=emailed`, so the visit and its download show under `emailed` in Sources. A creator's code from the phone is added as `&ref=<code>`, since the computer has no cookie from the phone. On a phone or tablet, `assets/site.js` in the slowsunday repo swaps each game's download buttons for an email box that calls `send-link`, since the games run only on computers. The email address is used only to send this and is not stored.
 - **Creator program**: the application notice to `hello@slowsundaygames.com`, "You're in: your Slow Sunday Games link" on approval, "Thanks for applying to Slow Sunday Games" when turned down, and "Your Slow Sunday Games sign-in code" for the dashboard. See [Affiliates](#affiliates).
 
-A receipt that fails to send goes out when Stripe retries the webhook: the webhook answers 500 while the receipt is unsent, and Stripe retries a live webhook for up to three days. `status` and `bundle-status` do not resend it, since they only ask about checkouts that are still open.
+A receipt is marked sent only once it has gone, and a lock on the purchase stops two calls from sending it at the same time. A receipt that fails to send goes out when Stripe retries the webhook: the webhook answers 500 while the receipt is unsent, including while `status` or `bundle-status` is still sending it, and Stripe retries a live webhook for up to three days. `status` and `bundle-status` do not resend it, since they only ask about checkouts that are still open.
 
 ## Stats
 

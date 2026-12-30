@@ -153,21 +153,18 @@ function slowsunday_record_paid_bundle(PDO $pdo, array $session): ?int
 }
 
 /**
- * Claims the receipt on all of the bundle's purchases before sending, and gives the claim back on failure so the next call retries.
+ * Sends the bundle's one receipt and marks it sent on all four purchases only after it has gone, so a failed send is retried by the next call or the webhook's retry.
  */
 function slowsunday_send_bundle_receipt_once(PDO $pdo, array $purchases): void
 {
-    $sessionId = (string) $purchases[0]['session_id'];
-    $env = current_environment();
-    $claim = $pdo->prepare('UPDATE slowsunday_purchases SET receipt_sent_at = NOW() WHERE session_id = ? AND environment = ? AND note = ? AND receipt_sent_at IS NULL');
-    $claim->execute([$sessionId, $env, slowsunday_bundle_note()]);
-    if ($claim->rowCount() === 0) {
-        return;
-    }
-    if (!slowsunday_send_bundle_receipt($purchases)) {
-        $pdo->prepare('UPDATE slowsunday_purchases SET receipt_sent_at = NULL WHERE session_id = ? AND environment = ? AND note = ?')
-            ->execute([$sessionId, $env, slowsunday_bundle_note()]);
-    }
+    $first = (int) $purchases[0]['id'];
+    slowsunday_with_receipt_lock($pdo, $first, function () use ($pdo, $purchases, $first): void {
+        if (!slowsunday_receipt_pending($pdo, $first) || !slowsunday_send_bundle_receipt($purchases)) {
+            return;
+        }
+        $pdo->prepare('UPDATE slowsunday_purchases SET receipt_sent_at = NOW() WHERE session_id = ? AND environment = ? AND note = ? AND receipt_sent_at IS NULL')
+            ->execute([(string) $purchases[0]['session_id'], current_environment(), slowsunday_bundle_note()]);
+    });
 }
 
 /**
