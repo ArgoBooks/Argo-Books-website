@@ -66,7 +66,7 @@ Deny from all
     # per-directory .htaccess inside it would not be deployed. Images and other
     # static uploads are unaffected.
     RewriteRule ^community/uploads/.*\.(php|phtml|phar|phps|cgi|pl|py|rb|asp|aspx|sh|html|htm|svg|svgz|xhtml|xml|js|mjs)$ - [F,L,NC]
-    RewriteRule ^resources/uploads/.*\.(php|phtml|phar|phps|cgi|pl|py|rb|asp|aspx|sh)$ - [F,L,NC]
+    RewriteRule ^resources/uploads/.*\.(php|phtml|phar|phps|cgi|pl|py|rb|asp|aspx|sh|html|htm|svg|svgz|xhtml|xml|js|mjs)$ - [F,L,NC]
     # Stored telemetry + crash reports are read only by the authenticated admin
     # pages (via the filesystem), never served as static files. The endpoints
     # write here over the filesystem too, so blocking web access is safe.

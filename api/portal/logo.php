@@ -8,7 +8,7 @@
  * Requires API key authentication (Argo Books -> Server).
  *
  * POST expects a multipart/form-data request with a 'logo' file field.
- * Accepted formats: PNG, JPEG, GIF, WebP, BMP, SVG.
+ * Accepted formats: PNG, JPEG, GIF, WebP.
  * Max file size: 2MB.
  *
  * On upload, any existing logo file is deleted from disk before saving the new one.
@@ -62,43 +62,10 @@ if ($file['size'] > $maxSize) {
     send_error_response(400, 'Logo file too large. Maximum size is 2MB.', 'FILE_TOO_LARGE');
 }
 
-// Validate MIME type
-$allowedMimes = [
-    'image/png'     => 'png',
-    'image/jpeg'    => 'jpg',
-    'image/gif'     => 'gif',
-    'image/webp'    => 'webp',
-    'image/bmp'     => 'bmp',
-    'image/svg+xml' => 'svg',
-];
-
-$finfo = new finfo(FILEINFO_MIME_TYPE);
-$detectedMime = $finfo->file($file['tmp_name']);
-
-if (!isset($allowedMimes[$detectedMime])) {
-    send_error_response(400, 'Invalid file type: ' . $detectedMime . '. Allowed: PNG, JPEG, GIF, WebP, BMP, SVG.', 'INVALID_FILE_TYPE');
-}
-
-$extension = $allowedMimes[$detectedMime];
-
-// For SVG files, check for scripts, event handlers, and XXE entities
-if ($extension === 'svg') {
-    $svgContent = file_get_contents($file['tmp_name']);
-    $unsafePatterns = [
-        '/<script/i',                          // Script tags
-        '/on\w+\s*=/i',                        // Event handlers
-        '/<!DOCTYPE/i',                        // XXE DOCTYPE declarations
-        '/<!ENTITY/i',                         // XXE entity definitions
-        '/\bSYSTEM\s/i',                       // External entity references
-        '/\bPUBLIC\s/i',                       // Public entity references
-        '/<\?xml-stylesheet/i',                // XML stylesheet processing instructions
-        '/href\s*=\s*["\']javascript:/i',      // JavaScript URIs in links
-    ];
-    foreach ($unsafePatterns as $pattern) {
-        if (preg_match($pattern, $svgContent)) {
-            send_error_response(400, 'SVG file contains potentially unsafe content.', 'UNSAFE_SVG');
-        }
-    }
+// SVG is refused outright: it can carry script, which a browser runs on this site when the file is opened.
+$extension = portal_logo_extension($file['tmp_name']);
+if ($extension === null) {
+    send_error_response(400, 'Invalid file type. Allowed: PNG, JPEG, GIF, WebP.', 'INVALID_FILE_TYPE');
 }
 
 // Delete the old logo file if one exists
