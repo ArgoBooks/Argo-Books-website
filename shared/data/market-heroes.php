@@ -153,7 +153,7 @@ return [
         'local' => [
             'language' => 'et',
             'lines' => ['Lihtne raamatupidamine', 'ja käibemaks', 'väikeettevõtetele'],
-            'subtitle' => 'Jälgi tulusid ja kulusid, koosta ja saada arveid, skanni tšekke ning vaata, kui palju käibemaksu tuleb iga kuu tasuda. Enne EMTA tähtaega saad meeldetuletuse. Töötab ka internetita. Alusta tasuta.',
+            'subtitle' => 'Jälgi tulusid ja kulusid, saada arveid, skanni tšekke ja vaata, kui palju käibemaksu tuleb iga kuu tasuda. Enne EMTA tähtaega saad meeldetuletuse. Töötab ka internetita ja andmed jäävad sinu arvutisse. Alusta tasuta.',
         ],
     ],
     'ES' => [
@@ -309,7 +309,7 @@ return [
         'local' => [
             'language' => 'lt',
             'lines' => ['Sąskaitos faktūros', 'ir apskaita', 'smulkiajam verslui'],
-            'subtitle' => 'Išrašykite sąskaitas su PVM, sekite pajamas ir išlaidas, skenuokite čekius ir matykite, kiek PVM reikia sumokėti. Prieš VMI terminą gausite priminimą. Veikia be interneto. Pradėkite nemokamai.',
+            'subtitle' => 'Išrašykite sąskaitas su PVM, sekite pajamas ir išlaidas, skenuokite čekius ir matykite, kiek PVM mokėsite. Prieš VMI terminą gausite priminimą. Veikia be interneto, duomenys lieka jūsų kompiuteryje. Pradėkite nemokamai.',
         ],
     ],
     'LU' => [
