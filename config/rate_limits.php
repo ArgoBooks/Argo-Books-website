@@ -71,6 +71,10 @@ function rate_limits(): array
         'ai_priors' => [_rl_env('RL_AI_PRIORS_MAX', 120), _rl_env('RL_AI_PRIORS_WINDOW', 900)],
         'bank_extract' => [_rl_env('RL_BANK_EXTRACT_MAX', 30), _rl_env('RL_BANK_EXTRACT_WINDOW', 900)],
         'bank_extract_ip' => [_rl_env('RL_BANK_EXTRACT_IP_MAX', 60), _rl_env('RL_BANK_EXTRACT_IP_WINDOW', 900)],
+        // The free plan reads 5 statements a month per computer, so 50 a day covers several computers on one connection or a trial catching up two years at once.
+        'bank_extract_ip_daily' => [_rl_env('RL_BANK_EXTRACT_IP_DAILY_MAX', 50), _rl_env('RL_BANK_EXTRACT_IP_DAILY_WINDOW', 86400)],
+        // Every read without a Premium licence together, so free copies run by a script show up as refusals and not as a Gemini bill.
+        'bank_extract_free_site' => [_rl_env('RL_BANK_EXTRACT_FREE_SITE_MAX', 300), _rl_env('RL_BANK_EXTRACT_FREE_SITE_WINDOW', 86400)],
         // A diagnostic file is offered only after an import fails, so a handful an hour from one device is already generous.
         'import_diagnostic' => [_rl_env('RL_IMPORT_DIAGNOSTIC_MAX', 5), _rl_env('RL_IMPORT_DIAGNOSTIC_WINDOW', 3600)],
 

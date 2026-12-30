@@ -95,6 +95,16 @@ if (substr($pdfBytes, 0, 5) !== '%PDF-') {
     send_error_response(415, 'That file does not look like a PDF.', 'BAD_TYPE');
 }
 
+// The free path's daily ceilings are checked only now, so a file that never reaches Gemini does not use them up.
+if (!$license) {
+    if (rate_limit_hit('bank_extract_ip_daily', $clientIp)) {
+        send_rate_limited_response('bank_extract_ip_daily');
+    }
+    if (rate_limit_hit('bank_extract_free_site', 'GLOBAL')) {
+        send_rate_limited_response('bank_extract_free_site', 'Statement reading is very busy right now. Please try again later.');
+    }
+}
+
 // Page count is the strongest up-front predictor of extraction time; capture it for
 // the timing priors (best-effort heuristic, null when it can't be determined).
 $pageCount = bs_pdf_page_count($pdfBytes);
