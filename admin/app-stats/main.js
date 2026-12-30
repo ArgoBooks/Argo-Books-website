@@ -2279,9 +2279,9 @@ function renderAppStats() {
         "<td>" + new Date(u.firstSeen).toLocaleDateString() + "</td>" +
         "<td>" + new Date(u.lastSeen).toLocaleDateString() + "</td>" +
         "<td>" + u.sessionCount + "</td>" +
-        "<td>" + u.platform + "</td>" +
-        "<td>" + u.country + "</td>" +
-        "<td>" + u.appVersion + "</td>";
+        "<td>" + escapeHtml(u.platform) + "</td>" +
+        "<td>" + escapeHtml(u.country) + "</td>" +
+        "<td>" + escapeHtml(u.appVersion) + "</td>";
       tbody.appendChild(tr);
     });
   }
