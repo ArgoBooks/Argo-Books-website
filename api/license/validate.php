@@ -43,6 +43,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
     } else {
         $response = validate_license($license_key, $device_id);
+
+        // A company ID asks for the plan pass that lets an accountant's app honour this Premium inside that company's books.
+        $company_id = trim((string) ($data['company_id'] ?? ''));
+        if (!empty($response['success']) && (($response['plan'] ?? '') === PREMIUM_ACCOUNTANT_TIER || $company_id !== '')) {
+            require_once __DIR__ . '/../../accountant_functions.php';
+            if (($response['plan'] ?? '') === PREMIUM_ACCOUNTANT_TIER) {
+                accountant_touch_licence($license_key);
+            } elseif (strlen($company_id) <= 100) {
+                $response += accountant_plan_pass_for_key($license_key, $company_id, isset($data['company_name']) ? (string) $data['company_name'] : null);
+            }
+        }
     }
 
     // The app validates on every launch, so counting successes would mean normal use

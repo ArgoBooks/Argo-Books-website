@@ -13,4 +13,8 @@ return [
     'offer.close' => 'Fermer',
     'offer.then_monthly' => 'Ensuite {amount} par mois. Annulez avant le premier paiement et vous ne payez rien.',
     'offer.then_yearly' => 'Ensuite {amount} par an. Annulez avant le premier paiement et vous ne payez rien.',
+    'offer.bar_half' => 'Votre première année de Premium est à moitié prix.',
+    'offer.headline_half' => 'Moitié prix la première année',
+    'offer.half_then_monthly' => 'Pendant votre première année, puis {amount} par mois.',
+    'offer.half_then_yearly' => 'Pendant votre première année, puis {amount} par an.',
 ];

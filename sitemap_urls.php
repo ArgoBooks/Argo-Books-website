@@ -89,7 +89,11 @@ function sitemap_build_urls(): array
         }
     }
 
-    sitemap_add_url($urls, site_url('/affiliates/accountants/'), $root . '/affiliates/accountants/index.php', '0.6', 'monthly');
+    sitemap_add_url($urls, site_url('/accountants/'), $root . '/accountants/index.php', '0.7', 'monthly', $root . '/shared/lang/accountants/en.php');
+    sitemap_add_url($urls, site_url('/bookkeepers/'), $root . '/bookkeepers/index.php', '0.6', 'monthly', $root . '/shared/lang/accountant-audiences/en.php');
+    sitemap_add_url($urls, site_url('/tax-preparers/'), $root . '/tax-preparers/index.php', '0.6', 'monthly', $root . '/shared/lang/accountant-audiences/en.php');
+    sitemap_add_url($urls, site_url('/accountants/find/'), $root . '/accountants/find/index.php', '0.6', 'weekly');
+    sitemap_add_url($urls, site_url('/accountants/join/'), $root . '/accountants/join/index.php', '0.5', 'monthly');
 
     // --- Auto-discovered page clusters --- Each child directory with an index.php becomes one URL,
     // so adding a new feature / comparison page needs no sitemap edit.

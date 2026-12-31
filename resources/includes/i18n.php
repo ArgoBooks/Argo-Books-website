@@ -61,7 +61,7 @@ function site_translated_pages(): array
         'pricing/' => ['fr', 'es'],
         'downloads/' => ['fr', 'es'],
         'payroll/' => ['fr', 'es'],
-        'affiliates/accountants/' => ['fr', 'es'],
+        'accountants/' => ['fr', 'es'],
     ];
 }
 

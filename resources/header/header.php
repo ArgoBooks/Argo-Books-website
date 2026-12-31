@@ -8,15 +8,18 @@ $show_header_cta = empty($hide_header_cta);
 
 // The visitor's referral lives in the session, so pages without one skip the offer bar, as do pages that set $hide_offer_bar and visitors who closed it.
 $header_offer_days = 0;
+$header_offer_text = null;
 if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_status() === PHP_SESSION_ACTIVE) {
   require_once __DIR__ . '/../../premium_referral_offer.php';
   $header_offer_days = premium_referral_trial_days();
+  $header_offer_text = $header_offer_days > 0 ? premium_referral_offer_text($header_offer_days)['bar']
+    : (premium_referral_half_price() !== null ? premium_referral_half_price_text()['bar'] : null);
 }
 ?>
-<?php if ($header_offer_days > 0): ?>
+<?php if ($header_offer_text !== null): ?>
 <div class="offer-bar" id="offer-bar">
   <p class="offer-bar-text">
-    <span><?= htmlspecialchars(premium_referral_offer_text($header_offer_days)['bar']) ?></span>
+    <span><?= htmlspecialchars($header_offer_text) ?></span>
     <a class="offer-bar-link" href="<?= $base . site_page_path('pricing/') ?>"><?= t('offer.see_premium') ?></a>
   </p>
   <button type="button" class="offer-bar-close" aria-label="<?= t('offer.close') ?>">

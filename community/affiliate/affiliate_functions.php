@@ -368,7 +368,12 @@ if (!function_exists('affiliate_money_summary')) {
     {
         $rate   = (float) $affiliate['commission_rate'];
         $window = (int) $affiliate['commission_window_months'];
-        $b      = affiliate_earnings_breakdown($affiliate['source_code'], $rate, $window, (int) $affiliate['user_id'], $environment);
+        if (($affiliate['kind'] ?? 'creator') === 'accountant') {
+            require_once __DIR__ . '/../../accountant_functions.php';
+            $b = accountant_earnings_breakdown($affiliate, $environment);
+        } else {
+            $b = affiliate_earnings_breakdown($affiliate['source_code'], $rate, $window, (int) $affiliate['user_id'], $environment);
+        }
         $paid   = affiliate_total_paid((int) $affiliate['id'], $environment);
 
         $eligible = $b['eligible'];

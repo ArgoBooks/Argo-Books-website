@@ -28,7 +28,7 @@ const ACCOUNTANT_PACK_TYPES = [
     'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'zip' => 'application/zip',
 ];
-const ACCOUNTANT_PACK_LINK = 'https://argorobots.com/affiliates/accountants/?source=loop-accountant-email';
+const ACCOUNTANT_PACK_LINK = 'https://argorobots.com/accountants/?source=loop-accountant-email';
 
 function accountant_pack_fail(int $status, string $code, string $message): never
 {

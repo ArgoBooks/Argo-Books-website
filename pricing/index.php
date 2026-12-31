@@ -170,6 +170,7 @@ $hide_offer_bar = true;
                 'free_cta_url'     => $base . site_page_path('downloads/'),
                 'premium_cta_url'  => $base . 'pricing/premium/',
                 'trial_days'       => premium_referral_trial_days(),
+                'half_price'       => premium_referral_half_price(),
             ];
             include __DIR__ . '/../partials/pricing-cards.php';
             ?>
