@@ -197,11 +197,12 @@ class InvoiceEmailSender
     public static function attachments(array $data): array
     {
         $kinds = [
-            ['pdfAttachment', 'pdfFilename', 'invoice.pdf', '.pdf', 'application/pdf', 'PDF'],
-            ['xmlAttachment', 'xmlFilename', 'invoice.xml', '.xml', 'application/xml', 'XML'],
+            ['pdfAttachment', 'pdfFilename', 'invoice.pdf', ['.pdf'], 'application/pdf', 'PDF'],
+            // Czech accounting programs recognise an ISDOC e-invoice by its .isdoc ending.
+            ['xmlAttachment', 'xmlFilename', 'invoice.xml', ['.xml', '.isdoc'], 'application/xml', 'XML'],
         ];
         $attachments = [];
-        foreach ($kinds as [$field, $nameField, $defaultName, $extension, $type, $label]) {
+        foreach ($kinds as [$field, $nameField, $defaultName, $extensions, $type, $label]) {
             if (empty($data[$field])) {
                 continue;
             }
@@ -210,7 +211,8 @@ class InvoiceEmailSender
                 throw new \Exception("Invalid base64 {$label} content");
             }
             $name = preg_replace('/[^a-zA-Z0-9._-]/', '_', (string) ($data[$nameField] ?? $defaultName));
-            if ($name === null || $name === '' || !str_ends_with(strtolower($name), $extension)) {
+            $endsRight = $name !== null && array_filter($extensions, fn($extension) => str_ends_with(strtolower($name), $extension)) !== [];
+            if ($name === null || $name === '' || !$endsRight) {
                 $name = $defaultName;
             }
             $attachments[] = ['content' => $content, 'name' => $name, 'type' => $type];
