@@ -142,6 +142,12 @@ body {
     border: none;
     min-height: 500px;
     display: block;
+    transform-origin: 0 0;
+}
+
+/* On a screen narrower than the paper, document-frame.js lays the document out at its own width and shrinks it to fit */
+.custom-invoice-container.is-scaled {
+    overflow: hidden;
 }
 
 .invoice-status-bar {
@@ -548,6 +554,7 @@ body {
     border: 1px solid var(--gray-input-border);
     border-radius: 6px;
     font-size: 15px;
+    font-family: inherit;
     color: var(--gray-800);
     background: var(--white);
     transition: border-color 0.2s ease;
@@ -583,6 +590,7 @@ body {
     border: none;
     border-radius: 8px;
     font-size: 16px;
+    font-family: inherit;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -604,9 +612,10 @@ body {
 
 .payment-secured-badge {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 4px 6px;
     margin-top: 14px;
     font-size: 12px;
     color: var(--gray-500);
@@ -615,6 +624,11 @@ body {
 .payment-secured-badge svg {
     flex-shrink: 0;
     color: var(--gray-500);
+}
+
+/* On a narrow phone the provider's logo moves to its own line rather than the sentence breaking around it */
+.payment-secured-badge span {
+    white-space: nowrap;
 }
 
 .payment-secured-badge img {

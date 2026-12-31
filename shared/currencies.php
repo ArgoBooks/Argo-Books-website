@@ -127,6 +127,28 @@ function argo_currency_display_symbol(string $code): string
 }
 
 /**
+ * The digits of an amount, to two decimals, grouped the way the currency's readers expect.
+ *
+ * Rupees use lakh and crore grouping, so 125000 reads 1,25,000.00 and 12345678.9 reads
+ * 1,23,45,678.90. Every other currency gets number_format()'s 125,000.00.
+ */
+function argo_currency_number_format(float $amount, string $code): string
+{
+    $formatted = number_format($amount, 2);
+    if ($code !== 'INR') {
+        return $formatted;
+    }
+
+    $sign = str_starts_with($formatted, '-') ? '-' : '';
+    [$whole, $fraction] = explode('.', number_format(abs($amount), 2, '.', ''));
+    if (strlen($whole) > 3) {
+        $whole = preg_replace('/\B(?=(\d{2})+$)/', ',', substr($whole, 0, -3)) . ',' . substr($whole, -3);
+    }
+
+    return $sign . $whole . '.' . $fraction;
+}
+
+/**
  * Render the standard <option> set: a "Common" optgroup, then all currencies.
  *
  * No option carries `selected`. USD leads the Common group, so the browser's

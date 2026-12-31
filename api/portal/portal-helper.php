@@ -631,7 +631,7 @@ function send_invoice_notification(array $params): array
         : 0.0;
     $headlineAmount = $balanceFloat + $processingFee;
     $headlineLabel = $processingFee > 0 ? 'Amount to Pay' : 'Amount Due';
-    $formattedAmount = $currencySymbol . number_format($headlineAmount, 2) . ' ' . $currency;
+    $formattedAmount = $currencySymbol . argo_currency_number_format($headlineAmount, $currency) . ' ' . $currency;
     $formattedDueDate = $dueDate ? date('F j, Y', strtotime($dueDate)) : '';
     $subject = "Invoice {$invoiceId} from {$companyName}";
 
@@ -731,7 +731,7 @@ function send_invoice_reminder(array $params): array
         : 0.0;
     $headlineAmount = $balanceFloat + $processingFee;
     $headlineLabel = $processingFee > 0 ? 'Amount to Pay' : 'Amount Due';
-    $formattedAmount = $currencySymbol . number_format($headlineAmount, 2) . ' ' . $currency;
+    $formattedAmount = $currencySymbol . argo_currency_number_format($headlineAmount, $currency) . ' ' . $currency;
     $formattedDueDate = $dueDate ? date('F j, Y', strtotime($dueDate)) : '';
 
     $subjects = [
@@ -833,7 +833,7 @@ function send_payment_confirmation(array $params): array
     $companyName = preg_replace('/[\r\n\x00-\x1F]/', '', $companyName);
 
     $currencySymbol = argo_currency_display_symbol($currency);
-    $formattedAmount = $currencySymbol . number_format(floatval($amount), 2) . ' ' . $currency;
+    $formattedAmount = $currencySymbol . argo_currency_number_format(floatval($amount), $currency) . ' ' . $currency;
     $subject = "Payment Confirmation - Invoice {$invoiceId}";
 
     $methodLabels = [
@@ -954,7 +954,7 @@ function send_owner_payment_notification(array $params): array
     // The invoice is credited with the payment minus the processing fee, the same split record_portal_payment applies to balance_due.
     $invoiceAmount = max(0, $amount - $processingFee);
 
-    $amountSafe = htmlspecialchars($currencySymbol . number_format($invoiceAmount, 2) . ' ' . $currency);
+    $amountSafe = htmlspecialchars($currencySymbol . argo_currency_number_format($invoiceAmount, $currency) . ' ' . $currency);
     $invoiceSafe = htmlspecialchars($invoiceId);
     $customerSafe = $customerName !== '' ? htmlspecialchars($customerName) : 'A customer';
     $referenceSafe = htmlspecialchars($referenceNumber);
@@ -962,7 +962,7 @@ function send_owner_payment_notification(array $params): array
 
     $feeLine = '';
     if ($processingFee > 0) {
-        $feeSafe = htmlspecialchars($currencySymbol . number_format($processingFee, 2));
+        $feeSafe = htmlspecialchars($currencySymbol . argo_currency_number_format($processingFee, $currency));
         $feeLine = "<p>A processing fee of <strong>$feeSafe</strong> was collected on top of this and is not applied to the invoice balance.</p>";
     }
 

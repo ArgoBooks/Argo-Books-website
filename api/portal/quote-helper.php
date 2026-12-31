@@ -157,7 +157,7 @@ function send_quote_notification(array $params): array
     }
 
     $currencySymbol = argo_currency_display_symbol($currency);
-    $formattedAmount = $currencySymbol . number_format($totalAmount, 2) . ' ' . $currency;
+    $formattedAmount = $currencySymbol . argo_currency_number_format($totalAmount, $currency) . ' ' . $currency;
     $formattedValidUntil = $validUntil ? date('F j, Y', strtotime($validUntil)) : '';
     $safeCompany = htmlspecialchars($companyName, ENT_QUOTES, 'UTF-8');
 

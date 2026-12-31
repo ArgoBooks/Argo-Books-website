@@ -206,14 +206,15 @@ $isPaid = $status === 'paid' || $balanceDue <= 0;
                         </span>
                         <?php if ($amountPaid > 0 && !$isPaid): ?>
                             <span class="status-bar-detail">
-                                Paid: <?php echo $currencySymbol . number_format($amountPaid, 2); ?>
+                                Paid: <?php echo $currencySymbol . argo_currency_number_format($amountPaid, $currency); ?>
                             </span>
                             <span class="status-bar-detail">
-                                Balance Due: <strong><?php echo $currencySymbol . number_format($balanceDue, 2); ?> <?php echo $currency; ?></strong>
+                                Balance Due: <strong><?php echo $currencySymbol . argo_currency_number_format($balanceDue, $currency); ?> <?php echo $currency; ?></strong>
                             </span>
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>
+                <script src="/portal/document-frame.js"></script>
                 <div class="custom-invoice-container">
                     <iframe
                         id="custom-invoice-frame"
@@ -224,35 +225,7 @@ $isPaid = $status === 'paid' || $balanceDue <= 0;
                         frameborder="0">
                     </iframe>
                 </div>
-                <script>
-                (function() {
-                    var iframe = document.getElementById('custom-invoice-frame');
-                    iframe.addEventListener('load', function() {
-                        try {
-                            var doc = iframe.contentDocument;
-
-                            // Strip email wrapper styling so the invoice fills the container
-                            var style = doc.createElement('style');
-                            style.textContent =
-                                'html, body { margin: 0 !important; padding: 0 !important; background: transparent !important; overflow: hidden !important; }' +
-                                'body > table { background: transparent !important; }' +
-                                'body > table > tbody > tr > td { padding: 0 !important; }' +
-                                'body > table > tbody > tr > td > table { max-width: 100% !important; width: 100% !important; box-shadow: none !important; border-radius: 0 !important; }';
-                            doc.head.appendChild(style);
-
-                            // Auto-resize height to content
-                            iframe.style.height = doc.documentElement.scrollHeight + 'px';
-                        } catch(e) {}
-                    });
-                    window.addEventListener('resize', function() {
-                        setTimeout(function() {
-                            try {
-                                iframe.style.height = iframe.contentDocument.documentElement.scrollHeight + 'px';
-                            } catch(e) {}
-                        }, 100);
-                    });
-                })();
-                </script>
+                <script>portalShowDocumentFrame(document.getElementById('custom-invoice-frame'));</script>
             <?php else: ?>
                 <!-- Standard invoice template -->
                 <div class="invoice-header-section">
@@ -332,10 +305,10 @@ $isPaid = $status === 'paid' || $balanceDue <= 0;
                                             ?>
                                         </td>
                                         <td class="col-price" data-label="Price">
-                                            <?php echo $currencySymbol . number_format(floatval($item['unitPrice'] ?? $item['UnitPrice'] ?? $item['price'] ?? $item['Price'] ?? 0), 2); ?>
+                                            <?php echo $currencySymbol . argo_currency_number_format(floatval($item['unitPrice'] ?? $item['UnitPrice'] ?? $item['price'] ?? $item['Price'] ?? 0), $currency); ?>
                                         </td>
                                         <td class="col-total" data-label="Amount">
-                                            <?php echo $currencySymbol . number_format(floatval($item['total'] ?? $item['Total'] ?? $item['amount'] ?? $item['Amount'] ?? 0), 2); ?>
+                                            <?php echo $currencySymbol . argo_currency_number_format(floatval($item['total'] ?? $item['Total'] ?? $item['amount'] ?? $item['Amount'] ?? 0), $currency); ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -351,28 +324,28 @@ $isPaid = $status === 'paid' || $balanceDue <= 0;
                         <?php if (abs($subtotal - $totalAmount) > 0.01): ?>
                             <div class="total-row">
                                 <span>Subtotal</span>
-                                <span><?php echo $currencySymbol . number_format(floatval($subtotal), 2); ?></span>
+                                <span><?php echo $currencySymbol . argo_currency_number_format(floatval($subtotal), $currency); ?></span>
                             </div>
                         <?php endif; ?>
                         <?php if ($taxAmount > 0): ?>
                             <div class="total-row">
                                 <span>Tax<?php echo $taxRate ? " ({$taxRate}%)" : ''; ?></span>
-                                <span><?php echo $currencySymbol . number_format(floatval($taxAmount), 2); ?></span>
+                                <span><?php echo $currencySymbol . argo_currency_number_format(floatval($taxAmount), $currency); ?></span>
                             </div>
                         <?php endif; ?>
                         <div class="total-row total-row-main">
                             <span>Total</span>
-                            <span><?php echo $currencySymbol . number_format($totalAmount, 2); ?> <?php echo $currency; ?></span>
+                            <span><?php echo $currencySymbol . argo_currency_number_format($totalAmount, $currency); ?> <?php echo $currency; ?></span>
                         </div>
                         <?php if ($amountPaid > 0): ?>
                             <div class="total-row total-row-paid">
                                 <span>Paid</span>
-                                <span>-<?php echo $currencySymbol . number_format($amountPaid, 2); ?></span>
+                                <span>-<?php echo $currencySymbol . argo_currency_number_format($amountPaid, $currency); ?></span>
                             </div>
                         <?php endif; ?>
                         <div class="total-row total-row-balance <?php echo $isPaid ? 'paid' : ($isOverdue ? 'overdue' : ''); ?>">
                             <span>Balance Due</span>
-                            <span><?php echo $currencySymbol . number_format($balanceDue, 2); ?> <?php echo $currency; ?></span>
+                            <span><?php echo $currencySymbol . argo_currency_number_format($balanceDue, $currency); ?> <?php echo $currency; ?></span>
                         </div>
                         <?php if ($processingFee > 0 && !$isPaid): ?>
                             <div class="total-row total-row-fee">
@@ -380,11 +353,11 @@ $isPaid = $status === 'paid' || $balanceDue <= 0;
                                     <?php echo htmlspecialchars($feeProviderLabel); ?> processing fee
                                     <button type="button" class="fee-info" aria-label="This fee is charged by <?php echo htmlspecialchars($feeProviderLabel); ?> for secure online payment processing. It is not charged by <?php echo htmlspecialchars($companyName); ?>." title="This fee is charged by <?php echo htmlspecialchars($feeProviderLabel); ?> for secure online payment processing. It is not charged by <?php echo htmlspecialchars($companyName); ?>.">&#9432;</button>
                                 </span>
-                                <span><?php echo $currencySymbol . number_format($processingFee, 2); ?></span>
+                                <span><?php echo $currencySymbol . argo_currency_number_format($processingFee, $currency); ?></span>
                             </div>
                             <div class="total-row total-row-charge">
                                 <span>Amount to Pay</span>
-                                <span><?php echo $currencySymbol . number_format($totalWithFee, 2); ?> <?php echo $currency; ?></span>
+                                <span><?php echo $currencySymbol . argo_currency_number_format($totalWithFee, $currency); ?> <?php echo $currency; ?></span>
                             </div>
                         <?php endif; ?>
                     </div>
@@ -402,7 +375,7 @@ $isPaid = $status === 'paid' || $balanceDue <= 0;
             <?php if (!$isPaid && !empty($paymentMethods)): ?>
                 <div class="payment-section" id="payment-section">
                     <h3>Pay This Invoice</h3>
-                    <p class="payment-summary">Amount due: <strong><?php echo $currencySymbol . number_format($totalWithFee, 2); ?> <?php echo $currency; ?></strong></p>
+                    <p class="payment-summary">Amount due: <strong><?php echo $currencySymbol . argo_currency_number_format($totalWithFee, $currency); ?> <?php echo $currency; ?></strong></p>
 
                     <?php if ($singleMethod): ?>
                         <!-- Single payment method: go straight to form -->
