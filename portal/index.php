@@ -159,7 +159,7 @@ $currencySymbol = argo_currency_display_symbol($currency);
                 <?php if ($totalOutstanding > 0): ?>
                     <div class="outstanding-summary">
                         <span class="outstanding-label">Total Outstanding</span>
-                        <span class="outstanding-amount"><?php echo $currencySymbol . number_format($totalOutstanding, 2); ?> <?php echo $currency; ?></span>
+                        <span class="outstanding-amount"><?php echo $currencySymbol . argo_currency_number_format($totalOutstanding, $currency); ?> <?php echo $currency; ?></span>
                     </div>
                 <?php endif; ?>
             </div>
@@ -212,9 +212,9 @@ $currencySymbol = argo_currency_display_symbol($currency);
                                     </div>
                                     <div class="card-amounts">
                                         <?php if ($invBalance < $invTotal): ?>
-                                            <span class="card-total-label">Total: <?php echo $invSymbol . number_format($invTotal, 2); ?></span>
+                                            <span class="card-total-label">Total: <?php echo $invSymbol . argo_currency_number_format($invTotal, $invCurrency); ?></span>
                                         <?php endif; ?>
-                                        <span class="card-balance"><?php echo $invSymbol . number_format($invBalance, 2); ?> <?php echo $invCurrency; ?></span>
+                                        <span class="card-balance"><?php echo $invSymbol . argo_currency_number_format($invBalance, $invCurrency); ?> <?php echo $invCurrency; ?></span>
                                         <span class="card-balance-label">Balance Due</span>
                                     </div>
                                 </div>
@@ -269,8 +269,8 @@ $currencySymbol = argo_currency_display_symbol($currency);
                                         <td data-label="Due Date" class="<?php echo $invStatus === 'overdue' ? 'text-danger' : ''; ?>">
                                             <?php echo $inv['due_date'] ? date('M j, Y', strtotime($inv['due_date'])) : '-'; ?>
                                         </td>
-                                        <td data-label="Total"><?php echo $invSymbol . number_format($invTotal, 2); ?></td>
-                                        <td data-label="Balance"><?php echo $invSymbol . number_format($invBalance, 2); ?></td>
+                                        <td data-label="Total"><?php echo $invSymbol . argo_currency_number_format($invTotal, $invCurrency); ?></td>
+                                        <td data-label="Balance"><?php echo $invSymbol . argo_currency_number_format($invBalance, $invCurrency); ?></td>
                                         <td data-label="Status">
                                             <span class="status-badge status-<?php echo htmlspecialchars($invStatus); ?>">
                                                 <?php echo ucfirst(htmlspecialchars($invStatus)); ?>

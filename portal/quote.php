@@ -231,10 +231,10 @@ $issueDate = $quoteData['issueDate'] ?? null;
                                             <?php echo htmlspecialchars((string) ($item['quantity'] ?? 1)); ?>
                                         </td>
                                         <td class="col-price" data-label="Price">
-                                            <?php echo $currencySymbol . number_format((float) ($item['unitPrice'] ?? 0), 2); ?>
+                                            <?php echo $currencySymbol . argo_currency_number_format((float) ($item['unitPrice'] ?? 0), $currency); ?>
                                         </td>
                                         <td class="col-total" data-label="Amount">
-                                            <?php echo $currencySymbol . number_format((float) ($item['amount'] ?? 0), 2); ?>
+                                            <?php echo $currencySymbol . argo_currency_number_format((float) ($item['amount'] ?? 0), $currency); ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -249,7 +249,7 @@ $issueDate = $quoteData['issueDate'] ?? null;
                     <div class="invoice-totals">
                         <div class="total-row total-row-main">
                             <span>Total</span>
-                            <span><?php echo $currencySymbol . number_format($totalAmount, 2); ?> <?php echo htmlspecialchars($currency); ?></span>
+                            <span><?php echo $currencySymbol . argo_currency_number_format($totalAmount, $currency); ?> <?php echo htmlspecialchars($currency); ?></span>
                         </div>
                     </div>
                 </div>
