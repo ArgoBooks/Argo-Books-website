@@ -65,6 +65,8 @@ return [
     'footer.xero' => 'Alternativ till Xero',
     'footer.mac' => 'Bokföringsprogram för Mac',
     'footer.canada' => 'Gratis bokföringsprogram i Kanada',
+    'footer.xero_aunz' => 'Byt från Xero (Australien, NZ)',
+    'footer.myob' => 'Bokföring offline efter MYOB',
     'footer.photographers' => 'Bokföringsprogram för fotografer',
     'footer.best_invoicing' => 'Bästa faktureringsprogram',
     'footer.receipt_scanners' => 'Gratis AI-kvittoskannrar',

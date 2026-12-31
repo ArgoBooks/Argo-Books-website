@@ -581,6 +581,8 @@ php_value upload_max_filesize 10M
     RewriteRule ^quickbooks-self-employed-discontinued/?$ guides/article-page.php?slug=quickbooks-self-employed-discontinued [L,QSA]
     RewriteRule ^freshbooks-alternatives/?$ guides/article-page.php?slug=freshbooks-alternatives [L,QSA]
     RewriteRule ^xero-alternatives/?$ guides/article-page.php?slug=xero-alternatives [L,QSA]
+    RewriteRule ^moving-off-xero/?$ guides/article-page.php?slug=moving-off-xero [L,QSA]
+    RewriteRule ^myob-accountright-offline/?$ guides/article-page.php?slug=myob-accountright-offline [L,QSA]
     RewriteRule ^what-is-cost-of-goods-sold/?$ guides/article-page.php?slug=what-is-cost-of-goods-sold [L,QSA]
     RewriteRule ^year-end-bookkeeping-checklist/?$ guides/article-page.php?slug=year-end-bookkeeping-checklist [L,QSA]
     RewriteRule ^free-profit-and-loss-template/?$ guides/article-page.php?slug=free-profit-and-loss-template [L,QSA]

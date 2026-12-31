@@ -65,6 +65,8 @@ return [
     'footer.xero' => 'Alternativas ao Xero',
     'footer.mac' => 'Software de contabilidade para Mac',
     'footer.canada' => 'Software de contabilidade gratuito no Canadá',
+    'footer.xero_aunz' => 'Sair do Xero (Austrália, NZ)',
+    'footer.myob' => 'Contabilidade offline depois do MYOB',
     'footer.photographers' => 'Software de contabilidade para fotógrafos',
     'footer.best_invoicing' => 'Melhores softwares para emitir faturas',
     'footer.receipt_scanners' => 'Leitores de recibos com IA gratuitos',

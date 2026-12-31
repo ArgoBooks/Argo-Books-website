@@ -64,8 +64,8 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>Canada:</strong> the GST/HST return. If you use the Quick Method, the lines follow it, including the 1% credit.</li>
                 <li><strong>Quebec:</strong> the GST/HST and QST return, with the QST lines in their own section. Check the QST line names against the Revenu Québec return before you copy them.</li>
-                <li><strong>Australia:</strong> the business activity statement, with G1, 1A and 1B in whole dollars as the ATO asks. If you use full reporting, fill in G2, G3, G10 and G11 yourself. PAYG amounts on the same statement are not covered.</li>
-                <li><strong>New Zealand:</strong> the GST return, boxes 5 to 15. Add any adjustments beyond the ones listed in boxes 9 and 13 yourself.</li>
+                <li><strong>Australia:</strong> the business activity statement, with G1, 1A and 1B in whole dollars as the ATO asks for Simpler BAS. If you use full reporting, choose <strong>Full reporting</strong> at the top of the form to add G2, G3, G10 and G11, with the ATO's GST calculation worksheet (G1 to G20) behind them. Argo Books remembers your choice for the registration. Fill in G13, the purchases you use to make input-taxed sales, yourself. PAYG amounts on the same statement are not covered.</li>
+                <li><strong>New Zealand:</strong> the GST return, boxes 5 to 15. Refunds on sales from earlier periods go in box 11, as Inland Revenue asks. Add any adjustments beyond the ones listed in boxes 9 and 13 yourself.</li>
             </ul>
             <p>Each line has a copy button that puts its amount on your clipboard. Click a line to see where its amount comes from, such as your sales, refunds or purchases with each tax code. The bottom of the form shows what you owe or the refund due to you, and <strong>Download PDF</strong> saves the return to keep with your records.</p>
             <p>The form shows your books as they are now. Once you have filed online, click <strong>File and pay</strong> to record the return.</p>

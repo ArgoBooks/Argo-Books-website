@@ -65,6 +65,8 @@ return [
     'footer.xero' => 'Xero-Alternativen',
     'footer.mac' => 'Buchhaltungssoftware für Mac',
     'footer.canada' => 'Kostenlose Buchhaltungssoftware für Kanada',
+    'footer.xero_aunz' => 'Von Xero wechseln (Australien, NZ)',
+    'footer.myob' => 'Offline buchen nach MYOB',
     'footer.photographers' => 'Buchhaltungssoftware für Fotografen',
     'footer.best_invoicing' => 'Die beste Rechnungssoftware',
     'footer.receipt_scanners' => 'Kostenlose KI-Quittungsscanner',

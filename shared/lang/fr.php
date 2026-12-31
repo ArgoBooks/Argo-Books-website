@@ -65,6 +65,8 @@ return [
     'footer.xero' => 'Alternatives à Xero',
     'footer.mac' => 'Logiciel de comptabilité pour Mac',
     'footer.canada' => 'Logiciel de comptabilité gratuit au Canada',
+    'footer.xero_aunz' => 'Quitter Xero (Australie, NZ)',
+    'footer.myob' => 'Comptabilité hors ligne après MYOB',
     'footer.photographers' => 'Logiciel de comptabilité pour photographes',
     'footer.best_invoicing' => 'Meilleurs logiciels de facturation',
     'footer.receipt_scanners' => 'Scanners de reçus IA gratuits',

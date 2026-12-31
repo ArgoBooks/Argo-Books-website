@@ -36,6 +36,8 @@
       <li><a href="<?= $base ?>xero-alternatives/"><?= t('footer.xero') ?></a></li>
       <li><a href="<?= $base ?>accounting-software-for-mac/"><?= t('footer.mac') ?></a></li>
       <li><a href="<?= $base ?>free-accounting-software-canada/"><?= t('footer.canada') ?></a></li>
+      <li><a href="<?= $base ?>moving-off-xero/"><?= t('footer.xero_aunz') ?></a></li>
+      <li><a href="<?= $base ?>myob-accountright-offline/"><?= t('footer.myob') ?></a></li>
       <li><a href="<?= $base ?>best-accounting-software-for-photographers/"><?= t('footer.photographers') ?></a></li>
       <li><a href="<?= $base ?>best-invoicing-software-for-small-business/"><?= t('footer.best_invoicing') ?></a></li>
       <li><a href="<?= $base ?>best-free-ai-receipt-scanner/"><?= t('footer.receipt_scanners') ?></a></li>
