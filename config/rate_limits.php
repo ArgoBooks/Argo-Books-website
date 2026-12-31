@@ -257,6 +257,14 @@ function rate_limits(): array
         'premium_trial_status_ip' => [_rl_env('RL_PREMIUM_TRIAL_STATUS_IP_MAX', 60), _rl_env('RL_PREMIUM_TRIAL_STATUS_IP_WINDOW', 3600)],
         // The Refer a friend window reads its link when it opens and a free copy checks once per launch, so this only stops a script making links.
         'refer_status_ip' => [_rl_env('RL_REFER_STATUS_IP_MAX', 60), _rl_env('RL_REFER_STATUS_IP_WINDOW', 3600)],
+
+        // The partner kit: member claims and their resends, checkout codes, signed agreements, member list uploads and bulk key emails.
+        'partner_claim_ip' => [_rl_env('RL_PARTNER_CLAIM_IP_MAX', 10), _rl_env('RL_PARTNER_CLAIM_IP_WINDOW', 3600)],
+        'partner_claim_resend' => [_rl_env('RL_PARTNER_CLAIM_RESEND_MAX', 3), _rl_env('RL_PARTNER_CLAIM_RESEND_WINDOW', 3600)],
+        'checkout_code_ip' => [_rl_env('RL_CHECKOUT_CODE_IP_MAX', 20), _rl_env('RL_CHECKOUT_CODE_IP_WINDOW', 3600)],
+        'dpa_sign_ip' => [_rl_env('RL_DPA_SIGN_IP_MAX', 5), _rl_env('RL_DPA_SIGN_IP_WINDOW', 3600)],
+        'partner_list_upload' => [_rl_env('RL_PARTNER_LIST_UPLOAD_MAX', 20), _rl_env('RL_PARTNER_LIST_UPLOAD_WINDOW', 3600)],
+        'key_order_email' => [_rl_env('RL_KEY_ORDER_EMAIL_MAX', 300), _rl_env('RL_KEY_ORDER_EMAIL_WINDOW', 86400)],
     ];
 
     $limits = [];

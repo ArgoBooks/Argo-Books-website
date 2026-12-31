@@ -945,3 +945,66 @@ No daily log file. Activity is visible on `/admin/crons/`, and failures go to `e
 ### Logs
 
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 29. Partner Monthly Report
+
+**Script:** `cron/partner_monthly_report.php` **Schedule:** Daily at 8:20 AM
+
+```bash
+20 8 * * * /usr/bin/php /home/argorobots/public_html/cron/partner_monthly_report.php
+```
+
+### What It Does
+
+Emails each live partner's report contact the report for last month: its visits, claims, installs and new paying members, the totals since the partner's page went live with the share of the member list that has claimed, and the month's CSV attached. The CSV lists that month's claims by membership number, never by email. The email has one button to the partner dashboard.
+
+### Behaviour Worth Knowing
+
+- **It sends from the 1st to the 7th.** The cron runs daily, sends on the 1st, and a report that could not go out is tried again on each of the next six days. After the 7th a run does nothing and records "Past the 7th, nothing to do".
+- **Once per partner per month.** Each send is recorded in `partner_report_sends` before the email goes out, and released again if the email fails, so a second run never sends twice.
+- **Only partners with the report on.** A partner turns it off, or changes the name and email it goes to, on the dashboard's Settings tab. A partner whose page went live after the month ended is skipped and counted as "Not live yet".
+- **Each environment sends its own.** The run reads only the partners of its own environment, so the production host sends production partners' reports.
+
+### CLI Flags
+
+```bash
+php partner_monthly_report.php            # Normal run
+php partner_monthly_report.php --dry-run  # List which reports would go; send nothing, record nothing in partner_report_sends
+```
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 30. Checkout Code Reminders
+
+**Script:** `cron/checkout_discount_reminders.php` **Schedule:** Daily at 8:35 AM
+
+```bash
+35 8 * * * /usr/bin/php /home/argorobots/public_html/cron/checkout_discount_reminders.php
+```
+
+### What It Does
+
+Emails a buyer who started Premium with a checkout code's free months, such as a partner's "three months free, then 30% off the first year", a week before their first payment. The email gives the date and the amount, for example \$10.50 CAD a month, says sales tax is added where it applies, and links to the account page for anyone who wants to cancel before paying.
+
+### Behaviour Worth Knowing
+
+- **Only buyers who finished the checkout.** A use of a code counts once a Stripe subscription for the same account was created within a day of it, and that subscription is still active and renewing. A buyer who cancelled in the free months gets nothing.
+- **Once each.** `checkout_discount_uses.reminder_sent_at` records the send, on every use of that buyer's with the same first payment date, so a buyer who opened checkout twice gets one email.
+- **One day's window.** Each run covers first payments six to seven days away, so a day the cron misses is a day of reminders not sent.
+
+### CLI Flags
+
+```bash
+php checkout_discount_reminders.php            # Normal run
+php checkout_discount_reminders.php --dry-run  # Count the reminders due; send nothing, mark nothing
+```
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.

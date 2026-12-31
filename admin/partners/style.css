@@ -1,0 +1,285 @@
+/* Admin partners page: the parts common-style.css doesn't cover. */
+
+.partners-admin .section-tabs {
+    margin-bottom: 20px;
+}
+
+/* The badge that stands in for a partner's logo, in the same colours as partners/style.css. */
+.pa-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 24px;
+    padding: 0 6px;
+    margin-right: 6px;
+    border-radius: 6px;
+    background: var(--pa-chip-bg, var(--emerald-700));
+    color: var(--white);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    vertical-align: middle;
+}
+
+.pa-chip-emerald { --pa-chip-bg: var(--emerald-700); }
+.pa-chip-orange { --pa-chip-bg: var(--amber-700); }
+.pa-chip-blue { --pa-chip-bg: var(--blue-700); }
+.pa-chip-purple { --pa-chip-bg: var(--purple-700); }
+.pa-chip-red { --pa-chip-bg: var(--red-700); }
+.pa-chip-slate { --pa-chip-bg: var(--gray-700); }
+
+.pa-form-panel > summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.pa-form-panel > summary::-webkit-details-marker {
+    display: none;
+}
+
+.pa-form-panel > summary::before {
+    content: "+";
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--gray-bg-light);
+    color: var(--admin-text);
+    font-weight: 700;
+}
+
+.pa-form-panel[open] > summary::before {
+    content: "\2212";
+}
+
+.pa-form-panel > summary h2 {
+    margin: 0;
+}
+
+.pa-form {
+    margin-top: 18px;
+}
+
+.pa-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 4px 20px;
+    align-items: start;
+}
+
+.pa-subhead {
+    margin: 18px 0 4px;
+    font-size: 1rem;
+}
+
+.pa-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 30px 0 15px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.pa-check input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+
+.pa-prefixed {
+    display: flex;
+    align-items: stretch;
+}
+
+.pa-prefixed span {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 10px;
+    border: 1px solid var(--gray-input-border);
+    border-right: none;
+    border-radius: 4px 0 0 4px;
+    background: var(--gray-bg-light);
+    color: var(--gray-600);
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.pa-prefixed input {
+    border-radius: 0 4px 4px 0;
+    min-width: 0;
+}
+
+.pa-inline {
+    display: flex;
+    gap: 8px;
+}
+
+.pa-inline input {
+    flex: 1;
+    min-width: 0;
+}
+
+.partners-admin select,
+.partners-admin input[type="date"] {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--gray-input-border);
+    border-radius: 4px;
+    box-sizing: border-box;
+    background: var(--white);
+    color: var(--admin-text);
+    font-size: 16px;
+    font-family: inherit;
+    height: 38px;
+}
+
+.partners-admin .pa-inline select {
+    width: auto;
+}
+
+.partners-admin .form-group input {
+    height: 38px;
+}
+
+.partners-admin .form-group small {
+    display: block;
+    margin-top: 4px;
+    color: var(--gray-500);
+}
+
+.pa-mono,
+.partners-admin input.pa-mono {
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    text-transform: uppercase;
+}
+
+.partners-admin .form-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.pa-inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.pa-inline-form select,
+.pa-inline-form input[type="text"] {
+    width: auto;
+    min-width: 240px;
+}
+
+.pa-table-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    margin-bottom: 12px;
+}
+
+.pa-table-head h2 {
+    margin: 0 auto 0 0;
+}
+
+.partners-admin .pa-filters select.control-select {
+    width: auto;
+    height: auto;
+    font-size: inherit;
+}
+
+.pa-preview {
+    max-width: 260px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.partners-admin td code {
+    font-size: 12px;
+}
+
+[data-theme="dark"] .partners-admin input[type="date"] {
+    background: var(--gray-700);
+    border-color: var(--gray-600);
+    color: var(--white);
+    color-scheme: dark;
+}
+
+[data-theme="dark"] .partners-admin .pa-filters select.control-select {
+    background: var(--gray-700);
+    border-color: var(--gray-600);
+    color: var(--white);
+}
+
+[data-theme="dark"] .pa-prefixed span,
+[data-theme="dark"] .pa-form-panel > summary::before {
+    background: var(--gray-700);
+    border-color: var(--gray-600);
+    color: var(--gray-300);
+}
+
+[data-theme="dark"] .pa-form-panel > summary::before {
+    color: var(--white);
+}
+
+[data-theme="dark"] .partners-admin .form-group small {
+    color: var(--gray-400);
+}
+
+[data-theme="dark"] .btn-gray {
+    background: var(--gray-700);
+    color: var(--white);
+}
+
+[data-theme="dark"] .btn-gray:hover {
+    background: var(--gray-600);
+}
+
+.pa-muted {
+    color: var(--gray-500);
+    font-size: 13px;
+}
+
+p.pa-muted {
+    margin: 0 0 12px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+[data-theme="dark"] .pa-muted {
+    color: var(--gray-400);
+}
+
+/* Form problems stay on the page, because notifications.js turns .error-message into a toast that fades. */
+.pa-alert {
+    margin: 14px 0;
+    padding: 12px 16px;
+    border: 1px solid var(--red-300);
+    border-radius: 6px;
+    background: var(--red-50);
+    color: var(--red-700);
+    line-height: 1.6;
+}
+
+.pa-form-panel p.pa-muted {
+    margin-top: 14px;
+}
+
+.pa-inline-form input[type="text"] {
+    height: 38px;
+}
+
+[data-theme="dark"] .pa-alert {
+    background: var(--gray-800);
+    border-color: var(--red-500);
+    color: var(--red-300);
+}

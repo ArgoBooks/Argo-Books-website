@@ -52,6 +52,16 @@ if ($unsold) {
     $stmt->execute([$userId]);
     $email = (string) $stmt->fetchColumn();
 
+    // A code that no longer applies goes back to the review page, which says why, so the buyer never pays a price they didn't see.
+    $code = checkout_discount_normalise_code($_GET['code'] ?? '');
+    if ($code !== '' && $replaces === null) {
+        $discount = checkout_discount_find($pdo, $code);
+        if ($discount === null || checkout_discount_refusal($pdo, $discount, $userId, $plan) !== null) {
+            header('Location: ../review/?' . http_build_query(['plan' => $plan, 'billing' => $cycle, 'code' => $code]));
+            exit;
+        }
+    }
+
     $visitorId = $_COOKIE[ARGO_VISITOR_COOKIE] ?? null;
     $sourceCode = $_SESSION['referral_source'] ?? null;
     // Creating an account or logging in resets the session, so the visitor cookie's first-touch source is the fallback.
@@ -69,12 +79,13 @@ if ($unsold) {
             'source_code' => $sourceCode,
             'ip' => $_SERVER['REMOTE_ADDR'] ?? null,
             'country' => visitor_country(),
+            'discount_code' => $code,
         ], $plan, $replaces);
         try {
             track_referral_event('premium_checkout', [
                 'source_code' => $sourceCode,
                 'user_id' => $userId,
-                'event_data' => ['billing_cycle' => $cycle, 'plan' => $plan],
+                'event_data' => array_filter(['billing_cycle' => $cycle, 'plan' => $plan, 'discount_code' => $code]),
             ]);
         } catch (Throwable $e) {
             error_log('premium checkout: could not track the trip to Stripe: ' . $e->getMessage());
@@ -128,7 +139,7 @@ $hide_offer_bar = true;
         <h1>Checkout isn't available right now</h1>
         <p class="subtitle">You haven't been charged. Please try again in a few minutes.</p>
         <div class="cta-buttons">
-            <a href="?<?= htmlspecialchars(http_build_query(['billing' => $cycle, 'plan' => $plan] + ($replaces !== null ? ['change' => '1'] : []))) ?>" class="btn btn-premium">Try again</a>
+            <a href="?<?= htmlspecialchars(http_build_query(['billing' => $cycle, 'plan' => $plan] + ($replaces !== null ? ['change' => '1'] : []) + (($code ?? '') !== '' ? ['code' => $code] : []))) ?>" class="btn btn-premium">Try again</a>
             <a href="../../../contact-us/" class="btn btn-outline-premium">Contact support</a>
         </div>
         <?php endif; ?>

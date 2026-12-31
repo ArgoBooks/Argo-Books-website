@@ -119,8 +119,11 @@ function sitemap_build_urls(): array
         sitemap_add_url($urls, site_url('/documentation/pages/' . $category . '/' . $slug . '.php'), $file, '0.6', 'monthly');
     }
 
+    // --- Security page, for partners and members checking how their data is kept ---
+    sitemap_add_url($urls, site_url('/security/'), $root . '/security/index.php', '0.5', 'yearly');
+
     // --- Legal pages (served as .php, change rarely) ---
-    foreach (['privacy', 'terms', 'eula', 'refund'] as $doc) {
+    foreach (['privacy', 'terms', 'eula', 'refund', 'dpa'] as $doc) {
         sitemap_add_url($urls, site_url('/legal/' . $doc . '.php'), $root . '/legal/' . $doc . '.php', '0.4', 'yearly');
     }
 

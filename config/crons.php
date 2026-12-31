@@ -376,6 +376,33 @@ return (static function (): array {
             ],
             'expected_interval_hours' => 1,
         ],
+        'partner_monthly_report' => [
+            'label'     => 'Partner Monthly Report',
+            'frequency' => 'daily',
+            'description' => "Emails each live partner's report contact last month's visits, claims, installs and paying members, with the totals since launch and the month's CSV attached. It runs daily but sends only from the 1st to the 7th, once per partner per month: a send is recorded in partner_report_sends, and one that fails is released so the next day's run tries again. 'Not live yet' counts partners whose page went live after the month ended. A partner turns the report off, or changes who gets it, on the dashboard's Settings tab.",
+            'metrics'   => [
+                'partners_checked' => 'Partners with a report contact',
+                'reports_sent'     => 'Reports sent',
+                'already_sent'     => 'Already sent this month',
+                'not_live_yet'     => 'Not live yet',
+                'send_failed'      => 'Sends that failed',
+                'would_send'       => 'Would send (dry run)',
+                'outside_window'   => 'Past the 7th, nothing to do',
+            ],
+            'expected_interval_hours' => 48,
+        ],
+        'checkout_discount_reminders' => [
+            'label'     => 'Checkout Code Reminders',
+            'frequency' => 'daily',
+            'description' => "Emails a buyer who started Premium with a checkout code's free months, such as a partner's three free months, a week before their first payment, with the date and the amount. Only buyers who finished the checkout and still renew are emailed, once each. 'Due' counts the first payments six to seven days away; a buyer with no email on their subscription is marked done without an email.",
+            'metrics'   => [
+                'due'         => 'Reminders due',
+                'sent'        => 'Reminders sent',
+                'no_email'    => 'No email on file',
+                'send_failed' => 'Sends that failed',
+            ],
+            'expected_interval_hours' => 48,
+        ],
     ];
     $cronConfig['shopify_sync_sandbox'] = [
         'label'       => 'Shopify sync (dev)',

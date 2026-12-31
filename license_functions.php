@@ -113,7 +113,8 @@ function validate_premium_key($key) {
     try {
         $stmt = $pdo->prepare("
             SELECT subscription_key, email, duration_months, plan_tier, created_at,
-                redeemed_at, device_id, subscription_id, notes, disabled_at
+                redeemed_at, device_id, subscription_id, notes, disabled_at,
+                (redeem_by IS NOT NULL AND redeem_by <= NOW()) AS past_redeem_by
             FROM premium_subscription_keys
             WHERE subscription_key = ?
         ");
@@ -145,6 +146,14 @@ function validate_premium_key($key) {
                 'key' => $premium_key['subscription_key'],
                 'redeemed_at' => $premium_key['redeemed_at'],
                 'subscription_id' => $premium_key['subscription_id']
+            ];
+        }
+
+        if ((int) $premium_key['past_redeem_by'] === 1) {
+            return [
+                'success' => false,
+                'status' => 'redeem_by_passed',
+                'message' => 'This license key was not entered in time and no longer works. Please ask whoever gave it to you for a new one.'
             ];
         }
 
@@ -227,7 +236,7 @@ function redeem_premium_key($key, $device_id) {
         return [
             'success' => false,
             'status' => 'invalid_key',
-            'message' => ($validation['status'] ?? '') === 'disabled' ? $validation['message'] : 'Invalid license key.'
+            'message' => in_array($validation['status'] ?? '', ['disabled', 'redeem_by_passed'], true) ? $validation['message'] : 'Invalid license key.'
         ];
     }
 

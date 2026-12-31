@@ -5,6 +5,7 @@ header('Content-Type: application/json');
 require_once __DIR__ . '/../../license_functions.php';
 require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../portal/portal-helper.php';
+require_once __DIR__ . '/../../partners/lib/partner_name.php';
 
 // Initialize response array
 $response = [
@@ -48,6 +49,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
     } else {
         $response = redeem_premium_key($premium_key, $device_id);
+        if (!empty($response['success'])) {
+            $response['partner_name'] = partner_name_for_license($pdo, $premium_key);
+        }
     }
 
     // Only a rejected key spends the budget: redeeming on a second machine is normal.
