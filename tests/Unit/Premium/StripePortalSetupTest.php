@@ -116,10 +116,10 @@ final class StripePortalSetupTest extends TestCase
 
     public function test_a_group_takes_payroll_from_the_group_that_prices_it_in_the_same_currency(): void
     {
-        $this->openPage(['premium_group' => 'usd_9_90_excl']);
+        $this->openPage(['premium_group' => 'usd_5_50_incl']);
 
         $offered = $this->offered();
-        $this->assertSame(['price_argo_premium_monthly_usd_9_90_excl', 'price_argo_premium_yearly_usd_9_90_excl'], $offered['argo_books_premium']);
+        $this->assertSame(['price_argo_premium_monthly_usd_5_50_incl', 'price_argo_premium_yearly_usd_5_50_incl'], $offered['argo_books_premium']);
         $this->assertSame(['price_argo_premium_payroll_monthly_usd_12_120_24_240_excl', 'price_argo_premium_payroll_yearly_usd_12_120_24_240_excl'], $offered['argo_books_premium_payroll']);
     }
 

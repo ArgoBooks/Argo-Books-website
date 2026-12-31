@@ -4,8 +4,8 @@
 /** Countries whose businesses Premium with payroll runs payroll for: the only ones whose pricing cards show it and that get a payroll price of their own, while a buyer anywhere Premium is sold can still buy it at the CAD price. */
 const PREMIUM_PAYROLL_COUNTRIES = ['CA', 'IN', 'SG', 'US', 'ZA'];
 
-/** Countries Stripe Managed Payments refuses to sell to, where Premium can't be bought. */
-const PREMIUM_UNSOLD_COUNTRIES = ['AC', 'CN', 'CU', 'IR', 'KP', 'RU', 'SY', 'TA', 'XK'];
+/** Countries where Premium can't be bought: ones Stripe Managed Payments refuses to sell to, and ones where Stripe collects no tax and Argo isn't registered to. */
+const PREMIUM_UNSOLD_COUNTRIES = ['AC', 'AR', 'CN', 'CU', 'IR', 'JM', 'KP', 'PR', 'RU', 'SY', 'TA', 'TT', 'XK'];
 
 /** country => Premium's price there in whole units of a currency Stripe can charge: payroll_* only for PREMIUM_PAYROLL_COUNTRIES, tax_included from pricesIncludeTax in the app's Countries/<CODE>/rules.json, tax the name in the note beside the price, and cad_at_set the monthly price in CAD on set_on; Canada's amounts are the CAD prices in config/pricing.php. */
 function premium_local_price_table(): array
@@ -16,7 +16,6 @@ function premium_local_price_table(): array
     }
     $table = array_map(fn(array $row) => $row + ['set_on' => '2026-12-29'], [
         'AE' => ['currency' => 'AED', 'monthly' => 29, 'yearly' => 290, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 11.34],
-        'AR' => ['currency' => 'USD', 'monthly' => 6, 'yearly' => 60, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 8.62],
         'AT' => ['currency' => 'EUR', 'monthly' => 9, 'yearly' => 90, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 13.79],
         'AU' => ['currency' => 'AUD', 'monthly' => 19, 'yearly' => 190, 'tax_included' => true, 'tax' => 'GST', 'cad_at_set' => 17.77],
         'BD' => ['currency' => 'BDT', 'monthly' => 499, 'yearly' => 4999, 'tax_included' => false, 'tax' => 'VAT', 'cad_at_set' => 5.71],
@@ -47,7 +46,6 @@ function premium_local_price_table(): array
         'IN' => ['currency' => 'INR', 'monthly' => 399, 'yearly' => 3999, 'payroll_monthly' => 799, 'payroll_yearly' => 7999, 'tax_included' => true, 'tax' => 'GST', 'cad_at_set' => 6.12],
         'IS' => ['currency' => 'ISK', 'monthly' => 1990, 'yearly' => 19900, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 22.49],
         'IT' => ['currency' => 'EUR', 'monthly' => 8, 'yearly' => 80, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 12.26],
-        'JM' => ['currency' => 'JMD', 'monthly' => 1200, 'yearly' => 12000, 'tax_included' => true, 'tax' => 'Tax', 'cad_at_set' => 10.87],
         'JP' => ['currency' => 'JPY', 'monthly' => 980, 'yearly' => 9800, 'tax_included' => true, 'tax' => 'Consumption tax', 'cad_at_set' => 8.65],
         'KE' => ['currency' => 'KES', 'monthly' => 499, 'yearly' => 4999, 'tax_included' => false, 'tax' => 'VAT', 'cad_at_set' => 5.52],
         'KR' => ['currency' => 'KRW', 'monthly' => 9900, 'yearly' => 99000, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 10.68],
@@ -66,7 +64,6 @@ function premium_local_price_table(): array
         'PH' => ['currency' => 'PHP', 'monthly' => 299, 'yearly' => 2990, 'tax_included' => false, 'tax' => 'VAT', 'cad_at_set' => 6.68],
         'PK' => ['currency' => 'PKR', 'monthly' => 999, 'yearly' => 9999, 'tax_included' => false, 'tax' => 'Sales tax', 'cad_at_set' => 5.19],
         'PL' => ['currency' => 'PLN', 'monthly' => 19, 'yearly' => 190, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 6.56],
-        'PR' => ['currency' => 'USD', 'monthly' => 9, 'yearly' => 90, 'tax_included' => false, 'tax' => 'Sales tax', 'cad_at_set' => 12.93],
         'PT' => ['currency' => 'EUR', 'monthly' => 7, 'yearly' => 70, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 10.73],
         'RO' => ['currency' => 'RON', 'monthly' => 19, 'yearly' => 190, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 5.44],
         'SA' => ['currency' => 'SAR', 'monthly' => 29, 'yearly' => 290, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 11.11],
@@ -76,7 +73,6 @@ function premium_local_price_table(): array
         'SK' => ['currency' => 'EUR', 'monthly' => 4, 'yearly' => 40, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 6.13],
         'TH' => ['currency' => 'THB', 'monthly' => 149, 'yearly' => 1490, 'tax_included' => false, 'tax' => 'VAT', 'cad_at_set' => 6.28],
         'TR' => ['currency' => 'TRY', 'monthly' => 299, 'yearly' => 2990, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 8.31],
-        'TT' => ['currency' => 'TTD', 'monthly' => 49, 'yearly' => 490, 'tax_included' => false, 'tax' => 'VAT', 'cad_at_set' => 10.36],
         'TW' => ['currency' => 'TWD', 'monthly' => 199, 'yearly' => 1990, 'tax_included' => true, 'tax' => 'Tax', 'cad_at_set' => 8.64],
         'UA' => ['currency' => 'UAH', 'monthly' => 199, 'yearly' => 1990, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 6.35],
         'US' => ['currency' => 'USD', 'monthly' => 12, 'yearly' => 120, 'payroll_monthly' => 24, 'payroll_yearly' => 240, 'tax_included' => false, 'tax' => 'Sales tax', 'cad_at_set' => 17.24],

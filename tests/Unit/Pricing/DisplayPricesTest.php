@@ -146,13 +146,13 @@ final class DisplayPricesTest extends TestCase
 
     public function test_a_country_without_a_payroll_price_gets_the_cad_payroll_price(): void
     {
-        $prices = premium_display_prices('PR', self::RATES);
+        $prices = premium_display_prices('BD', self::RATES);
 
-        $this->assertSame(9.0, $prices['premium_monthly_price']);
+        $this->assertSame(499.0, $prices['premium_monthly_price']);
         $this->assertSame('CAD', $prices['plans']['premium_payroll']['currency']);
         $this->assertSame(30.0, $prices['plans']['premium_payroll']['monthly']);
         $this->assertSame(0.0, $prices['premium_payroll_monthly_price']);
-        // Stripe collects no tax in Puerto Rico, so no note is shown.
+        // Stripe collects no tax in Bangladesh, so no note is shown.
         $this->assertNull($prices['tax_note']);
     }
 
