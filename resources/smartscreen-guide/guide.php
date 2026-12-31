@@ -17,6 +17,7 @@
  */
 
 require_once __DIR__ . '/../icons.php';
+require_once __DIR__ . '/../includes/i18n.php';
 
 if (!function_exists('detectBrowserForGuide')) {
     /** Detect browser for the SmartScreen guide (Windows downloads only). */
@@ -41,22 +42,22 @@ $guide_asset_base = $guide_asset_base ?? '../';
 $smartScreenGuides = [
     'edge' => [
         'browser_name' => 'Microsoft Edge',
-        'intro' => 'Edge sometimes flags new apps before they are widely downloaded. Here\'s how to keep the installer:',
+        'intro' => t_raw('guide.edge_intro'),
         'steps' => [
             [
-                'title' => 'Open the Downloads panel, hover the file, and click the ⋯ menu',
+                'title' => t_raw('guide.edge_step1'),
                 'image' => $guide_asset_base . 'resources/images/smartscreen-guide/edge-step-1.svg',
-                'alt'   => 'Edge Downloads panel showing the Argo Books installer with the more-options menu',
+                'alt'   => t_raw('guide.edge_step1_alt'),
             ],
             [
-                'title' => 'Choose Keep from the menu',
+                'title' => t_raw('guide.edge_step2'),
                 'image' => $guide_asset_base . 'resources/images/smartscreen-guide/edge-step-2.svg',
-                'alt'   => 'Edge download menu with the Keep option highlighted',
+                'alt'   => t_raw('guide.edge_step2_alt'),
             ],
             [
-                'title' => 'Click the arrow next to Delete, then choose Keep anyway',
+                'title' => t_raw('guide.edge_step3'),
                 'image' => $guide_asset_base . 'resources/images/smartscreen-guide/edge-step-3.svg',
-                'alt'   => 'Edge confirmation dialog with the Keep anyway button',
+                'alt'   => t_raw('guide.edge_step3_alt'),
             ],
         ],
     ],
@@ -64,22 +65,22 @@ $smartScreenGuides = [
 
 // Windows launch step. Appended as the final step of the walkthrough (after the browser's "keep" steps), because the "Windows protected your PC" prompt appears when the installer is opened.
 $windowsLaunchStep = [
-    'title' => 'Open the installer. If Windows shows "Windows protected your PC", click More info, then Run anyway.',
+    'title' => t_raw('guide.windows_step'),
     'image' => $guide_asset_base . 'resources/images/smartscreen-guide/windows-step.svg',
-    'alt'   => 'Windows protected your PC dialog showing Argo Books Installer, publisher Evan Di Placido, with the Run anyway button highlighted',
+    'alt'   => t_raw('guide.windows_alt'),
 ];
 
 $browserKey = detectBrowserForGuide();
 $smartScreenGuide = $smartScreenGuides[$browserKey] ?? null;
 
 if ($smartScreenGuide) {
-    $guideHeading = $smartScreenGuide['browser_name'] . ' has an extra confirmation step';
+    $guideHeading = t_raw('guide.browser_heading', ['{browser}' => $smartScreenGuide['browser_name']]);
     $guideIntro   = $smartScreenGuide['intro'];
     $guideSteps   = $smartScreenGuide['steps'];
 } else {
     // Browser without a keep-guide: still show the Windows launch step alone.
-    $guideHeading = 'Opening Argo Books on Windows';
-    $guideIntro   = 'Windows may warn you because Argo Books is a newer app. After the download finishes, here is the last step to open it:';
+    $guideHeading = t_raw('guide.windows_heading');
+    $guideIntro   = t_raw('guide.windows_intro');
     $guideSteps   = [];
 }
 // Append the Windows launch step as the final numbered step.
@@ -90,7 +91,7 @@ $guideSteps[] = $windowsLaunchStep;
         <div class="smartscreen-guide-header">
             <div class="smartscreen-status">
                 <?= svg_icon('check', 16) ?>
-                <span>Your download is starting</span>
+                <span><?= t('guide.starting') ?></span>
             </div>
             <h2><?php echo htmlspecialchars($guideHeading); ?></h2>
             <p><?php echo htmlspecialchars($guideIntro); ?></p>

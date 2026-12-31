@@ -6,6 +6,7 @@ require_once __DIR__ . '/track_referral_event.php';
 require_once __DIR__ . '/community/affiliate/affiliate_functions.php';
 require_once __DIR__ . '/config/pricing.php';
 require_once __DIR__ . '/statistics.php';
+require_once __DIR__ . '/resources/includes/i18n.php';
 
 /** Free days Premium checkout would give this browser's visitor now, worked out from the same session and visitor cookie that pricing/premium/checkout/ reads; 0 when there is no offer. */
 function premium_referral_trial_days(): int
@@ -55,14 +56,14 @@ function premium_referral_first_source(string $visitorId): ?string
     return $source;
 }
 
-/** Page text for the free days: the site-wide bar, the line above the Premium price and the Premium button. */
+/** Page text for the free days in the page's language: the site-wide bar, the line above the Premium price and the Premium button. */
 function premium_referral_offer_text(int $days): array
 {
-    $span = $days === 30 ? 'month' : ($days === 1 ? 'day' : $days . ' days');
-    $single = $days === 30 || $days === 1;
+    $span = $days === 30 ? 'month' : ($days === 1 ? 'day' : 'days');
+    $vars = ['{days}' => (string) $days];
     return [
-        'bar' => 'Your first ' . $span . ' of Premium ' . ($single ? 'is' : 'are') . ' free.',
-        'headline' => 'First ' . $span . ' free',
-        'button' => $days === 30 ? 'Start your free month' : 'Start your ' . $span . ' free',
+        'bar' => t_raw('offer.bar_' . $span, $vars),
+        'headline' => t_raw('offer.headline_' . $span, $vars),
+        'button' => t_raw('offer.button_' . $span, $vars),
     ];
 }

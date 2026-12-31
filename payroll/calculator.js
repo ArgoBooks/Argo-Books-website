@@ -66,8 +66,8 @@
         });
 
         if (savingCount) savingCount.textContent = String(count);
-        // The minimum is 1, so "1 people" is reachable and the noun has to move.
-        if (savingNoun) savingNoun.textContent = count === 1 ? 'person' : 'people';
+        // The minimum is 1, so "1 people" is reachable and the noun has to move, in the page's own language.
+        if (savingNoun) savingNoun.textContent = count === 1 ? root.dataset.nounOne : root.dataset.nounMany;
         if (savingAmount && cheapest !== null) {
             savingAmount.textContent = money((cheapest - data.argo) * 12);
         }

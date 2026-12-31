@@ -12,7 +12,7 @@
       <li><a href="<?= $base ?>features/predictive-analytics/"><?= t('footer.predictive') ?></a></li>
       <li><a href="<?= $base ?>features/inventory-management/"><?= t('footer.inventory') ?></a></li>
       <li><a href="<?= $base ?>features/invoicing/"><?= t('footer.invoicing') ?></a></li>
-      <li><a href="<?= $base ?>payroll/"><?= t('footer.payroll') ?></a></li>
+      <li><a href="<?= $base . site_page_path('payroll/') ?>"><?= t('footer.payroll') ?></a></li>
       <li><a href="<?= $base ?>catch-up-bookkeeping/"><?= t('footer.catch_up') ?></a></li>
       <li><a href="<?= $base ?>features/"><?= t('footer.all_features') ?></a></li>
     </ul>
@@ -23,7 +23,7 @@
       <li><a href="<?= $base ?>for-contractors/"><?= t('footer.contractors') ?></a></li>
       <li><a href="<?= $base ?>for-landscapers/"><?= t('footer.landscapers') ?></a></li>
       <li><a href="<?= $base ?>for-cleaning-companies/"><?= t('footer.cleaning') ?></a></li>
-      <li><a href="<?= $base ?>affiliates/accountants/"><?= t('footer.accountants') ?></a></li>
+      <li><a href="<?= $base . site_page_path('affiliates/accountants/') ?>"><?= t('footer.accountants') ?></a></li>
       <li><a href="<?= $base ?>who-its-for/"><?= t('footer.all_industries') ?></a></li>
     </ul>
   </div>
@@ -65,7 +65,7 @@
 <div class="footer-bottom">
   <nav class="footer-languages" aria-label="<?= t('footer.languages') ?>">
     <?php foreach (site_languages() as $footer_lang => $footer_lang_name): ?>
-    <a href="<?= $base . site_home_path($footer_lang) ?>" hreflang="<?= $footer_lang ?>" lang="<?= $footer_lang ?>"<?= $footer_lang === site_lang() ? ' aria-current="true"' : '' ?>><?= htmlspecialchars($footer_lang_name) ?></a>
+    <a href="<?= $base . site_language_menu_path($footer_lang) ?>" hreflang="<?= $footer_lang ?>" lang="<?= $footer_lang ?>"<?= $footer_lang === site_lang() ? ' aria-current="true"' : '' ?>><?= htmlspecialchars($footer_lang_name) ?></a>
     <?php endforeach; ?>
   </nav>
   <p><?= t('footer.copyright') ?></p>

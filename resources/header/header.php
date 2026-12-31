@@ -17,9 +17,9 @@ if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_statu
 <div class="offer-bar" id="offer-bar">
   <p class="offer-bar-text">
     <span><?= htmlspecialchars(premium_referral_offer_text($header_offer_days)['bar']) ?></span>
-    <a class="offer-bar-link" href="<?= $base ?>pricing/">See Premium</a>
+    <a class="offer-bar-link" href="<?= $base . site_page_path('pricing/') ?>"><?= t('offer.see_premium') ?></a>
   </p>
-  <button type="button" class="offer-bar-close" aria-label="Close">
+  <button type="button" class="offer-bar-close" aria-label="<?= t('offer.close') ?>">
     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
   </button>
 </div>
@@ -89,7 +89,7 @@ if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_statu
             </div>
           </div>
         </li>
-        <li><a class="pricing" href="<?= $base ?>pricing/"><?= t('nav.pricing') ?></a></li>
+        <li><a class="pricing" href="<?= $base . site_page_path('pricing/') ?>"><?= t('nav.pricing') ?></a></li>
         <li><a class="whats-new" href="<?= $base ?>whats-new/"><?= t('nav.whats_new') ?></a></li>
         <li><a class="about-us" href="<?= $base ?>about-us/"><?= t('nav.about') ?></a></li>
         <li><a class="documentation" href="<?= $base ?>documentation/"><?= t('nav.documentation') ?></a></li>
@@ -101,7 +101,7 @@ if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_statu
   <!-- Account Button -->
   <div class="right-container">
     <?php if ($show_header_cta): ?>
-    <a class="header-cta" href="<?= $base ?>downloads/"><?= t('nav.download') ?></a>
+    <a class="header-cta" href="<?= $base . site_page_path('downloads/') ?>"><?= t('nav.download') ?></a>
     <?php endif; ?>
     <a id="account-button" class="account-button" href="<?= $base ?>community/users/profile.php">
       <div class="account-avatar">
@@ -119,7 +119,7 @@ if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_statu
   <nav aria-label="<?= t('nav.mobile') ?>">
     <ul>
       <li><a href="<?= $base ?>features/"><?= t('nav.features') ?></a></li>
-      <li><a href="<?= $base ?>pricing/"><?= t('nav.pricing') ?></a></li>
+      <li><a href="<?= $base . site_page_path('pricing/') ?>"><?= t('nav.pricing') ?></a></li>
       <li><a href="<?= $base ?>whats-new/"><?= t('nav.whats_new') ?></a></li>
       <li><a href="<?= $base ?>about-us/"><?= t('nav.about') ?></a></li>
       <li><a href="<?= $base ?>documentation/"><?= t('nav.documentation') ?></a></li>

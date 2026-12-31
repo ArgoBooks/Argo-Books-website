@@ -83,6 +83,12 @@ function sitemap_build_urls(): array
         }
     }
 
+    foreach (site_translated_pages() as $page => $langs) {
+        foreach ($langs as $lang) {
+            sitemap_add_url($urls, site_url('/' . $lang . '/' . $page), $root . '/' . $lang . '/' . $page . 'index.php', '0.8', 'monthly', $root . '/shared/lang/' . basename($page) . '/' . $lang . '.php');
+        }
+    }
+
     sitemap_add_url($urls, site_url('/affiliates/accountants/'), $root . '/affiliates/accountants/index.php', '0.6', 'monthly');
 
     // --- Auto-discovered page clusters --- Each child directory with an index.php becomes one URL,
