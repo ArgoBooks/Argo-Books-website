@@ -139,6 +139,7 @@ $pricing = get_pricing_config();
                             <h4 class="section-label enhancement">Enhancements</h4>
                             <ul class="changelog-list">
                                 <li>More Excel workbooks import, including ones saved by other programs.</li>
+                                <li>Bank statements from Capitec, FNB, Standard Bank, Absa and Nedbank import straight in, and QIF and OFC statement files from any bank can be imported too.</li>
                                 <li>Product spreadsheets include selling and cost prices, so you can update prices in bulk by exporting, editing and importing them again.</li>
                                 <li>Turn usage data off at any time under Settings, General.</li>
                                 <li>Importing from QuickBooks or a spreadsheet recognises the customers, suppliers and employees already in your books, so they aren't added twice.</li>

@@ -44,7 +44,7 @@ Bookkeeping businesses have no professional body. They give their business regis
 
 The accountant picks one, and can change it from the dashboard or the app.
 
-- **Pay me** (`reward_mode = 'payout'`): 50% of each payment from a referred client for 12 months, through the normal affiliate payouts to PayPal.
+- **Pay me** (`reward_mode = 'payout'`): 50% of each payment from a referred client for 12 months, through the normal affiliate payouts by PayPal or Wise (see Paying affiliates and accountants in `read-me/Admin-guide.md`).
 - **Give it to my clients** (`reward_mode = 'client_discount'`): each referred client pays half price for their first year and the accountant earns nothing.
 
 Every change is logged in `accountant_reward_changes`, and each client is judged by the choice in force when they subscribed. A client is credited when they join through the link or code, or subscribe within 30 days of being linked.
@@ -111,7 +111,7 @@ Joins from the app. Rate limit `accountant_apply_ip`.
 ### POST /api/accountant/status.php
 
 - Request: `{license_key, device_id}`, both required.
-- Response: `status`, `declined_until`, `level`, `next_level`, `next_level_clients`, `name`, `firm`, `email`, `body`, `membership_number`, `verified_on`, `code`, `link`, `link_url`, `link_live`, `payout_email`, `reward_mode` (`pay_me` or `give_to_clients`), `clients_linked`, `clients_on_premium`, `referred_customers`, `installs`, `earned`, `paid`, `available`, `pending`, `saved_by_clients`, `next_payout`, `devices_used`, `device_limit`, `listed`, `listing`, `dashboard_url`. Money is in CAD.
+- Response: `status`, `declined_until`, `level`, `next_level`, `next_level_clients`, `name`, `firm`, `email`, `body`, `membership_number`, `verified_on`, `code`, `link`, `link_url`, `link_live`, `payout_email`, `payout_method` (`paypal` or `wise`), `payout_to` (where the next payout goes, in words, such as "Wise in EUR to ana@example.com"), `reward_mode` (`pay_me` or `give_to_clients`), `clients_linked`, `clients_on_premium`, `referred_customers`, `installs`, `earned`, `paid`, `available`, `pending`, `saved_by_clients`, `next_payout`, `devices_used`, `device_limit`, `listed`, `listing`, `dashboard_url`. Money is in CAD.
 
 ### POST /api/accountant/reward.php
 

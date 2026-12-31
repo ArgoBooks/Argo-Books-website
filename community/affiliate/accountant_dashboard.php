@@ -22,12 +22,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error_message = 'Your session expired. Please try again.';
     } elseif ($action === 'reward') {
         $mode = ($_POST['reward_mode'] ?? '') === 'client_discount' ? 'client_discount' : 'payout';
-        $payout_email = strtolower(trim((string) ($_POST['payout_email'] ?? $affiliate['payout_email'])));
-        if ($mode === 'payout' && !filter_var($payout_email, FILTER_VALIDATE_EMAIL)) {
-            $error_message = 'Enter the PayPal email your payouts should go to.';
+        [$payout_choice, $payout_error] = $mode === 'payout' ? payout_validate($_POST, $affiliate) : [null, null];
+        if ($payout_error !== null) {
+            $error_message = $payout_error;
         } else {
-            if ($mode === 'payout' && $payout_email !== $affiliate['payout_email']) {
-                $pdo->prepare('UPDATE affiliates SET payout_email = ? WHERE id = ? AND environment = ?')->execute([$payout_email, $affiliate['id'], $env]);
+            if ($payout_choice !== null) {
+                payout_save($affiliate, $payout_choice);
             }
             accountant_set_reward_mode($affiliate, $mode);
             $done = 'Saved. Your choice applies to clients who subscribe from now on.';
@@ -96,6 +96,8 @@ $monthly = (float) get_pricing_config()['premium_monthly_price'];
 $cad = fn(float $n): string => 'CA$' . number_format($n, 2);
 $day = fn(?string $date): string => $date ? date('j M Y', strtotime($date)) : '';
 $via_label = ['link' => 'Your link', 'invite' => 'Invited you', 'copy' => 'Sent you books', 'kept' => 'You keep the books'];
+$payout_state = payout_form_state($affiliate, $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : [], (string) $affiliate['payout_email']);
+$paid_by = payout_method_label($affiliate);
 $hide_offer_bar = true;
 ?>
 <!DOCTYPE html>
@@ -200,18 +202,17 @@ $hide_offer_bar = true;
                     <div class="acd-reward">
                         <label class="acd-reward-option">
                             <input type="radio" name="reward_mode" value="payout" <?= $mode === 'payout' ? 'checked' : '' ?>>
-                            <span><strong>Pay me</strong><?= htmlspecialchars($rate_pct) ?>% of what each client pays in their first <?= htmlspecialchars($window) ?>, sent to PayPal.<?= $trial_days > 0 ? ' Your clients get ' . htmlspecialchars(affiliate_customer_offer_label($trial_days)) . '.' : '' ?></span>
+                            <span><strong>Pay me</strong><?= htmlspecialchars($rate_pct) ?>% of what each client pays in their first <?= htmlspecialchars($window) ?>, sent by PayPal or Wise.<?= $trial_days > 0 ? ' Your clients get ' . htmlspecialchars(affiliate_customer_offer_label($trial_days)) . '.' : '' ?></span>
                         </label>
                         <label class="acd-reward-option">
                             <input type="radio" name="reward_mode" value="client_discount" <?= $mode === 'client_discount' ? 'checked' : '' ?>>
                             <span><strong>Give it to my clients instead</strong>Your clients get Premium at half price for their first 12 months, <?= $cad($monthly / 2) ?> a month instead of <?= $cad($monthly) ?>. You are not paid for them.</span>
                         </label>
                     </div>
+                    <div class="acd-payout" data-mode="payout" <?= $mode === 'payout' ? '' : 'hidden' ?>>
+                        <?php include __DIR__ . '/payout_form.php'; ?>
+                    </div>
                     <div class="acd-reward-foot">
-                        <span class="acd-payout-line" data-mode="payout" <?= $mode === 'payout' ? '' : 'hidden' ?>>
-                            <label for="payout_email">Payouts go to PayPal:</label>
-                            <input type="email" id="payout_email" name="payout_email" maxlength="255" value="<?= htmlspecialchars((string) $affiliate['payout_email']) ?>">
-                        </span>
                         <span class="acd-payout-line" data-mode="client_discount" <?= $mode === 'client_discount' ? '' : 'hidden' ?>>Payouts are off while your clients get the reward.</span>
                         <button type="submit" class="btn btn-blue">Save</button>
                     </div>
@@ -310,7 +311,7 @@ $hide_offer_bar = true;
                     <?php if ($mode === 'payout' && (float) $money['owed'] > 0): ?><span class="acd-next">Next: <strong><?= $cad((float) $money['owed']) ?></strong> on <?= $day($money['next_payout_date']) ?></span><?php endif; ?>
                 </div>
                 <?php if (!$payouts): ?>
-                <p class="aff-card-note">No payouts yet. Payouts go out by PayPal on the 1st of each month once a reward has cleared.</p>
+                <p class="aff-card-note">No payouts yet. Payouts go out by <?= htmlspecialchars($paid_by) ?> on the 1st of each month once a reward has cleared.</p>
                 <?php else: ?>
                 <div class="acd-table-wrap">
                     <table class="acd-table">
@@ -319,7 +320,7 @@ $hide_offer_bar = true;
                         <?php foreach ($payouts as $payout): ?>
                             <tr>
                                 <td><?= $day($payout['paid_at']) ?></td>
-                                <td><?= $payout['method'] === 'paypal' ? 'PayPal, ' . htmlspecialchars((string) $affiliate['payout_email']) : htmlspecialchars(ucfirst((string) $payout['method'])) ?></td>
+                                <td><?= htmlspecialchars($payout['method'] === 'paypal' ? 'PayPal' . (payout_is_wise($affiliate) ? '' : ', ' . $affiliate['payout_email']) : ucfirst((string) $payout['method'])) ?></td>
                                 <td><span class="acd-pill acd-pill-paid">Paid</span></td>
                                 <td class="acd-right"><strong><?= $cad((float) $payout['amount']) ?></strong></td>
                             </tr>
@@ -381,7 +382,8 @@ $hide_offer_bar = true;
 
             <p class="aff-fineprint">
                 <?php if ($mode === 'payout'): ?>
-                Figures are in CAD, before sales tax. The reward is <?= htmlspecialchars($rate_pct) ?>% of each payment in a client's first <?= htmlspecialchars($window) ?>. It is held for <?= (int) $hold_days ?> days in case of a refund, then paid by PayPal on the 1st of the month. PayPal's currency conversion and cross-border fees come out of what you receive.
+                Figures are in CAD, before sales tax. The reward is <?= htmlspecialchars($rate_pct) ?>% of each payment in a client's first <?= htmlspecialchars($window) ?>. It is held for <?= (int) $hold_days ?> days in case of a refund, then paid on the 1st of the month by <?= htmlspecialchars(payout_summary($affiliate)) ?>.
+                <?php if (payout_is_wise($affiliate)): ?>Wise converts it from CAD, and its conversion and transfer fees come out of what you receive.<?php else: ?>PayPal's currency conversion and cross-border fees come out of what you receive.<?php endif; ?>
                 <?php else: ?>
                 Figures are in CAD, before sales tax. Half price applies to each client's first 12 months of Premium.
                 <?php endif; ?>

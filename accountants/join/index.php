@@ -258,7 +258,7 @@ $selected_body = (string) ($_POST['body_code'] ?? '');
                                 <div class="acct-reward-pick">
                                     <label class="acct-reward-option">
                                         <input type="radio" name="reward_mode" value="payout" <?= ($_POST['reward_mode'] ?? 'payout') !== 'client_discount' ? 'checked' : '' ?>>
-                                        <span><strong>Pay me</strong><?= htmlspecialchars($rate_pct) ?>% of what each client pays in their first <?= htmlspecialchars($months) ?>, sent to PayPal.</span>
+                                        <span><strong>Pay me</strong><?= htmlspecialchars($rate_pct) ?>% of what each client pays in their first <?= htmlspecialchars($months) ?>, sent by PayPal or Wise.</span>
                                     </label>
                                     <label class="acct-reward-option">
                                         <input type="radio" name="reward_mode" value="client_discount" <?= ($_POST['reward_mode'] ?? '') === 'client_discount' ? 'checked' : '' ?>>

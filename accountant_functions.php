@@ -1001,6 +1001,8 @@ function accountant_status_payload(array $affiliate, ?string $key = null): array
         'link_url' => $code !== null ? accountant_referral_url($code) : null,
         'link_live' => $state['state'] === 'verified',
         'payout_email' => $affiliate['payout_email'],
+        'payout_method' => payout_is_wise($affiliate) ? 'wise' : 'paypal',
+        'payout_to' => payout_summary($affiliate),
         'reward_mode' => $affiliate['reward_mode'] === 'client_discount' ? 'give_to_clients' : 'pay_me',
         'clients_linked' => $counts['clients_linked'],
         'clients_on_premium' => $counts['clients_on_premium'],

@@ -150,6 +150,10 @@
     color: var(--gray-700);
 }
 
+.acd-payout { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--gray-border); max-width: 640px; }
+
+.acd-payout[hidden] { display: none; }
+
 .acd-payout-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .acd-payout-line[hidden] { display: none; }

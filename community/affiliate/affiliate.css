@@ -127,6 +127,7 @@ body {
 }
 
 .aff-field input,
+.aff-field select,
 .aff-field textarea {
     width: 100%;
     box-sizing: border-box;
@@ -145,6 +146,7 @@ body {
 }
 
 .aff-field input:focus,
+.aff-field select:focus,
 .aff-field textarea:focus {
     outline: none;
     border-color: var(--primary-blue);
@@ -156,6 +158,73 @@ body {
     margin-top: 5px;
     font-size: 0.82rem;
     color: var(--gray-600);
+}
+
+/* Payout choice: PayPal or Wise, then what Wise needs for the chosen currency. */
+.aff-pay [hidden] { display: none; }
+
+.aff-pay-methods {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.aff-pay-title {
+    margin: 0 0 8px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--gray-900);
+}
+
+.aff-pay-card { margin-top: 20px; }
+
+.aff-pay-card .aff-card-note { margin-bottom: 12px; }
+
+.aff-pay-edit summary { cursor: pointer; color: var(--primary-blue); font-weight: 600; font-size: 0.9rem; }
+
+.aff-pay-edit form { margin-top: 18px; }
+
+.aff-pay-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--gray-border);
+    border-radius: 12px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    color: var(--gray-700);
+    cursor: pointer;
+}
+
+.aff-pay-option strong { display: block; margin-bottom: 2px; color: var(--gray-900); }
+
+.aff-pay-option input { margin-top: 3px; flex-shrink: 0; }
+
+.aff-pay-option:has(input:checked) {
+    border: 2px solid var(--primary-blue);
+    background: var(--blue-50);
+    padding: 13px 15px;
+}
+
+.aff-pay-note,
+.aff-pay-saved {
+    margin: 0 0 14px;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--gray-600);
+}
+
+.aff-pay-saved {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--gray-50);
+    color: var(--gray-700);
+}
+
+@media (max-width: 560px) {
+    .aff-pay-methods { grid-template-columns: 1fr; }
 }
 
 /* Requested referral link: fixed prefix + editable tail on one line. */
