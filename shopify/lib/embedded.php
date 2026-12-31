@@ -28,7 +28,7 @@ const SHOPIFY_PLAN_CARDS = [
         'name' => 'Premium with payroll',
         'usd' => 22,
         'cad' => 30,
-        'points' => ['Everything in Premium', 'Payroll for Canada, the US, India, Singapore and South Africa', 'Pay stubs, remittances, year-end slips'],
+        'points' => ['Everything in Premium', 'Payroll for Canada, the US, India, Ireland, Singapore and South Africa', 'Pay stubs, remittances, year-end slips'],
     ],
 ];
 

@@ -21,7 +21,7 @@ include __DIR__ . '/../../docs-header.php';
             <p>Argo Books offers three plans to match your business needs. Start with our free version,
             perfect for small businesses just getting started. As your business grows, upgrade to
             Premium for unlimited invoicing, higher monthly limits, forecasting and the API. Add
-            payroll for Canada, the US, India, Singapore and South Africa with Premium with payroll.</p>
+            payroll for Canada, the US, India, Ireland, Singapore and South Africa with Premium with payroll.</p>
 
             <p>Not sure which version is right for you? <a href="../../../downloads/" class="link">Try our free
                 version first</a>. You can always <a href="../../../pricing/" class="link">upgrade
@@ -81,7 +81,7 @@ include __DIR__ . '/../../docs-header.php';
                             <td><?= (int) $pricing['premium_bank_import_monthly_limit'] ?> imports / month</td>
                         </tr>
                         <tr>
-                            <td>Payroll (Canada, US, India, Singapore and South Africa)</td>
+                            <td>Payroll (Canada, US, India, Ireland, Singapore and South Africa)</td>
                             <td>—</td>
                             <td>—</td>
                             <td>✓</td>

@@ -1,11 +1,11 @@
 <?php
 return [
     'pricing_page.title' => 'Tarifs d\'Argo Books : forfait Gratuit et Premium abordable',
-    'pricing_page.description' => 'Tarifs d\'Argo Books. Premium coûte {premium} CAD par mois, avec factures illimitées, prévisions et connexion biométrique. Premium avec la paie coûte {payroll} CAD par mois et ajoute la paie pour le Canada, les États-Unis, l\'Inde, Singapour et l\'Afrique du Sud, sans frais par employé.',
+    'pricing_page.description' => 'Tarifs d\'Argo Books. Premium coûte {premium} CAD par mois, avec factures illimitées, prévisions et connexion biométrique. Premium avec la paie coûte {payroll} CAD par mois et ajoute la paie pour le Canada, les États-Unis, l\'Inde, l\'Irlande, Singapour et l\'Afrique du Sud, sans frais par employé.',
     'pricing_page.keywords' => 'tarifs argo books, prix logiciel de comptabilité, factures illimitées, logiciel de gestion, abonnement premium, logiciel comptable gratuit',
 
     'pricing_page.hero_title' => 'Trouvez le forfait qui vous convient',
-    'pricing_page.hero_subtitle' => 'Premium ajoute les factures illimitées, plus de numérisations de reçus par IA, l\'analyse prédictive et la connexion biométrique. Premium avec la paie ajoute la paie pour le Canada, les États-Unis, l\'Inde, Singapour et l\'Afrique du Sud.',
+    'pricing_page.hero_subtitle' => 'Premium ajoute les factures illimitées, plus de numérisations de reçus par IA, l\'analyse prédictive et la connexion biométrique. Premium avec la paie ajoute la paie pour le Canada, les États-Unis, l\'Inde, l\'Irlande, Singapour et l\'Afrique du Sud.',
 
     'pricing_page.count_a_month' => '{count} par mois',
     'pricing_page.unlimited' => 'Illimité',
@@ -34,7 +34,7 @@ return [
     'pricing_page.row_api' => 'API pour votre boutique et vos applications',
     'pricing_page.row_biometric' => 'Connexion par empreinte digitale ou par le visage',
     'pricing_page.row_support' => 'Assistance prioritaire',
-    'pricing_page.row_payroll' => 'Paie pour le Canada, les États-Unis, l\'Inde, Singapour et l\'Afrique du Sud, avec les formulaires de fin d\'année',
+    'pricing_page.row_payroll' => 'Paie pour le Canada, les États-Unis, l\'Inde, l\'Irlande, Singapour et l\'Afrique du Sud, avec les formulaires de fin d\'année',
     'pricing_page.row_employees' => 'Employés',
     'pricing_page.included' => 'Inclus',
     'pricing_page.not_included' => 'Non inclus',
@@ -45,11 +45,11 @@ return [
     'pricing_page.col_payroll' => 'Premium avec la paie',
 
     'pricing_page.intro_title' => 'Ce qu\'apportent les forfaits payants',
-    'pricing_page.intro_text' => 'Premium ajoute davantage de numérisations de reçus et la facturation illimitée avec paiement en ligne. Premium avec la paie ajoute la paie pour le Canada, les États-Unis, l\'Inde, Singapour et l\'Afrique du Sud, en plus de tout ce que comprend Premium.',
+    'pricing_page.intro_text' => 'Premium ajoute davantage de numérisations de reçus et la facturation illimitée avec paiement en ligne. Premium avec la paie ajoute la paie pour le Canada, les États-Unis, l\'Inde, l\'Irlande, Singapour et l\'Afrique du Sud, en plus de tout ce que comprend Premium.',
 
     'pricing_page.payroll_label' => 'Inclus dans Premium avec la paie',
     'pricing_page.payroll_title' => 'Faites la paie dans la même application que votre comptabilité',
-    'pricing_page.payroll_text' => 'Au Canada, Argo Books calcule le RPC, l\'AE et l\'impôt sur le revenu pour chaque province et territoire, et traite le Québec avec le RRQ, le RQAP et l\'impôt du Québec. Aux États-Unis, il calcule les impôts fédéraux, d\'État et locaux pour chaque État. En Inde, à Singapour et en Afrique du Sud, il calcule les retenues propres à chaque pays, comme le PF et l\'ESI, le CPF, ou le PAYE et l\'UIF. Payez votre personnel, imprimez les bulletins de paie et préparez vos formulaires de fin d\'année.',
+    'pricing_page.payroll_text' => 'Au Canada, Argo Books calcule le RPC, l\'AE et l\'impôt sur le revenu pour chaque province et territoire, et traite le Québec avec le RRQ, le RQAP et l\'impôt du Québec. Aux États-Unis, il calcule les impôts fédéraux, d\'État et locaux pour chaque État. En Inde, en Irlande, à Singapour et en Afrique du Sud, il calcule les retenues propres à chaque pays, comme le PF et l\'ESI, l\'USC et la PRSI, le CPF, ou le PAYE et l\'UIF. Payez votre personnel, imprimez les bulletins de paie et préparez vos formulaires de fin d\'année.',
     'pricing_page.payroll_point1' => 'Taux tirés des formules de paie publiées par l\'ARC, ainsi que de l\'IRS et de chaque État',
     'pricing_page.payroll_point2' => 'Bulletins de paie, feuillets T4 et fichier du Sommaire T4, ou formulaires W-2 et fichier pour la SSA',
     'pricing_page.payroll_point3' => 'Pas de frais par employé ni par paie',
@@ -92,7 +92,7 @@ return [
     'pricing_page.faq2_p1' => 'Premium comprend la facturation illimitée, {scans} numérisations de reçus par IA par mois, l\'analyse prédictive qui fait ressortir les tendances de vos données, la connexion biométrique (Windows Hello, Touch ID ou la connexion de votre session Linux) et l\'assistance prioritaire.',
     'pricing_page.faq2_price' => 'Premium est proposé à {prices}. Le forfait annuel vous fait économiser {savings} par an.',
     'pricing_page.faq3_q' => 'Quelle est la différence entre Premium et Premium avec la paie ?',
-    'pricing_page.faq3_p1' => 'Premium avec la paie comprend tout Premium, plus la paie pour le Canada, les États-Unis, l\'Inde, Singapour et l\'Afrique du Sud. Faites votre paie vous-même, directement dans votre comptabilité, pour un prix unique sans frais par employé. Argo Books prépare les montants et les formulaires ; vous payez vos employés et faites les déclarations.',
+    'pricing_page.faq3_p1' => 'Premium avec la paie comprend tout Premium, plus la paie pour le Canada, les États-Unis, l\'Inde, l\'Irlande, Singapour et l\'Afrique du Sud. Faites votre paie vous-même, directement dans votre comptabilité, pour un prix unique sans frais par employé. Argo Books prépare les montants et les formulaires ; vous payez vos employés et faites les déclarations.',
     'pricing_page.faq3_premium' => 'Premium coûte {premium}.',
     'pricing_page.faq3_both' => 'Premium coûte {premium}. Premium avec la paie coûte {payroll}.',
     'pricing_page.faq3_schema_prices' => 'Premium coûte {premium}, et Premium avec la paie coûte {payroll}.',

@@ -99,7 +99,7 @@ return [
     'payroll.card6_text' => 'Approving a run records what each person was actually paid as an expense, so payday matches your bank statement instead of being a figure you copy across from a separate payroll service.',
 
     'payroll.honest_title' => 'Where Argo Books is the wrong choice',
-    'payroll.honest1' => "{b}You pay staff outside Canada.{/b} A Canadian company's payroll covers Canadian staff. Argo Books runs payroll for companies in the US, India, Singapore and South Africa too, each paying staff in its own country, so one company cannot pay staff in more than one country, and it has no payroll for anywhere else.",
+    'payroll.honest1' => "{b}You pay staff outside Canada.{/b} A Canadian company's payroll covers Canadian staff. Argo Books runs payroll for companies in the US, India, Ireland, Singapore and South Africa too, each paying staff in its own country, so one company cannot pay staff in more than one country, and it has no payroll for anywhere else.",
     'payroll.honest2' => '{b}You want the filing and the remittance done for you.{/b} Argo Books prepares the slips and the XML and tells you what is owed and when. You upload it and you pay it. A full-service provider does both, and that is worth money to some businesses.',
     'payroll.honest3' => '{b}You need direct deposit run from the payroll tool.{/b} Argo Books works out the pay and records it. Moving the money is still your bank.',
     'payroll.honest4' => '{b}You file RL-1 slips in Quebec.{/b} The deductions are worked out and the RL-1 figures are put on a worksheet, but Revenu Québec accepts a printed slip only from software it has certified, and requires XML above five slips. Neither exists here, so the Quebec slips are keyed into My Account by hand.',

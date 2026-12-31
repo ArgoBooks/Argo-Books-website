@@ -287,7 +287,7 @@ $isDocsLanding = true;
                         <?= svg_icon('users', 20) ?>
                     </div>
                     <h3>Payroll</h3>
-                    <p>Run payroll in Canada, the US, India, Singapore or South Africa and post net pay to your books</p>
+                    <p>Run payroll in Canada, the US, India, Ireland, Singapore or South Africa and post net pay to your books</p>
                 </a>
                 <a href="pages/features/payroll-year-end.php" class="doc-card">
                     <div class="card-icon">
