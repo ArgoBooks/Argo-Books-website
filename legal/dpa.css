@@ -1,0 +1,184 @@
+/* Data processing agreement: the legal page layout with the partner kit's type, the "In short" box and the signing form. */
+
+.dpa-page .legal-container {
+    top: 0;
+    margin-bottom: 0;
+    padding: 130px 20px 80px;
+}
+
+.dpa-page .legal-content {
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--elevation-xs);
+    padding: 48px 56px;
+    color: var(--gray-700);
+    font-size: var(--text-sm);
+}
+
+.dpa-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    padding-bottom: 22px;
+    margin-bottom: 26px;
+    border-bottom: 1px solid var(--gray-200);
+}
+
+.dpa-page .legal-content h1 {
+    font-family: var(--pk-display);
+    font-weight: 600;
+    font-size: var(--text-4xl);
+    line-height: 1.15;
+    color: var(--gray-900);
+    margin: 0 0 10px;
+    padding: 0;
+    border: 0;
+}
+
+.dpa-page .legal-content .dpa-lede {
+    margin: 0;
+    max-width: 520px;
+    color: var(--gray-600);
+    line-height: 1.6;
+}
+
+.dpa-head .pk-btn {
+    margin-top: 6px;
+    flex-shrink: 0;
+}
+
+.dpa-short {
+    background: var(--blue-50);
+    border: 1px solid var(--blue-100);
+    border-radius: var(--radius-md);
+    padding: 16px 20px;
+    margin-bottom: 8px;
+}
+
+.dpa-page .legal-content .dpa-short p {
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: 1.65;
+    color: var(--gray-700);
+}
+
+.dpa-page .legal-content .dpa-short .dpa-short-title {
+    font-weight: 600;
+    color: var(--blue-800);
+    margin-bottom: 4px;
+}
+
+.dpa-page .legal-content h2 {
+    font-family: var(--pk-body);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    color: var(--gray-900);
+    margin: 30px 0 10px;
+}
+
+.dpa-page .legal-content p,
+.dpa-page .legal-content li {
+    line-height: 1.7;
+}
+
+.dpa-page .legal-content ul {
+    margin: 0 0 14px 20px;
+    padding: 0;
+}
+
+.dpa-page .legal-content ul li {
+    margin-bottom: 6px;
+}
+
+.dpa-page .legal-content strong {
+    color: var(--gray-900);
+}
+
+/* ---------- Signing ---------- */
+.dpa-sign {
+    margin-top: 36px;
+    padding: 28px;
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+}
+
+.dpa-page .legal-content .dpa-sign h2 {
+    margin: 0 0 6px;
+}
+
+.dpa-page .legal-content .dpa-sign-sub {
+    margin: 0 0 20px;
+    color: var(--gray-600);
+}
+
+.dpa-sign .pk-note {
+    margin-bottom: 18px;
+}
+
+.dpa-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 16px;
+}
+
+.dpa-grid .pk-field + .pk-field {
+    margin-top: 0;
+}
+
+.dpa-agree {
+    margin-top: 20px;
+}
+
+.dpa-page .legal-content .dpa-field-error {
+    margin: 6px 0 0;
+    font-size: var(--text-2xs);
+    color: var(--red-700);
+}
+
+.dpa-submit {
+    margin-top: 22px;
+}
+
+.dpa-signed {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+}
+
+.dpa-signed-icon {
+    color: var(--emerald-600);
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.dpa-page .legal-content .dpa-signed p {
+    margin: 0 0 18px;
+}
+
+@media (max-width: 768px) {
+    .dpa-page .legal-container {
+        padding: 100px 12px 48px;
+    }
+
+    .dpa-page .legal-content {
+        padding: 28px 20px;
+    }
+
+    .dpa-head {
+        flex-direction: column;
+    }
+
+    .dpa-page .legal-content h1 {
+        font-size: var(--text-3xl);
+    }
+
+    .dpa-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dpa-sign {
+        padding: 20px;
+    }
+}

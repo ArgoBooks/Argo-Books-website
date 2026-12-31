@@ -18,6 +18,7 @@ function referral_categories(): array
         'ai'        => 'AI assistants',
         'directory' => 'Directories',
         'affiliate' => 'Affiliates',
+        'partner'   => 'Partners',
         'other'     => 'Other',
     ];
 }

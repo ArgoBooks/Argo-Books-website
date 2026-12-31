@@ -99,6 +99,7 @@ $admin_brand = $admin_site === 'slowsunday' ? 'Slow Sunday Games' : 'Argo Books'
                         'marketing-funnel' => 'Funnel',
                         'referral-links'   => 'Referrals',
                         'affiliates'       => 'Affiliates',
+                        'partners'         => 'Partners',
                         'outreach'         => 'Outreach',
                         'agent'            => 'Agent',
                         'email-customers'  => 'Email customers',

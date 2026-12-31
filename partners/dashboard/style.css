@@ -1,0 +1,313 @@
+/* ============================================================
+   Partner dashboard: what partners/style.css doesn't already cover
+   for the Overview, Member list, Reports and Settings tabs.
+   ============================================================ */
+
+.pk-page .pkd-title {
+    font-size: var(--text-4xl);
+    color: var(--white);
+}
+
+.pkd-hero .pk-hero-head {
+    padding-bottom: 32px;
+}
+
+.pkd-switch {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+
+.pkd-switch .pk-select {
+    width: auto;
+    min-width: 220px;
+}
+
+.pkd-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.pkd-flash {
+    margin-bottom: 24px;
+    font-size: var(--text-xs);
+}
+
+.pkd-stats,
+.pkd-row {
+    margin-top: 24px;
+}
+
+.pk-page .pk-copy .pk-btn {
+    padding-left: 14px;
+    padding-right: 14px;
+}
+
+.pk-page .pk-card-head .pk-card-title + .pk-text-btn,
+.pk-page .pk-card-head > .pk-text-btn {
+    margin-top: 4px;
+}
+
+.pkd-see-all {
+    align-self: center;
+}
+
+.pkd-report-links,
+.pk-page .pk-table tfoot td:first-child {
+    white-space: nowrap;
+}
+
+.pk-page .pkd-report-links .pk-table-link:first-child {
+    margin-left: 0;
+}
+
+.pk-page .pk-table td.pkd-number,
+.pk-page .pk-table td.pk-mono {
+    font-family: var(--pk-mono);
+    font-size: var(--text-2xs);
+    font-weight: 500;
+}
+
+.pk-page .pk-card .pk-kv {
+    margin-top: 6px;
+}
+
+.pk-page .pk-card .pkd-kv-tight {
+    margin-top: 16px;
+    row-gap: 14px;
+}
+
+/* ---------- Member checks ---------- */
+.pkd-checks {
+    margin-top: 20px;
+}
+
+.pkd-domains {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.pk-page .pk-toggle > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.pk-page .pk-toggle .pkd-domains .pk-input {
+    flex: 1;
+    width: auto;
+    height: auto;
+    margin-top: 0;
+    padding: 9px 12px;
+    font-size: var(--text-xs);
+}
+
+.pkd-save-checks {
+    margin-top: 16px;
+}
+
+.pkd-list-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 22px;
+}
+
+.pkd-list-actions form {
+    margin: 0;
+}
+
+.pkd-kept {
+    margin-top: 18px;
+}
+
+.pk-page .pkd-kept svg {
+    color: var(--emerald-600);
+}
+
+/* ---------- Upload ---------- */
+.pkd-modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin: 18px 0 20px;
+}
+
+.pkd-file {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.pkd-file .pk-input {
+    flex: 1;
+    padding: 9px 12px;
+    font-size: var(--text-xs);
+    background: var(--gray-50);
+}
+
+.pkd-file-chip {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border: 1px solid var(--pk-line);
+    border-radius: var(--radius-md);
+}
+
+.pkd-file-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    background: var(--emerald-50);
+    color: var(--emerald-700);
+    flex-shrink: 0;
+}
+
+.pkd-file-chip strong {
+    display: block;
+    font-size: var(--text-sm);
+    color: var(--pk-ink);
+}
+
+.pkd-file-chip span {
+    font-size: var(--text-xs);
+    color: var(--pk-muted);
+}
+
+.pkd-file-pills {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+
+.pk-page .pkd-file-pills .pk-pill-green { color: var(--emerald-700); }
+.pk-page .pkd-file-pills .pk-pill-amber { color: var(--amber-700); }
+
+.pk-page .pkd-subhead {
+    margin: 28px 0 12px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--pk-ink);
+}
+
+.pk-page .pkd-matcher thead tr.pkd-matcher-roles th {
+    text-transform: none;
+    letter-spacing: 0;
+    padding-bottom: 8px;
+}
+
+.pk-page .pkd-matcher thead tr + tr th {
+    border-top: 1px solid var(--pk-line);
+}
+
+.pk-page .pkd-role {
+    width: auto;
+    padding: 6px 28px 6px 10px;
+    border: 1px solid var(--gray-300);
+    border-radius: var(--radius-sm);
+    background: var(--white);
+    color: var(--pk-muted);
+    font-family: var(--pk-body);
+    font-size: var(--text-2xs);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.pkd-role.is-used {
+    color: var(--pk-ink);
+    font-weight: 600;
+}
+
+.pk-page .pkd-dropped {
+    margin-top: 12px;
+    font-size: var(--text-xs);
+}
+
+.pkd-skipped {
+    font-size: var(--text-xs);
+}
+
+.pkd-skipped > div {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+    border-bottom: 1px solid var(--pk-line);
+    color: var(--pk-ink);
+}
+
+.pkd-skipped > div > span:first-child {
+    color: var(--pk-text);
+}
+
+.pkd-diff {
+    margin-top: 24px;
+}
+
+.pkd-buttons {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.pkd-buttons form {
+    margin: 0;
+}
+
+/* ---------- Reports and settings ---------- */
+.pkd-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.pkd-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 20px;
+    font-size: var(--text-xs);
+    color: var(--pk-muted);
+}
+
+.pkd-form {
+    margin-top: 22px;
+}
+
+.pkd-plain {
+    line-height: 1.6;
+}
+
+.pkd-contact {
+    margin-top: 16px;
+}
+
+.pkd-none-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 28px;
+}
+
+@media (max-width: 960px) {
+    .pkd-switch { margin-left: 0; }
+    .pk-hero-head { flex-wrap: wrap; }
+}
+
+@media (max-width: 600px) {
+    .pk-page .pkd-title { font-size: var(--text-3xl); }
+    .pkd-file,
+    .pkd-file-chip,
+    .pkd-domains { flex-wrap: wrap; }
+    .pkd-file-pills { margin-left: 0; }
+    .pkd-skipped > div { grid-template-columns: 80px minmax(0, 1fr); }
+}
