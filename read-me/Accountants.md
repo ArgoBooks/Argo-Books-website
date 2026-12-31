@@ -49,15 +49,14 @@ The accountant picks one, and can change it from the dashboard or the app.
 
 Every change is logged in `accountant_reward_changes`, and each client is judged by the choice in force when they subscribed. A client is credited when they join through the link or code, or subscribe within 30 days of being linked.
 
-## What checkout needs
+## Checkout
 
-The half-price offer is not applied at checkout yet. Checkout applies it with two calls:
-
-1. In `pricing/premium/checkout/index.php`, pass the source through `accountant_checkout_source($sourceCode)`, so a code typed in the app wins over an older first visit.
-2. In `premium_start_checkout()`, call `accountant_checkout_offer($pdo, $userId, $source)`. It returns null, or:
-   - `['type' => 'trial', 'days' => N, ...]`: keep the existing free month.
-   - `['type' => 'percent_off', 'percent' => 50, 'months' => 12, ...]`: skip `trial_period_days` and apply a 50% coupon repeating for 12 months through `checkout_discounts.php`.
-   - Both carry `affiliate_id` and `source_code` for the session metadata.
+1. `pricing/premium/checkout/index.php` passes the source through `accountant_checkout_source($sourceCode)`, so a code typed in the app wins over an older first visit.
+2. `checkout_discount_apply()` in `checkout_discounts.php`, which `premium_start_checkout()` calls, asks `accountant_checkout_offer($pdo, $userId, $source)` when the buyer has no checkout code that applies. It returns null, or:
+   - `['type' => 'trial', 'days' => N, ...]`: the existing affiliate free month stays.
+   - `['type' => 'percent_off', 'percent' => 50, 'months' => 12, ...]`: `checkout_discount_accountant()` turns it into a discount like a checkout code's, which drops `trial_period_days` and applies the Stripe coupon `argo_acct_50_12` (50% off, repeating for 12 months). The session metadata gets `argo_accountant_offer = half_price` beside the `source_code` that credits the accountant.
+   - Both carry `affiliate_id` and `source_code`.
+3. A partner's checkout code the buyer typed wins over the half price, since Stripe takes one coupon. The accountant is still credited through the source.
 
 The header offer bar and the pricing cards already show half price to a visitor referred by an accountant who chose Give it to my clients, through `premium_referral_half_price()` in `premium_referral_offer.php`.
 

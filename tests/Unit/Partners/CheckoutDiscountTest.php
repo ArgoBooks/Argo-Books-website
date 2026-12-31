@@ -90,6 +90,28 @@ final class CheckoutDiscountTest extends TestCase
         $this->assertSame('argo_d4_12_5_forever', checkout_discount_coupon_id($this->discount(['percent_off' => '12.50', 'percent_off_months' => null])));
     }
 
+    public function testEveryAccountantsHalfPriceSharesOneCoupon(): void
+    {
+        $half = ['id' => null, 'code_type' => 'accountant', 'percent_off' => 50.0, 'percent_off_months' => 12];
+
+        $this->assertSame('argo_acct_50_12', checkout_discount_coupon_id($half));
+    }
+
+    public function testAnAccountantsHalfPriceIsHalfOfEveryPaymentInTheFirstYearWithNoFreeMonth(): void
+    {
+        $half = ['id' => null, 'code_type' => 'accountant', 'free_months' => 0, 'percent_off' => 50.0, 'percent_off_months' => 12];
+
+        $monthly = checkout_discount_schedule($half, 15.0, 'monthly', 'CAD', self::START);
+        $this->assertSame(7.5, $monthly['today']);
+        $this->assertNull($monthly['reminder_at']);
+        $this->assertSame(12, $monthly['phases'][0][3]);
+        $this->assertSame('CA$7.50 a month for the rest of your first year. Then CA$15 a month.', checkout_discount_summary($monthly));
+
+        $yearly = checkout_discount_schedule($half, 150.0, 'yearly', 'CAD', self::START);
+        $this->assertSame(75.0, $yearly['today']);
+        $this->assertSame('CA$75 for your first year. Then CA$150 a year.', checkout_discount_summary($yearly));
+    }
+
     public function testCodesAreNormalised(): void
     {
         $this->assertSame('PRAIRIEBIZ', checkout_discount_normalise_code(' prairie biz '));

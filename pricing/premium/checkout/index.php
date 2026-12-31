@@ -5,6 +5,7 @@ session_start();
 require_once __DIR__ . '/../../../premium_stripe.php';
 require_once __DIR__ . '/../../../community/users/user_functions.php';
 require_once __DIR__ . '/../../../community/affiliate/affiliate_functions.php';
+require_once __DIR__ . '/../../../accountant_functions.php';
 require_once __DIR__ . '/../../../resources/icons.php';
 
 $plan = premium_checkout_plan($_GET['plan'] ?? null);
@@ -68,6 +69,8 @@ if ($unsold) {
     if (empty($sourceCode) && !empty($visitorId)) {
         $sourceCode = get_referral_source_for_visitor($visitorId);
     }
+    // An accountant's code typed in the app is the buyer's own choice of accountant, so it wins over an older first visit.
+    $sourceCode = accountant_checkout_source($sourceCode);
     // An affiliate is credited only when their click is recent enough to have driven this sale.
     if (!empty($sourceCode) && !affiliate_source_within_window($visitorId, $sourceCode, current_environment())) {
         $sourceCode = null;

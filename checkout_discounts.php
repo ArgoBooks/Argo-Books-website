@@ -29,6 +29,11 @@ function checkout_discount_types(): array
             'field_label' => 'Partner code',
             'applied' => fn(array $discount): string => ($discount['partner_name'] ?: $discount['label']) . ' offer applied',
         ],
+        'accountant' => [
+            'label' => 'Accountant offer',
+            'field_label' => "Accountant's code",
+            'applied' => fn(array $discount): string => $discount['label'] . ' applied',
+        ],
     ];
 }
 
@@ -193,12 +198,35 @@ function checkout_discount_summary(array $schedule): string
     return implode(' ', $parts);
 }
 
-/** The Stripe coupon id for a discount's percentage, which names its terms so a changed percentage gets a coupon of its own. */
+/** The Stripe coupon id for a discount's percentage, which names its terms so a changed percentage gets a coupon of its own; every accountant's half price shares one. */
 function checkout_discount_coupon_id(array $discount): string
 {
     $percent = rtrim(rtrim(number_format((float) $discount['percent_off'], 2, '_', ''), '0'), '_');
     $months = $discount['percent_off_months'] === null ? 'forever' : (string) (int) $discount['percent_off_months'];
-    return 'argo_d' . (int) $discount['id'] . '_' . $percent . '_' . $months;
+    $owner = ($discount['code_type'] ?? '') === 'accountant' ? 'argo_acct' : 'argo_d' . (int) $discount['id'];
+    return $owner . '_' . $percent . '_' . $months;
+}
+
+/** An accountant's half price for a buyer they referred, shaped like a checkout code, or null when accountant_checkout_offer() gives none. */
+function checkout_discount_accountant(PDO $pdo, ?int $userId, ?string $sourceCode): ?array
+{
+    require_once __DIR__ . '/accountant_functions.php';
+    $offer = accountant_checkout_offer($pdo, $userId, $sourceCode);
+    if ($offer === null || $offer['type'] !== 'percent_off') {
+        return null;
+    }
+    return [
+        'id' => null,
+        'code' => '',
+        'code_type' => 'accountant',
+        'partner_name' => null,
+        'label' => 'Half price through your accountant',
+        'free_months' => 0,
+        'percent_off' => (float) $offer['percent'],
+        'percent_off_months' => (int) $offer['months'],
+        'affiliate_id' => (int) $offer['affiliate_id'],
+        'source_code' => (string) $offer['source_code'],
+    ];
 }
 
 /** Runs one Stripe call for checkout codes and returns Stripe's answer as an array, through the same stand-in tests install with premium_stripe_fake(). */
@@ -257,17 +285,25 @@ function checkout_discount_coupon_for(\Stripe\StripeClient $client, array $coupo
 
 /**
  * Adds a checkout code's free months and percentage to the Stripe Checkout settings premium_start_checkout() built, and records the use.
- * Returns $params unchanged when there is no code, the code no longer applies, or the checkout changes an existing plan.
+ * With no code that applies, an accountant's half price for a buyer they referred goes on in the same way.
+ * Returns $params unchanged when neither applies, or the checkout changes an existing plan.
  */
 function checkout_discount_apply(PDO $pdo, array $params, int $userId, string $plan, string $cycle, array $attribution, array $group, ?array $replaces): array
 {
-    $code = (string) ($attribution['discount_code'] ?? '');
-    if ($code === '' || $replaces !== null) {
+    if ($replaces !== null) {
         return $params;
     }
-    $discount = checkout_discount_find($pdo, $code);
-    if ($discount === null || checkout_discount_refusal($pdo, $discount, $userId, $plan) !== null) {
-        return $params;
+    $code = (string) ($attribution['discount_code'] ?? '');
+    $discount = $code === '' ? null : checkout_discount_find($pdo, $code);
+    if ($discount !== null && checkout_discount_refusal($pdo, $discount, $userId, $plan) !== null) {
+        $discount = null;
+    }
+    // A code the buyer typed is their own choice, so it wins over the accountant who referred them, who is still credited through the source.
+    if ($discount === null) {
+        $discount = checkout_discount_accountant($pdo, $userId, $attribution['source_code'] ?? null);
+        if ($discount === null) {
+            return $params;
+        }
     }
     $price = premium_group_price($group, $plan, $cycle);
     if ($price === null) {
@@ -289,6 +325,11 @@ function checkout_discount_apply(PDO $pdo, array $params, int $userId, string $p
             'months' => $discount['percent_off_months'] === null ? null : (int) $discount['percent_off_months'],
         ]);
         $params['discounts'] = [['coupon' => $coupon['id']]];
+    }
+    if ($discount['code_type'] === 'accountant') {
+        $params['metadata']['argo_accountant_offer'] = 'half_price';
+        $params['subscription_data']['metadata']['argo_accountant_offer'] = 'half_price';
+        return $params;
     }
     $params['metadata']['argo_discount'] = $discount['code'];
     $params['subscription_data']['metadata']['argo_discount'] = $discount['code'];
