@@ -363,6 +363,44 @@ function slowsunday_find_creators(PDO $pdo, string $game, ?callable $http = null
     return ['ok' => true, 'found' => $found, 'skipped' => $skipped + count($kept) - $found, 'cleared' => $cleared['cleared']];
 }
 
+/**
+ * How to ask YouTube for the creator's channel, and the video the search found them by, or null when nothing names a channel.
+ *
+ * @return array{params:array<string, string>, found_video:?string}|null
+ */
+function slowsunday_channel_lookup(PDO $pdo, array $creator): ?array
+{
+    $stmt = $pdo->prepare('SELECT channel_id, video_title FROM slowsunday_creator_candidates WHERE creator_id = ? AND environment = ? ORDER BY id DESC LIMIT 1');
+    $stmt->execute([(int) $creator['id'], current_environment()]);
+    if ($candidate = $stmt->fetch()) {
+        return ['params' => ['id' => $candidate['channel_id']], 'found_video' => $candidate['video_title']];
+    }
+    $url = (string) ($creator['channel_url'] ?? '');
+    if (preg_match('#youtube\.com/@([^/?\#\s]+)#i', $url, $m)) {
+        return ['params' => ['forHandle' => rawurldecode($m[1])], 'found_video' => null];
+    }
+    if (preg_match('#youtube\.com/channel/([A-Za-z0-9_-]+)#i', $url, $m)) {
+        return ['params' => ['id' => $m[1]], 'found_video' => null];
+    }
+    return null;
+}
+
+/**
+ * Whether the creator streams on Twitch, going by a Twitch link in their note or in their YouTube channel's description; false when YouTube cannot be asked.
+ */
+function slowsunday_creator_on_twitch(PDO $pdo, array $creator, callable $http): bool
+{
+    if (slowsunday_links_twitch((string) ($creator['note'] ?? ''))) {
+        return true;
+    }
+    $lookup = slowsunday_channel_lookup($pdo, $creator);
+    if ($lookup === null || (string) ($_ENV['YOUTUBE_API_KEY'] ?? '') === '') {
+        return false;
+    }
+    $res = slowsunday_finder_get('channels', ['part' => 'snippet'] + $lookup['params'], $http);
+    return $res['ok'] && slowsunday_links_twitch((string) ($res['data']['items'][0]['snippet']['description'] ?? ''));
+}
+
 /** @return array<int, array> */
 function slowsunday_creator_candidates(PDO $pdo, ?string $game = null): array
 {

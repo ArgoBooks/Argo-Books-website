@@ -161,9 +161,9 @@ final class CreatorTest extends StoreTestCase
         }
     }
 
-    public function test_legionus_gaming_emails_lead_with_chat_and_say_the_music_is_free_to_stream(): void
+    public function test_legionus_emails_to_twitch_streamers_lead_with_chat_and_say_the_music_is_free_to_stream(): void
     {
-        $templates = slowsunday_creator_templates('legionus')['games'];
+        $templates = slowsunday_creator_templates('legionus', true)['games'];
         $this->assertGreaterThanOrEqual(3, count($templates));
         foreach ($templates as [$subject, $body]) {
             $this->assertStringStartsWith("Hi {name},\n\n", str_replace("\r\n", "\n", $body));
@@ -174,15 +174,55 @@ final class CreatorTest extends StoreTestCase
             $this->assertLessThan(strpos($body, '{link}'), strpos($body, '!join'));
             $this->assertDoesNotMatchRegularExpression('/\bEvan\.?\s*$/', $body);
         }
-        $this->assertSame(slowsunday_creator_templates()['games'], slowsunday_creator_templates('fishus')['games']);
+        $this->assertSame(slowsunday_creator_templates()['games'], slowsunday_creator_templates('fishus', true)['games']);
+        $this->assertSame(slowsunday_creator_templates()['games'], slowsunday_creator_templates('legionus')['games']);
 
-        $added = slowsunday_add_creator($this->pdo, ['name' => 'Streamer', 'email' => 'streamer@example.com', 'game' => 'legionus']);
+        $added = slowsunday_add_creator($this->pdo, ['name' => 'Streamer', 'email' => 'streamer@example.com', 'game' => 'legionus', 'note' => 'Streams at https://www.twitch.tv/roman_streamer']);
         $draft = slowsunday_draft_creator($this->pdo, $added['id'])['body'];
         $this->assertStringNotContainsString('{', $draft);
         $this->assertStringContainsString('!join', $draft);
         $this->assertStringContainsString('free to stream and monetise', $draft);
         $this->assertStringContainsString('5 codes', $draft);
         $this->assertStringContainsString('/press/#legionus-maximus', $draft);
+    }
+
+    public function test_legionus_emails_mention_streaming_only_when_the_channel_links_twitch(): void
+    {
+        $saved = $_ENV['YOUTUBE_API_KEY'] ?? null;
+        $_ENV['YOUTUBE_API_KEY'] = 'dummy-key';
+        $asked = [];
+        $http = function (string $url) use (&$asked): array {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            $asked[] = $query['forHandle'] ?? '';
+            $description = ($query['forHandle'] ?? '') === 'streamer' ? 'Live most nights! twitch.tv/legion_live' : 'New survivors-like videos every week. Watch on twitch.tv/directory sometimes.';
+            return [200, json_encode(['items' => [['snippet' => ['description' => $description]]]])];
+        };
+        try {
+            $draft = function (string $handle) use ($http): string {
+                $added = slowsunday_add_creator($this->pdo, ['name' => ucfirst($handle), 'email' => "$handle@example.com", 'channel_url' => "https://www.youtube.com/@$handle", 'game' => 'legionus']);
+                return slowsunday_draft_creator($this->pdo, $added['id'], $http)['body'];
+            };
+            $this->assertStringContainsString('!join', $draft('streamer'));
+            $plain = $draft('youtuber');
+            $this->assertStringNotContainsStringIgnoringCase('stream', $plain);
+            $this->assertStringNotContainsString('!join', $plain);
+            $this->assertStringContainsString('survivors-style action game', $plain);
+            $this->assertSame(['streamer', 'youtuber'], $asked);
+
+            // Only Legionus gaming channels are looked up, since no other email mentions Twitch.
+            $history = slowsunday_add_creator($this->pdo, ['name' => 'Historian', 'email' => 'historian@example.com', 'channel_url' => 'https://www.youtube.com/@streamer', 'game' => 'legionus', 'audience' => 'history']);
+            $this->assertStringNotContainsString('!join', slowsunday_draft_creator($this->pdo, $history['id'], $http)['body']);
+            $this->assertCount(2, $asked);
+        } finally {
+            if ($saved === null) {
+                unset($_ENV['YOUTUBE_API_KEY']);
+            } else {
+                $_ENV['YOUTUBE_API_KEY'] = $saved;
+            }
+        }
+
+        $quiet = slowsunday_add_creator($this->pdo, ['name' => 'Quiet', 'email' => 'quiet@example.com', 'game' => 'legionus']);
+        $this->assertStringNotContainsString('!join', slowsunday_draft_creator($this->pdo, $quiet['id'])['body']);
     }
 
     public function test_the_draft_fills_in_the_creator_and_game_and_changes_on_each_press(): void

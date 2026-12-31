@@ -33,28 +33,6 @@ function slowsunday_followup_http(string $url, ?string $post = null): array
 }
 
 /**
- * How to ask YouTube for the creator's channel, and the video the search found them by, or null when nothing names a channel.
- *
- * @return array{params:array<string, string>, found_video:?string}|null
- */
-function slowsunday_channel_lookup(PDO $pdo, array $creator): ?array
-{
-    $stmt = $pdo->prepare('SELECT channel_id, video_title FROM slowsunday_creator_candidates WHERE creator_id = ? AND environment = ? ORDER BY id DESC LIMIT 1');
-    $stmt->execute([(int) $creator['id'], current_environment()]);
-    if ($candidate = $stmt->fetch()) {
-        return ['params' => ['id' => $candidate['channel_id']], 'found_video' => $candidate['video_title']];
-    }
-    $url = (string) ($creator['channel_url'] ?? '');
-    if (preg_match('#youtube\.com/@([^/?\#\s]+)#i', $url, $m)) {
-        return ['params' => ['forHandle' => rawurldecode($m[1])], 'found_video' => null];
-    }
-    if (preg_match('#youtube\.com/channel/([A-Za-z0-9_-]+)#i', $url, $m)) {
-        return ['params' => ['id' => $m[1]], 'found_video' => null];
-    }
-    return null;
-}
-
-/**
  * What the creator's channel is and has posted lately, or null when there is no channel or YouTube does not answer.
  *
  * @return array{title:string, description:string, subscribers:int, videos:string[], found_video:?string}|null
