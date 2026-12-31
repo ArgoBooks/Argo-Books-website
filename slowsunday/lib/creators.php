@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/affiliates.php';
 require_once __DIR__ . '/creator_emails.php';
+require_once __DIR__ . '/creator_finder.php';
 require_once __DIR__ . '/free_copies.php';
 require_once __DIR__ . '/giveaway_codes.php';
 require_once __DIR__ . '/mail.php';
@@ -140,9 +141,10 @@ function slowsunday_import_creators(PDO $pdo, string $csv): array
 /**
  * Fills in one of the written emails and stores it as the draft.
  *
+ * @param (callable(string):array{0:int,1:string})|null $http
  * @return array{ok:true, subject:string, body:string}|array{ok:false, error:string}
  */
-function slowsunday_draft_creator(PDO $pdo, int $id): array
+function slowsunday_draft_creator(PDO $pdo, int $id, ?callable $http = null): array
 {
     $creator = slowsunday_creator($pdo, $id);
     $game = $creator ? slowsunday_game($creator['game']) : null;
@@ -153,7 +155,9 @@ function slowsunday_draft_creator(PDO $pdo, int $id): array
         return ['ok' => false, 'error' => 'already_sent'];
     }
 
-    $email = slowsunday_creator_email($creator, $game, (string) ($creator['draft_body'] ?? ''));
+    $twitch = $game['id'] === 'legionus' && slowsunday_creator_audience($creator['audience'] ?? '') === 'games'
+        && slowsunday_creator_on_twitch($pdo, $creator, $http ?? 'slowsunday_finder_http');
+    $email = slowsunday_creator_email($creator, $game, (string) ($creator['draft_body'] ?? ''), $twitch);
     $subject = $email['subject'];
     $body = $email['body'];
 

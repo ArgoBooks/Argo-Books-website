@@ -51,7 +51,7 @@ const SLOWSUNDAY_CREATOR_HISTORY = [
     ],
 ];
 
-// The emails to a gaming channel about Legionus Maximus, which lead with Twitch chat joining the legion and say the music is free to stream.
+// The emails to a gaming channel about Legionus Maximus when the creator streams on Twitch, which lead with their chat joining the legion and say the music is free to stream.
 const SLOWSUNDAY_CREATOR_LEGIONUS_STREAMER_TEMPLATES = [
     ['Your chat as a Roman legion', <<<'TXT'
 Hi {name},
@@ -115,14 +115,14 @@ TXT],
 
 /**
  * The emails to choose from by audience, as [subject, body] with {name}, {game}, {pitch}, {companion}, {history}, {idea}, {link}, {codes}, {installs} and {press} filled in when sent.
- * Legionus Maximus gets its own emails for gaming channels.
+ * Legionus Maximus gets its own emails for gaming channels that stream on Twitch, the only chat the game reads.
  *
  * @return array<string, list<array{0:string, 1:string}>>
  */
-function slowsunday_creator_templates(string $gameId = ''): array
+function slowsunday_creator_templates(string $gameId = '', bool $twitch = false): array
 {
     $templates = slowsunday_creator_generic_templates();
-    if ($gameId === 'legionus') {
+    if ($gameId === 'legionus' && $twitch) {
         $templates['games'] = SLOWSUNDAY_CREATOR_LEGIONUS_STREAMER_TEMPLATES;
     }
     return $templates;
@@ -358,11 +358,19 @@ function slowsunday_creator_audience(mixed $audience): string
 }
 
 /**
+ * Whether the text links someone's Twitch channel, as a channel description or a note does with "twitch.tv/name".
+ */
+function slowsunday_links_twitch(string $text): bool
+{
+    return preg_match('#twitch\.tv/(?!directory\b|videos\b)[a-z0-9_]{4,25}#i', $text) === 1;
+}
+
+/**
  * The first email for a creator, one of the templates for their kind of channel picked at random, never the same as $current when another is left.
  *
  * @return array{subject:string, body:string}
  */
-function slowsunday_creator_email(array $creator, array $game, string $current = ''): array
+function slowsunday_creator_email(array $creator, array $game, string $current = '', bool $twitch = false): array
 {
     $audience = slowsunday_creator_audience($creator['audience'] ?? '');
     $fill = [
@@ -378,7 +386,7 @@ function slowsunday_creator_email(array $creator, array $game, string $current =
         '{press}' => $game['press_url'],
     ];
     $emails = [];
-    foreach (slowsunday_creator_templates($game['id'])[$audience] as [$subject, $body]) {
+    foreach (slowsunday_creator_templates($game['id'], $twitch)[$audience] as [$subject, $body]) {
         $emails[] = ['subject' => strtr($subject, $fill), 'body' => strtr(str_replace("\r\n", "\n", $body), $fill)];
     }
     $others = array_values(array_filter($emails, fn (array $email): bool => $email['body'] !== $current));
