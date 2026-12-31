@@ -1302,10 +1302,15 @@ body {
         min-width: unset;
     }
 
-    .pay-options,
-    .form-row {
+    .pay-options {
         grid-template-columns: 1fr;
         gap: 8px;
+    }
+
+    /* Each field already carries its own bottom margin, so stacked fields need no extra gap. */
+    .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
     }
 
     /* Payment section */
