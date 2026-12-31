@@ -408,13 +408,13 @@ php_value upload_max_filesize 10M
     RewriteRule ^api/portal/quotes/?$ api/portal/quotes.php [L,QSA]
 
     # Provider OAuth callback: /api/portal/connect/callback/{provider}
-    RewriteRule ^api/portal/connect/callback/(stripe|paypal|square)/?$ api/portal/connect-callback.php?provider=$1 [L,QSA]
+    RewriteRule ^api/portal/connect/callback/(stripe|paypal|square|razorpay)/?$ api/portal/connect-callback.php?provider=$1 [L,QSA]
 
     # Provider connect/disconnect: /api/portal/connect/{provider}
-    RewriteRule ^api/portal/connect/(stripe|paypal|square)/?$ api/portal/connect.php?provider=$1 [L,QSA]
+    RewriteRule ^api/portal/connect/(stripe|paypal|square|razorpay)/?$ api/portal/connect.php?provider=$1 [L,QSA]
 
     # Portal payment webhooks: /api/portal/webhooks/{provider}
-    RewriteRule ^api/portal/webhooks/(stripe|paypal|square)/?$ api/portal/webhooks/$1.php [L,QSA]
+    RewriteRule ^api/portal/webhooks/(stripe|paypal|square|razorpay)/?$ api/portal/webhooks/$1.php [L,QSA]
 
     # Telemetry data upload
     RewriteRule ^api/data/upload/?$ api/data/upload.php [L,QSA]

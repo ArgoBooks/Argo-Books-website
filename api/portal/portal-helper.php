@@ -14,6 +14,7 @@ require_once __DIR__ . '/../../config/pricing.php';
 require_once __DIR__ . '/../../premium_entitlement.php';
 require_once __DIR__ . '/../../shared/currencies.php';
 require_once __DIR__ . '/_provider_amounts.php';
+require_once __DIR__ . '/_razorpay.php';
 
 /**
  * Generate a cryptographically secure token (48-character hex string = 192 bits of entropy)
@@ -196,7 +197,7 @@ function get_invoice_by_token(string $token): ?array
     $stmt = $pdo->prepare(
         'SELECT pi.*, pc.company_name, pc.company_logo_url,
                 pc.stripe_account_id, pc.paypal_merchant_id,
-                pc.square_merchant_id
+                pc.square_merchant_id, pc.razorpay_account_id, pc.razorpay_mode
          FROM portal_invoices pi
          JOIN portal_companies pc ON pi.company_id = pc.id
          WHERE pi.invoice_token = ?
@@ -230,7 +231,7 @@ function get_invoices_by_customer_token(string $customerToken): array
     $stmt = $pdo->prepare(
         'SELECT pi.company_id, pc.company_name, pc.company_logo_url,
                 pc.stripe_account_id, pc.paypal_merchant_id,
-                pc.square_merchant_id
+                pc.square_merchant_id, pc.razorpay_account_id, pc.razorpay_mode
          FROM portal_invoices pi
          JOIN portal_companies pc ON pi.company_id = pc.id
          WHERE pi.customer_token = ?
@@ -477,6 +478,9 @@ function get_available_payment_methods(array $company): array
     // PayPal portal Connect is intentionally not exposed.
     if (!empty($company['square_merchant_id'])) {
         $methods[] = 'square';
+    }
+    if (razorpay_enabled() && razorpay_is_connected($company)) {
+        $methods[] = 'razorpay';
     }
 
     return $methods;

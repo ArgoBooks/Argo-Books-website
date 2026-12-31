@@ -557,6 +557,13 @@ CREATE TABLE IF NOT EXISTS portal_companies (
     square_access_token VARCHAR(500) DEFAULT NULL COMMENT 'Square OAuth access token (encrypted at rest)',
     square_location_id VARCHAR(255) DEFAULT NULL COMMENT 'Square location ID',
     square_email VARCHAR(255) DEFAULT NULL COMMENT 'Email on the connected Square account',
+    razorpay_account_id VARCHAR(64) DEFAULT NULL COMMENT 'Razorpay account (acc_...) that authorised Argo Books through partner OAuth; India only',
+    razorpay_public_token VARCHAR(255) DEFAULT NULL COMMENT 'Razorpay public token (rzp_..._oauth_...) that Checkout opens with in place of a key id',
+    razorpay_access_token TEXT DEFAULT NULL COMMENT 'Razorpay OAuth access token, 90 days (encrypted at rest)',
+    razorpay_refresh_token TEXT DEFAULT NULL COMMENT 'Razorpay OAuth refresh token, 180 days and replaced on every refresh (encrypted at rest)',
+    razorpay_token_expires_at DATETIME DEFAULT NULL COMMENT 'When the access token expires; cron/razorpay_token_refresh.php refreshes it before then',
+    razorpay_mode VARCHAR(4) DEFAULT NULL COMMENT 'test or live, the Razorpay mode the tokens were issued for',
+    razorpay_connect_error VARCHAR(32) DEFAULT NULL COMMENT 'Why the last Razorpay connection failed or ended (access_denied, merchant_rejected, disconnected, failed), read by Argo Books',
     -- Metadata
     owner_email VARCHAR(100) DEFAULT NULL,
     email_verified_at DATETIME DEFAULT NULL COMMENT 'Set when the owner verifies the registration code; required for refunds/email-change',
@@ -575,7 +582,9 @@ CREATE TABLE IF NOT EXISTS portal_companies (
     INDEX idx_is_active (is_active),
     INDEX idx_environment (environment),
     INDEX idx_locked (locked),
-    INDEX idx_reminders_enabled (reminders_enabled)
+    INDEX idx_reminders_enabled (reminders_enabled),
+    INDEX idx_razorpay_account_id (razorpay_account_id),
+    INDEX idx_razorpay_token_expires_at (razorpay_token_expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- For existing installs, add the email preference columns:
@@ -584,6 +593,18 @@ CREATE TABLE IF NOT EXISTS portal_companies (
 --     ADD COLUMN reminders_enabled_at DATETIME DEFAULT NULL AFTER reminders_enabled,
 --     ADD COLUMN notify_owner_on_payment TINYINT(1) NOT NULL DEFAULT 1 AFTER reminders_enabled_at,
 --     ADD INDEX idx_reminders_enabled (reminders_enabled);
+
+-- For existing installs, add the Razorpay columns:
+--   ALTER TABLE portal_companies
+--     ADD COLUMN razorpay_account_id VARCHAR(64) DEFAULT NULL AFTER square_email,
+--     ADD COLUMN razorpay_public_token VARCHAR(255) DEFAULT NULL AFTER razorpay_account_id,
+--     ADD COLUMN razorpay_access_token TEXT DEFAULT NULL AFTER razorpay_public_token,
+--     ADD COLUMN razorpay_refresh_token TEXT DEFAULT NULL AFTER razorpay_access_token,
+--     ADD COLUMN razorpay_token_expires_at DATETIME DEFAULT NULL AFTER razorpay_refresh_token,
+--     ADD COLUMN razorpay_mode VARCHAR(4) DEFAULT NULL AFTER razorpay_token_expires_at,
+--     ADD COLUMN razorpay_connect_error VARCHAR(32) DEFAULT NULL AFTER razorpay_mode,
+--     ADD INDEX idx_razorpay_account_id (razorpay_account_id),
+--     ADD INDEX idx_razorpay_token_expires_at (razorpay_token_expires_at);
 
 -- Google OAuth tokens (free feature, keyed by device ID)
 CREATE TABLE IF NOT EXISTS google_oauth_tokens (
@@ -611,7 +632,7 @@ CREATE TABLE IF NOT EXISTS google_oauth_states (
 CREATE TABLE IF NOT EXISTS portal_oauth_states (
     id INT PRIMARY KEY AUTO_INCREMENT,
     company_id INT NOT NULL,
-    provider VARCHAR(20) NOT NULL COMMENT 'stripe, paypal, or square',
+    provider VARCHAR(20) NOT NULL COMMENT 'stripe, paypal, square or razorpay',
     state_token VARCHAR(64) NOT NULL UNIQUE COMMENT 'CSRF state parameter',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME NOT NULL COMMENT 'State tokens expire after 10 minutes',
@@ -706,7 +727,7 @@ CREATE TABLE IF NOT EXISTS portal_payments (
     amount DECIMAL(12,2) NOT NULL,
     processing_fee DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     currency VARCHAR(3) NOT NULL DEFAULT 'USD',
-    payment_method VARCHAR(50) NOT NULL COMMENT 'stripe, paypal, or square',
+    payment_method VARCHAR(50) NOT NULL COMMENT 'stripe, paypal, square or razorpay',
     provider_payment_id VARCHAR(255) DEFAULT NULL COMMENT 'Payment ID from the payment provider',
     provider_transaction_id VARCHAR(255) DEFAULT NULL COMMENT 'Transaction/charge ID from the provider',
     reference_number VARCHAR(50) NOT NULL COMMENT 'Human-readable reference (PAY-YYYYMMDD-XXXXXX)',
@@ -721,6 +742,23 @@ CREATE TABLE IF NOT EXISTS portal_payments (
     INDEX idx_status (status),
     INDEX idx_synced (synced_to_argo),
     INDEX idx_created_at (created_at),
+    FOREIGN KEY (company_id) REFERENCES portal_companies(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Razorpay orders created by api/portal/checkout.php. A payment is accepted only against an order the server made for that invoice, as Razorpay's signature check requires.
+CREATE TABLE IF NOT EXISTS portal_razorpay_orders (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    company_id INT NOT NULL,
+    invoice_id VARCHAR(100) NOT NULL COMMENT 'Invoice number/ID the order pays',
+    razorpay_order_id VARCHAR(64) NOT NULL COMMENT 'order_... from Razorpay',
+    amount_paise BIGINT NOT NULL COMMENT 'Order amount in paise, the processing fee included',
+    currency VARCHAR(3) NOT NULL DEFAULT 'INR',
+    processing_fee DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT 'Fee part of the amount, in rupees',
+    environment VARCHAR(10) NOT NULL DEFAULT 'sandbox' COMMENT 'sandbox or production',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE INDEX idx_razorpay_order_id (razorpay_order_id),
+    INDEX idx_company_invoice (company_id, invoice_id),
+    INDEX idx_environment (environment),
     FOREIGN KEY (company_id) REFERENCES portal_companies(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
