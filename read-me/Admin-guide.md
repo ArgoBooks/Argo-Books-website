@@ -58,6 +58,19 @@ The affiliate program's terms are set in `.env`. Every one is optional; leave it
 
 The rate and months are copied onto an affiliate's row when they apply, so changing them affects new affiliates only. Existing affiliates keep the terms they joined on; change one affiliate's terms by editing `commission_rate` or `commission_window_months` on their row in HeidiSQL. The public affiliate page, the terms page, the dashboard and the outreach emails all read these values, so nothing else needs editing.
 
+### Paying affiliates and accountants
+
+Affiliates and accountants choose PayPal or Wise in their dashboard, and the creator application asks too. PayPal pays in CAD to an email address. Wise pays in the currency they pick: by email for most currencies, and to saved details for LKR (bank account), UAH (IBAN) and GHS (mobile wallet), which Wise cannot pay by email. Saved details are encrypted with `portal_encrypt()` in `affiliates.payout_details`, and only the last four characters show anywhere after saving. The currency list and the reasons behind it are in `read-me/sources/wise-payouts/_manifest.md`.
+
+To pay, open Admin > Affiliates > Payouts. It lists everyone owed money now, with Wise payees and PayPal payees in separate tables.
+
+1. For a Wise payee, start a transfer in Wise from CAD to their currency and enter the amount owed as what you send, so Wise's fee comes out of it.
+2. For an email payee, choose Pay by email on wise.com. Wise asks them for their bank details, and they have 10 days to collect it.
+3. For a bank or wallet payee, press Show the details on their page and add them as a recipient in Wise.
+4. Record the payout on their page with the Wise transfer number as the reference.
+
+The site never calls Wise's API; every payout is sent by hand.
+
 ---
 
 ## Environment Modes

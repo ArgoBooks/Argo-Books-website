@@ -75,7 +75,7 @@ function send_accountant_verified_email(array $affiliate, string $email): bool
     $link = accountant_email_h(accountant_referral_url($code));
     $reward = $affiliate['reward_mode'] === 'client_discount'
         ? 'Your clients who join through your link or code get Premium at half price for their first year.'
-        : 'You earn 50% of each payment in a referred customer\'s first 12 months, paid to PayPal. Your clients get their first month free.';
+        : 'You earn 50% of each payment in a referred customer\'s first 12 months, paid by PayPal or Wise. Your clients get their first month free.';
     $dashboard = accountant_email_h(accountant_email_site('/community/affiliate/'));
     $codeHtml = accountant_email_h(strtoupper($code));
     $body = <<<HTML

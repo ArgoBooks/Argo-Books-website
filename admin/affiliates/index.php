@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../community/affiliate/affiliate_functions.php';
 require_once __DIR__ . '/../../community/affiliate/affiliate_emails.php';
 require_once __DIR__ . '/../../license_functions.php';
 require_once __DIR__ . '/accountants_tab.php';
+require_once __DIR__ . '/payouts_tab.php';
 
 // Admin auth guard (mirrors every other admin page).
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
@@ -207,6 +208,8 @@ include __DIR__ . '/../admin_header.php';
     .money-positive { color: var(--success-color, #10b981); font-weight: 600; }
     .money-owed { color: var(--warning-color, #f59e0b); font-weight: 600; }
     .affiliate-link-box { font-family: monospace; word-break: break-all; }
+    .payout-details { max-width: 560px; margin: 8px 0; }
+    .payout-details th { width: 200px; }
     .payout-form .form-row { display: flex; flex-wrap: wrap; gap: 12px; }
     .payout-form .form-group { flex: 1; min-width: 140px; }
     .back-link { margin-bottom: 16px; }
@@ -248,16 +251,19 @@ include __DIR__ . '/../admin_header.php';
         <div class="error-message"><?php echo htmlspecialchars($_SESSION['error_message']); unset($_SESSION['error_message']); ?></div>
     <?php endif; ?>
 
-<?php $tab = !$detail_id && ($_GET['tab'] ?? '') === 'accountants' ? 'accountants' : 'affiliates'; ?>
+<?php $tab = !$detail_id && in_array($_GET['tab'] ?? '', ['accountants', 'payouts'], true) ? $_GET['tab'] : 'affiliates'; ?>
 <?php if (!$detail_id): ?>
     <div class="section-tabs">
         <a href="index.php" class="section-tab<?php echo $tab === 'affiliates' ? ' active' : ''; ?>">Affiliates</a>
         <a href="index.php?tab=accountants" class="section-tab<?php echo $tab === 'accountants' ? ' active' : ''; ?>">Accountants</a>
+        <a href="index.php?tab=payouts" class="section-tab<?php echo $tab === 'payouts' ? ' active' : ''; ?>">Payouts</a>
     </div>
 <?php endif; ?>
 
 <?php if ($tab === 'accountants'):
     accountants_tab_render(htmlspecialchars($_SESSION['csrf_token']));
+elseif ($tab === 'payouts'):
+    payouts_tab_render();
 elseif ($detail_id && ($aff = get_affiliate_by_id($detail_id, $env))):
     // ---- Detail view for one affiliate ----
     $u = $pdo->prepare('SELECT username, email FROM community_users WHERE id = ?');
@@ -303,8 +309,7 @@ elseif ($detail_id && ($aff = get_affiliate_by_id($detail_id, $env))):
             <button type="submit" class="btn btn-small btn-blue">Save link</button>
         </form>
         <p class="subtext">Changing this moves all past clicks and earnings to the new link.</p>
-        <p>Payout: <?php echo htmlspecialchars($aff['payout_method']); ?>
-            <?php echo $aff['payout_email'] ? '&rarr; ' . htmlspecialchars($aff['payout_email']) : '<em>(no payout email on file)</em>'; ?></p>
+        <?php payouts_tab_render_destination($aff, !empty($_GET['show_payout'])); ?>
         <?php if (!empty($aff['promo_url'])): ?><p>Promotes at: <?php echo htmlspecialchars($aff['promo_url']); ?></p><?php endif; ?>
         <?php if (!empty($aff['application_reason'])): ?><p>Application note: <?php echo nl2br(htmlspecialchars($aff['application_reason'])); ?></p><?php endif; ?>
 
@@ -336,7 +341,7 @@ elseif ($detail_id && ($aff = get_affiliate_by_id($detail_id, $env))):
 
     <?php if (($aff['kind'] ?? 'creator') === 'accountant') { accountants_tab_render_detail($aff); } ?>
 
-    <div class="table-container">
+    <div class="table-container" id="record">
         <h3>Record a payout</h3>
         <p class="subtext">Owed now (cleared, unpaid): <strong class="money-owed">$<?php echo number_format($money['owed'], 2); ?></strong> CAD.
             <?php if ($money['pending'] > 0): ?>Another <strong>$<?php echo number_format($money['pending'], 2); ?></strong> is still in the <?php echo (int) affiliate_hold_days(); ?>-day hold. <?php endif; ?>
@@ -361,7 +366,7 @@ elseif ($detail_id && ($aff = get_affiliate_by_id($detail_id, $env))):
                 </div>
                 <div class="form-group">
                     <label for="reference">Reference</label>
-                    <input type="text" name="reference" id="reference" placeholder="PayPal txn id">
+                    <input type="text" name="reference" id="reference" placeholder="<?php echo payout_is_wise($aff) ? 'Wise transfer number' : 'PayPal txn id'; ?>">
                 </div>
             </div>
             <div class="form-group">
@@ -477,7 +482,7 @@ elseif ($detail_id && ($aff = get_affiliate_by_id($detail_id, $env))):
             <p class="subtext">No approved affiliates yet.</p>
         <?php else: ?>
             <table class="table">
-                <thead><tr><th>User</th><th>Code</th><th>Status</th><th>Clicks</th><th>Earned</th><th>Pending</th><th>Owed now</th><th>Paid</th><th>Actions</th></tr></thead>
+                <thead><tr><th>User</th><th>Code</th><th>Status</th><th>Paid by</th><th>Clicks</th><th>Earned</th><th>Pending</th><th>Owed now</th><th>Paid</th><th>Actions</th></tr></thead>
                 <tbody>
                     <?php foreach ($active_rows as $a):
                         $money = $row_data[$a['id']]['money'];
@@ -488,6 +493,7 @@ elseif ($detail_id && ($aff = get_affiliate_by_id($detail_id, $env))):
                             <td><a href="index.php?id=<?php echo (int) $a['id']; ?>" class="link"><?php echo htmlspecialchars($a['username']); ?></a></td>
                             <td><code><?php echo htmlspecialchars($a['source_code']); ?></code></td>
                             <td><span class="badge <?php echo affiliate_status_badge_class($a['status']); ?>"><?php echo htmlspecialchars(ucfirst($a['status'])); ?></span></td>
+                            <td><?php echo htmlspecialchars(payout_is_wise($a) ? 'Wise, ' . $a['payout_currency'] : 'PayPal'); ?></td>
                             <td><?php echo number_format($stats['clicks']); ?></td>
                             <td class="money-positive">$<?php echo number_format($money['earned'], 2); ?></td>
                             <td>$<?php echo number_format($money['pending'], 2); ?></td>

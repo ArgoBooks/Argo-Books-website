@@ -138,10 +138,11 @@ $acct_trial = affiliate_customer_trial_days();
             <ul>
                 <li>Each payment's reward is held for <?php echo $acct_hold; ?> days, which covers the refund and
                     chargeback window. Your dashboard shows held amounts as pending until they clear.</li>
-                <li>Payouts are sent by PayPal in Canadian dollars (CAD) at the start of each month, to the PayPal
-                    address in your accountant dashboard. We may set a minimum balance before a payout is sent.</li>
-                <li>PayPal's fees, including currency conversion and cross-border fees, come out of the amount you
-                    receive. Receiving in CAD avoids these fees.</li>
+                <li>Payouts are worked out in Canadian dollars (CAD) and sent at the start of each month by PayPal,
+                    or by Wise in the currency you choose, to the details in your accountant dashboard. We may set
+                    a minimum balance before a payout is sent.</li>
+                <li>PayPal's or Wise's fees, including currency conversion and cross-border fees, come out of the
+                    amount you receive. Receiving in CAD by PayPal avoids PayPal's conversion fees.</li>
                 <li>You are responsible for any taxes on what you earn. We may ask for tax information before a
                     payout where the law requires it.</li>
             </ul>
@@ -221,7 +222,7 @@ $acct_trial = affiliate_customer_trial_days();
                 <li>Through the <a class="link" href="../contact-us/">Contact Us Page</a> on our website.</li>
             </ul>
 
-            <p class="last-updated">Last updated: December 30, 2026</p>
+            <p class="last-updated">Last updated: December 31, 2026</p>
         </div>
     </div>
 

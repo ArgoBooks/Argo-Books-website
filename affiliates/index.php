@@ -37,7 +37,7 @@ $fmt = function (float $n): string {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="author" content="Argo">
 
-    <meta name="description" content="Join the Argo Books affiliate program and earn <?php echo $commission_rate_pct; ?>% recurring commission for every customer you refer, for their first <?php echo $window_label; ?>. Free to join, PayPal payouts.">
+    <meta name="description" content="Join the Argo Books affiliate program and earn <?php echo $commission_rate_pct; ?>% recurring commission for every customer you refer, for their first <?php echo $window_label; ?>. Free to join, paid by PayPal or Wise.">
     <meta name="keywords" content="Argo Books affiliate program, accounting software affiliate, recurring commission, refer and earn">
 
     <meta property="og:title" content="Affiliate Program: Earn <?php echo $commission_rate_pct; ?>% Recurring | Argo Books">
@@ -94,7 +94,7 @@ $fmt = function (float $n): string {
                     </div>
                     <ul class="aff-trust">
                         <li><?php echo svg_icon('circle-check', 16); ?> Free to join</li>
-                        <li><?php echo svg_icon('circle-check', 16); ?> Paid via PayPal</li>
+                        <li><?php echo svg_icon('circle-check', 16); ?> Paid by PayPal or Wise</li>
                         <li><?php echo svg_icon('circle-check', 16); ?> No quotas</li>
                         <?php if ($free_premium_months > 0): ?>
                         <li><?php echo svg_icon('circle-check', 16); ?> Free Premium for you</li>
@@ -163,7 +163,7 @@ $fmt = function (float $n): string {
                     </li>
                     <li class="aff-step">
                         <h3>Get paid</h3>
-                        <p>Earn <?php echo $commission_rate_pct; ?>% of every payment your referrals make in their first <?php echo $window_label; ?>, paid to your PayPal.</p>
+                        <p>Earn <?php echo $commission_rate_pct; ?>% of every payment your referrals make in their first <?php echo $window_label; ?>, paid by PayPal or Wise.</p>
                     </li>
                 </ol>
             </div>
@@ -198,8 +198,8 @@ $fmt = function (float $n): string {
                     </div>
                     <div class="aff-card">
                         <span class="aff-card-icon"><?php echo svg_icon('dollar', 26); ?></span>
-                        <h3>PayPal payouts</h3>
-                        <p>Commission is paid to your PayPal in CAD after a <?php echo (int) $hold_days; ?>-day hold that covers the refund window.</p>
+                        <h3>PayPal or Wise payouts</h3>
+                        <p>Commission is paid in CAD to your PayPal, or by Wise in your own currency, after a <?php echo (int) $hold_days; ?>-day hold that covers the refund window.</p>
                     </div>
                     <?php if ($trial_days > 0): ?>
                     <div class="aff-card">
@@ -257,7 +257,7 @@ $fmt = function (float $n): string {
                     </details>
                     <details class="aff-faq-item">
                         <summary>When and how do I get paid?<?php echo svg_icon('chevron-down', 20); ?></summary>
-                        <p>Commission is paid to your PayPal once it clears a <?php echo (int) $hold_days; ?>-day hold and you've reached a payout. The hold is the refund window: if a sale is refunded or charged back in that time, no commission is earned on it. Your dashboard shows what's pending, what's cleared and available, and what's been paid.</p>
+                        <p>Commission is paid once it clears a <?php echo (int) $hold_days; ?>-day hold and you've reached a payout, by PayPal in CAD or by Wise in your own currency. You choose which in your dashboard. The hold is the refund window: if a sale is refunded or charged back in that time, no commission is earned on it. Your dashboard shows what's pending, what's cleared and available, and what's been paid.</p>
                     </details>
                     <details class="aff-faq-item">
                         <summary>How are referrals tracked?<?php echo svg_icon('chevron-down', 20); ?></summary>

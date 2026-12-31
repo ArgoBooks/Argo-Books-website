@@ -113,7 +113,7 @@ function accountants_tab_render(string $csrf): void
                     <td><code><?= $h(accountant_code_from_source($a['source_code'])) ?></code></td>
                     <td><?= $c['linked'] ?></td>
                     <td><?= $c['premium'] ?></td>
-                    <td><?= $a['reward_mode'] === 'client_discount' ? 'Half price for clients' : 'Paid to them' ?></td>
+                    <td><?= $a['reward_mode'] === 'client_discount' ? 'Half price for clients' : $h('Paid by ' . (payout_is_wise($a) ? 'Wise, ' . $a['payout_currency'] : 'PayPal')) ?></td>
                     <td><?= accountant_is_listed($a) ? '<a href="' . $h(accountant_profile_url($a)) . '" class="link" target="_blank" rel="noopener">Yes</a>' : 'No' ?></td>
                     <td>
                         <div class="action-buttons">
