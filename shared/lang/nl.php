@@ -65,6 +65,8 @@ return [
     'footer.xero' => 'Alternatieven voor Xero',
     'footer.mac' => 'Boekhoudsoftware voor Mac',
     'footer.canada' => 'Gratis boekhoudsoftware in Canada',
+    'footer.xero_aunz' => 'Overstappen van Xero (Australië, NZ)',
+    'footer.myob' => 'Offline boekhouden na MYOB',
     'footer.photographers' => 'Boekhoudsoftware voor fotografen',
     'footer.best_invoicing' => 'Beste factuursoftware',
     'footer.receipt_scanners' => 'Gratis AI-bonnenscanners',

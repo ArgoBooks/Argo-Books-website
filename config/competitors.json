@@ -90,6 +90,72 @@
       }
     }
   },
+  "xero-au": {
+    "name": "Xero (Australia)",
+    "currency": "CAD",
+    "_note": "Checked against xero.com/au/pricing-plans/ on 2026-12-30. Xero publishes these in AUD including GST: Ignite $37, Grow $78, Comprehensive $107, Ultimate 10 $143 a month. Ignite lets you approve 20 invoices and enter 5 bills, with no period stated. Payroll included: Ignite 1 person, Grow 2, Comprehensive 5, Ultimate 10 covers 10. Converted at the Bank of Canada rate and rounded to whole dollars. Source copies in read-me/sources/xero-aunz/.",
+    "plans": {
+      "ignite": {
+        "label": "Ignite",
+        "monthly": 35,
+        "aud_monthly": 37,
+        "invoice_limit": 20,
+        "bill_limit": 5
+      },
+      "grow": {
+        "label": "Grow",
+        "monthly": 73,
+        "aud_monthly": 78
+      },
+      "comprehensive": {
+        "label": "Comprehensive",
+        "monthly": 100,
+        "aud_monthly": 107
+      },
+      "ultimate": {
+        "label": "Ultimate 10",
+        "monthly": 134,
+        "aud_monthly": 143
+      }
+    },
+    "converted_from": "AUD",
+    "exchange_rate": 0.9341,
+    "rate_checked": "2026-12-30",
+    "rate_source": "Bank of Canada"
+  },
+  "xero-nz": {
+    "name": "Xero (New Zealand)",
+    "currency": "CAD",
+    "_note": "Checked against xero.com/nz/pricing-plans/ on 2026-12-30. Xero publishes these in NZD excluding GST: Ignite $37, Grow $89, Comprehensive $117, Ultimate $135 a month. Ignite lets you approve 20 invoices and enter 5 bills, with no period stated. Payroll included: Ignite optional, Grow 1 person, Comprehensive 5, Ultimate 10. Converted at the Bank of Canada rate and rounded to whole dollars. Source copies in read-me/sources/xero-aunz/.",
+    "plans": {
+      "ignite": {
+        "label": "Ignite",
+        "monthly": 29,
+        "nzd_monthly": 37,
+        "invoice_limit": 20,
+        "bill_limit": 5
+      },
+      "grow": {
+        "label": "Grow",
+        "monthly": 69,
+        "nzd_monthly": 89
+      },
+      "comprehensive": {
+        "label": "Comprehensive",
+        "monthly": 90,
+        "nzd_monthly": 117
+      },
+      "ultimate": {
+        "label": "Ultimate",
+        "monthly": 104,
+        "nzd_monthly": 135
+      }
+    },
+    "converted_from": "NZD",
+    "exchange_rate": 0.7724,
+    "rate_checked": "2026-12-30",
+    "rate_source": "Bank of Canada"
+  },
   "zipbooks": {
     "name": "ZipBooks",
     "currency": "CAD",

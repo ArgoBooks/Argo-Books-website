@@ -66,6 +66,8 @@ return [
     'footer.xero' => 'Xero Alternatives',
     'footer.mac' => 'Accounting Software for Mac',
     'footer.canada' => 'Free Accounting Software Canada',
+    'footer.xero_aunz' => 'Moving Off Xero (Australia, NZ)',
+    'footer.myob' => 'Offline Books After MYOB',
     'footer.photographers' => 'Accounting Software for Photographers',
     'footer.best_invoicing' => 'Best Invoicing Software',
     'footer.receipt_scanners' => 'Free AI Receipt Scanners',

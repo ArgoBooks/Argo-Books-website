@@ -63,7 +63,7 @@ HTML,
       'h2' => 'What Xero does well',
       'anchor' => 'what-xero-does-well',
       'html' => <<<'HTML'
-<p>Let's give credit where it's due, because if you skip this part you'll make a worse decision. Xero is a full cloud accounting suite: proper double-entry books, invoicing, bills, reporting, and a long list of extras, all in the browser and on your phone. It's especially popular in the UK, Australia, and New Zealand, where it grew up, and it's built with those countries' tax systems and filing habits in mind.</p>
+<p>Let's give credit where it's due, because if you skip this part you'll make a worse decision. Xero is a full cloud accounting suite: proper double-entry books, invoicing, bills, reporting, and a long list of extras, all in the browser and on your phone. It's especially popular in the UK, Australia, and New Zealand, where it grew up, and it's built with those countries' tax systems and filing habits in mind. If you're in Australia or New Zealand, our guide to <a href="/moving-off-xero/">moving off Xero</a> covers the plans Xero sells there now and how to switch.</p>
 <p>Two strengths stand out. The first is bank feeds. Xero connects to a huge number of banks, pulls your transactions in automatically, and makes checking your books against your bank a quick daily habit rather than a monthly chore. If you have lots of transactions flowing through several accounts, that automation saves real time, and it's one of the hardest things for cheaper tools to match.</p>
 <p>The second is the ecosystem. Xero has a large marketplace of connected apps, so payroll, point of sale, inventory add-ons, job costing, and hundreds of other tools can plug straight into your books. And accountants love it. Many firms run their whole practice on Xero, which means your accountant can log into your file, fix things directly, and pull what they need at year end without you emailing spreadsheets around.</p>
 <p>If you're using those strengths, Xero is very good value even at a subscription price. The question is whether you actually are.</p>
@@ -192,6 +192,7 @@ HTML,
   ],
 
   'related_article_slugs' => [
+    'moving-off-xero',
     'wave-accounting-alternatives',
     'best-quickbooks-alternatives',
     'best-accounting-software-for-small-business',

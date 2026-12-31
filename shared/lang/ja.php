@@ -65,6 +65,8 @@ return [
     'footer.xero' => 'Xeroの代替ソフト',
     'footer.mac' => 'Mac向け会計ソフト',
     'footer.canada' => 'カナダ向け無料会計ソフト',
+    'footer.xero_aunz' => 'Xeroからの移行（オーストラリア・NZ）',
+    'footer.myob' => 'MYOB後もオフラインで帳簿管理',
     'footer.photographers' => '写真家向け会計ソフト',
     'footer.best_invoicing' => 'おすすめの請求書作成ソフト',
     'footer.receipt_scanners' => '無料のAI領収書スキャナー',

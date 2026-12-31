@@ -212,5 +212,6 @@ HTML,
     'accounting-software-for-windows',
     'accounting-software-for-linux',
     'one-time-purchase-vs-subscription-accounting-software',
+    'myob-accountright-offline',
   ],
 ];
