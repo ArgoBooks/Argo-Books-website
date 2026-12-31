@@ -34,7 +34,7 @@ return [
     'pricing_page.row_api' => 'API pour votre boutique et vos applications',
     'pricing_page.row_biometric' => 'Connexion par empreinte digitale ou par le visage',
     'pricing_page.row_support' => 'Assistance prioritaire',
-    'pricing_page.row_payroll' => 'Paie pour le Canada, les États-Unis, l\'Inde, l\'Irlande, Singapour et l\'Afrique du Sud, avec les formulaires de fin d\'année',
+    'pricing_page.row_payroll' => 'Paie pour le Canada, les États-Unis, l\'Inde, l\'Irlande, Singapour et l\'Afrique du Sud, avec les formulaires fiscaux de chaque pays',
     'pricing_page.row_employees' => 'Employés',
     'pricing_page.included' => 'Inclus',
     'pricing_page.not_included' => 'Non inclus',
@@ -49,7 +49,7 @@ return [
 
     'pricing_page.payroll_label' => 'Inclus dans Premium avec la paie',
     'pricing_page.payroll_title' => 'Faites la paie dans la même application que votre comptabilité',
-    'pricing_page.payroll_text' => 'Au Canada, Argo Books calcule le RPC, l\'AE et l\'impôt sur le revenu pour chaque province et territoire, et traite le Québec avec le RRQ, le RQAP et l\'impôt du Québec. Aux États-Unis, il calcule les impôts fédéraux, d\'État et locaux pour chaque État. En Inde, en Irlande, à Singapour et en Afrique du Sud, il calcule les retenues propres à chaque pays, comme le PF et l\'ESI, l\'USC et la PRSI, le CPF, ou le PAYE et l\'UIF. Payez votre personnel, imprimez les bulletins de paie et préparez vos formulaires de fin d\'année.',
+    'pricing_page.payroll_text' => 'Au Canada, Argo Books calcule le RPC, l\'AE et l\'impôt sur le revenu pour chaque province et territoire, et traite le Québec avec le RRQ, le RQAP et l\'impôt du Québec. Aux États-Unis, il calcule les impôts fédéraux, d\'État et locaux pour chaque État. En Inde, en Irlande, à Singapour et en Afrique du Sud, il calcule les retenues propres à chaque pays, comme le PF et l\'ESI, l\'USC et la PRSI, le CPF, ou le PAYE et l\'UIF. Payez votre personnel, imprimez les bulletins de paie et préparez les formulaires fiscaux de chaque pays.',
     'pricing_page.payroll_point1' => 'Taux tirés des formules de paie publiées par l\'ARC, ainsi que de l\'IRS et de chaque État',
     'pricing_page.payroll_point2' => 'Bulletins de paie, feuillets T4 et fichier du Sommaire T4, ou formulaires W-2 et fichier pour la SSA',
     'pricing_page.payroll_point3' => 'Pas de frais par employé ni par paie',

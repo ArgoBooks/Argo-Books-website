@@ -34,7 +34,7 @@ return [
     'pricing_page.row_api' => 'API para tu tienda y tus aplicaciones',
     'pricing_page.row_biometric' => 'Inicio de sesión con tu huella o tu rostro',
     'pricing_page.row_support' => 'Soporte prioritario',
-    'pricing_page.row_payroll' => 'Nómina para Canadá, Estados Unidos, India, Irlanda, Singapur y Sudáfrica, con formularios de fin de año',
+    'pricing_page.row_payroll' => 'Nómina para Canadá, Estados Unidos, India, Irlanda, Singapur y Sudáfrica, con los formularios fiscales de cada país',
     'pricing_page.row_employees' => 'Empleados',
     'pricing_page.included' => 'Incluido',
     'pricing_page.not_included' => 'No incluido',
@@ -49,7 +49,7 @@ return [
 
     'pricing_page.payroll_label' => 'Incluido en Premium con nómina',
     'pricing_page.payroll_title' => 'Procesa la nómina en la misma app que tu contabilidad',
-    'pricing_page.payroll_text' => 'En Canadá, Argo Books calcula el CPP, el EI y el impuesto sobre la renta de cada provincia y territorio, y en Quebec aplica el QPP, el QPIP y el impuesto de Quebec. En Estados Unidos, calcula los impuestos federales, estatales y locales de cada estado. En India, Irlanda, Singapur y Sudáfrica, calcula las deducciones propias de cada país, como PF y ESI, USC y PRSI, CPF, o PAYE y UIF. Paga a tu personal, imprime los recibos de nómina y deja listos tus formularios de fin de año.',
+    'pricing_page.payroll_text' => 'En Canadá, Argo Books calcula el CPP, el EI y el impuesto sobre la renta de cada provincia y territorio, y en Quebec aplica el QPP, el QPIP y el impuesto de Quebec. En Estados Unidos, calcula los impuestos federales, estatales y locales de cada estado. En India, Irlanda, Singapur y Sudáfrica, calcula las deducciones propias de cada país, como PF y ESI, USC y PRSI, CPF, o PAYE y UIF. Paga a tu personal, imprime los recibos de nómina y deja listos los formularios fiscales de cada país.',
     'pricing_page.payroll_point1' => 'Tasas tomadas de las fórmulas de nómina que publica la CRA, del IRS y de cada estado',
     'pricing_page.payroll_point2' => 'Recibos de nómina, comprobantes T4 y el archivo del resumen T4, o formularios W-2 y el archivo para la SSA',
     'pricing_page.payroll_point3' => 'Sin cargos por empleado ni por cada nómina procesada',

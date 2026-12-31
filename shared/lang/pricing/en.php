@@ -35,7 +35,7 @@ return [
     'pricing_page.row_api' => 'API for your store and apps',
     'pricing_page.row_biometric' => 'Sign in with your fingerprint or face',
     'pricing_page.row_support' => 'Priority support',
-    'pricing_page.row_payroll' => 'Payroll for Canada, the US, India, Ireland, Singapore and South Africa, with year-end forms',
+    'pricing_page.row_payroll' => 'Payroll for Canada, the US, India, Ireland, Singapore and South Africa, with each country\'s tax forms',
     'pricing_page.row_employees' => 'Employees',
     'pricing_page.included' => 'Included',
     'pricing_page.not_included' => 'Not included',
@@ -50,7 +50,7 @@ return [
 
     'pricing_page.payroll_label' => 'Included in Premium with payroll',
     'pricing_page.payroll_title' => 'Run payroll in the same app as your books',
-    'pricing_page.payroll_text' => "In Canada, Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. In the US, it works out federal, state and local taxes for every state. In India, Ireland, Singapore and South Africa, it works out each country's own deductions, such as PF and ESI, USC and PRSI, CPF, or PAYE and UIF. Pay your staff, then print pay stubs and get your year-end forms ready to file.",
+    'pricing_page.payroll_text' => "In Canada, Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. In the US, it works out federal, state and local taxes for every state. In India, Ireland, Singapore and South Africa, it works out each country's own deductions, such as PF and ESI, USC and PRSI, CPF, or PAYE and UIF. Pay your staff, then print pay stubs and get each country's tax forms ready to file.",
     'pricing_page.payroll_point1' => "Rates from the CRA's published payroll formulas, and from the IRS and each state",
     'pricing_page.payroll_point2' => 'Pay stubs, T4 slips and the T4 summary file, or W-2s and the SSA file',
     'pricing_page.payroll_point3' => 'No charge per employee or per pay run',
