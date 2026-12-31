@@ -419,11 +419,31 @@ return (static function (): array {
             ],
             'expected_interval_hours' => 48,
         ],
+        'razorpay_token_refresh' => [
+            'label'     => 'Razorpay token renewal',
+            'frequency' => 'daily',
+            'description' => "Renews the Razorpay access of each business connected through Razorpay, 15 days before its 90-day access token runs out. Razorpay replaces the refresh token on every renewal and the old one stops working, so each business is renewed under its own lock. 'Failed, still connected' counts renewals Razorpay did not answer or refused while the access token still had time left; the business stays connected and the next day's run tries again. 'Disconnected' counts businesses whose access had already run out when Razorpay refused, which Argo Books then shows as disconnected so the owner can connect again. The run is an error only when every renewal failed, which points at the client keys in .env. While Razorpay is switched off, or has no client keys, a run does nothing and says so in the last two counts. Run with --dry-run to count the businesses due without asking Razorpay.",
+            'metrics'   => [
+                'companies_due' => 'Due for renewal',
+                'renewed'       => 'Renewed',
+                'renew_failed'  => 'Failed, still connected',
+                'disconnected'  => 'Disconnected',
+                'not_connected' => 'No longer connected',
+                'would_renew'   => 'Would renew (dry run)',
+                'razorpay_off'  => 'Runs with Razorpay off',
+                'keys_missing'  => 'Runs with no client keys',
+            ],
+            'expected_interval_hours' => 48,
+        ],
     ];
     $cronConfig['shopify_sync_sandbox'] = [
         'label'       => 'Shopify sync (dev)',
         'description' => "The same Shopify sync on the dev host, for the dev app's stores. Its runs are recorded apart from production's, so neither card shows the other's results.",
     ] + $cronConfig['shopify_sync'];
+    $cronConfig['razorpay_token_refresh_sandbox'] = [
+        'label'       => 'Razorpay token renewal (dev)',
+        'description' => "The same Razorpay token renewal on the dev host, for businesses connected in Razorpay's test mode. Its runs are recorded apart from production's, so neither card shows the other's results.",
+    ] + $cronConfig['razorpay_token_refresh'];
 
     return $cronConfig;
 })();

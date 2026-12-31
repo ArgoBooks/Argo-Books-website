@@ -1033,3 +1033,47 @@ php checkout_discount_reminders.php --dry-run  # Count the reminders due; send n
 ### Logs
 
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 31. Razorpay Token Renewal
+
+**Script:** `cron/razorpay_token_refresh.php`
+**Frequency:** daily at 3:40 AM, on each host
+
+```
+40 3 * * * /usr/bin/php /home/argorobots/public_html/cron/razorpay_token_refresh.php
+```
+
+The dev site needs its own line with its own folder, the dev subdomain's document root as cPanel > Domains shows it, in place of `public_html`:
+
+```
+40 3 * * * /usr/bin/php /home/argorobots/{dev folder}/cron/razorpay_token_refresh.php
+```
+
+Both hosts write to the same `cron_runs` table, so each records its runs under its own name: production's runs are the "Razorpay token renewal" card on `/admin/crons/` and the dev site's are the "Razorpay token renewal (dev)" card.
+
+### What It Does
+
+Keeps each business's Razorpay connection alive (read-me/setup/Payment-provider-setup.md). Razorpay's access token lasts 90 days and its refresh token 180 days, and every renewal replaces both. Each run renews, through `razorpay_refresh_company()`, every company in this environment that is connected in this site's Razorpay mode (test on dev, live on production) and whose access token runs out within 15 days (`RAZORPAY_REFRESH_WITHIN_DAYS`) or has no expiry recorded. The soonest to run out go first.
+
+### Behaviour Worth Knowing
+
+- **A failed renewal keeps the connection.** When Razorpay does not answer, or refuses while the access token still has time left, the business stays connected, the failure is counted under "Failed, still connected" and the next day's run tries again, so a business gets about 15 tries before its token runs out.
+- **A refusal after the token has run out disconnects.** The business's tokens are cleared and `razorpay_connect_error` is set to `disconnected`, so Argo Books tells the owner to connect again. A refusal while the token still works never disconnects anyone, so a wrong client secret in `.env` cannot end every connection at once.
+- **One lock per business.** Two renewals at once would leave one holding a retired refresh token, so each takes a MySQL lock named after the company, which checkout's own renewal of an expired token takes too.
+- **An error only when every renewal failed.** One business failing is counted and never stops the others; every one failing points at `RAZORPAY_TEST_CLIENT_ID` and `RAZORPAY_TEST_CLIENT_SECRET` on dev or the `RAZORPAY_LIVE_` pair on production, and the run's note says which.
+- **Switched off is not an error.** While `RAZORPAY_ENABLED` is not `true`, or this mode's client id or secret is empty, a run asks Razorpay nothing and records an ok run with "Runs with Razorpay off" or "Runs with no client keys" at 1.
+
+Overlap protection: an exclusive lock on `cron/logs/razorpay_token_refresh.lock`. A run that cannot take it is recorded in `cron_runs` as skipped.
+
+### CLI Flags
+
+```bash
+php razorpay_token_refresh.php            # Normal run
+php razorpay_token_refresh.php --dry-run  # Count the businesses due for renewal; ask Razorpay nothing, change nothing
+```
+
+### Logs
+
+No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.
