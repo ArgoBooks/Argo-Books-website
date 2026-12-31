@@ -105,6 +105,9 @@ if ($pcTrialDays > 0) {
         <p class="pcard-name"><?= t('pricing.free_name', ['{chip}' => '<span class="pcard-chip">', '{/chip}' => '</span>']) ?></p>
         <p class="pcard-pitch"><?= t('pricing.free_pitch') ?></p>
         <div class="pcard-price-block">
+            <?php if ($pcTrial): ?>
+            <p class="pcard-trial pcard-trial-spacer" aria-hidden="true"><?= htmlspecialchars($pcTrial['headline']) ?></p>
+            <?php endif; ?>
             <div class="pcard-price">
                 <div class="pcard-amount-row">
                     <span class="pcard-currency"><?= $pcFree['symbol_after'] ? '' : htmlspecialchars($pcFree['symbol']) ?></span>
