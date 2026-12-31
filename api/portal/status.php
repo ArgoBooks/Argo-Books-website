@@ -76,7 +76,7 @@ send_json_response(200, [
         'paypalEmail' => $company['paypal_email'] ?? null,
         'squareConnected' => !empty($company['square_merchant_id']),
         'squareEmail' => $company['square_email'] ?? null,
-    ],
+    ] + razorpay_connected_provider_fields($company),
     // The server is authoritative for these: the cron and the payment webhooks read them while Argo Books is closed, so the desktop treats its copy as a cache and converges on this block.
     'preferences' => [
         'sendPaymentReminders' => (bool)($company['reminders_enabled'] ?? false),
