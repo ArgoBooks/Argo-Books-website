@@ -68,6 +68,9 @@ if ($pcTrialDays > 0) {
         <p class="pcard-name"><span class="pcard-chip">FREE</span> Plan</p>
         <p class="pcard-pitch">Just starting out, or you only need the basics? This is the place.</p>
         <div class="pcard-price-block">
+            <?php if ($pcTrial): ?>
+            <p class="pcard-trial pcard-trial-spacer" aria-hidden="true"><?= htmlspecialchars($pcTrial['headline']) ?></p>
+            <?php endif; ?>
             <div class="pcard-price">
                 <div class="pcard-amount-row">
                     <span class="pcard-currency">$</span>

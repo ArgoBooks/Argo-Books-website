@@ -292,6 +292,17 @@
     line-height: 1.4;
 }
 
+/* Holds the label's row on the Free card so both prices line up side by side. */
+.pcard-trial-spacer {
+    visibility: hidden;
+}
+
+@media (max-width: 768px) {
+    .pcard-trial-spacer {
+        display: none;
+    }
+}
+
 /* CTAs sit above the feature list */
 .pcard-cta {
     display: block;
