@@ -622,6 +622,67 @@ body {
     width: auto;
 }
 
+/* Razorpay: how the customer pays, chosen before Razorpay's own window opens */
+.pay-options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.pay-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 14px 16px;
+    border: 2px solid var(--gray-200);
+    border-radius: 8px;
+    background: var(--white);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.pay-option:hover,
+.pay-option.active {
+    border-color: var(--primary-blue);
+    background: var(--blue-50);
+}
+
+.pay-option svg {
+    color: var(--gray-500);
+    margin-bottom: 4px;
+}
+
+.pay-option.active svg {
+    color: var(--primary-blue);
+}
+
+.pay-option-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--gray-800);
+}
+
+.pay-option-detail {
+    font-size: 12px;
+    color: var(--gray-500);
+    line-height: 1.4;
+}
+
+.pay-option-hint {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--gray-600);
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
 /* Payment Error Box */
 .payment-error-box {
     background: var(--red-50);
@@ -1225,6 +1286,12 @@ body {
 
     .method-btn {
         min-width: unset;
+    }
+
+    .pay-options,
+    .form-row {
+        grid-template-columns: 1fr;
+        gap: 8px;
     }
 
     /* Payment section */

@@ -1,7 +1,7 @@
 /**
  * Payment Portal - Client-Side Payment Flow
  *
- * Handles the checkout process for Stripe, PayPal, and Square payments
+ * Handles the checkout process for Stripe, PayPal, Square and Razorpay payments
  * on the customer-facing invoice portal.
  *
  * Uses the same SDK patterns as the existing license checkout (/pricing/standard/checkout/main.js)
@@ -55,6 +55,9 @@ document.addEventListener("DOMContentLoaded", function () {
         break;
       case "square":
         setupSquarePayment();
+        break;
+      case "razorpay":
+        setupRazorpayPayment();
         break;
     }
   }
@@ -561,6 +564,131 @@ document.addEventListener("DOMContentLoaded", function () {
     document.head.appendChild(script);
   }
 
+  // ============= RAZORPAY =============
+  function setupRazorpayPayment() {
+    var razorpayOptions = {
+      upi: {
+        name: "UPI",
+        detail: "Google Pay, PhonePe, Paytm and more",
+        hint: "Scan the QR code with any UPI app, or approve the payment in the app on your phone.",
+        icon:
+          '<rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>' +
+          '<line x1="12" y1="18" x2="12.01" y2="18"></line>',
+      },
+      card: {
+        name: "Card",
+        detail: "Credit and debit cards, including RuPay",
+        hint: "Pay with a credit or debit card. Your bank may ask you to confirm with a one-time password.",
+        icon:
+          '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>' +
+          '<line x1="1" y1="10" x2="23" y2="10"></line>',
+      },
+      netbanking: {
+        name: "Netbanking",
+        detail: "Pay from your bank account",
+        hint: "You will log in to your bank's own page to approve the payment.",
+        icon:
+          '<line x1="3" y1="21" x2="21" y2="21"></line><line x1="3" y1="10" x2="21" y2="10"></line>' +
+          '<polyline points="5 6 12 3 19 6"></polyline><line x1="4" y1="10" x2="4" y2="21"></line>' +
+          '<line x1="20" y1="10" x2="20" y2="21"></line><line x1="8" y1="14" x2="8" y2="17"></line>' +
+          '<line x1="12" y1="14" x2="12" y2="17"></line><line x1="16" y1="14" x2="16" y2="17"></line>',
+      },
+    };
+
+    var tiles = Object.keys(razorpayOptions)
+      .map(function (key, index) {
+        var option = razorpayOptions[key];
+        return (
+          '<button type="button" class="pay-option' + (index === 0 ? " active" : "") +
+          '" data-rzp-method="' + key + '" role="radio" aria-checked="' + (index === 0 ? "true" : "false") + '">' +
+          '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          option.icon +
+          "</svg>" +
+          '<span class="pay-option-name">' + option.name + "</span>" +
+          '<span class="pay-option-detail">' + option.detail + "</span>" +
+          "</button>"
+        );
+      })
+      .join("");
+
+    formContainer.innerHTML =
+      '<form id="portal-razorpay-form" novalidate>' +
+      '<div class="form-group">' +
+      '<label id="portal-rzp-method-label">Choose how to pay</label>' +
+      '<div class="pay-options" role="radiogroup" aria-labelledby="portal-rzp-method-label">' +
+      tiles +
+      "</div>" +
+      '<p class="pay-option-hint" id="portal-rzp-hint">' + razorpayOptions.upi.hint + "</p>" +
+      "</div>" +
+      '<div class="form-row">' +
+      '<div class="form-group">' +
+      '<label for="portal-rzp-email">Email Address</label>' +
+      '<input type="email" id="portal-rzp-email" class="form-control" autocomplete="email" required>' +
+      "</div>" +
+      '<div class="form-group">' +
+      '<label for="portal-rzp-contact">Mobile Number</label>' +
+      '<input type="tel" id="portal-rzp-contact" class="form-control" autocomplete="tel" inputmode="tel" required>' +
+      "</div>" +
+      "</div>" +
+      '<div id="portal-rzp-errors" class="field-error"></div>' +
+      '<button type="submit" id="portal-razorpay-submit" class="btn-submit">' +
+      "Pay " +
+      currencySymbol +
+      formatAmount(totalWithFee) +
+      " " +
+      currency +
+      "</button>" +
+      '<div class="payment-secured-badge">' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>' +
+      '<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>' +
+      "</svg>" +
+      "<span>Secure payment, powered by</span>" +
+      '<img src="../resources/images/Razorpay-logo.svg" alt="Razorpay">' +
+      "</div>" +
+      "</form>";
+
+    var options = formContainer.querySelectorAll(".pay-option");
+    var hint = document.getElementById("portal-rzp-hint");
+    options.forEach(function (option) {
+      option.addEventListener("click", function () {
+        options.forEach(function (o) {
+          o.classList.remove("active");
+          o.setAttribute("aria-checked", "false");
+        });
+        this.classList.add("active");
+        this.setAttribute("aria-checked", "true");
+        hint.textContent = razorpayOptions[this.getAttribute("data-rzp-method")].hint;
+      });
+    });
+
+    document.getElementById("portal-razorpay-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var errorEl = document.getElementById("portal-rzp-errors");
+      var email = document.getElementById("portal-rzp-email").value.trim();
+      var contact = document.getElementById("portal-rzp-contact").value.replace(/[\s-]/g, "");
+
+      if (!/^\S+@\S+\.\S+$/.test(email)) {
+        errorEl.textContent = "Please enter your email address.";
+        return;
+      }
+      // Razorpay reads a number without a country code as an Indian mobile number.
+      if (!/^(\+?91)?[6-9]\d{9}$/.test(contact) && !/^\+\d{8,15}$/.test(contact)) {
+        errorEl.textContent = "Please enter a 10-digit mobile number.";
+        return;
+      }
+      errorEl.textContent = "";
+    });
+  }
+
+  // Rupee amounts are grouped the Indian way, so 125000 reads 1,25,000.00.
+  function formatAmount(amount) {
+    return amount.toLocaleString(currency === "INR" ? "en-IN" : "en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
   // ============= UI HELPERS =============
 
   function showProcessing() {
@@ -591,6 +719,7 @@ document.addEventListener("DOMContentLoaded", function () {
       PAYPAL_NOT_CONNECTED: "paypal",
       SQUARE_NOT_CONNECTED: "square",
       SQUARE_NOT_CONFIGURED: "square",
+      RAZORPAY_NOT_CONNECTED: "razorpay",
     };
     return disconnectedCodes[code] || null;
   }

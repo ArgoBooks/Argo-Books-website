@@ -104,6 +104,7 @@ if ($passProcessingFee && $balanceDue > 0) {
     if (in_array('stripe', $paymentMethods)) $providerNames[] = 'Stripe';
     if (in_array('paypal', $paymentMethods)) $providerNames[] = 'PayPal';
     if (in_array('square', $paymentMethods)) $providerNames[] = 'Square';
+    if (in_array('razorpay', $paymentMethods)) $providerNames[] = 'Razorpay';
     $feeProviderLabel = !empty($providerNames) ? implode(' / ', $providerNames) : 'payment provider';
 }
 
@@ -424,6 +425,11 @@ $isPaid = $status === 'paid' || $balanceDue <= 0;
                                 <?php if (in_array('square', $paymentMethods)): ?>
                                     <button type="button" class="method-btn" data-method="square">
                                         <img src="../resources/images/Square-logo.svg" alt="Square" loading="lazy">
+                                    </button>
+                                <?php endif; ?>
+                                <?php if (in_array('razorpay', $paymentMethods)): ?>
+                                    <button type="button" class="method-btn" data-method="razorpay">
+                                        <img src="../resources/images/Razorpay-logo.svg" alt="Razorpay" loading="lazy">
                                     </button>
                                 <?php endif; ?>
                             </div>
