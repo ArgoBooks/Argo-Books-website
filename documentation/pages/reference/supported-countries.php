@@ -45,6 +45,12 @@ if (is_array($mileage)) {
 $payrollCountries = ['CA' => true, 'IE' => true, 'IN' => true, 'SG' => true, 'US' => true, 'ZA' => true];
 
 $countryNotes = [
+    'DE' => [
+        'title' => 'E-invoices in Germany',
+        'paragraphs' => [
+            'Argo Books sends your invoices as XRechnung or ZUGFeRD e-invoices, the formats German businesses and public bodies accept. With Premium, the e-invoices you receive become draft expenses for you to check.',
+        ],
+    ],
     'GB' => [
         'title' => 'Sending returns to HMRC',
         'paragraphs' => [
@@ -65,6 +71,18 @@ $countryNotes = [
             'Argo Books makes GST invoices with HSN codes and the total in words, bills of supply, credit and debit notes, self-invoices for reverse charge purchases and the e-way bill upload file. It works out GSTR-1, IFF, GSTR-1A, GSTR-3B, CMP-08 and GSTR-4, matches your purchases against GSTR-2B, and lays out the GSTR-9 annual return. Each return comes as the portal\'s own upload file or a worksheet with steps, which you or your CA upload on the GST portal.',
             'TDS on supplier bills is worked out with the yearly thresholds, with the Form 140 quarterly file. Payroll covers PF, ESI, Professional Tax, Labour Welfare Fund and TDS on salaries from the 2026-27 tax year, with Form V payslips, the EPFO ECR file, the ESIC file, the Form 138 file, bonus, gratuity and full and final settlement. The Tax Return Summary gives the figures for ITR-3 or ITR-4 and the advance tax instalments.',
             'Not included: e-invoices (IRN), which are needed above &#8377;5 crore of turnover; the GSTR-9C reconciliation statement, which your CA prepares; receipt and refund vouchers for advances, delivery challans and revised invoices; weekly or fortnightly pay, employees who aren\'t resident in India, payments to non-residents and minimum wage tables.',
+        ],
+    ],
+    'IT' => [
+        'title' => 'E-invoices in Italy',
+        'paragraphs' => [
+            'Argo Books creates the FatturaPA file for each invoice, ready to upload to the tax office.',
+        ],
+    ],
+    'RO' => [
+        'title' => 'E-invoices in Romania',
+        'paragraphs' => [
+            'Argo Books creates the e-Factura file for each invoice, ready to upload to the tax office.',
         ],
     ],
     'SG' => [
