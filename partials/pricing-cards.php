@@ -77,8 +77,8 @@ if ($pcTrialDays > 0) {
             ? premium_money_with_code($pcPlanPrices[$cycle], $pcPlanPrices['currency'])
             : premium_cad_amount($pcPlanPrices['cad_' . $cycle]);
         $pcTrial[$pcPlan] = [
-            'monthly' => 'Then ' . $pcThen('monthly') . ' a month. Cancel before your first charge and pay nothing.',
-            'yearly' => 'Then ' . $pcThen('yearly') . ' a year. Cancel before your first charge and pay nothing.',
+            'monthly' => t_raw('offer.then_monthly', ['{amount}' => $pcThen('monthly')]),
+            'yearly' => t_raw('offer.then_yearly', ['{amount}' => $pcThen('yearly')]),
         ];
     }
     $pcPremiumText = $pcTrial['button'];

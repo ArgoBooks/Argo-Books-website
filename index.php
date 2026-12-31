@@ -207,11 +207,11 @@ $lang_bar = $lang === 'en' && !isset($_COOKIE['lang_bar_dismissed'])
                 </h1>
                 <p class="hero-subtitle animate-fade-in-up delay-1"<?= $hero_lang ?>><?= htmlspecialchars($hero['subtitle']) ?></p>
                 <div class="hero-cta animate-fade-in-up delay-2">
-                    <a href="<?= $base ?>downloads" class="btn btn-primary btn-lg">
+                    <a href="<?= $base . site_page_path('downloads') ?>" class="btn btn-primary btn-lg">
                         <span><?= t('hero.cta') ?></span>
                         <?= svg_icon('arrow-right', 20) ?>
                     </a>
-                    <a href="<?= $base ?>pricing" class="hero-textlink"><?= t('hero.see_pricing') ?></a>
+                    <a href="<?= $base . site_page_path('pricing') ?>" class="hero-textlink"><?= t('hero.see_pricing') ?></a>
                 </div>
                 <p class="hero-facts animate-fade-in-up delay-2"><?= t('hero.facts') ?></p>
                 <?= argo_award_badge('animate-fade-in-up delay-2') ?>
@@ -763,7 +763,7 @@ $lang_bar = $lang === 'en' && !isset($_COOKIE['lang_bar_dismissed'])
 
             <?php
             $pricingCardsOptions = [
-                'free_cta_url'     => $base . 'downloads',
+                'free_cta_url'     => $base . site_page_path('downloads'),
                 'premium_cta_url'  => $base . 'pricing/premium/',
             ];
             include __DIR__ . '/partials/pricing-cards.php';
@@ -804,11 +804,11 @@ $lang_bar = $lang === 'en' && !isset($_COOKIE['lang_bar_dismissed'])
                     <h2><?= t('cta.title') ?></h2>
                     <p><?= t('hero.facts') ?></p>
                     <div class="cta-buttons">
-                        <a href="<?= $base ?>downloads" class="btn btn-white btn-lg">
+                        <a href="<?= $base . site_page_path('downloads') ?>" class="btn btn-white btn-lg">
                             <span><?= t('hero.cta') ?></span>
                             <?= svg_icon('arrow-right', 20) ?>
                         </a>
-                        <a href="<?= $base ?>pricing/" class="btn btn-outline-white btn-lg">
+                        <a href="<?= $base . site_page_path('pricing/') ?>" class="btn btn-outline-white btn-lg">
                             <span><?= t('cta.pricing') ?></span>
                         </a>
                     </div>
@@ -916,7 +916,7 @@ $lang_bar = $lang === 'en' && !isset($_COOKIE['lang_bar_dismissed'])
         });
 
         // Download conversion tracking
-        const downloadLinks = document.querySelectorAll('a[href="<?= $base ?>downloads"]');
+        const downloadLinks = document.querySelectorAll('a[href="<?= $base . site_page_path('downloads') ?>"]');
         downloadLinks.forEach(function(link) {
             link.addEventListener('click', function(e) {
                 gtag('event', 'conversion', {
