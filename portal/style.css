@@ -142,6 +142,12 @@ body {
     border: none;
     min-height: 500px;
     display: block;
+    transform-origin: 0 0;
+}
+
+/* On a screen narrower than the paper, document-frame.js lays the document out at its own width and shrinks it to fit */
+.custom-invoice-container.is-scaled {
+    overflow: hidden;
 }
 
 .invoice-status-bar {
