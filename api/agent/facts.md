@@ -167,7 +167,7 @@ When a line here and the live site disagree, do not use either. Say so in your s
 ## The affiliate program
 
 98. There is an affiliate program: people who refer customers earn a share of what those customers pay for Premium. Its commission rate, how many months it runs, what referred customers get, and the free Premium affiliates get are on `https://argorobots.com/affiliates/`. Read them from that page every time; they are not given here because they are set on the server and change. (Affiliates page.)
-99. There is a page for bookkeepers, accountants and tax preparers at `https://argorobots.com/affiliates/accountants/`. (Accountants page.)
+99. There is a page for bookkeepers, accountants and tax preparers at `https://argorobots.com/accountants/`. (Accountants page.)
 100. Joining is free, applications are reviewed by hand, and commission is paid by PayPal in Canadian dollars after a hold that covers the refund window. (Affiliates page.)
 101. The year can be sent to an accountant as one zip file or by email: the Income Statement, Balance Sheet, Cash Flow Statement, General Ledger and Tax Summary as PDFs, every revenue, expense, invoice and payment in one spreadsheet, and the receipt files. The accountant does not need Argo Books to open any of it. (Send to Accountant documentation.)
 102. There is no shared or online access to a client's books. The company file stays on the client's computer, and the accountant works from what the client sends. (Accountants page, Send to Accountant documentation.)

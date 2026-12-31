@@ -14,4 +14,8 @@ return [
     'offer.close' => 'Close',
     'offer.then_monthly' => 'Then {amount} a month. Cancel before your first charge and pay nothing.',
     'offer.then_yearly' => 'Then {amount} a year. Cancel before your first charge and pay nothing.',
+    'offer.bar_half' => 'Your first year of Premium is half price.',
+    'offer.headline_half' => 'Half price for your first year',
+    'offer.half_then_monthly' => 'For your first year, then {amount} a month.',
+    'offer.half_then_yearly' => 'For your first year, then {amount} a year.',
 ];

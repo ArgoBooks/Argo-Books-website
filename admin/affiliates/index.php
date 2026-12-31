@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../community/affiliate/affiliate_functions.php';
 require_once __DIR__ . '/../../community/affiliate/affiliate_emails.php';
 require_once __DIR__ . '/../../license_functions.php';
+require_once __DIR__ . '/accountants_tab.php';
 
 // Admin auth guard (mirrors every other admin page).
 if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
@@ -97,6 +98,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $affiliate_id = (int) ($_POST['affiliate_id'] ?? 0);
     $affiliate = $affiliate_id ? get_affiliate_by_id($affiliate_id, $env) : null;
+    if ($affiliate && ($affiliate['kind'] ?? 'creator') === 'accountant' && in_array($action, ['approve', 'reject'], true)) {
+        $action = $action === 'approve' ? 'accountant_approve' : 'accountant_decline';
+    }
+    if ($affiliate && str_starts_with($action, 'accountant_')) {
+        accountants_tab_handle_post($action, $affiliate, $admin_username);
+    }
 
     if ($affiliate) {
         if ($action === 'approve' && $affiliate['status'] !== 'approved') {
@@ -205,6 +212,7 @@ include __DIR__ . '/../admin_header.php';
     .back-link { margin-bottom: 16px; }
     .code-edit-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0 4px; }
     .code-edit-form input { max-width: 320px; }
+    .section-tabs a.section-tab { text-decoration: none; }
     /* .btn-gray has no dark-theme rule, so it stays white in dark mode. */
     [data-theme="dark"] .btn-gray { background: var(--gray-700); color: var(--white); }
     [data-theme="dark"] .btn-gray:hover { background: var(--gray-600); }
@@ -240,7 +248,17 @@ include __DIR__ . '/../admin_header.php';
         <div class="error-message"><?php echo htmlspecialchars($_SESSION['error_message']); unset($_SESSION['error_message']); ?></div>
     <?php endif; ?>
 
-<?php if ($detail_id && ($aff = get_affiliate_by_id($detail_id, $env))):
+<?php $tab = !$detail_id && ($_GET['tab'] ?? '') === 'accountants' ? 'accountants' : 'affiliates'; ?>
+<?php if (!$detail_id): ?>
+    <div class="section-tabs">
+        <a href="index.php" class="section-tab<?php echo $tab === 'affiliates' ? ' active' : ''; ?>">Affiliates</a>
+        <a href="index.php?tab=accountants" class="section-tab<?php echo $tab === 'accountants' ? ' active' : ''; ?>">Accountants</a>
+    </div>
+<?php endif; ?>
+
+<?php if ($tab === 'accountants'):
+    accountants_tab_render(htmlspecialchars($_SESSION['csrf_token']));
+elseif ($detail_id && ($aff = get_affiliate_by_id($detail_id, $env))):
     // ---- Detail view for one affiliate ----
     $u = $pdo->prepare('SELECT username, email FROM community_users WHERE id = ?');
     $u->execute([$aff['user_id']]);
@@ -252,7 +270,11 @@ include __DIR__ . '/../admin_header.php';
     $payout_rows = $payouts->fetchAll();
     $csrf = htmlspecialchars($_SESSION['csrf_token']);
 ?>
+    <?php if (($aff['kind'] ?? 'creator') === 'accountant'): ?>
+    <a href="index.php?tab=accountants" class="link back-link">&larr; All accountants</a>
+    <?php else: ?>
     <a href="index.php" class="link back-link">&larr; All affiliates</a>
+    <?php endif; ?>
 
     <h2><?php echo htmlspecialchars($cu['username']); ?>
         <span class="badge <?php echo affiliate_status_badge_class($aff['status']); ?>"><?php echo htmlspecialchars(ucfirst($aff['status'])); ?></span>
@@ -311,6 +333,8 @@ include __DIR__ . '/../admin_header.php';
             <?php endif; ?>
         </div>
     </div>
+
+    <?php if (($aff['kind'] ?? 'creator') === 'accountant') { accountants_tab_render_detail($aff); } ?>
 
     <div class="table-container">
         <h3>Record a payout</h3>
@@ -373,11 +397,11 @@ include __DIR__ . '/../admin_header.php';
 
 <?php else:
     // ---- List view ----
-    $pending = $pdo->prepare("SELECT a.*, cu.username, cu.email FROM affiliates a JOIN community_users cu ON cu.id = a.user_id WHERE a.environment = ? AND a.status = 'pending' ORDER BY a.applied_at ASC");
+    $pending = $pdo->prepare("SELECT a.*, cu.username, cu.email FROM affiliates a JOIN community_users cu ON cu.id = a.user_id WHERE a.environment = ? AND a.kind = 'creator' AND a.status = 'pending' ORDER BY a.applied_at ASC");
     $pending->execute([$env]);
     $pending_rows = $pending->fetchAll();
 
-    $active = $pdo->prepare("SELECT a.*, cu.username, cu.email FROM affiliates a JOIN community_users cu ON cu.id = a.user_id WHERE a.environment = ? AND a.status IN ('approved', 'suspended') ORDER BY a.reviewed_at DESC, a.id DESC");
+    $active = $pdo->prepare("SELECT a.*, cu.username, cu.email FROM affiliates a JOIN community_users cu ON cu.id = a.user_id WHERE a.environment = ? AND a.kind = 'creator' AND a.status IN ('approved', 'suspended') ORDER BY a.reviewed_at DESC, a.id DESC");
     $active->execute([$env]);
     $active_rows = $active->fetchAll();
     $csrf = htmlspecialchars($_SESSION['csrf_token']);

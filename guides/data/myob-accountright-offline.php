@@ -122,7 +122,7 @@ HTML,
       'anchor' => 'move-your-data',
       'html' => <<<'HTML'
 {{illustration:spreadsheet-to-books}}
-<p>Argo Books imports from MYOB AccountRight. Download Argo Books, create your company with Australia or New Zealand as its country, and add your GST registration. Then open the Import menu, choose MYOB AccountRight, and follow the steps it shows.</p>
+<p>Argo Books imports from MYOB AccountRight. Download Argo Books, create your company with Australia or New Zealand as its country, and add your GST registration. Then open the File menu, choose Import, then MYOB AccountRight, and follow the steps it shows.</p>
 <p>Do the move while you still have a version of AccountRight that opens your company file: Server Edition or the previous version for an offline file, or PC Edition or a web browser for an online one. That way you can check the result against AccountRight and save any report you forgot.</p>
 <ol>
 <li><strong>Pick a start date.</strong> The first day of a GST period is cleanest, and the start of a financial year is cleanest of all: 1 July in Australia, or 1 April for most New Zealand businesses. Each BAS or GST return then comes from one program.</li>
@@ -175,7 +175,7 @@ HTML,
     ],
     [
       'q' => 'Can I import my MYOB AccountRight data into Argo Books?',
-      'a' => 'Yes. Open the Import menu in Argo Books, choose MYOB AccountRight, and follow the steps it shows. Do it while you still have a version of AccountRight that opens your file, so you can check the result and save the yearly reports you want to keep. The start of a GST period or financial year is the easiest time to switch.',
+      'a' => 'Yes. In Argo Books, open the File menu, choose Import, then MYOB AccountRight, and follow the steps it shows. Do it while you still have a version of AccountRight that opens your file, so you can check the result and save the yearly reports you want to keep. The start of a GST period or financial year is the easiest time to switch.',
     ],
     [
       'q' => 'Does Argo Books do Australian or New Zealand payroll?',

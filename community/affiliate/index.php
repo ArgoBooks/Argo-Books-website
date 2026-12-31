@@ -26,6 +26,10 @@ if (isset($_SESSION['affiliate_success'])) {
 }
 
 $affiliate = get_affiliate_for_user($user_id, $env);
+if ($affiliate !== null && ($affiliate['kind'] ?? 'creator') === 'accountant') {
+    require __DIR__ . '/accountant_dashboard.php';
+    exit;
+}
 
 // Handle the application submission.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -148,6 +152,7 @@ $hide_offer_bar = true;
                 <!-- ================= APPLY ================= -->
                 <section class="aff-card">
                     <h2 class="aff-card-title">Apply to join</h2>
+                    <p class="aff-card-note">Accountant, bookkeeper or tax preparer? <a href="../../accountants/join/" class="link">Join Argo accountants</a> instead, for a free licence and a directory listing.</p>
                     <p class="aff-card-note">You'll earn <?php echo $terms_pct; ?>% of every payment your referrals make, for the first <?php echo $terms_months; ?> of each subscription.<?php echo htmlspecialchars($customer_offer_sentence); ?> We review every application by hand, usually within a day or two, and your unique link appears right here once you're in.</p>
 
                     <form method="POST">

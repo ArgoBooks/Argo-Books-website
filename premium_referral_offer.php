@@ -47,7 +47,34 @@ function premium_referral_trial_days(): int
     if ($days > 0 && !affiliate_source_within_window($visitorId, $sourceCode, current_environment())) {
         return 0;
     }
+    // An accountant who gives the reward to clients gives half price for a year in place of the free days.
+    if ($days > 0 && premium_referral_half_price() !== null) {
+        return 0;
+    }
     return $days;
+}
+
+/** The half price an accountant's referred customer gets for their first year, as ['percent' => 50, 'months' => 12], or null when this visitor has no such offer. */
+function premium_referral_half_price(): ?array
+{
+    global $pdo;
+    static $memo = [];
+    $sourceCode = (string) ($_COOKIE['argo_accountant_code'] ?? '') ?: (string) ($_SESSION['referral_source'] ?? '');
+    $visitorId = $_COOKIE[ARGO_VISITOR_COOKIE] ?? null;
+    if ($sourceCode === '' && !empty($visitorId)) {
+        $sourceCode = (string) premium_referral_first_source((string) $visitorId);
+    }
+    if (!$pdo || strncmp($sourceCode, 'acct-', 5) !== 0 || !premium_sold_in(visitor_country())) {
+        return null;
+    }
+    if (!array_key_exists($sourceCode, $memo)) {
+        require_once __DIR__ . '/accountant_functions.php';
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $offer = accountant_checkout_offer($pdo, $userId > 0 ? $userId : null, $sourceCode);
+        $inWindow = $offer !== null && affiliate_source_within_window($visitorId, $sourceCode, current_environment());
+        $memo[$sourceCode] = $inWindow && $offer['type'] === 'percent_off' ? ['percent' => $offer['percent'], 'months' => $offer['months']] : null;
+    }
+    return $memo[$sourceCode];
 }
 
 /** The first referral source recorded for a visitor cookie, kept in the session because the header asks on every page. */
@@ -60,6 +87,12 @@ function premium_referral_first_source(string $visitorId): ?string
     $source = get_referral_source_for_visitor($visitorId);
     $_SESSION['premium_offer_first_source'] = [$visitorId, $source];
     return $source;
+}
+
+/** Page text for an accountant's half price offer: the site-wide bar and the line above the Premium price. */
+function premium_referral_half_price_text(): array
+{
+    return ['bar' => t_raw('offer.bar_half'), 'headline' => t_raw('offer.headline_half')];
 }
 
 /** Page text for the free days in the page's language: the site-wide bar, the line above the Premium price and the Premium button. */

@@ -9,6 +9,7 @@ require_once __DIR__ . '/email_sender.php';
 require_once __DIR__ . '/track_referral_event.php';
 require_once __DIR__ . '/community/affiliate/affiliate_functions.php';
 require_once __DIR__ . '/refer_friend.php';
+require_once __DIR__ . '/checkout_discounts.php';
 
 const PREMIUM_STRIPE_PRODUCT_ID = 'argo_books_premium';
 const PREMIUM_PAYROLL_STRIPE_PRODUCT_ID = 'argo_books_premium_payroll';
@@ -525,6 +526,7 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
     if ($trialDays > 0) {
         $params['subscription_data']['trial_period_days'] = $trialDays;
     }
+    $params = checkout_discount_apply($pdo, $params, $userId, $plan, $cycle, $attribution, $group, $replaces);
 
     if ($replaces !== null) {
         $customerId = $replaces['stripe_customer_id'] ?? null;

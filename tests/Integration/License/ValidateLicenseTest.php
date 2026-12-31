@@ -28,6 +28,33 @@ final class ValidateLicenseTest extends DatabaseTestCase
 
         $this->assertFalse($result['success']);
         $this->assertSame('wrong_device', $result['status']);
+        $this->assertSame(1, $result['devices_used']);
+        $this->assertSame(1, $result['device_limit']);
+    }
+
+    public function test_wrong_device_for_an_accountant_licence_counts_its_computers(): void
+    {
+        require_once __DIR__ . '/../../../accountant_functions.php';
+        $subId = 'PREM-TEST-ACCT-DEV1-AAAA';
+        $this->seedSubscription($subId, (new \DateTime('+30 days'))->format('Y-m-d H:i:s'));
+        $this->pdo->prepare('UPDATE premium_subscriptions SET plan_tier = ? WHERE subscription_id = ?')
+            ->execute([PREMIUM_ACCOUNTANT_TIER, $subId]);
+        $key = $this->seedRedeemedKey(self::DEVICE, $subId);
+        $add = $this->pdo->prepare('INSERT INTO accountant_licence_devices (subscription_key, device_id) VALUES (?, ?)');
+        foreach ([self::DEVICE, 'device-hash-test-002', 'device-hash-test-003'] as $device) {
+            $add->execute([$key, $device]);
+        }
+
+        try {
+            $result = validate_license($key, 'device-hash-test-004');
+
+            $this->assertFalse($result['success']);
+            $this->assertSame('wrong_device', $result['status']);
+            $this->assertSame(3, $result['devices_used']);
+            $this->assertSame(ACCOUNTANT_MAX_COMPUTERS, $result['device_limit']);
+        } finally {
+            $this->pdo->prepare('DELETE FROM accountant_licence_devices WHERE subscription_key = ?')->execute([$key]);
+        }
     }
 
     public function test_returns_expired_when_subscription_end_date_in_past(): void

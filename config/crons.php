@@ -330,6 +330,22 @@ return (static function (): array {
             ],
             'expected_interval_hours' => 2,
         ],
+        'accountant_daily' => [
+            'label'     => 'Argo accountants',
+            'frequency' => 'daily',
+            'description' => "Deletes the client copies and changes files sent through Argo once their 14 days are up, clears uploads that were started and never finished, and updates every verified accountant's level (Silver at 5 clients on Premium, Gold at 20). The 14-day deletion is a promise made to clients, so a run that stops happening is a privacy problem. 'Files held' is the number of copies and changes files on the server right now. 'Orphans deleted' counts files whose row is missing, which only happens when an upload died part way; anything other than zero there is worth a look.",
+            'metrics'   => [
+                'files_deleted'       => 'Files deleted',
+                'uploads_abandoned'   => 'Unfinished uploads',
+                'orphans_deleted'     => 'Orphans deleted',
+                'mb_freed'            => 'MB freed',
+                'files_held'          => 'Files held',
+                'accountants_checked' => 'Accountants checked',
+                'levels_changed'      => 'Levels changed',
+                'mode'                => 'Mode',
+            ],
+            'expected_interval_hours' => 26,
+        ],
         'pixeltwin' => [
             'label'     => 'Pixel Twin',
             'frequency' => 'every 5 minutes',
@@ -375,6 +391,33 @@ return (static function (): array {
                 'shop_errors'           => 'Store errors',
             ],
             'expected_interval_hours' => 1,
+        ],
+        'partner_monthly_report' => [
+            'label'     => 'Partner Monthly Report',
+            'frequency' => 'daily',
+            'description' => "Emails each live partner's report contact last month's visits, claims, installs and paying members, with the totals since launch and the month's CSV attached. It runs daily but sends only from the 1st to the 7th, once per partner per month: a send is recorded in partner_report_sends, and one that fails is released so the next day's run tries again. 'Not live yet' counts partners whose page went live after the month ended. A partner turns the report off, or changes who gets it, on the dashboard's Settings tab.",
+            'metrics'   => [
+                'partners_checked' => 'Partners with a report contact',
+                'reports_sent'     => 'Reports sent',
+                'already_sent'     => 'Already sent this month',
+                'not_live_yet'     => 'Not live yet',
+                'send_failed'      => 'Sends that failed',
+                'would_send'       => 'Would send (dry run)',
+                'outside_window'   => 'Past the 7th, nothing to do',
+            ],
+            'expected_interval_hours' => 48,
+        ],
+        'checkout_discount_reminders' => [
+            'label'     => 'Checkout Code Reminders',
+            'frequency' => 'daily',
+            'description' => "Emails a buyer who started Premium with a checkout code's free months, such as a partner's three free months, a week before their first payment, with the date and the amount. Only buyers who finished the checkout and still renew are emailed, once each. 'Due' counts the first payments six to seven days away; a buyer with no email on their subscription is marked done without an email.",
+            'metrics'   => [
+                'due'         => 'Reminders due',
+                'sent'        => 'Reminders sent',
+                'no_email'    => 'No email on file',
+                'send_failed' => 'Sends that failed',
+            ],
+            'expected_interval_hours' => 48,
         ],
     ];
     $cronConfig['shopify_sync_sandbox'] = [

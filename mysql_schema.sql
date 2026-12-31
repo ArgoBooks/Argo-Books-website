@@ -336,7 +336,7 @@ CREATE TABLE IF NOT EXISTS premium_subscriptions (
     stripe_subscription_id VARCHAR(255) DEFAULT NULL COMMENT 'Stripe subscription that bills this row; Stripe runs renewals, plan changes and cancellations',
     auto_renew TINYINT(1) DEFAULT 1 COMMENT 'Whether to auto-renew the subscription',
     cancelled_at DATETIME DEFAULT NULL,
-    plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll for Canada and the US; premium_payroll_ca adds Canadian payroll only, for lifetime deals and Premium bought before payroll had its own plan.',
+    plan_tier ENUM('premium','premium_payroll','premium_payroll_ca','accountant') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll for Canada and the US; premium_payroll_ca adds Canadian payroll only, for lifetime deals and Premium bought before payroll had its own plan; accountant is the free Argo accountants licence.',
     shopify_shop_id INT NULL COMMENT 'The shopify_shops.id whose Shopify plan bills this row.',
     environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'Which environment created this row (APP_ENV at insert time). Admin dashboards filter by current env so dev test data does not pollute prod stats.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -397,7 +397,7 @@ CREATE TABLE IF NOT EXISTS premium_subscription_keys (
     subscription_key VARCHAR(50) NOT NULL UNIQUE,
     email VARCHAR(100) DEFAULT NULL COMMENT 'Optional: restrict to specific email',
     duration_months INT NOT NULL DEFAULT 1 COMMENT 'Duration in months (0 = permanent)',
-    plan_tier ENUM('premium','premium_payroll','premium_payroll_ca') NOT NULL DEFAULT 'premium' COMMENT 'The plan a redemption of this key creates.',
+    plan_tier ENUM('premium','premium_payroll','premium_payroll_ca','accountant') NOT NULL DEFAULT 'premium' COMMENT 'The plan a redemption of this key creates.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     redeemed_at DATETIME DEFAULT NULL,
     device_id VARCHAR(255) DEFAULT NULL COMMENT 'Hashed machine identifier of redeeming device',
@@ -412,6 +412,7 @@ CREATE TABLE IF NOT EXISTS premium_subscription_keys (
     disabled_at DATETIME DEFAULT NULL COMMENT 'Set when an admin turns the key off, e.g. after a reseller refund. A disabled key cannot be redeemed or validated',
     disabled_reason VARCHAR(255) DEFAULT NULL,
     unsubscribe_token CHAR(48) DEFAULT NULL COMMENT 'One-click unsubscribe from emails sent to the StackSocial buyers list. Created the first time that buyer is emailed',
+    redeem_by DATETIME DEFAULT NULL COMMENT 'An unredeemed key stops working after this, such as a bulk key 2 years after it was bought',
     INDEX idx_subscription_key (subscription_key),
     INDEX idx_email (email),
     INDEX idx_redeemed (redeemed_at),
@@ -420,6 +421,8 @@ CREATE TABLE IF NOT EXISTS premium_subscription_keys (
     UNIQUE KEY uk_psk_customer_email_token (customer_email_token),
     UNIQUE KEY uk_psk_unsubscribe_token (unsubscribe_token)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- For existing installs:
+-- ALTER TABLE premium_subscription_keys ADD COLUMN redeem_by DATETIME DEFAULT NULL COMMENT 'An unredeemed key stops working after this, such as a bulk key 2 years after it was bought' AFTER unsubscribe_token;
 
 -- One Premium trial per computer, started the first time a free copy of the app asks for it; it unlocks Insights, payroll, biometric sign-in and the API, not the AI limits.
 CREATE TABLE IF NOT EXISTS premium_trials (
@@ -1479,14 +1482,43 @@ CREATE TABLE IF NOT EXISTS affiliates (
     reviewed_at DATETIME DEFAULT NULL,
     reviewed_by VARCHAR(50) DEFAULT NULL COMMENT 'admin username that approved or rejected',
     review_notes TEXT DEFAULT NULL,
+    kind ENUM('creator', 'accountant') NOT NULL DEFAULT 'creator' COMMENT 'accountant is a member of Argo accountants: status approved means Verified, rejected means Declined',
+    full_name VARCHAR(150) DEFAULT NULL,
+    firm_name VARCHAR(200) DEFAULT NULL,
+    phone VARCHAR(40) DEFAULT NULL,
+    country CHAR(2) DEFAULT NULL COMMENT 'ISO country code of the practice',
+    region VARCHAR(100) DEFAULT NULL COMMENT 'Province or state',
+    city VARCHAR(100) DEFAULT NULL,
+    body_code VARCHAR(40) DEFAULT NULL COMMENT 'Key in config/accountant_bodies.php: other or bookkeeping-business when typed in',
+    body_name VARCHAR(150) DEFAULT NULL COMMENT 'The body as typed, for a country config/accountant_bodies.php does not list',
+    membership_number VARCHAR(100) DEFAULT NULL COMMENT 'Or the business registration number for a bookkeeping business',
+    website VARCHAR(500) DEFAULT NULL,
+    verified_at DATETIME DEFAULT NULL,
+    directory_listed TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Shown in Find an Argo accountant once verified',
+    directory_slug VARCHAR(120) DEFAULT NULL COMMENT 'The profile address under /accountants/find/',
+    services VARCHAR(500) DEFAULT NULL COMMENT 'Comma separated, shown on the directory card',
+    languages VARCHAR(255) DEFAULT NULL COMMENT 'Comma separated',
+    bio TEXT DEFAULT NULL,
+    reward_mode ENUM('payout', 'client_discount') NOT NULL DEFAULT 'payout' COMMENT 'payout: 50% of each payment to PayPal; client_discount: referred customers get half price for their first year instead',
+    level ENUM('verified', 'silver', 'gold') DEFAULT NULL COMMENT 'Kept in step with paying clients by the dashboard, the status endpoint and the accountant_daily cron',
+    licence_key VARCHAR(50) DEFAULT NULL COMMENT 'The premium_subscription_keys row with plan_tier accountant',
+    terms_accepted_at DATETIME DEFAULT NULL,
+    last_active_at DATETIME DEFAULT NULL COMMENT 'Last licence check or dashboard visit, for directory order',
     environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'APP_ENV at insert time; reads filter by current env so sandbox test data does not pollute prod totals.',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_user_env (user_id, environment),
+    UNIQUE KEY uq_aff_directory_slug (directory_slug, environment),
     INDEX idx_status (status),
     INDEX idx_source_code (source_code),
+    INDEX idx_aff_licence_key (licence_key),
+    INDEX idx_aff_directory (environment, kind, status, directory_listed, level),
     FOREIGN KEY (user_id) REFERENCES community_users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- For existing installs:
+-- ALTER TABLE affiliates ADD COLUMN kind ENUM('creator', 'accountant') NOT NULL DEFAULT 'creator' COMMENT 'accountant is a member of Argo accountants: status approved means Verified, rejected means Declined' AFTER review_notes, ADD COLUMN full_name VARCHAR(150) DEFAULT NULL AFTER kind, ADD COLUMN firm_name VARCHAR(200) DEFAULT NULL AFTER full_name, ADD COLUMN phone VARCHAR(40) DEFAULT NULL AFTER firm_name, ADD COLUMN country CHAR(2) DEFAULT NULL COMMENT 'ISO country code of the practice' AFTER phone, ADD COLUMN region VARCHAR(100) DEFAULT NULL COMMENT 'Province or state' AFTER country, ADD COLUMN city VARCHAR(100) DEFAULT NULL AFTER region, ADD COLUMN body_code VARCHAR(40) DEFAULT NULL COMMENT 'Key in config/accountant_bodies.php: other or bookkeeping-business when typed in' AFTER city, ADD COLUMN body_name VARCHAR(150) DEFAULT NULL COMMENT 'The body as typed, for a country config/accountant_bodies.php does not list' AFTER body_code, ADD COLUMN membership_number VARCHAR(100) DEFAULT NULL COMMENT 'Or the business registration number for a bookkeeping business' AFTER body_name, ADD COLUMN website VARCHAR(500) DEFAULT NULL AFTER membership_number, ADD COLUMN verified_at DATETIME DEFAULT NULL AFTER website, ADD COLUMN directory_listed TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Shown in Find an Argo accountant once verified' AFTER verified_at, ADD COLUMN directory_slug VARCHAR(120) DEFAULT NULL COMMENT 'The profile address under /accountants/find/' AFTER directory_listed, ADD COLUMN services VARCHAR(500) DEFAULT NULL COMMENT 'Comma separated, shown on the directory card' AFTER directory_slug, ADD COLUMN languages VARCHAR(255) DEFAULT NULL COMMENT 'Comma separated' AFTER services, ADD COLUMN bio TEXT DEFAULT NULL AFTER languages, ADD COLUMN reward_mode ENUM('payout', 'client_discount') NOT NULL DEFAULT 'payout' COMMENT 'payout: 50% of each payment to PayPal; client_discount: referred customers get half price for their first year instead' AFTER bio, ADD COLUMN level ENUM('verified', 'silver', 'gold') DEFAULT NULL COMMENT 'Kept in step with paying clients by the dashboard, the status endpoint and the accountant_daily cron' AFTER reward_mode, ADD COLUMN licence_key VARCHAR(50) DEFAULT NULL COMMENT 'The premium_subscription_keys row with plan_tier accountant' AFTER level, ADD COLUMN terms_accepted_at DATETIME DEFAULT NULL AFTER licence_key, ADD COLUMN last_active_at DATETIME DEFAULT NULL COMMENT 'Last licence check or dashboard visit, for directory order' AFTER terms_accepted_at, ADD UNIQUE KEY uq_aff_directory_slug (directory_slug, environment), ADD INDEX idx_aff_licence_key (licence_key), ADD INDEX idx_aff_directory (environment, kind, status, directory_listed, level);
+-- ALTER TABLE premium_subscriptions MODIFY plan_tier ENUM('premium','premium_payroll','premium_payroll_ca','accountant') NOT NULL DEFAULT 'premium' COMMENT 'premium_payroll adds payroll for Canada and the US; premium_payroll_ca adds Canadian payroll only, for lifetime deals and Premium bought before payroll had its own plan; accountant is the free Argo accountants licence.';
+-- ALTER TABLE premium_subscription_keys MODIFY plan_tier ENUM('premium','premium_payroll','premium_payroll_ca','accountant') NOT NULL DEFAULT 'premium' COMMENT 'The plan a redemption of this key creates.';
 
 -- Affiliate payouts: manual ledger of money actually paid out to an affiliate.
 -- Commission earned is computed on the fly from premium_subscription_payments;
@@ -1505,6 +1537,116 @@ CREATE TABLE IF NOT EXISTS affiliate_payouts (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_affiliate (affiliate_id),
     INDEX idx_paid_at (paid_at),
+    FOREIGN KEY (affiliate_id) REFERENCES affiliates(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ============================================================
+-- Argo accountants (read-me/Accountants.md)
+-- ============================================================
+
+-- Each client an accountant works for. Rows come from the referral link or code, an invite, a copy sent through Argo, or a client key the accountant attached to a file they keep.
+CREATE TABLE IF NOT EXISTS accountant_clients (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    affiliate_id INT NOT NULL,
+    company_hash CHAR(64) DEFAULT NULL COMMENT 'SHA-256 of the client company file ID; the ID itself is never stored',
+    company_name VARCHAR(200) DEFAULT NULL,
+    owner_name VARCHAR(150) DEFAULT NULL,
+    linked_via ENUM('link', 'invite', 'copy', 'kept') NOT NULL COMMENT 'link covers the referral link and the code',
+    linked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    subscription_id VARCHAR(50) DEFAULT NULL COMMENT 'The client''s premium_subscriptions row, once known',
+    credited TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 when the client earns the accountant the reward: joined through the link or code, or subscribed within 30 days of linking',
+    paying_before_link TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Already on Premium when linked, so counts toward the level but earns nothing',
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_acl_company (affiliate_id, company_hash, environment),
+    UNIQUE KEY uq_acl_subscription (affiliate_id, subscription_id, environment),
+    INDEX idx_acl_company_hash (company_hash, environment),
+    INDEX idx_acl_subscription_id (subscription_id, environment),
+    FOREIGN KEY (affiliate_id) REFERENCES affiliates(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A client asking their accountant to join. The code in the emailed link links the two once the accountant joins.
+CREATE TABLE IF NOT EXISTS accountant_invites (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    invite_code CHAR(16) NOT NULL,
+    company_hash CHAR(64) NOT NULL,
+    company_name VARCHAR(200) DEFAULT NULL,
+    owner_name VARCHAR(150) DEFAULT NULL,
+    accountant_name VARCHAR(150) DEFAULT NULL,
+    accountant_email VARCHAR(255) NOT NULL,
+    note TEXT DEFAULT NULL,
+    client_email VARCHAR(255) DEFAULT NULL COMMENT 'From the client''s Premium key, for the note that the accountant is ready',
+    client_subscription_id VARCHAR(50) DEFAULT NULL COMMENT 'The client''s subscription when they already pay',
+    affiliate_id INT DEFAULT NULL COMMENT 'The accountant once they accept',
+    sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    accepted_at DATETIME DEFAULT NULL,
+    reminded_at DATETIME DEFAULT NULL COMMENT 'When the accountant last told the client they are ready for the books',
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production',
+    UNIQUE KEY uq_aci_code (invite_code),
+    INDEX idx_aci_email (accountant_email, environment),
+    INDEX idx_aci_company (company_hash, environment)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Locked accountant's copies and changes files sent through Argo. The server only holds the encrypted file; accountant_daily deletes it when it expires.
+CREATE TABLE IF NOT EXISTS accountant_transfers (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    public_id CHAR(32) NOT NULL COMMENT 'The transfer ID the app uses',
+    kind ENUM('copy', 'changes') NOT NULL,
+    affiliate_id INT DEFAULT NULL COMMENT 'The accountant, once known',
+    accountant_email VARCHAR(255) DEFAULT NULL COMMENT 'Where a copy goes, which may be someone not yet in Argo accountants',
+    company_hash CHAR(64) NOT NULL,
+    company_name VARCHAR(200) DEFAULT NULL,
+    owner_name VARCHAR(150) DEFAULT NULL,
+    client_email VARCHAR(255) DEFAULT NULL COMMENT 'Where the notice of returned changes goes',
+    client_subscription_id VARCHAR(50) DEFAULT NULL COMMENT 'The client''s subscription that sent the copy, or that the changes go back to',
+    copy_id VARCHAR(64) DEFAULT NULL COMMENT 'The copy''s own ID from the app, shared by a copy and its changes file',
+    dividing_date DATE DEFAULT NULL COMMENT 'The last day the accountant may change, as the client chose it',
+    file_name VARCHAR(255) NOT NULL COMMENT 'The name the download is saved under',
+    stored_name CHAR(64) NOT NULL COMMENT 'Random file name under storage/accountant-transfers',
+    size_bytes BIGINT NOT NULL,
+    sha256 CHAR(64) NOT NULL,
+    received_bytes BIGINT NOT NULL DEFAULT 0,
+    state ENUM('uploading', 'ready', 'deleted') NOT NULL DEFAULT 'uploading',
+    upload_token_hash CHAR(64) NOT NULL,
+    download_token CHAR(48) DEFAULT NULL,
+    note VARCHAR(1000) DEFAULT NULL COMMENT 'Short message shown in the email',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at DATETIME DEFAULT NULL,
+    expires_at DATETIME NOT NULL,
+    downloaded_at DATETIME DEFAULT NULL,
+    accepted_at DATETIME DEFAULT NULL COMMENT 'When the client accepted a changes file',
+    accepted_by VARCHAR(150) DEFAULT NULL COMMENT 'Who accepted it, as the client''s app names them',
+    deleted_at DATETIME DEFAULT NULL,
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production',
+    UNIQUE KEY uq_act_public_id (public_id),
+    UNIQUE KEY uq_act_download_token (download_token),
+    INDEX idx_act_affiliate (affiliate_id, environment, state),
+    INDEX idx_act_company (company_hash, environment, state),
+    INDEX idx_act_expires (state, expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The computers an accountant licence is on, up to three. No environment column, because a licence key carries none: premium_subscription_keys is shared by both sites too.
+CREATE TABLE IF NOT EXISTS accountant_licence_devices (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    subscription_key VARCHAR(50) NOT NULL,
+    device_id VARCHAR(255) NOT NULL,
+    device_name VARCHAR(100) DEFAULT NULL,
+    first_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ald_key_device (subscription_key, device_id),
+    INDEX idx_ald_key_seen (subscription_key, last_seen_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Every reward choice an accountant made, so each referred customer is judged by the choice in force when they subscribed.
+CREATE TABLE IF NOT EXISTS accountant_reward_changes (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    affiliate_id INT NOT NULL,
+    reward_mode ENUM('payout', 'client_discount') NOT NULL,
+    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production',
+    INDEX idx_arc_affiliate (affiliate_id, environment, changed_at),
     FOREIGN KEY (affiliate_id) REFERENCES affiliates(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -2767,4 +2909,211 @@ CREATE TABLE IF NOT EXISTS catchup_files (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_cuf_job_hash (job_id, content_hash),
     CONSTRAINT fk_cuf_job FOREIGN KEY (job_id) REFERENCES catchup_jobs(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Partner kit: organisations such as chambers and associations whose members get an Argo Books offer
+-- ============================================================
+
+-- A partner organisation and its member offer, published at argorobots.com/partners/<slug>/.
+CREATE TABLE IF NOT EXISTS partners (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    slug VARCHAR(40) NOT NULL COMMENT 'The partner page address, argorobots.com/partners/<slug>/',
+    name VARCHAR(150) NOT NULL,
+    badge_text VARCHAR(6) NOT NULL DEFAULT '' COMMENT 'The letters in the badge that stands in for a logo, such as PBA',
+    badge_color VARCHAR(20) NOT NULL DEFAULT 'emerald' COMMENT 'A key from partner_badge_colors()',
+    source_code VARCHAR(100) NOT NULL COMMENT 'The ?source= code of the partner''s tracking link, also a referral_links row',
+    offer ENUM('free_year','code') NOT NULL DEFAULT 'free_year' COMMENT 'free_year: members claim a Premium key; code: members use a checkout code',
+    discount_id INT DEFAULT NULL COMMENT 'The checkout_discounts row a code offer uses',
+    status ENUM('draft','live','ended') NOT NULL DEFAULT 'draft' COMMENT 'Only a live partner''s page and claim form are open',
+    offer_months TINYINT UNSIGNED NOT NULL DEFAULT 12 COMMENT 'Months of Premium in each member key',
+    plan_tier ENUM('premium','premium_payroll') NOT NULL DEFAULT 'premium' COMMENT 'The plan a member key gives',
+    check_list TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'A claim passes when its email or membership number is on the member list',
+    check_number TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'The claim form asks for a membership number',
+    check_domain TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'A claim passes when its email is at one of email_domains',
+    email_domains VARCHAR(500) DEFAULT NULL COMMENT 'Comma-separated domains for the email domain check, such as prairiebookkeepers.ca',
+    number_label VARCHAR(60) NOT NULL DEFAULT 'Membership number',
+    number_example VARCHAR(40) DEFAULT NULL COMMENT 'A sample number for the claim form placeholder, such as PBA-04127',
+    report_name VARCHAR(100) DEFAULT NULL COMMENT 'Who gets the monthly report',
+    report_email VARCHAR(255) DEFAULT NULL,
+    report_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    launched_at DATETIME DEFAULT NULL COMMENT 'When the page went live; the dashboard counts from here',
+    ended_at DATETIME DEFAULT NULL COMMENT 'When the partnership ended; the member list is deleted within 30 days of it',
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'APP_ENV at insert time; reads filter by current env.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_partner_slug (slug, environment),
+    UNIQUE KEY uq_partner_source (source_code, environment),
+    INDEX idx_partner_status (environment, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Argo accounts that may open a partner's dashboard.
+CREATE TABLE IF NOT EXISTS partner_users (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    partner_id INT NOT NULL,
+    user_id INT NOT NULL COMMENT 'community_users.id',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_partner_user (partner_id, user_id),
+    INDEX idx_partner_users_user (user_id),
+    CONSTRAINT fk_pu_partner FOREIGN KEY (partner_id) REFERENCES partners(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A partner's member list: membership numbers and emails only, encrypted, with keyed hashes to match claims against.
+CREATE TABLE IF NOT EXISTS partner_members (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    partner_id INT NOT NULL,
+    number_hash CHAR(64) DEFAULT NULL COMMENT 'partner_member_hash() of the normalised membership number',
+    email_hash CHAR(64) DEFAULT NULL COMMENT 'partner_member_hash() of the lower-cased email',
+    number_enc TEXT DEFAULT NULL COMMENT 'portal_encrypt() of the membership number, for the partner''s own download',
+    email_enc TEXT DEFAULT NULL COMMENT 'portal_encrypt() of the email',
+    upload_id INT DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_pm_number (partner_id, number_hash),
+    INDEX idx_pm_email (partner_id, email_hash),
+    CONSTRAINT fk_pm_partner FOREIGN KEY (partner_id) REFERENCES partners(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Each member list a partner saved, for "uploaded 3 May 2027 by Dana Whitfield".
+CREATE TABLE IF NOT EXISTS partner_member_uploads (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    partner_id INT NOT NULL,
+    user_id INT DEFAULT NULL,
+    uploaded_by VARCHAR(100) DEFAULT NULL COMMENT 'The name shown as who uploaded it',
+    file_name VARCHAR(255) DEFAULT NULL,
+    mode ENUM('replace','add') NOT NULL,
+    rows_read INT NOT NULL DEFAULT 0,
+    rows_ready INT NOT NULL DEFAULT 0,
+    rows_skipped INT NOT NULL DEFAULT 0,
+    members_after INT NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_pmu_partner (partner_id, created_at),
+    CONSTRAINT fk_pmu_partner FOREIGN KEY (partner_id) REFERENCES partners(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A member's claim of the free year: a key sent to their practice email, or for a member who already pays, their next 12 months free.
+CREATE TABLE IF NOT EXISTS partner_claims (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    partner_id INT NOT NULL,
+    email VARCHAR(255) NOT NULL COMMENT 'Where the key went; never shown to the partner',
+    email_hash CHAR(64) NOT NULL COMMENT 'partner_member_hash() of email',
+    list_email_hash CHAR(64) DEFAULT NULL COMMENT 'The email on the member list row the claim matched, when it differs',
+    number_hash CHAR(64) DEFAULT NULL COMMENT 'partner_member_hash() of the membership number, typed or from the matched row',
+    number_enc TEXT DEFAULT NULL COMMENT 'portal_encrypt() of the membership number, shown to the partner',
+    matched_by ENUM('list_email','list_number','domain','number') NOT NULL,
+    subscription_key VARCHAR(50) DEFAULT NULL COMMENT 'The Premium key sent, a premium_subscription_keys row',
+    premium_subscription_id VARCHAR(50) DEFAULT NULL COMMENT 'For a member who already pays: the premium_subscriptions.subscription_id whose next 12 months are free',
+    free_year_status ENUM('key_sent','credit_applied','credit_pending') NOT NULL DEFAULT 'key_sent',
+    free_year_ends_at DATETIME DEFAULT NULL COMMENT 'For a credit, when the free months end',
+    sent_count TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    last_sent_at DATETIME DEFAULT NULL,
+    ip_address VARCHAR(45) DEFAULT NULL,
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'APP_ENV at insert time; reads filter by current env.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_claim_email (partner_id, email_hash),
+    UNIQUE KEY uq_claim_number (partner_id, number_hash),
+    INDEX idx_claim_list_email (partner_id, list_email_hash),
+    INDEX idx_claim_key (subscription_key),
+    INDEX idx_claim_subscription (premium_subscription_id),
+    INDEX idx_claim_created (partner_id, created_at),
+    CONSTRAINT fk_pc_partner FOREIGN KEY (partner_id) REFERENCES partners(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Each monthly report emailed to a partner, so a month is sent once and the dashboard shows when.
+CREATE TABLE IF NOT EXISTS partner_report_sends (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    partner_id INT NOT NULL,
+    report_month DATE NOT NULL COMMENT 'First day of the month the report covers',
+    sent_to VARCHAR(255) NOT NULL,
+    sent_at DATETIME NOT NULL,
+    UNIQUE KEY uq_report_month (partner_id, report_month),
+    CONSTRAINT fk_prs_partner FOREIGN KEY (partner_id) REFERENCES partners(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Data processing agreements signed online at legal/dpa.php; the signed PDF is rebuilt from this row and matches pdf_sha256.
+CREATE TABLE IF NOT EXISTS partner_dpa_signatures (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    partner_id INT DEFAULT NULL,
+    organisation VARCHAR(150) NOT NULL,
+    signer_name VARCHAR(100) NOT NULL,
+    signer_role VARCHAR(100) NOT NULL,
+    signer_email VARCHAR(255) NOT NULL,
+    agreement_version VARCHAR(20) NOT NULL COMMENT 'The agreement''s Last updated date, such as 2027-01-15',
+    pdf_sha256 CHAR(64) NOT NULL,
+    ip_address VARCHAR(45) DEFAULT NULL,
+    user_agent VARCHAR(255) DEFAULT NULL,
+    signed_at DATETIME NOT NULL,
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'APP_ENV at insert time; reads filter by current env.',
+    INDEX idx_dpa_env_signed (environment, signed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Checkout codes: a partner's member price now, and other code types such as accountants' clients later (checkout_discount_types()).
+CREATE TABLE IF NOT EXISTS checkout_discounts (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    code VARCHAR(40) NOT NULL COMMENT 'What the buyer types, in capitals',
+    code_type VARCHAR(30) NOT NULL DEFAULT 'partner' COMMENT 'A key from checkout_discount_types()',
+    partner_id INT DEFAULT NULL,
+    owner_ref VARCHAR(100) DEFAULT NULL COMMENT 'Who owns a code that has no partner, such as an accountant',
+    label VARCHAR(150) NOT NULL COMMENT 'Whose offer it is, shown at checkout as "<label> offer applied"',
+    free_months TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    percent_off DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+    percent_off_months TINYINT UNSIGNED DEFAULT NULL COMMENT 'Months from checkout the percent applies, free months included; NULL for as long as they subscribe',
+    plans VARCHAR(60) NOT NULL DEFAULT 'premium,premium_payroll' COMMENT 'Comma-separated plans the code works on',
+    new_customers_only TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Refused to anyone who has had Premium before',
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    expires_at DATETIME DEFAULT NULL,
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'APP_ENV at insert time; reads filter by current env.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_discount_code (code, environment),
+    INDEX idx_discount_partner (partner_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Each trip to Stripe with a code applied; the subscription it became is the buyer's next premium_subscriptions row.
+CREATE TABLE IF NOT EXISTS checkout_discount_uses (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    discount_id INT NOT NULL,
+    user_id INT NOT NULL,
+    plan VARCHAR(30) NOT NULL,
+    billing_cycle ENUM('monthly','yearly') NOT NULL,
+    first_payment_at DATETIME DEFAULT NULL COMMENT 'When the free months end and the first payment is taken; NULL with no free months',
+    first_payment_amount DECIMAL(10,2) DEFAULT NULL COMMENT 'Before tax, in first_payment_currency',
+    first_payment_currency VARCHAR(3) DEFAULT NULL,
+    reminder_sent_at DATETIME DEFAULT NULL COMMENT 'When the email 7 days before the first payment went out',
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'APP_ENV at insert time; reads filter by current env.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_cdu_discount (discount_id),
+    INDEX idx_cdu_user (user_id),
+    INDEX idx_cdu_reminder (environment, first_payment_at, reminder_sent_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A bulk purchase of 12-month Premium keys by any signed-in organisation, at pricing/keys/.
+CREATE TABLE IF NOT EXISTS key_orders (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL COMMENT 'The community_users.id that bought them',
+    organisation VARCHAR(150) NOT NULL COMMENT 'Shown in the app as Premium through <organisation>',
+    partner_id INT DEFAULT NULL,
+    quantity INT NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL COMMENT 'CAD per key before tax',
+    total DECIMAL(10,2) NOT NULL COMMENT 'CAD before tax',
+    stripe_session_id VARCHAR(255) DEFAULT NULL,
+    stripe_payment_intent VARCHAR(255) DEFAULT NULL,
+    status ENUM('open','paid','refunded') NOT NULL DEFAULT 'open',
+    paid_at DATETIME DEFAULT NULL,
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'APP_ENV at insert time; reads filter by current env.',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_key_order_session (stripe_session_id),
+    INDEX idx_key_orders_user (user_id, environment)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The keys a paid key order made, and who each was sent to.
+CREATE TABLE IF NOT EXISTS key_order_keys (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    order_id INT NOT NULL,
+    subscription_key VARCHAR(50) NOT NULL COMMENT 'A premium_subscription_keys row',
+    sent_to VARCHAR(255) DEFAULT NULL,
+    sent_at DATETIME DEFAULT NULL,
+    sent_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_kok_key (subscription_key),
+    INDEX idx_kok_order (order_id),
+    CONSTRAINT fk_kok_order FOREIGN KEY (order_id) REFERENCES key_orders(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

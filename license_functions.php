@@ -113,7 +113,8 @@ function validate_premium_key($key) {
     try {
         $stmt = $pdo->prepare("
             SELECT subscription_key, email, duration_months, plan_tier, created_at,
-                redeemed_at, device_id, subscription_id, notes, disabled_at
+                redeemed_at, device_id, subscription_id, notes, disabled_at,
+                (redeem_by IS NOT NULL AND redeem_by <= NOW()) AS past_redeem_by
             FROM premium_subscription_keys
             WHERE subscription_key = ?
         ");
@@ -145,6 +146,14 @@ function validate_premium_key($key) {
                 'key' => $premium_key['subscription_key'],
                 'redeemed_at' => $premium_key['redeemed_at'],
                 'subscription_id' => $premium_key['subscription_id']
+            ];
+        }
+
+        if ((int) $premium_key['past_redeem_by'] === 1) {
+            return [
+                'success' => false,
+                'status' => 'redeem_by_passed',
+                'message' => 'This license key was not entered in time and no longer works. Please ask whoever gave it to you for a new one.'
             ];
         }
 
@@ -227,7 +236,7 @@ function redeem_premium_key($key, $device_id) {
         return [
             'success' => false,
             'status' => 'invalid_key',
-            'message' => ($validation['status'] ?? '') === 'disabled' ? $validation['message'] : 'Invalid license key.'
+            'message' => in_array($validation['status'] ?? '', ['disabled', 'redeem_by_passed'], true) ? $validation['message'] : 'Invalid license key.'
         ];
     }
 
@@ -300,6 +309,11 @@ function redeem_premium_key($key, $device_id) {
         }
 
         $pdo->commit();
+
+        if ($planTier === PREMIUM_ACCOUNTANT_TIER) {
+            require_once __DIR__ . '/accountant_functions.php';
+            accountant_device_admit($key, $device_id);
+        }
 
         // Fire premium_signup for free-key redemption. No premium_paid because no money changed hands.
         try {
@@ -431,6 +445,14 @@ function _handle_re_redemption($key, $device_id, $subscription_id) {
                 'status' => 'expired',
                 'message' => "This license key's subscription has expired."
             ];
+        }
+
+        if ($subscription['plan_tier'] === PREMIUM_ACCOUNTANT_TIER) {
+            require_once __DIR__ . '/accountant_functions.php';
+            if (accountant_state_for(accountant_by_licence_key($key))['state'] === 'ended') {
+                return ['success' => false, 'status' => 'expired', 'message' => 'This Argo accountants licence has ended.'];
+            }
+            accountant_device_admit($key, $device_id);
         }
 
         // Subscription is still active. Transfer to new device
@@ -622,15 +644,6 @@ function validate_license($key, $device_id) {
             ];
         }
 
-        // Check device_id matches
-        if ($premium_key['device_id'] !== $device_id) {
-            return [
-                'success' => false,
-                'status' => 'wrong_device',
-                'message' => 'This license key is active on a different device.'
-            ];
-        }
-
         // Look up the linked subscription
         $stmt = $pdo->prepare("
             SELECT subscription_id, status, end_date, auto_renew, environment, payment_method, plan_tier, " . premium_entitlement_columns() . "
@@ -639,6 +652,26 @@ function validate_license($key, $device_id) {
         ");
         $stmt->execute([$premium_key['subscription_id']]);
         $subscription = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        $isAccountant = $subscription && $subscription['plan_tier'] === PREMIUM_ACCOUNTANT_TIER;
+        if ($isAccountant) {
+            require_once __DIR__ . '/accountant_functions.php';
+        }
+
+        // Check device_id matches; an accountant licence may be on three computers.
+        $onDevice = $isAccountant
+            ? accountant_device_allowed($key, $device_id, $premium_key['device_id'])
+            : $premium_key['device_id'] === $device_id;
+        if (!$onDevice) {
+            // The app tells the person how many computers hold the key, so they know one has to be signed out.
+            return [
+                'success' => false,
+                'status' => 'wrong_device',
+                'message' => 'This license key is active on a different device.',
+                'devices_used' => $isAccountant ? count(accountant_devices($key)) : 1,
+                'device_limit' => $isAccountant ? ACCOUNTANT_MAX_COMPUTERS : 1,
+            ];
+        }
 
         if (!$subscription || !_move_subscription_to_current_environment($subscription)) {
             return [
@@ -661,6 +694,14 @@ function validate_license($key, $device_id) {
             ];
         }
 
+        $accountant = null;
+        if ($isAccountant) {
+            $accountant = accountant_licence_summary($key);
+            if ($accountant['state'] === 'ended') {
+                return ['success' => false, 'status' => 'expired', 'message' => 'This Argo accountants licence has ended.'];
+            }
+        }
+
         // Key is valid, device matches, subscription active
         return [
             'success' => true,
@@ -668,8 +709,13 @@ function validate_license($key, $device_id) {
             'message' => 'License is valid.',
             'plan' => $subscription['plan_tier'],
             // The app asks AppSumo buyers to review it on AppSumo, and only the website knows where a key came from.
-            'appsumo' => appsumo_is_key_batch($premium_key['batch_label'])
-        ];
+            'appsumo' => appsumo_is_key_batch($premium_key['batch_label']),
+        ] + ($accountant === null ? [] : [
+            'devices_used' => $accountant['computers_used'],
+            'device_limit' => $accountant['computers_max'],
+            'accountant_status' => $accountant['state'],
+            'accountant' => $accountant,
+        ]);
 
     } catch (PDOException $e) {
         error_log("License validation error: " . $e->getMessage());
