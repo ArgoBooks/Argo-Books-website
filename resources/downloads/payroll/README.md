@@ -37,6 +37,10 @@ The South African rates live in the `za/` folder next to this one, as gzipped fi
 
 The Singapore rates live in the `sg/` folder next to this one, as gzipped files named `{year}.json.gz`. See `sg/README.md`.
 
+## Ireland
+
+The Irish rates live in the `ie/` folder next to this one, as gzipped files named `{year}.json.gz`, one per calendar year. See `ie/README.md`.
+
 ## What is here
 
 The 2026 editions, which every current build already carries embedded. They are uploaded anyway so the path is live and provably working rather than first exercised on a deadline.
