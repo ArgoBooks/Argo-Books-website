@@ -100,13 +100,13 @@ $cronConfig = [
     'mileage_rate_reminder' => [
         'label'     => 'Mileage Rate Reminder',
         'frequency' => 'daily',
-        'description' => 'Asks for the twice yearly check of the CRA and IRS mileage rates the desktop app uses to price trips and pay staff back. Emails once between the 10th and 20th of December and June, the same windows as the CCA reminder, and goes quiet once resources/downloads/mileage/mileage.json has a reviewedOn date that month. When nothing changed, the check is raising the revision and reviewedOn.',
+        'description' => 'Asks for the check of the CRA and IRS mileage rates the desktop app uses to price trips and pay staff back. From 15 December to the end of January it emails weekly until resources/downloads/mileage/mileage.json has CRA and IRS rates for 1 January of the new year. Between the 10th and 20th of June it emails once, for a mid-year IRS change, and goes quiet once the file has a reviewedOn date that month.',
         'metrics'   => [
             'in_window'    => 'Ran inside a reminder window',
             'file_present' => 'Rate file on the server',
-            'reviewed'     => 'Reviewed this month, nothing to ask',
+            'reviewed'     => 'Rates in place, nothing to ask',
             'email_sent'   => 'Reminder emails sent',
-            'already_sent' => 'Skipped, already sent this window',
+            'already_sent' => 'Skipped, already sent recently',
         ],
     ],
     'outreach_pipeline' => [

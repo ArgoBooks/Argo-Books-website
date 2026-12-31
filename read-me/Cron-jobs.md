@@ -638,13 +638,13 @@ No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log
 
 Emails a reminder to check the CRA's automobile allowance rates and the IRS standard mileage rates, which the desktop app uses to price trips and to pay staff back for driving their own car. The app reads them from `resources/downloads/mileage/mileage.json`, and only replaces its own copy with a file whose `revision` is higher.
 
-Runs daily but does nothing outside the 10th to the 20th of December and June, the same windows as the CCA Rate Reminder, so all the rate files are done in one sitting. The IRS announces the next year's rate in December and the Department of Finance announces the CRA's around the same time. The June window catches a mid-year IRS change.
+Runs daily but does nothing outside two windows. The year-end window runs from 15 December to the end of January, because the IRS and the Department of Finance announce the next year's rates late in December: for 2027 the Department of Finance announced on 22 December 2026 and the IRS on 28 December 2026. The June window, the 10th to the 20th, catches a mid-year IRS change.
 
 ### Behaviour Worth Knowing
 
-Goes quiet as soon as the server's `mileage.json` has a `reviewedOn` date in the current month. When nothing changed, raising `revision` and setting `reviewedOn` is the whole job.
+In the year-end window it goes quiet only when the server's `mileage.json` has a CRA period and an IRS period that cover 1 January of the new year. A `reviewedOn` date alone does not stop it, since a review done before the announcements leaves the new year without a rate. Until then it sends **once a week**: it checks `cron_runs` for a successful send naming the same rate year in the last 7 days.
 
-Sends **once per window**: it checks `cron_runs` for a successful send naming the same month in the last 30 days.
+In the June window it goes quiet as soon as the file has a `reviewedOn` date that month, and sends **once**: it checks `cron_runs` for a successful send naming the same month in the last 30 days.
 
 ### Logs
 
