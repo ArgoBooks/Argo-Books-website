@@ -147,7 +147,7 @@ HTML,
       'anchor' => 'import',
       'html' => <<<'HTML'
 {{illustration:spreadsheet-to-books}}
-<p>Argo Books imports from Xero. Download Argo Books, create your company with Australia or New Zealand as its country, and add your GST registration. Then open the Import menu, choose Xero, and follow the steps it shows.</p>
+<p>Argo Books imports from Xero. Download Argo Books, create your company with Australia or New Zealand as its country, and add your GST registration. Then open the File menu, choose Import, then Xero, and follow the steps it shows.</p>
 <p>Anything you keep outside Xero comes across too. A price list or a stock count in a spreadsheet goes in through the <a href="/documentation/pages/features/spreadsheet-import.php">spreadsheet import</a>, and your bank transactions from the start date go in through the <a href="/features/bank-statement-import/">bank statement import</a>, from a CSV, Excel or PDF statement.</p>
 <p>When the import finishes, open your customer and supplier lists and your unpaid invoices, and compare them with the reports you saved in step 1. It takes ten minutes and saves you finding a gap at the end of the quarter.</p>
 HTML,
@@ -189,7 +189,7 @@ HTML,
     ],
     [
       'q' => 'Can I import my Xero data into Argo Books?',
-      'a' => 'Yes. Open the Import menu in Argo Books, choose Xero, and follow the steps it shows. Save your yearly reports and GST reports from Xero before you cancel, because the years before your start date stay in Xero, and compare your imported customers, suppliers and unpaid invoices against those reports when the import finishes.',
+      'a' => 'Yes. In Argo Books, open the File menu, choose Import, then Xero, and follow the steps it shows. Save your yearly reports and GST reports from Xero before you cancel, because the years before your start date stay in Xero, and compare your imported customers, suppliers and unpaid invoices against those reports when the import finishes.',
     ],
     [
       'q' => 'Does Argo Books connect to my bank like Xero does?',
