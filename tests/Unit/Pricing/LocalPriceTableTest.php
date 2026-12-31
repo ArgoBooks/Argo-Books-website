@@ -65,6 +65,7 @@ final class LocalPriceTableTest extends TestCase
         $this->assertSame([799, 7999], [premium_local_price_table()['IN']['payroll_monthly'], premium_local_price_table()['IN']['payroll_yearly']]);
         $this->assertSame([199, 1990], [premium_local_price_table()['ZA']['payroll_monthly'], premium_local_price_table()['ZA']['payroll_yearly']]);
         $this->assertSame([24, 240], [premium_local_price_table()['SG']['payroll_monthly'], premium_local_price_table()['SG']['payroll_yearly']]);
+        $this->assertSame([20, 200], [premium_local_price_table()['IE']['payroll_monthly'], premium_local_price_table()['IE']['payroll_yearly']]);
     }
 
     public function test_payroll_is_offered_only_in_the_payroll_countries(): void
@@ -88,6 +89,8 @@ final class LocalPriceTableTest extends TestCase
         $this->assertSame(['ZA'], $groups['zar_99_990_incl']['countries']);
         $this->assertNull($groups['zar_99_990_incl']['payroll_monthly']);
         $this->assertSame(24.0, $groups['sgd_12_120_24_240_incl']['payroll_monthly']);
+        $this->assertArrayNotHasKey('eur_10_100_20_200_incl', $groups);
+        $this->assertSame(['IE', 'LU'], $groups['eur_10_100_incl']['countries']);
         $this->assertSame(premium_price_groups(), premium_build_price_groups(premium_local_price_table(), PREMIUM_PAYROLL_COUNTRIES));
     }
 
@@ -101,6 +104,15 @@ final class LocalPriceTableTest extends TestCase
             }
         }
         $this->assertContains('CAD', $currencies);
+    }
+
+    public function test_a_euro_subscriber_anywhere_takes_payroll_from_irelands_price(): void
+    {
+        $group = premium_payroll_price_group('EUR');
+        $this->assertSame('eur_10_100_20_200_incl', $group['key']);
+        $this->assertSame(['IE'], $group['countries']);
+        $this->assertSame([20.0, 200.0], [premium_group_price($group, 'premium_payroll', 'monthly'), premium_group_price($group, 'premium_payroll', 'yearly')]);
+        $this->assertNull(premium_payroll_price_group('GBP'));
     }
 
     public function test_countries_premium_is_not_sold_in_have_no_price(): void
@@ -121,6 +133,7 @@ final class LocalPriceTableTest extends TestCase
         $this->assertSame('eur_9_90_incl', premium_country_price_group('DE')['key']);
         $this->assertSame('eur_9_90_incl', premium_country_price_group('at')['key']);
         $this->assertSame('eur_10_100_incl', premium_country_price_group('LU')['key']);
+        $this->assertSame('eur_10_100_20_200_incl', premium_country_price_group('IE')['key']);
         $this->assertSame('eur_5_50_incl', premium_country_price_group('BG')['key']);
         $this->assertSame('usd_5_50_incl', premium_country_price_group('GH')['key']);
         $this->assertSame('usd_5_50_incl', premium_country_price_group('ZW')['key']);
@@ -162,6 +175,10 @@ final class LocalPriceTableTest extends TestCase
         $us = premium_checkout_price('US', 'premium_payroll');
         $this->assertSame('usd_12_120_24_240_excl', $us['group']['key']);
         $this->assertSame('USD', $us['currency']);
+
+        $ie = premium_checkout_price('IE', 'premium_payroll');
+        $this->assertSame('eur_10_100_20_200_incl', $ie['group']['key']);
+        $this->assertSame('EUR', $ie['currency']);
 
         foreach (['PR', 'DE', 'MX'] as $country) {
             $checkout = premium_checkout_price($country, 'premium_payroll');

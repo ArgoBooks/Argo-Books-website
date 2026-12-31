@@ -51,7 +51,7 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>Free:</strong> up to 50 orders a month. Later orders in the month wait for a paid plan, and the preview tells you how many.</li>
                 <li><strong>Premium:</strong> CA$15 a month, billed by Shopify as US$11 every 30 days. Unlimited orders and everything in Argo Books Premium.</li>
-                <li><strong>Premium with payroll:</strong> CA$30 a month, billed by Shopify as US$22 every 30 days. Everything in Premium, plus payroll for Canada, the US, India, Singapore and South Africa.</li>
+                <li><strong>Premium with payroll:</strong> CA$30 a month, billed by Shopify as US$22 every 30 days. Everything in Premium, plus payroll for Canada, the US, India, Ireland, Singapore and South Africa.</li>
             </ul>
             <p>Both paid plans start with a 14-day free trial. The plan goes on your Shopify bill, and you can change or cancel it any time from the app's Plan page in Shopify. The Overview works on every plan.</p>
             <p>A paid plan also unlocks the same plan in Argo Books on the connected computer, with no key to type. If that computer already has a Premium key that works, Argo Books keeps it, unless your Shopify plan includes payroll and the key does not.</p>

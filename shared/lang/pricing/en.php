@@ -2,11 +2,11 @@
 // The pricing page in English. The other files in this folder have the same keys, and the FAQ schema reuses the visible answers' sentences.
 return [
     'pricing_page.title' => 'Argo Books Pricing: Free Plan and Affordable Premium',
-    'pricing_page.description' => 'Argo Books Pricing. Premium is {premium} CAD/month for unlimited invoices, forecasts and biometric login. Premium with payroll is {payroll} CAD/month and adds payroll for Canada, the US, India, Singapore and South Africa with no per-employee fees.',
+    'pricing_page.description' => 'Argo Books Pricing. Premium is {premium} CAD/month for unlimited invoices, forecasts and biometric login. Premium with payroll is {payroll} CAD/month and adds payroll for Canada, the US, India, Ireland, Singapore and South Africa with no per-employee fees.',
     'pricing_page.keywords' => 'argo books pricing, buy full version, unlimited invoices, business software pricing, finance tracker, premium subscription',
 
     'pricing_page.hero_title' => "Find a plan that's right for you",
-    'pricing_page.hero_subtitle' => 'Premium adds unlimited invoices, more AI receipt scans, predictive analytics and biometric login. Premium with payroll adds payroll for Canada, the US, India, Singapore and South Africa.',
+    'pricing_page.hero_subtitle' => 'Premium adds unlimited invoices, more AI receipt scans, predictive analytics and biometric login. Premium with payroll adds payroll for Canada, the US, India, Ireland, Singapore and South Africa.',
 
     'pricing_page.count_a_month' => '{count} a month',
     'pricing_page.unlimited' => 'Unlimited',
@@ -35,7 +35,7 @@ return [
     'pricing_page.row_api' => 'API for your store and apps',
     'pricing_page.row_biometric' => 'Sign in with your fingerprint or face',
     'pricing_page.row_support' => 'Priority support',
-    'pricing_page.row_payroll' => 'Payroll for Canada, the US, India, Singapore and South Africa, with year-end forms',
+    'pricing_page.row_payroll' => 'Payroll for Canada, the US, India, Ireland, Singapore and South Africa, with year-end forms',
     'pricing_page.row_employees' => 'Employees',
     'pricing_page.included' => 'Included',
     'pricing_page.not_included' => 'Not included',
@@ -46,11 +46,11 @@ return [
     'pricing_page.col_payroll' => 'Premium with payroll',
 
     'pricing_page.intro_title' => 'What the paid plans add',
-    'pricing_page.intro_text' => 'Premium adds more receipt scanning and unlimited invoicing with online payments. Premium with payroll adds payroll for Canada, the US, India, Singapore and South Africa on top of everything in Premium.',
+    'pricing_page.intro_text' => 'Premium adds more receipt scanning and unlimited invoicing with online payments. Premium with payroll adds payroll for Canada, the US, India, Ireland, Singapore and South Africa on top of everything in Premium.',
 
     'pricing_page.payroll_label' => 'Included in Premium with payroll',
     'pricing_page.payroll_title' => 'Run payroll in the same app as your books',
-    'pricing_page.payroll_text' => "In Canada, Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. In the US, it works out federal, state and local taxes for every state. In India, Singapore and South Africa, it works out each country's own deductions, such as PF and ESI, CPF, or PAYE and UIF. Pay your staff, then print pay stubs and get your year-end forms ready to file.",
+    'pricing_page.payroll_text' => "In Canada, Argo Books works out CPP, EI and income tax for every province and territory, with Quebec handled through QPP, QPIP and Quebec income tax. In the US, it works out federal, state and local taxes for every state. In India, Ireland, Singapore and South Africa, it works out each country's own deductions, such as PF and ESI, USC and PRSI, CPF, or PAYE and UIF. Pay your staff, then print pay stubs and get your year-end forms ready to file.",
     'pricing_page.payroll_point1' => "Rates from the CRA's published payroll formulas, and from the IRS and each state",
     'pricing_page.payroll_point2' => 'Pay stubs, T4 slips and the T4 summary file, or W-2s and the SSA file',
     'pricing_page.payroll_point3' => 'No charge per employee or per pay run',
@@ -93,7 +93,7 @@ return [
     'pricing_page.faq2_p1' => 'Premium includes unlimited invoicing, {scans} AI receipt scans per month, predictive analytics that forecast trends in your data, biometric login (Windows Hello, Touch ID or your Linux login), and priority customer support.',
     'pricing_page.faq2_price' => 'Premium is available at {prices}. The annual plan saves you {savings} per year.',
     'pricing_page.faq3_q' => 'What is the difference between Premium and Premium with payroll?',
-    'pricing_page.faq3_p1' => 'Premium with payroll is everything in Premium, plus payroll for Canada, the US, India, Singapore and South Africa. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file.',
+    'pricing_page.faq3_p1' => 'Premium with payroll is everything in Premium, plus payroll for Canada, the US, India, Ireland, Singapore and South Africa. Run payroll yourself, right in your books, for one price with no per-employee fees. Argo Books prepares the figures and forms; you pay your employees and file.',
     'pricing_page.faq3_premium' => 'Premium is {premium}.',
     'pricing_page.faq3_both' => 'Premium is {premium}. Premium with payroll is {payroll}.',
     'pricing_page.faq3_schema_prices' => 'Premium is {premium}, and Premium with payroll is {payroll}.',

@@ -42,7 +42,7 @@ if (is_array($mileage)) {
         }
     }
 }
-$payrollCountries = ['CA' => true, 'IN' => true, 'SG' => true, 'US' => true, 'ZA' => true];
+$payrollCountries = ['CA' => true, 'IE' => true, 'IN' => true, 'SG' => true, 'US' => true, 'ZA' => true];
 
 $countryNotes = [
     'GB' => [
@@ -50,6 +50,13 @@ $countryNotes = [
         'paragraphs' => [
             'Argo Books works out the figures for each VAT return, but it can\'t send them to HMRC. VAT returns must be sent from software HMRC recognises, so your return goes through your accountant or a product on HMRC\'s list.',
             'Sole traders and landlords with income from self-employment and property over &pound;50,000 must also send HMRC quarterly updates from Making Tax Digital software, and from April 2027 the limit is &pound;30,000. HMRC isn\'t taking on new software for these updates at the moment and expects to share its plans in early 2027, so Argo Books can\'t send them yet. Below the limit, you file your Self Assessment return as before, and the <a class="link" href="../features/tax-return-summary.php">Tax Return Summary</a> lays out your self-employment pages for it.',
+        ],
+    ],
+    'IE' => [
+        'title' => 'Payroll in Ireland',
+        'paragraphs' => [
+            'Payroll runs weekly, fortnightly, four-weekly or monthly pay with income tax (PAYE) and USC from each employee\'s Revenue Payroll Notification, PRSI and MyFutureFund auto-enrolment, plus benefits in kind, pensions, Local Property Tax and statutory sick pay. Argo Books makes the RPN request files and reads the RPN file ROS gives back, makes the payroll submission file you upload in ROS on or before each pay date, and makes the MyFutureFund contribution file for the employer portal and the Enhanced Reporting file. It gives you payslips and the monthly totals for checking Revenue\'s statement.',
+            'Not included: sending submissions to ROS or MyFutureFund straight from the app; twice-monthly, quarterly or irregular pay; PRSI Classes B, C, D, H, K and P; redundancy and ex gratia lump sums; share-based pay; paying Revenue, MyFutureFund or employees from the app; more than one employer registration number per company; and pay dates before 2027.',
         ],
     ],
     'IN' => [
@@ -188,7 +195,7 @@ include __DIR__ . '/../../docs-header.php';
             <ul>
                 <li><strong>Currency:</strong> the currency the country uses. A company can keep its books in any currency, and Argo Books checks with you if it doesn't match the company's country.</li>
                 <li><strong>Sales tax:</strong> Argo Books knows the country's sales tax rules and files each period with its due date. See <a class="link" href="../features/sales-tax.php">Sales Tax</a>.</li>
-                <li><strong>Payroll:</strong> pay runs with the country's tax deductions, pay stubs and year-end forms. Payroll is available in Canada, India, Singapore, South Africa and the United States. See <a class="link" href="../features/payroll.php">Payroll</a>.</li>
+                <li><strong>Payroll:</strong> pay runs with the country's tax deductions, pay stubs and year-end forms. Payroll is available in Canada, India, Ireland, Singapore, South Africa and the United States. See <a class="link" href="../features/payroll.php">Payroll</a>.</li>
                 <li><strong>Mileage rates:</strong> trips are logged at the country's official rate per mile or kilometre. See <a class="link" href="../features/mileage-log.php">Mileage Log</a>.</li>
             </ul>
 

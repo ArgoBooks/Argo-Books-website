@@ -123,14 +123,23 @@ final class StripePortalSetupTest extends TestCase
         $this->assertSame(['price_argo_premium_payroll_monthly_usd_12_120_24_240_excl', 'price_argo_premium_payroll_yearly_usd_12_120_24_240_excl'], $offered['argo_books_premium_payroll']);
     }
 
+    public function test_a_euro_group_takes_payroll_from_irelands_price(): void
+    {
+        $this->openPage(['premium_group' => 'eur_9_90_incl']);
+
+        $offered = $this->offered();
+        $this->assertSame(['price_argo_premium_monthly_eur_9_90_incl', 'price_argo_premium_yearly_eur_9_90_incl'], $offered['argo_books_premium']);
+        $this->assertSame(['price_argo_premium_payroll_monthly_eur_10_100_20_200_incl', 'price_argo_premium_payroll_yearly_eur_10_100_20_200_incl'], $offered['argo_books_premium_payroll']);
+    }
+
     public function test_a_group_with_no_payroll_price_in_its_currency_offers_premium_only(): void
     {
         $this->openPage([
-            'premium_group' => 'eur_9_90_incl',
+            'premium_group' => 'gbp_8_80_incl',
             'switch' => ['subscription' => 'sub_test', 'item' => 'si_test', 'plan' => 'premium_payroll', 'cycle' => 'monthly'],
         ]);
 
-        $this->assertSame(['argo_books_premium' => ['price_argo_premium_monthly_eur_9_90_incl', 'price_argo_premium_yearly_eur_9_90_incl']], $this->offered());
+        $this->assertSame(['argo_books_premium' => ['price_argo_premium_monthly_gbp_8_80_incl', 'price_argo_premium_yearly_gbp_8_80_incl']], $this->offered());
         $this->assertArrayNotHasKey('flow_data', $this->posted('/v1/billing_portal/sessions')['params']);
     }
 

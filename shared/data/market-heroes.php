@@ -221,8 +221,8 @@ return [
         ],
     ],
     'IE' => [
-        'lines' => ['Irish accounting', 'for sole traders and', 'small businesses'],
-        'subtitle' => 'Send invoices, scan receipts and work out your VAT for each period. Get your Form 11 figures line by line, ready to enter in ROS. Works offline, free to start, no accounting knowledge needed.',
+        'lines' => ['Irish accounting', 'and payroll for', 'small businesses'],
+        'subtitle' => 'Send invoices, scan receipts and work out your VAT for each period. Get your Form 11 figures for ROS, and run payroll with PAYE, USC, PRSI and MyFutureFund. Works offline, free to start, no accounting knowledge needed.',
         'local' => null,
     ],
     'IL' => [

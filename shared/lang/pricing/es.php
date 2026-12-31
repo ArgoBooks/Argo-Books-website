@@ -1,11 +1,11 @@
 <?php
 return [
     'pricing_page.title' => 'Precios de Argo Books: plan Gratis y Premium accesible',
-    'pricing_page.description' => 'Precios de Argo Books. Premium cuesta {premium} CAD al mes e incluye facturas ilimitadas, pronósticos e inicio de sesión biométrico. Premium con nómina cuesta {payroll} CAD al mes y agrega nómina para Canadá, Estados Unidos, India, Singapur y Sudáfrica sin comisiones por empleado.',
+    'pricing_page.description' => 'Precios de Argo Books. Premium cuesta {premium} CAD al mes e incluye facturas ilimitadas, pronósticos e inicio de sesión biométrico. Premium con nómina cuesta {payroll} CAD al mes y agrega nómina para Canadá, Estados Unidos, India, Irlanda, Singapur y Sudáfrica sin comisiones por empleado.',
     'pricing_page.keywords' => 'precios argo books, precio software de contabilidad, facturas ilimitadas, software para negocios, suscripción premium, software contable gratis',
 
     'pricing_page.hero_title' => 'Encuentra el plan ideal para ti',
-    'pricing_page.hero_subtitle' => 'Premium agrega facturas ilimitadas, más escaneos de recibos con IA, análisis predictivo e inicio de sesión biométrico. Premium con nómina agrega nómina para Canadá, Estados Unidos, India, Singapur y Sudáfrica.',
+    'pricing_page.hero_subtitle' => 'Premium agrega facturas ilimitadas, más escaneos de recibos con IA, análisis predictivo e inicio de sesión biométrico. Premium con nómina agrega nómina para Canadá, Estados Unidos, India, Irlanda, Singapur y Sudáfrica.',
 
     'pricing_page.count_a_month' => '{count} al mes',
     'pricing_page.unlimited' => 'Ilimitado',
@@ -34,7 +34,7 @@ return [
     'pricing_page.row_api' => 'API para tu tienda y tus aplicaciones',
     'pricing_page.row_biometric' => 'Inicio de sesión con tu huella o tu rostro',
     'pricing_page.row_support' => 'Soporte prioritario',
-    'pricing_page.row_payroll' => 'Nómina para Canadá, Estados Unidos, India, Singapur y Sudáfrica, con formularios de fin de año',
+    'pricing_page.row_payroll' => 'Nómina para Canadá, Estados Unidos, India, Irlanda, Singapur y Sudáfrica, con formularios de fin de año',
     'pricing_page.row_employees' => 'Empleados',
     'pricing_page.included' => 'Incluido',
     'pricing_page.not_included' => 'No incluido',
@@ -45,11 +45,11 @@ return [
     'pricing_page.col_payroll' => 'Premium con nómina',
 
     'pricing_page.intro_title' => 'Lo que agregan los planes de pago',
-    'pricing_page.intro_text' => 'Premium agrega más escaneos de recibos y facturación ilimitada con pagos en línea. Premium con nómina agrega nómina para Canadá, Estados Unidos, India, Singapur y Sudáfrica, además de todo lo que incluye Premium.',
+    'pricing_page.intro_text' => 'Premium agrega más escaneos de recibos y facturación ilimitada con pagos en línea. Premium con nómina agrega nómina para Canadá, Estados Unidos, India, Irlanda, Singapur y Sudáfrica, además de todo lo que incluye Premium.',
 
     'pricing_page.payroll_label' => 'Incluido en Premium con nómina',
     'pricing_page.payroll_title' => 'Procesa la nómina en la misma app que tu contabilidad',
-    'pricing_page.payroll_text' => 'En Canadá, Argo Books calcula el CPP, el EI y el impuesto sobre la renta de cada provincia y territorio, y en Quebec aplica el QPP, el QPIP y el impuesto de Quebec. En Estados Unidos, calcula los impuestos federales, estatales y locales de cada estado. En India, Singapur y Sudáfrica, calcula las deducciones propias de cada país, como PF y ESI, CPF, o PAYE y UIF. Paga a tu personal, imprime los recibos de nómina y deja listos tus formularios de fin de año.',
+    'pricing_page.payroll_text' => 'En Canadá, Argo Books calcula el CPP, el EI y el impuesto sobre la renta de cada provincia y territorio, y en Quebec aplica el QPP, el QPIP y el impuesto de Quebec. En Estados Unidos, calcula los impuestos federales, estatales y locales de cada estado. En India, Irlanda, Singapur y Sudáfrica, calcula las deducciones propias de cada país, como PF y ESI, USC y PRSI, CPF, o PAYE y UIF. Paga a tu personal, imprime los recibos de nómina y deja listos tus formularios de fin de año.',
     'pricing_page.payroll_point1' => 'Tasas tomadas de las fórmulas de nómina que publica la CRA, del IRS y de cada estado',
     'pricing_page.payroll_point2' => 'Recibos de nómina, comprobantes T4 y el archivo del resumen T4, o formularios W-2 y el archivo para la SSA',
     'pricing_page.payroll_point3' => 'Sin cargos por empleado ni por cada nómina procesada',
@@ -92,7 +92,7 @@ return [
     'pricing_page.faq2_p1' => 'Premium incluye facturación ilimitada, {scans} escaneos de recibos con IA al mes, análisis predictivo que pronostica las tendencias de tus datos, inicio de sesión biométrico (Windows Hello, Touch ID o el inicio de sesión de Linux) y soporte prioritario.',
     'pricing_page.faq2_price' => 'Premium cuesta {prices}. El plan anual te ahorra {savings} al año.',
     'pricing_page.faq3_q' => '¿Cuál es la diferencia entre Premium y Premium con nómina?',
-    'pricing_page.faq3_p1' => 'Premium con nómina incluye todo lo de Premium, más nómina para Canadá, Estados Unidos, India, Singapur y Sudáfrica. Gestiona tú mismo la nómina, directamente en tu contabilidad, por un precio único sin comisiones por empleado. Argo Books prepara las cifras y los formularios; tú pagas a tus empleados y presentas las declaraciones.',
+    'pricing_page.faq3_p1' => 'Premium con nómina incluye todo lo de Premium, más nómina para Canadá, Estados Unidos, India, Irlanda, Singapur y Sudáfrica. Gestiona tú mismo la nómina, directamente en tu contabilidad, por un precio único sin comisiones por empleado. Argo Books prepara las cifras y los formularios; tú pagas a tus empleados y presentas las declaraciones.',
     'pricing_page.faq3_premium' => 'Premium cuesta {premium}.',
     'pricing_page.faq3_both' => 'Premium cuesta {premium}. Premium con nómina cuesta {payroll}.',
     'pricing_page.faq3_schema_prices' => 'Premium cuesta {premium}, y Premium con nómina cuesta {payroll}.',
