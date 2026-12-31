@@ -2,7 +2,7 @@
 // Premium's own price in each country's currency. Countries that share a currency, amounts and tax treatment share one set of Stripe prices.
 
 /** Countries whose businesses Premium with payroll runs payroll for: the only ones whose pricing cards show it and that get a payroll price of their own, while a buyer anywhere Premium is sold can still buy it at the CAD price. */
-const PREMIUM_PAYROLL_COUNTRIES = ['CA', 'IN', 'SG', 'US', 'ZA'];
+const PREMIUM_PAYROLL_COUNTRIES = ['CA', 'IE', 'IN', 'SG', 'US', 'ZA'];
 
 /** Countries Stripe Managed Payments refuses to sell to, where Premium can't be bought. */
 const PREMIUM_UNSOLD_COUNTRIES = ['AC', 'CN', 'CU', 'IR', 'KP', 'RU', 'SY', 'TA', 'XK'];
@@ -42,7 +42,7 @@ function premium_local_price_table(): array
         'HR' => ['currency' => 'EUR', 'monthly' => 5, 'yearly' => 50, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 7.66],
         'HU' => ['currency' => 'HUF', 'monthly' => 1490, 'yearly' => 14900, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 6.24],
         'ID' => ['currency' => 'IDR', 'monthly' => 79000, 'yearly' => 790000, 'tax_included' => false, 'tax' => 'VAT', 'cad_at_set' => 6.14],
-        'IE' => ['currency' => 'EUR', 'monthly' => 10, 'yearly' => 100, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 15.32],
+        'IE' => ['currency' => 'EUR', 'monthly' => 10, 'yearly' => 100, 'payroll_monthly' => 20, 'payroll_yearly' => 200, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 15.32],
         'IL' => ['currency' => 'ILS', 'monthly' => 39, 'yearly' => 390, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 16.87],
         'IN' => ['currency' => 'INR', 'monthly' => 399, 'yearly' => 3999, 'payroll_monthly' => 799, 'payroll_yearly' => 7999, 'tax_included' => true, 'tax' => 'GST', 'cad_at_set' => 6.12],
         'IS' => ['currency' => 'ISK', 'monthly' => 1990, 'yearly' => 19900, 'tax_included' => true, 'tax' => 'VAT', 'cad_at_set' => 22.49],

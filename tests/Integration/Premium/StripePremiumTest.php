@@ -885,7 +885,7 @@ final class StripePremiumTest extends IntegrationTestCase
 
     public function test_payroll_is_charged_in_each_payroll_countrys_own_currency(): void
     {
-        foreach (['US', 'ZA', 'SG', 'IN'] as $country) {
+        foreach (['US', 'ZA', 'SG', 'IN', 'IE'] as $country) {
             premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', ['country' => $country], 'premium_payroll');
         }
         premium_start_checkout($this->pdo, $this->userId, $this->email, 'yearly', [], 'premium_payroll');
@@ -895,8 +895,9 @@ final class StripePremiumTest extends IntegrationTestCase
         $this->assertSame(['zar_99_990_199_1990_incl', 'zar'], [$checkouts[1]['group'], $checkouts[1]['params']['currency']]);
         $this->assertSame(['sgd_12_120_24_240_incl', 'sgd'], [$checkouts[2]['group'], $checkouts[2]['params']['currency']]);
         $this->assertSame(['inr_399_3999_799_7999_incl', 'inr'], [$checkouts[3]['group'], $checkouts[3]['params']['currency']]);
-        $this->assertSame('cad', $checkouts[4]['group']);
-        $this->assertArrayNotHasKey('currency', $checkouts[4]['params']);
+        $this->assertSame(['eur_10_100_20_200_incl', 'eur'], [$checkouts[4]['group'], $checkouts[4]['params']['currency']]);
+        $this->assertSame('cad', $checkouts[5]['group']);
+        $this->assertArrayNotHasKey('currency', $checkouts[5]['params']);
     }
 
     public function test_payroll_is_bought_at_the_cad_price_outside_the_payroll_countries(): void
@@ -1016,9 +1017,9 @@ final class StripePremiumTest extends IntegrationTestCase
 
         $call = $this->portalCalls()[0];
         $this->assertSame('eur_9_90_incl', $call['premium_group']);
-        $this->assertNull($call['payroll_group']);
+        $this->assertSame('eur_10_100_20_200_incl', $call['payroll_group']);
         $this->assertTrue($call['plan_switching']);
-        $this->assertFalse(premium_can_add_payroll($row, 'DE'));
+        $this->assertTrue(premium_can_add_payroll($row, 'DE'));
     }
 
     public function test_a_payroll_subscriber_moves_down_to_their_own_countrys_premium_price(): void
