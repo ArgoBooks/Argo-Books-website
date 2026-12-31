@@ -414,6 +414,12 @@ function refund_classify_provider_status(string $provider, ?string $status): str
             if ($s === 'COMPLETED') return 'completed';
             if ($s === 'REJECTED' || $s === 'FAILED') return 'failed';
             return 'processing';
+        case 'razorpay':
+            // Refund.status: pending | processed | failed
+            $s = strtolower($status);
+            if ($s === 'processed') return 'completed';
+            if ($s === 'failed') return 'failed';
+            return 'processing';
         default:
             return 'processing';
     }
@@ -546,6 +552,12 @@ function refund_execute_against_provider(PDO $pdo, array $company, int $request_
                 $result = refund_square_issue($company, $req);
                 $refund_id = $result['refund']['id'] ?? null;
                 $status = $result['refund']['status'] ?? null;
+                break;
+            case 'razorpay':
+                require_once __DIR__ . '/refunds/_provider_razorpay.php';
+                $result = refund_razorpay_issue($company, $req);
+                $refund_id = $result['id'] ?? null;
+                $status = $result['status'] ?? null;
                 break;
             default:
                 throw new RuntimeException("Unsupported provider: {$req['provider']}");

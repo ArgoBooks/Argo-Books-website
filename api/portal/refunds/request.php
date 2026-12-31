@@ -49,7 +49,7 @@ with_idempotency($pdo, (int)$company['id'], $raw, function() use ($pdo, $company
     }
 
     $provider = strtolower((string)$body['provider']);
-    if (!in_array($provider, ['stripe','paypal','square'], true)) {
+    if (!in_array($provider, ['stripe','paypal','square','razorpay'], true)) {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'UNSUPPORTED_PROVIDER']);
         return;
@@ -74,6 +74,10 @@ with_idempotency($pdo, (int)$company['id'], $raw, function() use ($pdo, $company
         case 'square':
             require_once __DIR__ . '/_provider_square.php';
             refund_square_preflight($company, (string)$body['provider_payment_id'], $amount_cents);
+            break;
+        case 'razorpay':
+            require_once __DIR__ . '/_provider_razorpay.php';
+            refund_razorpay_preflight($company, (string)$body['provider_payment_id'], $amount_cents, (string)$body['currency']);
             break;
     }
 

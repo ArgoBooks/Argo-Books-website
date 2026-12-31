@@ -23,6 +23,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../api/portal/_audit.php';
 require_once __DIR__ . '/../api/portal/_refund_helpers.php';
 require_once __DIR__ . '/../api/portal/refunds/_provider_stripe.php';
+require_once __DIR__ . '/../api/portal/refunds/_provider_razorpay.php';
 require_once __DIR__ . '/lib/run_tracker.php';
 
 global $pdo;
@@ -32,7 +33,8 @@ $runId = cron_run_start($pdo, 'refund_stale_processing_reconcile');
 try {
 
 $stmt = $pdo->query("
-    SELECT r.*, c.environment, c.stripe_account_id
+    SELECT r.*, c.environment, c.stripe_account_id,
+           c.razorpay_account_id, c.razorpay_access_token, c.razorpay_token_expires_at, c.razorpay_mode
     FROM refund_requests r
     INNER JOIN portal_companies c ON c.id = r.company_id
     WHERE r.state = 'processing'
@@ -43,6 +45,29 @@ $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 $reconciled = 0;
 foreach ($rows as $r) {
+    if ($r['provider'] === 'razorpay') {
+        // Razorpay tokens only work in the mode this site runs in, so a refund from the other environment is left to its own webhook.
+        if ($r['environment'] !== current_environment()) {
+            continue;
+        }
+        try {
+            $company = [
+                'id' => (int)$r['company_id'],
+                'environment' => $r['environment'],
+                'razorpay_account_id' => $r['razorpay_account_id'],
+                'razorpay_access_token' => $r['razorpay_access_token'],
+                'razorpay_token_expires_at' => $r['razorpay_token_expires_at'],
+                'razorpay_mode' => $r['razorpay_mode'],
+            ];
+            if (refund_razorpay_reconcile($pdo, $r, $company)) {
+                $reconciled++;
+            }
+        } catch (\Throwable $e) {
+            error_log("stale_processing_reconcile (request {$r['id']}): " . $e->getMessage());
+        }
+        continue;
+    }
+
     if ($r['provider'] !== 'stripe') {
         // PayPal/Square reconciliation is wired into their webhook handlers
         // and provider adapters; skip here for now.

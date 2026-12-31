@@ -31,7 +31,8 @@ try {
 $stmt = $pdo->query("
     SELECT r.*, c.id AS cid, c.locked, c.lock_reason, c.email_verified_at,
            c.owner_email, c.stripe_account_id, c.environment, c.created_at AS company_created_at,
-           c.paypal_merchant_id, c.square_merchant_id, c.square_access_token, c.square_location_id
+           c.paypal_merchant_id, c.square_merchant_id, c.square_access_token, c.square_location_id,
+           c.razorpay_account_id, c.razorpay_access_token, c.razorpay_token_expires_at, c.razorpay_mode
     FROM refund_requests r
     INNER JOIN portal_companies c ON c.id = r.company_id
     WHERE r.state = 'cooling_off' AND r.cooling_off_until <= NOW()
@@ -68,6 +69,10 @@ foreach ($rows as $row) {
         'square_merchant_id' => $row['square_merchant_id'],
         'square_access_token' => $row['square_access_token'],
         'square_location_id' => $row['square_location_id'],
+        'razorpay_account_id' => $row['razorpay_account_id'],
+        'razorpay_access_token' => $row['razorpay_access_token'],
+        'razorpay_token_expires_at' => $row['razorpay_token_expires_at'],
+        'razorpay_mode' => $row['razorpay_mode'],
         'created_at' => $row['company_created_at'],
         'customer_name' => $row['customer_name'] ?? null,
     ];
