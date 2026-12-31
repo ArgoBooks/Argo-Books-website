@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/pricing.php';
 require_once __DIR__ . '/../resources/icons.php';
 require_once __DIR__ . '/../track_referral.php';
 require_once __DIR__ . '/../partials/fonts.php';
+require_once __DIR__ . '/../premium_referral_offer.php';
 
 $pricing = get_pricing_config();
 $plans = get_plan_features();
@@ -34,6 +35,9 @@ $localPremiumSavings = $localPremium['exact']
     ? $localAmount($localPremium['savings'])
     : premium_cad_amount($localPremium['cad_monthly'] * 12 - $localPremium['cad_yearly']);
 $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPrice, 0) . ' CAD/month for unlimited invoices, forecasts and biometric login. Premium with payroll is $' . number_format($payrollMonthlyPrice, 0) . ' CAD/month and adds payroll for Canada, the US, India, Singapore and South Africa with no per-employee fees.';
+
+// The Premium card carries the free-month offer, so the header bar would repeat it.
+$hide_offer_bar = true;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -192,6 +196,7 @@ $metaDescription = 'Argo Books Pricing. Premium is $' . number_format($monthlyPr
             $pricingCardsOptions = [
                 'free_cta_url'     => '../downloads/',
                 'premium_cta_url'  => 'premium/',
+                'trial_days'       => premium_referral_trial_days(),
             ];
             include __DIR__ . '/../partials/pricing-cards.php';
             ?>

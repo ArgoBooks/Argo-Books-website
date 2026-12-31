@@ -15,6 +15,7 @@
  * Optional caller-provided overrides (set $pricingCardsOptions before include):
  *   - free_cta_url, free_cta_text
  *   - premium_cta_url, premium_cta_text
+ *   - trial_days: free days checkout will give this visitor, from premium_referral_trial_days()
  */
 
 require_once __DIR__ . '/../config/pricing.php';
@@ -63,6 +64,25 @@ $pcPremiumText = $pcOpts['premium_cta_text'] ?? t_raw('pricing.premium_cta');
 
 // Base URL without a billing param; the toggle script appends the live cycle.
 $pcPremiumBase = $pcPremiumUrl;
+
+$pcTrialDays = $pcSellable ? (int) ($pcOpts['trial_days'] ?? 0) : 0;
+$pcTrial = null;
+if ($pcTrialDays > 0) {
+    require_once __DIR__ . '/../premium_referral_offer.php';
+    $pcTrial = premium_referral_offer_text($pcTrialDays);
+    foreach (array_keys($pcCards) as $pcPlan) {
+        $pcPlanPrices = $pcPrices['plans'][$pcPlan];
+        // A converted price is set in CAD, so the charge after the free days is stated in CAD.
+        $pcThen = fn(string $cycle) => $pcPlanPrices['exact']
+            ? premium_money_with_code($pcPlanPrices[$cycle], $pcPlanPrices['currency'])
+            : premium_cad_amount($pcPlanPrices['cad_' . $cycle]);
+        $pcTrial[$pcPlan] = [
+            'monthly' => 'Then ' . $pcThen('monthly') . ' a month. Cancel before your first charge and pay nothing.',
+            'yearly' => 'Then ' . $pcThen('yearly') . ' a year. Cancel before your first charge and pay nothing.',
+        ];
+    }
+    $pcPremiumText = $pcTrial['button'];
+}
 ?>
 <?php if ($pcSellable): ?>
 <div class="pcards-toggle" role="tablist" aria-label="<?= t('pricing.cycle') ?>">
@@ -132,6 +152,9 @@ $pcPremiumBase = $pcPremiumUrl;
                  only the number changes, and the struck-out line below always
                  occupies its row (hidden on monthly), so switching cycle never
                  shifts the CTA underneath. -->
+            <?php if ($pcTrial): ?>
+            <p class="pcard-trial"><?= htmlspecialchars($pcTrial['headline']) ?></p>
+            <?php endif; ?>
             <div class="pcard-price">
                 <div class="pcard-amount-row">
                     <span class="pcard-currency"><?= $pcCards['premium']['prefix'] ?></span>
@@ -142,11 +165,16 @@ $pcPremiumBase = $pcPremiumUrl;
                 <div class="pcard-strike" data-cycle="yearly"><?= $pcCards['premium']['strike'] ?></div>
                 <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true"><?= $pcCards['premium']['strike'] ?></div>
             </div>
+            <?php if ($pcTrial): ?>
+            <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcTrial['premium']['monthly']) ?></p>
+            <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcTrial['premium']['yearly']) ?></p>
+            <?php else: ?>
             <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcCards['premium']['billed_monthly']) ?></p>
             <!-- The headline figure is the per-month equivalent so it compares
                  like-for-like against the monthly plan, but the amount actually
                  charged today has to be stated or checkout comes as a surprise. -->
             <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcCards['premium']['billed_yearly']) ?></p>
+            <?php endif; ?>
             <?php if ($pcCards['premium']['tax_note'] !== null): ?>
             <p class="pcard-alt"><?= htmlspecialchars($pcCards['premium']['tax_note']) ?></p>
             <?php endif; ?>
@@ -172,6 +200,9 @@ $pcPremiumBase = $pcPremiumUrl;
         <p class="pcard-name"><?= t('pricing.payroll_name', ['{chip}' => '<span class="pcard-chip pcard-chip-premium">', '{/chip}' => '</span>']) ?></p>
         <p class="pcard-pitch"><?= t('pricing.payroll_pitch') ?></p>
         <div class="pcard-price-block">
+            <?php if ($pcTrial): ?>
+            <p class="pcard-trial"><?= htmlspecialchars($pcTrial['headline']) ?></p>
+            <?php endif; ?>
             <div class="pcard-price">
                 <div class="pcard-amount-row">
                     <span class="pcard-currency"><?= $pcCards['premium_payroll']['prefix'] ?></span>
@@ -182,8 +213,13 @@ $pcPremiumBase = $pcPremiumUrl;
                 <div class="pcard-strike" data-cycle="yearly"><?= $pcCards['premium_payroll']['strike'] ?></div>
                 <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true"><?= $pcCards['premium_payroll']['strike'] ?></div>
             </div>
+            <?php if ($pcTrial): ?>
+            <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcTrial['premium_payroll']['monthly']) ?></p>
+            <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcTrial['premium_payroll']['yearly']) ?></p>
+            <?php else: ?>
             <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcCards['premium_payroll']['billed_monthly']) ?></p>
             <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcCards['premium_payroll']['billed_yearly']) ?></p>
+            <?php endif; ?>
             <?php if ($pcCards['premium_payroll']['tax_note'] !== null): ?>
             <p class="pcard-alt"><?= htmlspecialchars($pcCards['premium_payroll']['tax_note']) ?></p>
             <?php endif; ?>

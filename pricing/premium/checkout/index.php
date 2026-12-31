@@ -88,6 +88,8 @@ if ($unsold) {
         http_response_code(503);
     }
 }
+
+$hide_offer_bar = true;
 ?>
 <!DOCTYPE html>
 <html lang="en">

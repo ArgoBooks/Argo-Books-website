@@ -5,7 +5,25 @@ $base = site_base_path();
 
 // Pages that are themselves the download destination set $hide_header_cta = true.
 $show_header_cta = empty($hide_header_cta);
+
+// The visitor's referral lives in the session, so pages without one skip the offer bar, as do pages that set $hide_offer_bar and visitors who closed it.
+$header_offer_days = 0;
+if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_status() === PHP_SESSION_ACTIVE) {
+  require_once __DIR__ . '/../../premium_referral_offer.php';
+  $header_offer_days = premium_referral_trial_days();
+}
 ?>
+<?php if ($header_offer_days > 0): ?>
+<div class="offer-bar" id="offer-bar">
+  <p class="offer-bar-text">
+    <span><?= htmlspecialchars(premium_referral_offer_text($header_offer_days)['bar']) ?></span>
+    <a class="offer-bar-link" href="<?= $base ?>pricing/">See Premium</a>
+  </p>
+  <button type="button" class="offer-bar-close" aria-label="Close">
+    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+  </button>
+</div>
+<?php endif; ?>
 <!-- BURGER MENU -->
 <input class="menu-btn" type="checkbox" id="menu-btn" onclick="headerToggleMenu()">
 <label class="menu-icon" id="menu-icon" for="menu-btn"><span class="nav-icon"></span></label>
@@ -202,6 +220,16 @@ $show_header_cta = empty($hide_header_cta);
       if (!dropdownLi.contains(e.target)) {
         dropdownLi.classList.remove('dropdown-open');
       }
+    });
+  })();
+
+  (function() {
+    var offerBar = document.getElementById('offer-bar');
+    if (!offerBar) return;
+    offerBar.querySelector('.offer-bar-close').addEventListener('click', function() {
+      // A cookie with no expiry lasts until the browser closes, and the server leaves the bar out of every page while it is set.
+      document.cookie = 'argo_offer_bar=closed; path=/; SameSite=Lax';
+      offerBar.remove();
     });
   })();
 </script>
