@@ -8,6 +8,7 @@ require_once __DIR__ . '/config/pricing.php';
 require_once __DIR__ . '/email_sender.php';
 require_once __DIR__ . '/track_referral_event.php';
 require_once __DIR__ . '/community/affiliate/affiliate_functions.php';
+require_once __DIR__ . '/refer_friend.php';
 
 const PREMIUM_STRIPE_PRODUCT_ID = 'argo_books_premium';
 const PREMIUM_PAYROLL_STRIPE_PRODUCT_ID = 'argo_books_premium_payroll';
@@ -118,6 +119,12 @@ function premium_stripe(string $op, mixed $arg = null): array
             'subscription.cancel' => $client->subscriptions->cancel($arg),
             'subscription.cancel_at_period_end' => premium_stripe_cancel_at_period_end($client, $arg),
             'subscription.end_replaced' => premium_stripe_end_replaced($client, $arg['id'], $arg['replaced_by']),
+            // Stripe moves a subscription's next payment to the end of a free trial, and proration_behavior none charges nothing for the days in between.
+            'subscription.push_back' => $client->subscriptions->update(
+                $arg['id'],
+                ['trial_end' => $arg['trial_end'], 'proration_behavior' => 'none'],
+                ['idempotency_key' => $arg['idempotency_key']]
+            ),
             'invoice_payments.for_payment_intent' => $client->invoicePayments->all([
                 'payment' => ['type' => 'payment_intent', 'payment_intent' => $arg],
                 'limit' => 1,
@@ -509,6 +516,12 @@ function premium_start_checkout(PDO $pdo, int $userId, string $email, string $cy
     }
 
     $trialDays = $replaces !== null ? 0 : premium_affiliate_trial_days($pdo, $userId, (string) ($attribution['source_code'] ?? ''));
+    $referOffer = $replaces !== null ? null : refer_checkout_offer($pdo, $userId, $attribution);
+    if ($referOffer !== null) {
+        $trialDays = max($trialDays, $referOffer['days']);
+        $params['metadata']['argo_refer_link'] = (string) $referOffer['link_id'];
+        $params['subscription_data']['metadata']['argo_refer_link'] = (string) $referOffer['link_id'];
+    }
     if ($trialDays > 0) {
         $params['subscription_data']['trial_period_days'] = $trialDays;
     }
@@ -804,6 +817,12 @@ function premium_after_signup(PDO $pdo, array $row, array $meta, float $paidAmou
         ]);
     } catch (Throwable $e) {
         error_log("premium: could not tag Stripe subscription {$row['stripe_subscription_id']}: " . $e->getMessage());
+    }
+
+    try {
+        refer_record_join($pdo, $row, $meta);
+    } catch (Throwable $e) {
+        error_log('premium: could not record the Refer a friend join: ' . $e->getMessage());
     }
 
     if ($sourceCode !== null) {

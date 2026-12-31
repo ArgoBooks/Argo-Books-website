@@ -255,6 +255,8 @@ function rate_limits(): array
 
         // The desktop reads its trial once per launch, so this only stops a script hammering it.
         'premium_trial_status_ip' => [_rl_env('RL_PREMIUM_TRIAL_STATUS_IP_MAX', 60), _rl_env('RL_PREMIUM_TRIAL_STATUS_IP_WINDOW', 3600)],
+        // The Refer a friend window reads its link when it opens and a free copy checks once per launch, so this only stops a script making links.
+        'refer_status_ip' => [_rl_env('RL_REFER_STATUS_IP_MAX', 60), _rl_env('RL_REFER_STATUS_IP_WINDOW', 3600)],
     ];
 
     $limits = [];
