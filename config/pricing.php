@@ -643,7 +643,8 @@ function _pricing_format_amount($amount, $forceDecimals = null) {
  * @return float Fee amount rounded to 2 decimal places
  */
 function calculate_invoice_processing_fee($amount, $currency = 'CAD') {
-    if ($amount <= 0) {
+    // Indian rules bar adding card and UPI fees to a rupee payment, matching ProcessingFee.AppliesTo() in the desktop app.
+    if ($amount <= 0 || strtoupper((string) $currency) === 'INR') {
         return 0.00;
     }
 
