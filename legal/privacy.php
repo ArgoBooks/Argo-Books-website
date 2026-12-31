@@ -556,6 +556,7 @@
                     described under "Shopify App".</li>
                 <li><strong>Resend</strong>: sending email, such as invoices, account notices, license keys and setup tips.</li>
                 <li><strong>Cloudflare</strong>: checking that form and scanner submissions come from a person.</li>
+                <li><strong>ipinfo</strong>: your IP address, to find which country you are visiting from.</li>
                 <li><strong>Open Exchange Rates</strong>: currency rates, requested without sending anything
                     that describes you.</li>
                 <li><strong>US Census Bureau</strong>: a street address, city, state and ZIP code, only when you
@@ -597,7 +598,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: December 30, 2026</p>
+            <p class="last-updated">Last updated: December 31, 2026</p>
         </div>
     </div>
 
