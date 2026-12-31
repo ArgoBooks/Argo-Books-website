@@ -15,6 +15,36 @@ declare(strict_types=1);
  *   hard_block  → state=failed + portal_companies.locked = 1
  */
 
+require_once __DIR__ . '/../../../config/pricing.php';
+
+/** Today's refunds in Canadian cents, the currency the new and young account floors are set in, with the current request added. */
+function refund_today_cad_cents(PDO $pdo, int $company_id, int $amount_cents, string $currency): int {
+    $stmt = $pdo->prepare("
+        SELECT currency, COALESCE(SUM(amount_cents), 0) AS cents
+        FROM refund_requests
+        WHERE company_id = ?
+          AND state IN ('cooling_off','processing','completed')
+          AND created_at >= CURDATE()
+        GROUP BY currency
+    ");
+    $stmt->execute([$company_id]);
+    $byCurrency = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $byCurrency[strtoupper((string)$row['currency'])] = (int)$row['cents'];
+    }
+    $currency = strtoupper($currency);
+    $byCurrency[$currency] = ($byCurrency[$currency] ?? 0) + $amount_cents;
+
+    $rates = pricing_exchange_rates();
+    $total = 0;
+    foreach ($byCurrency as $code => $cents) {
+        // Without a rate the amount counts as it stands, which is how every currency was counted before.
+        $cad = $code === 'CAD' ? null : pricing_to_cad($cents / 100, $code, $rates);
+        $total += $cad === null ? $cents : (int)round($cad * 100);
+    }
+    return $total;
+}
+
 function refund_load_velocity_config(PDO $pdo, int $company_id): array {
     // Try company-specific override first, fall back to global default (company_id IS NULL).
     $stmt = $pdo->prepare("SELECT * FROM refund_velocity_config WHERE company_id = ?");
@@ -47,7 +77,7 @@ function refund_load_velocity_config(PDO $pdo, int $company_id): array {
     return $cfg;
 }
 
-function refund_assess_velocity(PDO $pdo, array $company, int $amount_cents): array {
+function refund_assess_velocity(PDO $pdo, array $company, int $amount_cents, string $currency = 'CAD'): array {
     $cfg = refund_load_velocity_config($pdo, (int)$company['id']);
 
     // Today's spend + count + last-hour count, INCLUDING the current request.
@@ -66,29 +96,30 @@ function refund_assess_velocity(PDO $pdo, array $company, int $amount_cents): ar
     $hour_count = (int)$row['hour_count'] + 1;
 
     $age_days = (time() - strtotime($company['created_at'] ?? 'now')) / 86400;
+    $floor_cents = $age_days < 30 ? refund_today_cad_cents($pdo, (int)$company['id'], $amount_cents, $currency) : $today_cents;
 
     // ----- New-account absolute floors (first 30 days) -----
     if ($age_days < 7) {
-        if ($today_cents >= (int)$cfg['new_account_floor_cents']) {
+        if ($floor_cents >= (int)$cfg['new_account_floor_cents']) {
             return ['tier' => 'hard_block', 'cooling_off_seconds' => 0, 'reason' => 'new_account_floor', 'today_cents' => $today_cents, 'hour_count' => $hour_count];
         }
-        if ($today_cents >= (int)$cfg['new_account_cooling_cents']) {
+        if ($floor_cents >= (int)$cfg['new_account_cooling_cents']) {
             return ['tier' => 'delayed', 'cooling_off_seconds' => (int)$cfg['cooling_off_minutes'] * 60, 'reason' => 'new_account_cooling', 'today_cents' => $today_cents, 'hour_count' => $hour_count];
         }
-        if ($today_cents >= (int)$cfg['new_account_soft_cents']) {
+        if ($floor_cents >= (int)$cfg['new_account_soft_cents']) {
             return ['tier' => 'soft_warn', 'cooling_off_seconds' => 0, 'reason' => 'new_account_soft', 'today_cents' => $today_cents, 'hour_count' => $hour_count];
         }
         return ['tier' => 'normal', 'cooling_off_seconds' => 0, 'today_cents' => $today_cents, 'hour_count' => $hour_count];
     }
 
     if ($age_days < 30) {
-        if ($today_cents >= (int)$cfg['young_account_floor_cents']) {
+        if ($floor_cents >= (int)$cfg['young_account_floor_cents']) {
             return ['tier' => 'hard_block', 'cooling_off_seconds' => 0, 'reason' => 'young_account_hard', 'today_cents' => $today_cents, 'hour_count' => $hour_count];
         }
-        if ($today_cents >= (int)$cfg['young_account_cooling_cents']) {
+        if ($floor_cents >= (int)$cfg['young_account_cooling_cents']) {
             return ['tier' => 'delayed', 'cooling_off_seconds' => (int)$cfg['cooling_off_minutes'] * 60, 'reason' => 'young_account_cool', 'today_cents' => $today_cents, 'hour_count' => $hour_count];
         }
-        if ($today_cents >= (int)$cfg['young_account_soft_cents']) {
+        if ($floor_cents >= (int)$cfg['young_account_soft_cents']) {
             return ['tier' => 'soft_warn', 'cooling_off_seconds' => 0, 'reason' => 'young_account_soft', 'today_cents' => $today_cents, 'hour_count' => $hour_count];
         }
         return ['tier' => 'normal', 'cooling_off_seconds' => 0, 'today_cents' => $today_cents, 'hour_count' => $hour_count];

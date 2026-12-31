@@ -186,6 +186,16 @@ final class RazorpayLibraryTest extends TestCase
         $this->assertFalse(razorpay_is_connected($company));
     }
 
+    public function test_a_sandbox_company_keeps_test_mode_when_a_production_cron_handles_it(): void
+    {
+        $_ENV['APP_ENV'] = 'production';
+        $company = ['environment' => 'sandbox', 'razorpay_account_id' => 'acc_1', 'razorpay_mode' => 'test'];
+
+        $this->assertSame('test', razorpay_company_mode($company));
+        $this->assertTrue(razorpay_is_connected($company));
+        $this->assertSame('test_client', razorpay_client_id(razorpay_company_mode($company)));
+    }
+
     public function test_status_fields_carry_the_error_only_while_not_connected(): void
     {
         $connected = ['razorpay_account_id' => 'acc_1', 'razorpay_mode' => 'test', 'razorpay_connect_error' => null];

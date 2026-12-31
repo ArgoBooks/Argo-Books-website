@@ -41,26 +41,32 @@ function razorpay_enabled(): bool
     return filter_var(env('RAZORPAY_ENABLED', 'false'), FILTER_VALIDATE_BOOLEAN);
 }
 
-/** Test mode on the sandbox site and live mode on production, because each mode has its own OAuth client. */
-function razorpay_mode(): string
+/** Test mode for sandbox and live mode for production, because each mode has its own OAuth client; this site's environment unless one is given. */
+function razorpay_mode(?string $environment = null): string
 {
-    return current_environment() === 'production' ? 'live' : 'test';
+    return ($environment ?? current_environment()) === 'production' ? 'live' : 'test';
 }
 
-function razorpay_setting(string $name): string
+/** The mode of the company's own environment, so a cron on one site uses the right client for the other site's companies, as Stripe and Square do. */
+function razorpay_company_mode(array $company): string
 {
-    $prefix = razorpay_mode() === 'live' ? 'RAZORPAY_LIVE_' : 'RAZORPAY_TEST_';
+    return razorpay_mode($company['environment'] ?? null);
+}
+
+function razorpay_setting(string $name, ?string $mode = null): string
+{
+    $prefix = ($mode ?? razorpay_mode()) === 'live' ? 'RAZORPAY_LIVE_' : 'RAZORPAY_TEST_';
     return trim((string) env($prefix . $name, ''));
 }
 
-function razorpay_client_id(): string
+function razorpay_client_id(?string $mode = null): string
 {
-    return razorpay_setting('CLIENT_ID');
+    return razorpay_setting('CLIENT_ID', $mode);
 }
 
-function razorpay_client_secret(): string
+function razorpay_client_secret(?string $mode = null): string
 {
-    return razorpay_setting('CLIENT_SECRET');
+    return razorpay_setting('CLIENT_SECRET', $mode);
 }
 
 function razorpay_webhook_secret(): string
@@ -169,11 +175,11 @@ function razorpay_exchange_code(string $code): array
 }
 
 /** A new token pair; Razorpay retires the old refresh token as soon as this succeeds. */
-function razorpay_refresh_tokens(string $refreshToken): array
+function razorpay_refresh_tokens(string $refreshToken, ?string $mode = null): array
 {
     $response = razorpay_http('POST', RAZORPAY_AUTH_BASE . '/token', [], [
-        'client_id' => razorpay_client_id(),
-        'client_secret' => razorpay_client_secret(),
+        'client_id' => razorpay_client_id($mode),
+        'client_secret' => razorpay_client_secret($mode),
         'grant_type' => 'refresh_token',
         'refresh_token' => $refreshToken,
     ]);
@@ -234,13 +240,13 @@ function razorpay_companies_by_account(PDO $pdo, string $accountId): array
     return $stmt->fetchAll();
 }
 
-/** Connected in this site's mode, so a company connected in test mode is never charged in live mode. */
+/** Connected in the mode of the company's environment, so a company connected in test mode is never charged in live mode. */
 function razorpay_is_connected(array $company): bool
 {
-    return !empty($company['razorpay_account_id']) && ($company['razorpay_mode'] ?? null) === razorpay_mode();
+    return !empty($company['razorpay_account_id']) && ($company['razorpay_mode'] ?? null) === razorpay_company_mode($company);
 }
 
-function razorpay_save_connection(PDO $pdo, int $companyId, array $tokens): void
+function razorpay_save_connection(PDO $pdo, int $companyId, array $tokens, ?string $mode = null): void
 {
     $expiresAt = $tokens['expires_in'] > 0 ? date('Y-m-d H:i:s', time() + $tokens['expires_in']) : null;
     $stmt = $pdo->prepare(
@@ -261,7 +267,7 @@ function razorpay_save_connection(PDO $pdo, int $companyId, array $tokens): void
         portal_encrypt($tokens['access_token']),
         portal_encrypt($tokens['refresh_token']),
         $expiresAt,
-        razorpay_mode(),
+        $mode ?? razorpay_mode(),
         $companyId,
     ]);
 }
@@ -314,8 +320,9 @@ function razorpay_refresh_company(PDO $pdo, int $companyId): string
             return 'not_connected';
         }
 
+        $mode = razorpay_company_mode($company);
         try {
-            $tokens = razorpay_refresh_tokens(portal_decrypt($company['razorpay_refresh_token']));
+            $tokens = razorpay_refresh_tokens(portal_decrypt($company['razorpay_refresh_token']), $mode);
         } catch (RazorpayException $e) {
             error_log("Razorpay refresh for company $companyId: " . $e->getMessage());
             $expiresAt = !empty($company['razorpay_token_expires_at']) ? strtotime($company['razorpay_token_expires_at']) : false;
@@ -328,7 +335,7 @@ function razorpay_refresh_company(PDO $pdo, int $companyId): string
             return 'failed';
         }
 
-        razorpay_save_connection($pdo, $companyId, $tokens);
+        razorpay_save_connection($pdo, $companyId, $tokens, $mode);
         return 'refreshed';
     } finally {
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lockName]);
