@@ -14,6 +14,7 @@
  * Optional caller-provided overrides (set $pricingCardsOptions before include):
  *   - free_cta_url, free_cta_text
  *   - premium_cta_url, premium_cta_text
+ *   - trial_days: free days checkout will give this visitor, from premium_referral_trial_days()
  */
 
 require_once __DIR__ . '/../config/pricing.php';
@@ -35,6 +36,18 @@ $pcPremiumText = $pcOpts['premium_cta_text'] ?? 'Buy now';
 
 // Base URL without a billing param; the toggle script appends the live cycle.
 $pcPremiumBase = $pcPremiumUrl;
+
+$pcTrialDays = (int) ($pcOpts['trial_days'] ?? 0);
+$pcTrial = null;
+if ($pcTrialDays > 0) {
+    require_once __DIR__ . '/../premium_referral_offer.php';
+    $pcMoney = fn(float $amount) => 'CA$' . number_format($amount, floor($amount) == $amount ? 0 : 2);
+    $pcTrial = premium_referral_offer_text($pcTrialDays) + [
+        'monthly' => 'Then ' . $pcMoney($pcMonthly) . ' a month. Cancel before your first charge and pay nothing.',
+        'yearly' => 'Then ' . $pcMoney($pcYearly) . ' a year. Cancel before your first charge and pay nothing.',
+    ];
+    $pcPremiumText = $pcTrial['button'];
+}
 ?>
 <div class="pcards-toggle" role="tablist" aria-label="Billing cycle">
     <button type="button" class="pcards-cycle-btn active" data-cycle="monthly" role="tab" aria-selected="true">Monthly</button>
@@ -88,6 +101,9 @@ $pcPremiumBase = $pcPremiumUrl;
                  only the number changes, and the struck-out line below always
                  occupies its row (hidden on monthly), so switching cycle never
                  shifts the CTA underneath. -->
+            <?php if ($pcTrial): ?>
+            <p class="pcard-trial"><?= htmlspecialchars($pcTrial['headline']) ?></p>
+            <?php endif; ?>
             <div class="pcard-price">
                 <div class="pcard-amount-row">
                     <span class="pcard-currency">$</span>
@@ -98,11 +114,16 @@ $pcPremiumBase = $pcPremiumUrl;
                 <div class="pcard-strike" data-cycle="yearly">$<?= number_format($pcMonthly, 0) ?>/month</div>
                 <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true">$<?= number_format($pcMonthly, 0) ?>/month</div>
             </div>
+            <?php if ($pcTrial): ?>
+            <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcTrial['monthly']) ?></p>
+            <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcTrial['yearly']) ?></p>
+            <?php else: ?>
             <p class="pcard-alt" data-cycle="monthly">Billed monthly</p>
             <!-- The headline figure is the per-month equivalent so it compares
                  like-for-like against the monthly plan, but the amount actually
                  charged today has to be stated or checkout comes as a surprise. -->
             <p class="pcard-alt" data-cycle="yearly">Billed annually at $<?= number_format($pcYearly, 0) ?> <?= htmlspecialchars($pcPricing['currency']) ?></p>
+            <?php endif; ?>
         </div>
         <a href="<?= htmlspecialchars($pcPremiumBase) ?>?billing=monthly"
            class="pcard-cta pcard-cta-premium"

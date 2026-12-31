@@ -5,12 +5,16 @@ require_once __DIR__ . '/../config/pricing.php';
 require_once __DIR__ . '/../resources/icons.php';
 require_once __DIR__ . '/../track_referral.php';
 require_once __DIR__ . '/../partials/fonts.php';
+require_once __DIR__ . '/../premium_referral_offer.php';
 
 $pricing = get_pricing_config();
 $plans = get_plan_features();
 $monthlyPrice = $pricing['premium_monthly_price'];
 $yearlyPrice = $pricing['premium_yearly_price'];
 $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
+
+// The Premium card carries the free-month offer, so the header bar would repeat it.
+$hide_offer_bar = true;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -161,6 +165,7 @@ $yearlySavings = ($monthlyPrice * 12) - $yearlyPrice;
             $pricingCardsOptions = [
                 'free_cta_url'     => '../downloads/',
                 'premium_cta_url'  => 'premium/',
+                'trial_days'       => premium_referral_trial_days(),
             ];
             include __DIR__ . '/../partials/pricing-cards.php';
             ?>

@@ -93,6 +93,8 @@ if ($status === 'approved') {
     $hold_days = affiliate_hold_days();
     $available = max(0.0, $money['owed']); // seasoned commission not yet paid out
 }
+
+$hide_offer_bar = true;
 ?>
 <!DOCTYPE html>
 <html lang="en">

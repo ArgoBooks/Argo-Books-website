@@ -19,6 +19,8 @@ if (preg_match('/^cs_(test|live)_[A-Za-z0-9]{1,200}$/', $sessionId) && !empty($_
         error_log("premium thank-you: session $sessionId: " . $e->getMessage());
     }
 }
+
+$hide_offer_bar = true;
 ?>
 <!DOCTYPE html>
 <html lang="en">

@@ -279,6 +279,19 @@
     margin: 6px 0 0;
 }
 
+/* Free days for a visitor an affiliate sent, shown above the Premium price. */
+.pcard-trial {
+    display: inline-block;
+    margin: 0 0 10px;
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--premium-600);
+    color: var(--white);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    line-height: 1.4;
+}
+
 /* CTAs sit above the feature list */
 .pcard-cta {
     display: block;

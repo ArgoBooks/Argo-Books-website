@@ -580,3 +580,88 @@ header .header-inner .menu-container ul li a:hover::after {
     font-size: var(--text-2xs);
   }
 }
+
+/* Free-month bar for visitors an affiliate sent. It sits above the header and the page moves down by its height, so it covers nothing. */
+body:has(.offer-bar) {
+  --offer-bar-height: 40px;
+  padding-top: var(--offer-bar-height);
+}
+
+/* Once the header sticks to the window it goes to the very top, and the bar stays behind with the top of the page. */
+body:has(.offer-bar) header.sticky {
+  top: 0;
+}
+
+.offer-bar {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  height: var(--offer-bar-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 52px;
+  background: var(--premium-600);
+  color: var(--white);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  text-align: center;
+}
+
+.offer-bar-text {
+  margin: 0;
+}
+
+.offer-bar-link {
+  margin-left: 8px;
+  color: var(--white);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.offer-bar-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.offer-bar-close {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--white);
+  cursor: pointer;
+}
+
+.offer-bar-close:hover,
+.offer-bar-close:focus-visible {
+  background: var(--white-alpha-15);
+}
+
+.offer-bar-close:focus-visible,
+.offer-bar-link:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}
+
+/* The sentence and its link take two lines on a phone. */
+@media (max-width: 600px) {
+  body:has(.offer-bar) {
+    --offer-bar-height: 56px;
+  }
+
+  .offer-bar {
+    padding: 0 48px 0 16px;
+  }
+}
