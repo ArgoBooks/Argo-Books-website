@@ -1,6 +1,6 @@
 # Payment Provider Setup
 
-Full setup for Stripe, PayPal, and Square on the **payment portal**, and for Stripe's **Argo Books Premium billing**.
+Full setup for Stripe, PayPal, Square and Razorpay on the **payment portal**, and for Stripe's **Argo Books Premium billing**.
 
 Each provider has two completely separate apps: **sandbox** and **live**. They have separate client IDs, secrets, webhook IDs, and redirect-URI allowlists. Configuring one does not carry over to the other. Repeat every step below twice, once per environment.
 
@@ -217,6 +217,85 @@ Square calls webhooks **Webhook subscriptions** (same idea, different name). In 
 
 ---
 
+## Razorpay
+
+> **Status:** built and switched off. Razorpay is for Indian businesses only. Nothing offers it until that site's `.env` has `RAZORPAY_ENABLED=true` and the desktop app has `RazorpayRelease.Ready` set to `true`. Test on dev first (section D), then switch on production (section E).
+
+The portal Connect flow uses Razorpay's Technology Partner OAuth with the `read_write` scope. A business approves Argo Books on Razorpay's own page, its customers pay invoices by UPI, card or netbanking in Razorpay Checkout, and the money settles to the business's own Razorpay account. Unlike the other providers, Razorpay gives one application two clients: the **development client**, which the dev site uses in test mode, and the **production client**, which argorobots.com uses in live mode. Access tokens last 90 days and `cron/razorpay_token_refresh.php` renews them (read-me/Cron-jobs.md, section 31).
+
+### A. Become a Technology Partner
+
+1. Go to https://razorpay.com/partners and click **Become a Partner**. Sign up with an email address or phone number and enter the OTP Razorpay sends. Partners can be based in any country, Canada included, but can only onboard businesses in the country they joined for, so join for **India**.
+2. Every partner starts as a Service Partner. In the Dashboard, go to **Partner > Home** and click **Explore Now**. Choose the business type that fits accounting software, answer **Yes** when asked whether you have a product to manage payments for your sub-merchants, and enter your phone number, `https://argorobots.com` and the business details.
+3. Wait for Razorpay's team. The review takes about 2 to 3 weeks and they may ask about the use case: Argo Books is accounting software whose Indian users connect their own Razorpay account to take invoice payments on its customer payment portal.
+4. KYC (**Partner > Home > Submit KYC**) is only needed to receive Razorpay's partner commissions, so it can wait.
+
+### B. Create the OAuth application
+
+Do this once the switch to Technology Partner is approved. Only an **Owner** user of the partner account can create applications.
+
+1. In the Dashboard, go to **Partner > Applications** and click **Create Application**.
+2. **Name:** `Argo Books`, which Razorpay shows on its approval page. **Website:** `https://argorobots.com`. **Logo:** a square Argo Books icon. Click **Save**.
+3. The application now shows a **Development** client and a **Production** client, each with its own **Client ID** and **Client Secret**. Set each client's **Redirect URIs**:
+   - Development client: `https://dev.argorobots.com/api/portal/connect/callback/razorpay`
+   - Production client: `https://argorobots.com/api/portal/connect/callback/razorpay`
+4. Click **Save**.
+5. Copy the development pair into the dev site's `.env` and the production pair into production's:
+   ```
+   RAZORPAY_TEST_CLIENT_ID=...      # development client
+   RAZORPAY_TEST_CLIENT_SECRET=...
+   RAZORPAY_LIVE_CLIENT_ID=...      # production client
+   RAZORPAY_LIVE_CLIENT_SECRET=...
+   ```
+
+`APP_ENV=sandbox` uses the `TEST` pair in test mode and `APP_ENV=production` the `LIVE` pair in live mode. If Razorpay's page says "Client authentication failed", the redirect URI saved on that client doesn't match what the site sent.
+
+### C. Application webhook
+
+The application's webhook covers every business that has connected Argo Books, and the Dashboard keeps a separate one for **Test** and **Live** mode.
+
+1. Switch the Dashboard to **Test** mode, go to **Applications** and click **Manage Webhook** on the Argo Books application.
+2. **Webhook URL:** `https://dev.argorobots.com/api/portal/webhooks/razorpay`
+3. **Secret:** a long random string, for example from `php -r "echo bin2hex(random_bytes(32));"` on your own computer. Razorpay never shows it again after saving, so copy it first.
+4. **Events:**
+   - `payment.captured`
+   - `payment.failed`
+   - `order.paid`
+   - `refund.processed`
+   - `refund.failed`
+   - `account.app.authorization_revoked`
+5. Click **Save**. In Test mode Razorpay asks for an OTP when you save a webhook; the default one is `754081`.
+6. Switch the Dashboard to **Live** mode and repeat with `https://argorobots.com/api/portal/webhooks/razorpay` and a different secret.
+7. Copy each secret into its site's `.env`:
+   ```
+   RAZORPAY_TEST_WEBHOOK_SECRET=...   # dev site
+   RAZORPAY_LIVE_WEBHOOK_SECRET=...   # production
+   ```
+
+### D. Test on dev
+
+1. In the dev site's `.env`, with the development client and the test webhook secret from B and C, add `RAZORPAY_ENABLED=true`.
+2. Add the dev crontab line for `razorpay_token_refresh.php` (read-me/Cron-jobs.md, section 31).
+3. In a desktop build with `RazorpayRelease.Ready` set to `true`, signed in to the dev site, connect Razorpay from the payment portal settings. Razorpay's page opens: sign in as the owner of a Razorpay account (your partner account works) and click **Authorize**. The browser shows "Connection Successful" and Argo Books shows the account id under Connected.
+4. Publish an invoice in INR and open it on the portal. Pay it with Razorpay, using:
+   - UPI: `success@razorpay` pays and `failure@razorpay` fails.
+   - Card: `4100 2800 0000 1007` (Visa) with any future expiry date and any CVV. On the test bank page, an OTP of 4 to 10 digits pays and one under 4 digits fails.
+5. Check the invoice shows as paid on the portal and in Argo Books, and that `/admin/payments/` (Sandbox view) lists the payment and shows Razorpay connected on the Companies tab.
+6. Refund that payment from Argo Books and check the refund completes.
+7. Connect again and decline on Razorpay's page: the browser shows "Not Connected" and Argo Books asks you to try again.
+8. Revoke access in Razorpay's Dashboard (**Applications**, **Revoke** beside Argo Books): Argo Books shows Razorpay as disconnected. Connect once more, then disconnect from Argo Books.
+9. The next morning, the "Razorpay token renewal (dev)" card on `/admin/crons/` shows an ok run. A new connection is not due for renewal until 15 days before its token runs out.
+
+### E. Switch on production
+
+1. In production's `.env`, with the production client and the live webhook secret, add `RAZORPAY_ENABLED=true`.
+2. Add the production crontab line for `razorpay_token_refresh.php` if it isn't there yet.
+3. Set `RazorpayRelease.Ready` to `true` in the desktop repo and release that version. Until it ships, no user is offered Razorpay.
+
+A business whose own Razorpay account isn't activated for payments yet sees "Your Razorpay account isn't activated for payments yet" when it connects, and has to finish activation in its Razorpay dashboard first.
+
+---
+
 ## Recap: full `.env` block
 
 ```
@@ -253,4 +332,13 @@ SQUARE_SANDBOX_APP_SECRET=...
 SQUARE_SANDBOX_ACCESS_TOKEN=...
 SQUARE_SANDBOX_LOCATION_ID=...
 SQUARE_SANDBOX_PORTAL_WEBHOOK_SIGNATURE_KEY=...
+
+# Razorpay (portal only, India; RAZORPAY_ENABLED stays false until tested)
+RAZORPAY_ENABLED=false
+RAZORPAY_LIVE_CLIENT_ID=...
+RAZORPAY_LIVE_CLIENT_SECRET=...
+RAZORPAY_LIVE_WEBHOOK_SECRET=...
+RAZORPAY_TEST_CLIENT_ID=...
+RAZORPAY_TEST_CLIENT_SECRET=...
+RAZORPAY_TEST_WEBHOOK_SECRET=...
 ```
