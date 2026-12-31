@@ -1,6 +1,6 @@
 # MYOB AccountRight working offline: sources
 
-Official pages behind the claims about MYOB in the guide at /myob-accountright-offline/. Every page was read on 2026-12-30. The Australian and New Zealand pages carry the same text, apart from one sentence on the NZ phase-out page about the look of offline files. The text copies sit next to this manifest.
+Official pages behind the claims about MYOB in the guide at /myob-accountright-offline/. Every page was read on 2026-12-30. The Australian and New Zealand pages carry the same text, apart from one sentence on the NZ phase-out page about the look of offline files. The text copies are in `C:\Users\evand\Desktop\Tax sources\File format sources\MYOB\Website guide\`, not in git. Copy this manifest there again when you change it.
 
 | File | Title | Page date | URL |
 |---|---|---|---|

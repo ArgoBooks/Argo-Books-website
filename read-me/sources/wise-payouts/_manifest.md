@@ -1,6 +1,6 @@
 # Wise payouts to affiliates and Argo accountants: sources
 
-Wise Help Centre pages behind the Wise payout choice in `community/affiliate/payout_methods.php`. Every page was read on 2026-12-31. The text copies sit next to this manifest.
+Wise Help Centre pages behind the Wise payout choice in `community/affiliate/payout_methods.php`. Every page was read on 2026-12-31. The text copies are in `C:\Users\evand\Desktop\Tax sources\Payment provider sources\Wise\`, not in git. Copy this manifest there again when you change it.
 
 | File | Title | URL |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Xero in Australia and New Zealand: sources
 
-Official pages behind the claims about Xero in the guide at /moving-off-xero/. Every page was read on 2026-12-30. The text copies sit next to this manifest.
+Official pages behind the claims about Xero in the guide at /moving-off-xero/. Every page was read on 2026-12-30. The text copies are in `C:\Users\evand\Desktop\Tax sources\File format sources\Xero\Website guide\`, not in git. Copy this manifest there again when you change it.
 
 | File | Title | Page date | URL |
 |---|---|---|---|
