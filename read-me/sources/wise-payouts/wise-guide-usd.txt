@@ -1,0 +1,166 @@
+Source: https://wise.com/help/articles/2932150/guide-to-usd-transfers
+Title: Guide to USD transfers (Wise Help Centre)
+Read: 2026-12-31.
+
+Guide to USD transfers
+
+Guide to USD transfers
+Find out how to send US dollars (USD) with Wise, including the details you need, transfer limits, and how long it takes.
+For receiving USD into your Wise account instead, see our guide to receiving USD.
+Check fees for your transfer
+Sending to USD
+Your recipient gets the money in USD, even if you pay in a different currency.
+Who can I send USD to?
+You can send USD to bank accounts in the US that accept ACH payments or wire transfers.
+You can also send USD to bank accounts outside the US using the Swift payment network. These transfers may cost more than transfers within the US.
+You can’t send USD to brokerage accounts or intermediary banks. We also don’t support For Further Credit (FFC) payments.
+What details do I need about my recipient?
+For transfers to a bank account in the US, you’ll need their:
+- Full name. For individuals, include their first and last names using Latin letters (a–z) only. Recipient names have an 18-character limit.
+
+- Full address. We don’t accept PO boxes.
+
+- Bank account number, between 4 and 17 digits.
+
+- ACH or wire routing number (ABA), which is 9 digits.
+
+- Account type.
+
+Some banks use different routing numbers for ACH payments and wire transfers. Check that you have the right number for your transfer type. The number printed on a check may not be the one you need.
+Find your recipient’s routing number
+For transfers outside the US, follow the recipient-detail requirements shown when you set up your transfer.
+How much can I send?
+Your limit depends on the delivery method and whether you pay from your Wise account or an external bank account:
+- Local ACH: Up to 1 million USD per transfer.
+
+- Local wire, paid from USD in your Wise account: Up to 20 million USD per transfer.
+
+- International Swift, paid from USD in your Wise account: Up to 20 million USD per transfer, provided your profile address is not in Australia, Brazil, Japan, Malaysia, the Philippines, Singapore, or the US.
+
+- International Swift, paid from an external bank account: Up to 1.6 million USD per transfer.
+
+Sending a large transfer from your Wise account
+If you’re paying from your Wise account and need to add and convert money to USD first, follow these steps:
+- Add both USD and the currency you want to convert from to your Wise account.
+
+- Add money in the currency you’re converting from.
+
+- Once the money is in your Wise account, you can convert it to USD instantly.
+
+- Send the USD from your Wise account to your recipient.
+
+How long does it take to reach my recipient?
+Once we receive and convert your money, we send it to your recipient. The delivery time from that point depends on the method:
+- ACH to a US bank account: Usually 0–3 working days.
+
+- Wire to a US bank account: The same day or the following working day.
+
+- Swift to a bank account outside the US: Usually 1–6 working days.
+
+Your recipient’s bank may charge them a fee for receiving a wire transfer.
+We’ll show you an estimated arrival time when you set up your transfer.
+Learn about how long transfers take
+Sending from USD
+You pay for your transfer in USD. Your recipient can get the money in either USD or a different currency.
+Where can I pay from?
+You can pay using ACH bank debit, ACH bank transfer, local wire, debit or credit card, Swift, or money in your Wise account.
+Some methods depend on your account address:
+- If your account address is in the US, you can’t pay for a USD transfer using Swift.
+
+- If your account address is in Nevada, American Samoa or the Mariana Islands, you can’t pay by debit or credit card.
+
+We don’t accept bill payments, cash or checks.
+How can I pay, and what are the limits?
+Your limits depend on your account address, account type and payment method.
+Account addresses in licensed states, Guam, the Virgin Islands or outside the US
+The following limits apply if your account address is in one of our licensed states, Guam, the Virgin Islands or a country outside the US.
+For personal accounts:
+- Domestic wire or ACH push from your bank account: Up to 1 million USD per transfer.
+
+- ACH bank debit: Up to 50,000 USD per 24 hours. Your limit over a 60-day period ranges from 50,000 to 250,000 USD.
+
+- Debit or credit card: Up to 2,000 USD per 24 hours and 8,000 USD per 7-day period.
+
+For business accounts:
+- Domestic wire or ACH push from your bank account: Up to 1 million USD per transfer.
+
+- ACH bank debit: Up to 100,000 USD per 24 hours. Your rolling 60-day limit ranges from 50,000 to 400,000 USD. If your limit is 400,000 USD and your business needs to send more, you can request an increase. If approved, your rolling 60-day limit can be increased to up to 600,000 USD.
+
+- Debit or credit card: Up to 2,000 USD per 24 hours and 8,000 USD per 7-day period.
+
+To check your ACH bank debit limit, open your profile and select Limits, then Connected bank account limits (USD).
+If you send more than 50,000 USD per 24 hours, your payment will take longer to process.
+Account addresses in Nevada, American Samoa or the Mariana Islands
+The following limits apply to personal accounts:
+- Transfer limit: 50,000 USD per 24 hours.
+
+- Yearly rolling limit: 250,000 USD per 12 months.
+
+- ACH bank debit: Up to 10,000 USD per day. Your rolling 60-day limit ranges from 50,000 to 250,000 USD. There’s no annual limit for ACH bank debit.
+
+What additional information do I need?
+You’ll need your recipient’s full address for any transfer paid for in USD, even if they’re receiving a different currency.
+How long does it take for my money to reach Wise?
+This depends on how you pay:
+- ACH bank debit: 0–4 working days
+
+- ACH bank transfer: 0–4 working days
+
+- Debit or credit card: 0–30 minutes
+
+- Local wire: The same day or the next day
+
+- Money in your Wise account: Instant
+
+- Swift: 1–6 working days
+
+Once we receive your money, we convert it and send it out. Conversion can take up to 2 working days.
+For an estimate of how long it takes to reach your recipient after we send it out, check the guide for the currency they’re receiving.
+Managing your USD transfer
+Here’s some extra guidance to help you manage your transfer once you’ve set it up.
+How do I cancel my transfer?
+If you haven’t paid for your transfer yet, select Cancel transfer.
+Learn how to cancel your transfer
+How do I stop a scheduled or recurring payment?
+If you’ve instructed us in advance to make regular payments from your account, you can stop those payments.
+- Learn how to cancel a scheduled transfer.
+
+- If you previously linked a bank account to Wise, you can remove your connected bank account.
+
+- To cancel a Direct Debit from your Wise account, select Payments, then Direct Debits. Learn more about cancelling Direct Debits.
+
+You can also call us at 1-844-926-4389 or email us through our Help Centre. Make sure you contact us at least 3 business days before the payment is scheduled to be made.
+If you call, we may also require you to put your request in writing and get it to us within 14 days after you call.
+What happens if Wise doesn’t stop a preauthorised payment?
+If you order us to stop one of these payments 3 business days or more before the transfer is scheduled, and we do not do so, we will be liable for returning your funds.
+How long will my refund take?
+We’ll let you know when we’ve refunded your money. How long it takes to reach you depends on how you paid:
+- Card: 2–10 working days.
+
+- ACH bank debit: 0–3 working days.
+
+- Local wire: 1–3 working days.
+
+- Swift: 5–10 working days.
+
+If you paid using ACH bank debit, we need to receive your original payment before we can refund it.
+If you paid by local wire or Swift, we may need more information before sending your refund. We’ll email you if we do.
+Please wait until the relevant refund timeframe has passed before contacting us. We can’t speed up the refund process.
+Learn how long refunds take
+Can I withdraw money by check?
+We don’t issue checks for USD Wise accounts, so you can’t withdraw money by check.
+What is Wise’s liability if a transfer isn’t completed correctly?
+If we don't complete a transfer to or from your account on time or in the correct amount according to our agreement with you, we'll be liable for your losses or damages. However, there are some exceptions. We'll not be liable, for instance:
+- If, through no fault of ours, you do not have enough money in your account to make the transfer.
+
+- If the transfer would go over the credit limit on your overdraft line.
+
+- If the automated teller machine where you are making the transfer does not have enough cash.
+
+- If the system was not working properly and you knew about the breakdown when you started the transfer.
+
+- If circumstances beyond our control (such as fire or flood) prevent the transfer, despite reasonable precautions that we have taken.
+
+- There may be other exceptions stated in our agreement with you.
+
+The name used for your main account in Wise may vary by location. Check your account in the app or on the website for the wording used in your region.

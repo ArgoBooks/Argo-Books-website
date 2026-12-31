@@ -1,0 +1,45 @@
+Source: https://wise.com/help/articles/2932161/guide-to-bdt-transfers
+Title: Guide to BDT transfers (Wise Help Centre)
+Read: 2026-12-31.
+
+Guide to BDT transfers
+
+Guide to BDT transfers
+Here you’ll find answers to the most common questions about Bangladeshi taka (BDT) transfers. 
+Check the latest fees
+Sending to BDT
+Who can I send BDT to?
+You can send BDT to any bank account, bKash account and Nagad account in Bangladesh.
+What information do I need about my recipient?
+You’ll need their full name, bank and branch details, and bank account number. In Bangladesh, this should be a maximum of 17 digits.
+When sending to a bKash or Nagad account, you’ll need your recipient’s mobile number. This should start with 880 — so if mobile number is 01234567890, enter 8801234567890.
+How much can I send?
+You can send up to 995,000 BDT per transfer to bank accounts. You can make multiple transfers to the same bank account. 
+You can send 250,000 BDT per day and 450,000 BDT per month to bKash and Nagad.
+How long does it usually take for the money to arrive?
+Once Wise receives and converts your money, it can take up to 3 working days to arrive in your recipient’s bank account. Conversion can take up to 2 working days. 
+We’ll always give you an estimate for how long your transfer will take when you set it up.
+Learn more about how long transfers take
+Are there any restrictions on sending to BDT?
+You can’t send business transfers to BDT. 
+What’s the cash incentive for sending money to Bangladesh?
+The Bangladeshi government has announced a program called the Cash Incentive for Inward Wage Remittances. It means that if you’re a Bangladesh national who’s working abroad, you can get a 2.5% cash incentive for any amount you send back to Bangladesh.
+We send the cash incentive to the recipient, not the sender.
+How does it work?
+If you’re sending up to 500,000 BDT, you won’t need to provide any documents to receive the incentive. For any amount above 500,000 BDT, the recipient’s bank will ask the recipient to send through the documents below. These documents are for the sender, not the recipient.
+- passport
+
+- appointment letter,
+
+- certificate given from Bureau of Manpower, Employment and Training (BMET)
+
+- copy of trade licence (in case of remittance generated from business proceeds)
+
+Recipients need to send these documents to their bank within 5 working days to get the cash incentive.
+The documents should take about 2 working days to review. Once approved, we’ll send the incentive directly to the recipient’s bank account — this should take 1–2 working days.
+Sending from BDT
+You can send money from BDT if you already hold BDT in your Wise account. You can add BDT to your Wise account by converting another currency you hold with Wise.
+At the moment it's not possible to:
+- Send BDT to your Wise account using a bank account or another external payment method.
+
+- Add BDT to your Wise account using a bank account or another external payment method.
