@@ -663,10 +663,13 @@ function validate_license($key, $device_id) {
             ? accountant_device_allowed($key, $device_id, $premium_key['device_id'])
             : $premium_key['device_id'] === $device_id;
         if (!$onDevice) {
+            // The app tells the person how many computers hold the key, so they know one has to be signed out.
             return [
                 'success' => false,
                 'status' => 'wrong_device',
-                'message' => 'This license key is active on a different device.'
+                'message' => 'This license key is active on a different device.',
+                'devices_used' => $isAccountant ? count(accountant_devices($key)) : 1,
+                'device_limit' => $isAccountant ? ACCOUNTANT_MAX_COMPUTERS : 1,
             ];
         }
 
