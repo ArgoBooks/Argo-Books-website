@@ -114,6 +114,11 @@ $pricing = get_pricing_config();
                                 <li><strong>South African payroll:</strong> Run weekly, fortnightly or monthly pay with PAYE, UIF, SDL and the Employment Tax Incentive worked out for you. Get payslips, your EMP201 figures and the UIF declaration file, and at year end your IRP5s and the e@syFile file.</li>
                                 <li><strong>Singapore payroll:</strong> Pay your staff with CPF, SDL and the community funds worked out for you, create each month's CPF payment file, and prepare IR8A and Appendix 8A forms at year end.</li>
                                 <li><strong>Irish payroll:</strong> Pay your staff weekly, fortnightly, four-weekly or monthly with PAYE, USC, PRSI and MyFutureFund worked out from each employee's RPN. Get payslips, the payroll submission file to upload in ROS on or before each pay date, and the MyFutureFund contribution file.</li>
+                                <li><strong>E-invoices for Germany, Italy and Romania:</strong> Send XRechnung and ZUGFeRD invoices in Germany, and turn the e-invoices you receive into draft expenses. In Italy and Romania, create the FatturaPA or e-Factura file for each invoice, ready to upload.</li>
+                                <li><strong>Made for accountants:</strong> Verified accountants get Argo Books Premium free. Send your books to your accountant as a copy, then look over the changes they send back and accept them when you're happy.</li>
+                                <li><strong>Files for your accountant:</strong> Create a GIFI file for your Canadian corporation's tax return, or a DATEV export for your tax adviser in Germany, under Reports, For your accountant.</li>
+                                <li><strong>Switch from Xero, MYOB, QuickBooks Desktop, Reckon or Tally:</strong> Bring your customers, suppliers and accounts across under File, Import, along with your invoices and bills where the program exports them.</li>
+                                <li><strong>Refer a friend:</strong> Share your link from the button at the top of Argo Books. Your friend's first month of Premium is free, and you get a free month for each friend who pays.</li>
                                 <li><strong>Prices in your currency:</strong> The Upgrade window shows Premium in your own currency in about 70 countries, with any sales tax your country adds.</li>
                                 <li><strong>Right to left for Arabic, Hebrew, Persian and Urdu:</strong> The whole app lays out from the right in these languages, with amounts and codes kept in their usual order.</li>
                                 <li><strong>Bring your Shopify store into your books:</strong> Install Argo Books from the Shopify App Store to bring in your orders, refunds, fees and payouts, with the sales tax split by agency. A paid plan in Shopify also unlocks Premium.</li>
@@ -123,6 +128,8 @@ $pricing = get_pricing_config();
                                 <li><strong>Zoom:</strong> Make everything in Argo Books larger or smaller under Settings, Appearance, or with Ctrl+Plus and Ctrl+Minus.</li>
                                 <li><strong>Set aside for taxes:</strong> Sole proprietors in Canada and the US see how much income tax to put aside on the profit so far this year, right on the dashboard.</li>
                                 <li><strong>Invoices that follow local rules:</strong> Invoices show your customer's tax number, the tax rate on each line, and the title and wording your country asks for.</li>
+                                <li><strong>Share invoices on WhatsApp:</strong> Open a WhatsApp chat with your customer and a ready message about their invoice, in any country. Set your own wording in Settings.</li>
+                                <li><strong>Full BAS for Australia:</strong> Businesses that report in full get the whole BAS worksheet, and Australian and New Zealand GST returns include your adjustments.</li>
                                 <li><strong>Your financial year and mileage rates:</strong> Choose the month your financial year starts, and log trips at the official mileage rates for the UK, Australia, New Zealand and more.</li>
                                 <li><strong>Reports in one list:</strong> Find every report grouped by topic, search them, and star the ones you use most.</li>
                             </ul>
@@ -139,6 +146,7 @@ $pricing = get_pricing_config();
                                 <li>Your employees, past pay runs, slips and filings always stay open, with or without the payroll plan.</li>
                                 <li>A receipt you attach to an expense or revenue is read as soon as you pick it.</li>
                                 <li>If Windows Security holds back a file Argo Books is saving, such as an invoice PDF, Argo Books shows you how to allow it.</li>
+                                <li>Send to Accountant can include your company file.</li>
                                 <li>More accurate payroll and sales tax figures across US states and other countries.</li>
                                 <li>Clearer translations of buttons and labels in every language.</li>
                                 <li>Reports and their PDFs show Arabic, Hebrew, Hindi, Bengali, Japanese, Chinese and Thai text properly.</li>
