@@ -184,7 +184,7 @@ All are in `config/rate_limits.php` and can be changed with `RL_*` in `.env`: `a
 
 ## Cron
 
-`cron/accountant_daily.php` runs daily at 03:30. It deletes expired and abandoned transfer files and refreshes every accountant's level. See section 27 of `read-me/Cron-jobs.md`.
+`cron/accountant_daily.php` runs daily at 03:30. It deletes expired and abandoned transfer files and refreshes every accountant's level. See section 28 of `read-me/Cron-jobs.md`.
 
 ```
 30 3 * * * /usr/bin/php /home/argorobots/public_html/cron/accountant_daily.php

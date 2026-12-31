@@ -917,7 +917,7 @@ Deletes every `catchup_jobs` row whose `expires_at` has passed, with its `catchu
 
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
 
-## 27. Argo accountants
+## 28. Argo accountants
 
 **Script:** `cron/accountant_daily.php` **Schedule:** Daily at 3:30 AM
 
