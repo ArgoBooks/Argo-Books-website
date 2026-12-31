@@ -916,3 +916,32 @@ Deletes every `catchup_jobs` row whose `expires_at` has passed, with its `catchu
 ### Logs
 
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 27. Refer a Friend Months
+
+**Script:** `cron/refer_friend_months.php` **Schedule:** Daily at 5:20 AM
+
+```bash
+20 5 * * * /usr/bin/php /home/argorobots/public_html/cron/refer_friend_months.php
+```
+
+### What It Does
+
+1. Marks a free month earned for each friend whose first payment has gone the affiliate hold period (`AFFILIATE_HOLD_DAYS`, 30 days) without a refund. A friend who used the sharer's own account, or whose key is used on the sharer's own computer, earns nothing and is marked `self`.
+2. Gives each sharer their earned months:
+   - **Paying through Stripe:** Stripe moves the next payment back one month per earned month. It does this by giving the subscription free days up to the new date (`trial_end`, with `proration_behavior` set to `none`), which is how Stripe changes a billing date. The plan and card stay the same, and `premium_subscriptions.end_date` moves with it.
+   - **On the Free plan, with free months already running:** the free Premium runs one month longer per earned month.
+   - **On the Free plan, with no free months yet:** nothing happens here. The months start the next time the person's app opens Refer a friend or starts up, because the key that switches Premium on is tied to their computer and only the app can say which computer that is.
+
+### Behaviour Worth Knowing
+
+- **Months wait rather than get lost.** A sharer whose Stripe subscription is set to cancel, is behind on a payment, or has a plan change waiting, and a sharer with Premium from somewhere else (a key, AppSumo, Shopify), keeps their months under "Months waiting". They are given once that settles, or once that Premium ends.
+- **A Stripe date is never moved twice.** The new date is saved on the months before Stripe is asked. A run that stops after Stripe moved the date finishes the bookkeeping on the next run instead of moving it again.
+- **Only this server's environment.** Moving a payment needs the environment's own Stripe key, so the production run handles production rows only. To test with sandbox rows, add the same line on the dev host.
+- `--dry-run` counts what is due and what would be given, and changes nothing.
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.

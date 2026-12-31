@@ -301,6 +301,22 @@ return (static function (): array {
             ],
             'expected_interval_hours' => 48,
         ],
+        'refer_friend_months' => [
+            'label'     => 'Refer a friend months',
+            'frequency' => 'daily',
+            'description' => "Gives sharers the free months their friends earn them. A month is earned once a friend's first payment has gone the affiliate hold period without a refund. For a sharer paying through Stripe, Stripe moves their next payment back a month per earned month; for a sharer on the Free plan with Premium already on from free months, those months run longer. A sharer on the Free plan whose months have not started yet gets them the next time their app opens, because the key is tied to their computer. 'Months waiting' counts months not given yet: a sharer whose Premium is cancelled, comes from somewhere else, or has a plan change waiting, keeps them until that settles. 'Friends who were the sharer' counts friends who used the sharer's own account or computer, who earn nothing. Run with --dry-run to see what is due without changing anything.",
+            'metrics'   => [
+                'months_earned'     => 'Months earned',
+                'months_moved'      => 'Payments moved back (months)',
+                'months_premium_on' => 'Free Premium extended (months)',
+                'months_waiting'    => 'Months waiting',
+                'refused_self'      => 'Friends who were the sharer',
+                'links_failed'      => 'Sharers that failed',
+                'months_due'        => 'Due (dry run)',
+                'months_to_give'    => 'To give (dry run)',
+            ],
+            'expected_interval_hours' => 48,
+        ],
         'purge_import_files' => [
             'label'     => 'Purge Import Files',
             'frequency' => 'hourly',

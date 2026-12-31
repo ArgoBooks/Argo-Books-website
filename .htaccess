@@ -356,6 +356,9 @@ php_value upload_max_filesize 10M
     # Quote view: /quote/{48-char-hex-token}
     RewriteRule ^quote/([a-fA-F0-9]{48})/?$ portal/quote.php?token=$1 [L,QSA]
 
+    # Refer a friend link: /f/{6 letters and digits}
+    RewriteRule ^f/([A-Za-z0-9]{6})/?$ f/index.php?code=$1 [L,QSA]
+
     # Portal API: registration
     RewriteRule ^api/portal/register/?$ api/portal/register.php [L,QSA]
 

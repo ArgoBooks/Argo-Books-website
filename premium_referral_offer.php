@@ -7,6 +7,7 @@ require_once __DIR__ . '/community/affiliate/affiliate_functions.php';
 require_once __DIR__ . '/config/pricing.php';
 require_once __DIR__ . '/statistics.php';
 require_once __DIR__ . '/resources/includes/i18n.php';
+require_once __DIR__ . '/refer_friend.php';
 
 /** Free days Premium checkout would give this browser's visitor now, worked out from the same session and visitor cookie that pricing/premium/checkout/ reads; 0 when there is no offer. */
 function premium_referral_trial_days(): int
@@ -14,6 +15,11 @@ function premium_referral_trial_days(): int
     global $pdo;
     if (!$pdo || affiliate_customer_trial_days() <= 0 || !premium_sold_in(visitor_country())) {
         return 0;
+    }
+
+    $friendDays = refer_offer_days();
+    if ($friendDays > 0) {
+        return $friendDays;
     }
 
     $visitorId = $_COOKIE[ARGO_VISITOR_COOKIE] ?? null;

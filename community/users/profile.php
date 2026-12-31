@@ -5,6 +5,7 @@ require_once __DIR__ . '/../community_functions.php';
 require_once __DIR__ . '/user_functions.php';
 require_once __DIR__ . '/../affiliate/affiliate_functions.php';
 require_once __DIR__ . '/../../premium_entitlement.php';
+require_once __DIR__ . '/../../refer_friend.php';
 
 require_once __DIR__ . '/../../resources/icons.php';
 
@@ -87,6 +88,15 @@ if ($has_applied_affiliate) {
         'detail' => 'Your referral link, earnings and payouts',
     ];
 }
+
+// The card shows once the app has tied a friend's link to this account, which happens when the person has Premium.
+try {
+    $refer_link = refer_link_for_user($pdo, $user_id);
+    $refer = $refer_link !== null ? refer_summary($pdo, $refer_link) : null;
+} catch (PDOException $e) {
+    error_log('My Account: could not load Refer a friend: ' . $e->getMessage());
+    $refer = null;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -152,6 +162,8 @@ if ($has_applied_affiliate) {
                 <a href="../../pricing/" class="btn btn-blue">Get Premium</a>
             <?php endif; ?>
         </section>
+
+        <?php if ($refer !== null) { include __DIR__ . '/refer_card.php'; } ?>
 
         <section class="account-card account-settings">
             <h2>Settings</h2>

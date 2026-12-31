@@ -431,6 +431,46 @@ CREATE TABLE IF NOT EXISTS premium_trials (
     UNIQUE KEY uk_premium_trials_device (device_hash, environment)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Refer a friend links, one per copy of the app and, once its owner has Premium from an account, tied to that account.
+CREATE TABLE IF NOT EXISTS refer_links (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    code CHAR(6) NOT NULL COMMENT 'The six letters and digits after /f/ in the link',
+    device_hash CHAR(64) NULL COMMENT 'sha256 of the desktop device id that made the link, the identity a free desktop has in premium_trials',
+    user_id INT NULL COMMENT 'community_users.id once the owner has Premium from an account',
+    subscription_id VARCHAR(50) NULL COMMENT 'The licence key the app last sent with the link',
+    free_subscription_id VARCHAR(50) NULL COMMENT 'premium_subscriptions.subscription_id of the Premium a sharer on the Free plan gets from free months',
+    merged_into_id INT NULL COMMENT 'The account link this computer link was folded into; its code opens that link',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'Which environment created this row (APP_ENV at insert time).',
+    UNIQUE KEY uk_refer_links_code (code),
+    UNIQUE KEY uk_refer_links_device (device_hash, environment),
+    UNIQUE KEY uk_refer_links_user (user_id, environment),
+    INDEX idx_refer_links_merged (merged_into_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Friends who started their free month of Premium through a Refer a friend link, and the free month each one earns the sharer.
+CREATE TABLE IF NOT EXISTS refer_friends (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    link_id INT NOT NULL COMMENT 'refer_links.id the friend came through',
+    friend_subscription_id VARCHAR(50) NOT NULL COMMENT 'premium_subscriptions.subscription_id of the friend''s Premium',
+    friend_user_id INT NULL COMMENT 'community_users.id of the friend',
+    joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'When the friend started their free month through the link',
+    free_month_ends_at DATETIME NULL COMMENT 'When the friend''s free month ends and their first payment is due',
+    paid_at DATETIME NULL COMMENT 'The friend''s first payment, kept when the month is earned',
+    earned_at DATETIME NULL COMMENT 'When the sharer earned the month: the friend''s first payment went the affiliate hold period without a refund',
+    refused VARCHAR(30) NULL COMMENT 'Why no month is earned: self when the friend is the sharer',
+    applied_at DATETIME NULL COMMENT 'When the month was given to the sharer',
+    applied_to VARCHAR(20) NULL COMMENT 'stripe when the sharer''s next payment moved back, free when it switched Premium on with no card',
+    applied_subscription_id VARCHAR(50) NULL COMMENT 'premium_subscriptions.subscription_id the month went to',
+    moved_from DATETIME NULL COMMENT 'The sharer''s next payment before this month moved it',
+    moved_to DATETIME NULL COMMENT 'The sharer''s next payment after this month moved it, saved before Stripe is asked so a run that stops halfway is finished rather than repeated',
+    environment ENUM('production', 'sandbox') NOT NULL DEFAULT 'production' COMMENT 'Which environment created this row (APP_ENV at insert time).',
+    UNIQUE KEY uk_refer_friends_subscription (friend_subscription_id),
+    INDEX idx_refer_friends_link (link_id),
+    INDEX idx_refer_friends_due (environment, earned_at, refused)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Add indexes for license_keys table
 CREATE INDEX idx_license_keys_transaction_id ON license_keys(transaction_id);
 CREATE INDEX idx_license_keys_email ON license_keys(email);

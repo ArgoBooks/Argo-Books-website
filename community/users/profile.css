@@ -216,6 +216,175 @@
     color: var(--gray-400);
 }
 
+.account-refer {
+    padding: 24px;
+}
+
+.account-refer h2 {
+    font-size: 19px;
+    color: var(--gray-900);
+    margin: 0;
+}
+
+.account-refer-intro {
+    margin: 6px 0 18px;
+    color: var(--gray-600);
+    font-size: 15px;
+}
+
+.account-refer-link {
+    display: flex;
+    gap: 12px;
+}
+
+.account-refer-link input {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 14px;
+    font-size: 16px;
+    color: var(--gray-900);
+    background: var(--gray-50);
+    border: 1px solid var(--gray-border);
+    border-radius: 8px;
+}
+
+.account-refer-link .btn {
+    flex-shrink: 0;
+    min-width: 150px;
+    white-space: nowrap;
+}
+
+.account-refer-counts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.account-refer-counts div {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 14px;
+    background: var(--gray-50);
+    border-radius: 10px;
+}
+
+.account-refer-counts strong {
+    font-size: 22px;
+    color: var(--gray-900);
+}
+
+.account-refer-counts span {
+    font-size: 14px;
+    color: var(--gray-600);
+}
+
+.account-refer-panel {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0 0 20px;
+    padding: 12px 16px;
+    background: var(--green-100);
+    color: var(--green-800);
+    border-radius: 10px;
+    font-size: 15px;
+}
+
+.account-refer-panel svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.account-refer-how {
+    margin: 0 0 20px;
+    color: var(--gray-600);
+    font-size: 14px;
+}
+
+.account-refer h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--gray-500);
+    margin: 0 0 4px;
+}
+
+.account-refer-friends {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.account-refer-friends li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+}
+
+.account-refer-friends li + li {
+    border-top: 1px solid var(--gray-border);
+}
+
+.account-refer-friend-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.account-refer-friend-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--gray-900);
+}
+
+.account-refer-friend-detail {
+    font-size: 14px;
+    color: var(--gray-600);
+}
+
+.account-refer-badge {
+    flex-shrink: 0;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.account-refer-badge.refer-free_month {
+    background: var(--blue-50);
+    color: var(--primary-blue);
+}
+
+.account-refer-badge.refer-paying {
+    background: var(--green-100);
+    color: var(--green-800);
+}
+
+.account-refer-badge.refer-month_earned {
+    background: var(--indigo-50);
+    color: var(--indigo-700);
+    border: 1px solid var(--indigo-100);
+}
+
+.account-refer-badge.refer-not_paying,
+.account-refer-badge.refer-no_month {
+    background: var(--gray-100);
+    color: var(--gray-600);
+}
+
+.account-refer-footer {
+    margin: 12px 0 0;
+    color: var(--gray-500);
+    font-size: 14px;
+}
+
+.account-refer-footer a {
+    color: var(--primary-blue);
+}
+
 .account-logout {
     display: inline-block;
     margin-top: 8px;
@@ -237,5 +406,13 @@
 
     .account-settings a {
         padding: 14px 18px;
+    }
+
+    .account-refer-link {
+        flex-direction: column;
+    }
+
+    .account-refer-counts {
+        gap: 8px;
     }
 }
