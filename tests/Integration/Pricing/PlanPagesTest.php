@@ -240,17 +240,17 @@ final class PlanPagesTest extends TestCase
     public function test_add_payroll_states_the_difference_from_the_subscriptions_own_price(): void
     {
         [$us, $removeUs] = $this->subscriber('USD', 12.0, 'premium', 'usd_12_120_24_240_excl');
-        [$gh, $removeGh] = $this->subscriber('USD', 5.0, 'premium', 'usd_5_50_incl');
+        [$pr, $removePr] = $this->subscriber('USD', 9.0, 'premium', 'usd_9_90_excl');
         try {
             $usPage = $this->page('/community/users/subscription.php?country=US', $us);
-            $ghPage = $this->page('/community/users/subscription.php?country=US', $gh);
+            $prPage = $this->page('/community/users/subscription.php?country=US', $pr);
         } finally {
             $removeUs();
-            $removeGh();
+            $removePr();
         }
 
         $this->assertStringContainsString('Add payroll for $12 USD more a month.', $usPage);
-        $this->assertStringContainsString('Add payroll for $19 USD more a month.', $ghPage);
+        $this->assertStringContainsString('Add payroll for $15 USD more a month.', $prPage);
     }
 
     public function test_the_price_line_shows_a_tax_inclusive_price_as_the_buyer_pays_it(): void

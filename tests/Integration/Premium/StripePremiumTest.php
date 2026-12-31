@@ -901,7 +901,7 @@ final class StripePremiumTest extends IntegrationTestCase
 
     public function test_payroll_is_bought_at_the_cad_price_outside_the_payroll_countries(): void
     {
-        foreach (['MX', 'DE', 'BD', 'GH'] as $country) {
+        foreach (['MX', 'DE', 'PR', 'GH'] as $country) {
             premium_start_checkout($this->pdo, $this->userId, $this->email, 'monthly', ['country' => $country], 'premium_payroll');
         }
 
@@ -1047,7 +1047,7 @@ final class StripePremiumTest extends IntegrationTestCase
 
         $this->assertTrue(premium_can_add_payroll($row, 'US'));
         $this->assertTrue(premium_can_add_payroll($row));
-        $this->assertTrue(premium_can_add_payroll($row, 'MX'));
+        $this->assertTrue(premium_can_add_payroll($row, 'PR'));
         premium_billing_portal_url($row, 'premium_payroll', 'US');
 
         $call = $this->portalCalls()[0];

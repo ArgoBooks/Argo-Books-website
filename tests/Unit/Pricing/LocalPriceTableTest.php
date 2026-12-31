@@ -112,9 +112,6 @@ final class LocalPriceTableTest extends TestCase
         }
         $this->assertContains('CN', PREMIUM_UNSOLD_COUNTRIES);
         $this->assertContains('RU', PREMIUM_UNSOLD_COUNTRIES);
-        foreach (['AR', 'JM', 'PR', 'TT'] as $country) {
-            $this->assertContains($country, PREMIUM_UNSOLD_COUNTRIES);
-        }
         $this->assertTrue(premium_sold_in('UA'));
         $this->assertTrue(premium_sold_in(null));
     }
@@ -128,7 +125,7 @@ final class LocalPriceTableTest extends TestCase
         $this->assertSame('usd_5_50_incl', premium_country_price_group('GH')['key']);
         $this->assertSame('usd_5_50_incl', premium_country_price_group('ZW')['key']);
         $this->assertSame('usd_12_120_24_240_excl', premium_country_price_group('US')['key']);
-        $this->assertNull(premium_country_price_group('PR'));
+        $this->assertSame('usd_9_90_excl', premium_country_price_group('PR')['key']);
         $this->assertSame('inr_399_3999_799_7999_incl', premium_country_price_group('IN')['key']);
         $this->assertSame('cad', premium_country_price_group('CA')['key']);
         $this->assertNull(premium_country_price_group('EG'));
@@ -166,7 +163,7 @@ final class LocalPriceTableTest extends TestCase
         $this->assertSame('usd_12_120_24_240_excl', $us['group']['key']);
         $this->assertSame('USD', $us['currency']);
 
-        foreach (['GH', 'DE', 'MX'] as $country) {
+        foreach (['PR', 'DE', 'MX'] as $country) {
             $checkout = premium_checkout_price($country, 'premium_payroll');
             $this->assertSame('cad', $checkout['group']['key'], $country);
             $this->assertNull($checkout['currency'], $country);
