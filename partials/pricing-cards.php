@@ -16,6 +16,7 @@
  *   - free_cta_url, free_cta_text
  *   - premium_cta_url, premium_cta_text
  *   - trial_days: free days checkout will give this visitor, from premium_referral_trial_days()
+ *   - half_price: an accountant's half price for the first year, from premium_referral_half_price()
  */
 
 require_once __DIR__ . '/../config/pricing.php';
@@ -83,6 +84,29 @@ if ($pcTrialDays > 0) {
     }
     $pcPremiumText = $pcTrial['button'];
 }
+
+$pcHalf = null;
+if ($pcSellable && $pcTrial === null && !empty($pcOpts['half_price'])) {
+    require_once __DIR__ . '/../premium_referral_offer.php';
+    $pcHalf = premium_referral_half_price_text();
+    $pcShare = (100 - (int) $pcOpts['half_price']['percent']) / 100;
+    $pcFmt = fn(float $n) => number_format($n, round($n) == $n ? 0 : 2);
+    foreach (array_keys($pcCards) as $pcPlan) {
+        $pcPlanPrices = $pcPrices['plans'][$pcPlan];
+        $pcThen = fn(string $cycle) => $pcPlanPrices['exact']
+            ? premium_money_with_code($pcPlanPrices[$cycle], $pcPlanPrices['currency'])
+            : premium_cad_amount($pcPlanPrices['cad_' . $cycle]);
+        $pcCards[$pcPlan]['monthly'] = $pcFmt(round($pcPlanPrices['monthly'] * $pcShare, 2));
+        $pcCards[$pcPlan]['per_month'] = $pcFmt(round($pcPlanPrices['yearly_per_month'] * $pcShare, 2));
+        $pcCards[$pcPlan]['strike_monthly'] = htmlspecialchars(premium_money($pcPlanPrices['monthly'], $pcPlanPrices['currency'], 0) . t_raw('pricing.per_month'));
+        $pcCards[$pcPlan]['strike'] = htmlspecialchars(premium_money($pcPlanPrices['yearly_per_month'], $pcPlanPrices['currency'], $pcPlanPrices['per_month_decimals']) . t_raw('pricing.per_month'));
+        $pcHalf[$pcPlan] = [
+            'monthly' => t_raw('offer.half_then_monthly', ['{amount}' => $pcThen('monthly')]),
+            'yearly' => t_raw('offer.half_then_yearly', ['{amount}' => $pcThen('yearly')]),
+        ];
+    }
+}
+$pcOffer = $pcTrial ?? $pcHalf;
 ?>
 <?php if ($pcSellable): ?>
 <div class="pcards-toggle" role="tablist" aria-label="<?= t('pricing.cycle') ?>">
@@ -105,8 +129,8 @@ if ($pcTrialDays > 0) {
         <p class="pcard-name"><?= t('pricing.free_name', ['{chip}' => '<span class="pcard-chip">', '{/chip}' => '</span>']) ?></p>
         <p class="pcard-pitch"><?= t('pricing.free_pitch') ?></p>
         <div class="pcard-price-block">
-            <?php if ($pcTrial): ?>
-            <p class="pcard-trial pcard-trial-spacer" aria-hidden="true"><?= htmlspecialchars($pcTrial['headline']) ?></p>
+            <?php if ($pcOffer): ?>
+            <p class="pcard-trial pcard-trial-spacer" aria-hidden="true"><?= htmlspecialchars($pcOffer['headline']) ?></p>
             <?php endif; ?>
             <div class="pcard-price">
                 <div class="pcard-amount-row">
@@ -155,8 +179,8 @@ if ($pcTrialDays > 0) {
                  only the number changes, and the struck-out line below always
                  occupies its row (hidden on monthly), so switching cycle never
                  shifts the CTA underneath. -->
-            <?php if ($pcTrial): ?>
-            <p class="pcard-trial"><?= htmlspecialchars($pcTrial['headline']) ?></p>
+            <?php if ($pcOffer): ?>
+            <p class="pcard-trial"><?= htmlspecialchars($pcOffer['headline']) ?></p>
             <?php endif; ?>
             <div class="pcard-price">
                 <div class="pcard-amount-row">
@@ -166,11 +190,15 @@ if ($pcTrialDays > 0) {
                     <span class="pcard-period"><?= $pcCards['premium']['period'] ?></span>
                 </div>
                 <div class="pcard-strike" data-cycle="yearly"><?= $pcCards['premium']['strike'] ?></div>
+                <?php if ($pcHalf): ?>
+                <div class="pcard-strike" data-cycle="monthly"><?= $pcCards['premium']['strike_monthly'] ?></div>
+                <?php else: ?>
                 <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true"><?= $pcCards['premium']['strike'] ?></div>
+                <?php endif; ?>
             </div>
-            <?php if ($pcTrial): ?>
-            <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcTrial['premium']['monthly']) ?></p>
-            <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcTrial['premium']['yearly']) ?></p>
+            <?php if ($pcOffer): ?>
+            <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcOffer['premium']['monthly']) ?></p>
+            <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcOffer['premium']['yearly']) ?></p>
             <?php else: ?>
             <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcCards['premium']['billed_monthly']) ?></p>
             <!-- The headline figure is the per-month equivalent so it compares
@@ -203,8 +231,8 @@ if ($pcTrialDays > 0) {
         <p class="pcard-name"><?= t('pricing.payroll_name', ['{chip}' => '<span class="pcard-chip pcard-chip-premium">', '{/chip}' => '</span>']) ?></p>
         <p class="pcard-pitch"><?= t('pricing.payroll_pitch') ?></p>
         <div class="pcard-price-block">
-            <?php if ($pcTrial): ?>
-            <p class="pcard-trial"><?= htmlspecialchars($pcTrial['headline']) ?></p>
+            <?php if ($pcOffer): ?>
+            <p class="pcard-trial"><?= htmlspecialchars($pcOffer['headline']) ?></p>
             <?php endif; ?>
             <div class="pcard-price">
                 <div class="pcard-amount-row">
@@ -214,11 +242,15 @@ if ($pcTrialDays > 0) {
                     <span class="pcard-period"><?= $pcCards['premium_payroll']['period'] ?></span>
                 </div>
                 <div class="pcard-strike" data-cycle="yearly"><?= $pcCards['premium_payroll']['strike'] ?></div>
+                <?php if ($pcHalf): ?>
+                <div class="pcard-strike" data-cycle="monthly"><?= $pcCards['premium_payroll']['strike_monthly'] ?></div>
+                <?php else: ?>
                 <div class="pcard-strike pcard-strike-spacer" data-cycle="monthly" aria-hidden="true"><?= $pcCards['premium_payroll']['strike'] ?></div>
+                <?php endif; ?>
             </div>
-            <?php if ($pcTrial): ?>
-            <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcTrial['premium_payroll']['monthly']) ?></p>
-            <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcTrial['premium_payroll']['yearly']) ?></p>
+            <?php if ($pcOffer): ?>
+            <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcOffer['premium_payroll']['monthly']) ?></p>
+            <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcOffer['premium_payroll']['yearly']) ?></p>
             <?php else: ?>
             <p class="pcard-alt" data-cycle="monthly"><?= htmlspecialchars($pcCards['premium_payroll']['billed_monthly']) ?></p>
             <p class="pcard-alt" data-cycle="yearly"><?= htmlspecialchars($pcCards['premium_payroll']['billed_yearly']) ?></p>

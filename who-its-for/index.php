@@ -195,7 +195,7 @@ $niches = [
                 <span class="section-label">For accountants and bookkeepers</span>
                 <h2>Recommend it to clients who keep their own books</h2>
                 <p class="section-desc">Your clients hand you clean books at year end: the statements, every transaction and the receipts in one go. You earn <?= (int) round(affiliate_commission_rate() * 100) ?>% of what they pay for Premium in their first <?= (int) affiliate_commission_months() ?> months<?= affiliate_customer_trial_days() > 0 ? ', and they get their first month free' : '' ?>.</p>
-                <a href="../affiliates/accountants/" class="btn-cta btn-cta-primary honest-take-cta">
+                <a href="../accountants/" class="btn-cta btn-cta-primary honest-take-cta">
                     <span>See the program for accountants</span>
                     <?= svg_icon('arrow-right', 18) ?>
                 </a>

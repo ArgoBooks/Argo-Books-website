@@ -948,6 +948,31 @@ No daily log file. Activity is visible on `/admin/crons/`, and failures go to `e
 
 ---
 
+## 28. Argo accountants
+
+**Script:** `cron/accountant_daily.php` **Schedule:** Daily at 3:30 AM
+
+```bash
+30 3 * * * /usr/bin/php /home/argorobots/public_html/cron/accountant_daily.php
+```
+
+### What It Does
+
+Deletes the client copies and changes files sent through Argo once `accountant_transfers.expires_at` has passed: 14 days after the upload finished, or 1 day after an upload started and never finished. The file in `storage/accountant-transfers/` goes and the row is marked `deleted`. It then sweeps files with no live row that are more than a day old, and works out every verified accountant's level from their clients on Premium (Silver at 5, Gold at 20), storing it when it changed.
+
+### Behaviour Worth Knowing
+
+- **Both environments are covered.** The transfers of both share one folder and one table, and the level pass runs once for each environment.
+- **Withdrawing also deletes.** A sender who withdraws a transfer deletes its file straight away; the cron keeps the 14-day promise for everything else.
+- **Levels also change on the spot.** The dashboard, the licence screen and the admin refresh a level whenever they read it. The cron is what keeps the directory order right for accountants nobody has looked at.
+- `--dry-run` counts what would go without deleting or changing anything, and shows "dry run" under Mode.
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
 ## 29. Partner Monthly Report
 
 **Script:** `cron/partner_monthly_report.php` **Schedule:** Daily at 8:20 AM

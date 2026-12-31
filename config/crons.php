@@ -330,6 +330,22 @@ return (static function (): array {
             ],
             'expected_interval_hours' => 2,
         ],
+        'accountant_daily' => [
+            'label'     => 'Argo accountants',
+            'frequency' => 'daily',
+            'description' => "Deletes the client copies and changes files sent through Argo once their 14 days are up, clears uploads that were started and never finished, and updates every verified accountant's level (Silver at 5 clients on Premium, Gold at 20). The 14-day deletion is a promise made to clients, so a run that stops happening is a privacy problem. 'Files held' is the number of copies and changes files on the server right now. 'Orphans deleted' counts files whose row is missing, which only happens when an upload died part way; anything other than zero there is worth a look.",
+            'metrics'   => [
+                'files_deleted'       => 'Files deleted',
+                'uploads_abandoned'   => 'Unfinished uploads',
+                'orphans_deleted'     => 'Orphans deleted',
+                'mb_freed'            => 'MB freed',
+                'files_held'          => 'Files held',
+                'accountants_checked' => 'Accountants checked',
+                'levels_changed'      => 'Levels changed',
+                'mode'                => 'Mode',
+            ],
+            'expected_interval_hours' => 26,
+        ],
         'pixeltwin' => [
             'label'     => 'Pixel Twin',
             'frequency' => 'every 5 minutes',

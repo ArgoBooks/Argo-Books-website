@@ -13,4 +13,8 @@ return [
     'offer.close' => 'Cerrar',
     'offer.then_monthly' => 'Después, {amount} al mes. Cancela antes del primer cobro y no pagas nada.',
     'offer.then_yearly' => 'Después, {amount} al año. Cancela antes del primer cobro y no pagas nada.',
+    'offer.bar_half' => 'Tu primer año de Premium es a mitad de precio.',
+    'offer.headline_half' => 'Mitad de precio el primer año',
+    'offer.half_then_monthly' => 'Durante tu primer año, luego {amount} al mes.',
+    'offer.half_then_yearly' => 'Durante tu primer año, luego {amount} al año.',
 ];

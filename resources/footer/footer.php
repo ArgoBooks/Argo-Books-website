@@ -23,7 +23,7 @@
       <li><a href="<?= $base ?>for-contractors/"><?= t('footer.contractors') ?></a></li>
       <li><a href="<?= $base ?>for-landscapers/"><?= t('footer.landscapers') ?></a></li>
       <li><a href="<?= $base ?>for-cleaning-companies/"><?= t('footer.cleaning') ?></a></li>
-      <li><a href="<?= $base . site_page_path('affiliates/accountants/') ?>"><?= t('footer.accountants') ?></a></li>
+      <li><a href="<?= $base . site_page_path('accountants/') ?>"><?= t('footer.accountants') ?></a></li>
       <li><a href="<?= $base ?>who-its-for/"><?= t('footer.all_industries') ?></a></li>
     </ul>
   </div>

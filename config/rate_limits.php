@@ -65,6 +65,19 @@ function rate_limits(): array
         'purchase_order_email_ip_daily' => [_rl_env('RL_PURCHASE_ORDER_EMAIL_IP_DAILY_MAX', 100), _rl_env('RL_PURCHASE_ORDER_EMAIL_IP_DAILY_WINDOW', 86400)],
         'accountant_email_ip_daily' => [_rl_env('RL_ACCOUNTANT_EMAIL_IP_DAILY_MAX', 100), _rl_env('RL_ACCOUNTANT_EMAIL_IP_DAILY_WINDOW', 86400)],
 
+        // Argo accountants (read-me/Accountants.md). Joining, invites and the profile contact form each send email, so they are kept tight.
+        'accountant_apply_ip' => [_rl_env('RL_ACCOUNTANT_APPLY_IP_MAX', 10), _rl_env('RL_ACCOUNTANT_APPLY_IP_WINDOW', 3600)],
+        'accountant_invite_ip' => [_rl_env('RL_ACCOUNTANT_INVITE_IP_MAX', 10), _rl_env('RL_ACCOUNTANT_INVITE_IP_WINDOW', 3600)],
+        'accountant_invite_email' => [_rl_env('RL_ACCOUNTANT_INVITE_EMAIL_MAX', 3), _rl_env('RL_ACCOUNTANT_INVITE_EMAIL_WINDOW', 86400)],
+        'accountant_contact_ip' => [_rl_env('RL_ACCOUNTANT_CONTACT_IP_MAX', 5), _rl_env('RL_ACCOUNTANT_CONTACT_IP_WINDOW', 3600)],
+        'accountant_contact_to' => [_rl_env('RL_ACCOUNTANT_CONTACT_TO_MAX', 20), _rl_env('RL_ACCOUNTANT_CONTACT_TO_WINDOW', 86400)],
+        'accountant_remind' => [_rl_env('RL_ACCOUNTANT_REMIND_MAX', 3), _rl_env('RL_ACCOUNTANT_REMIND_WINDOW', 86400)],
+        'accountant_lookup_ip' => [_rl_env('RL_ACCOUNTANT_LOOKUP_IP_MAX', 60), _rl_env('RL_ACCOUNTANT_LOOKUP_IP_WINDOW', 600)],
+        'accountant_api_auth' => [_rl_env('RL_ACCOUNTANT_API_AUTH_MAX', 30), _rl_env('RL_ACCOUNTANT_API_AUTH_WINDOW', 600)],
+        'accountant_transfer_start' => [_rl_env('RL_ACCOUNTANT_TRANSFER_START_MAX', 20), _rl_env('RL_ACCOUNTANT_TRANSFER_START_WINDOW', 86400)],
+        'accountant_transfer_ip' => [_rl_env('RL_ACCOUNTANT_TRANSFER_IP_MAX', 400), _rl_env('RL_ACCOUNTANT_TRANSFER_IP_WINDOW', 3600)],
+        'accountant_download' => [_rl_env('RL_ACCOUNTANT_DOWNLOAD_MAX', 30), _rl_env('RL_ACCOUNTANT_DOWNLOAD_WINDOW', 3600)],
+
         // Sized for the largest honest import: a spreadsheet sends up to 100 rows a call and the rescue path can reach about 500 calls.
         'ai_completions' => [_rl_env('RL_AI_COMPLETIONS_MAX', 600), _rl_env('RL_AI_COMPLETIONS_WINDOW', 900)],
         'ai_completions_ip' => [_rl_env('RL_AI_COMPLETIONS_IP_MAX', 600), _rl_env('RL_AI_COMPLETIONS_IP_WINDOW', 900)],
