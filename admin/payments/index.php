@@ -573,6 +573,7 @@ include __DIR__ . '/../admin_header.php';
                         <option value="stripe" <?php echo $tx_method === 'stripe' ? 'selected' : ''; ?>>Stripe</option>
                         <option value="paypal" <?php echo $tx_method === 'paypal' ? 'selected' : ''; ?>>PayPal</option>
                         <option value="square" <?php echo $tx_method === 'square' ? 'selected' : ''; ?>>Square</option>
+                        <option value="razorpay" <?php echo $tx_method === 'razorpay' ? 'selected' : ''; ?>>Razorpay</option>
                     </select>
                 </div>
                 <div class="control-group">
@@ -686,6 +687,7 @@ include __DIR__ . '/../admin_header.php';
                                             <span class="provider-badge <?php echo !empty($company['stripe_account_id']) ? 'connected' : 'disconnected'; ?>" title="Stripe">Stripe</span>
                                             <span class="provider-badge <?php echo !empty($company['paypal_merchant_id']) ? 'connected' : 'disconnected'; ?>" title="PayPal">PayPal</span>
                                             <span class="provider-badge <?php echo !empty($company['square_merchant_id']) ? 'connected' : 'disconnected'; ?>" title="Square">Square</span>
+                                            <span class="provider-badge <?php echo !empty($company['razorpay_account_id']) ? 'connected' : 'disconnected'; ?>" title="Razorpay">Razorpay</span>
                                         </div>
                                     </td>
                                     <td><?php echo number_format($company['total_payments']); ?></td>
@@ -779,6 +781,32 @@ include __DIR__ . '/../admin_header.php';
                                                             <div class="detail-item">
                                                                 <span class="detail-label">Email</span>
                                                                 <span class="detail-value"><?php echo htmlspecialchars($company['square_email'] ?? 'N/A'); ?></span>
+                                                            </div>
+                                                        </div>
+                                                        <?php endif; ?>
+                                                    </div>
+
+                                                    <div class="provider-card <?php echo !empty($company['razorpay_account_id']) ? 'provider-connected' : 'provider-disconnected'; ?>">
+                                                        <div class="provider-card-header">
+                                                            <span class="provider-card-name">Razorpay</span>
+                                                            <span class="provider-card-status"><?php echo !empty($company['razorpay_account_id']) ? 'Connected' : 'Not connected'; ?></span>
+                                                        </div>
+                                                        <?php if (!empty($company['razorpay_account_id'])): ?>
+                                                        <div class="provider-card-details">
+                                                            <div class="detail-item">
+                                                                <span class="detail-label">Account ID</span>
+                                                                <span class="detail-value key-field"><?php echo htmlspecialchars($company['razorpay_account_id']); ?></span>
+                                                            </div>
+                                                            <div class="detail-item">
+                                                                <span class="detail-label">Token Expires</span>
+                                                                <span class="detail-value"><?php echo !empty($company['razorpay_token_expires_at']) ? date('M j, Y', strtotime($company['razorpay_token_expires_at'])) : 'N/A'; ?></span>
+                                                            </div>
+                                                        </div>
+                                                        <?php elseif (!empty($company['razorpay_connect_error'])): ?>
+                                                        <div class="provider-card-details">
+                                                            <div class="detail-item">
+                                                                <span class="detail-label">Last Problem</span>
+                                                                <span class="detail-value key-field"><?php echo htmlspecialchars($company['razorpay_connect_error']); ?></span>
                                                             </div>
                                                         </div>
                                                         <?php endif; ?>
@@ -1247,7 +1275,8 @@ const chartColors = {
 const methodColors = {
     stripe: chartColors.navy,
     paypal: chartColors.blue,
-    square: chartColors.green
+    square: chartColors.green,
+    razorpay: chartColors.sky
 };
 
 // --- Daily Revenue Chart ---
@@ -1287,7 +1316,7 @@ new Chart(document.getElementById('methodChart'), {
         datasets: [{
             data: <?php echo json_encode(array_map('floatval', array_column($method_distribution, 'total'))); ?>,
             backgroundColor: <?php echo json_encode(array_map(function($m) {
-                $colors = ['stripe' => 'rgba(30, 64, 175, 0.8)', 'paypal' => 'rgba(59, 130, 246, 0.8)', 'square' => 'rgba(16, 185, 129, 0.8)'];
+                $colors = ['stripe' => 'rgba(30, 64, 175, 0.8)', 'paypal' => 'rgba(59, 130, 246, 0.8)', 'square' => 'rgba(16, 185, 129, 0.8)', 'razorpay' => 'rgba(14, 165, 233, 0.8)'];
                 return $colors[$m['payment_method']] ?? 'rgba(107, 114, 128, 0.8)';
             }, $method_distribution)); ?>
         }]

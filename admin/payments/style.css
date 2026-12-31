@@ -274,7 +274,7 @@
 
 .provider-cards {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 12px;
 }
 
@@ -325,6 +325,10 @@
 
 .provider-card-details .detail-item {
     gap: 1px;
+}
+
+.provider-card-details .detail-value {
+    overflow-wrap: anywhere;
 }
 
 .detail-grid {
