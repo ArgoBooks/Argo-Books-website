@@ -678,7 +678,165 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
       errorEl.textContent = "";
+
+      var chosen = formContainer.querySelector(".pay-option.active");
+      startRazorpayPayment({
+        email: email,
+        contact: /^91[6-9]\d{9}$/.test(contact) ? "+" + contact : contact,
+        method: chosen ? chosen.getAttribute("data-rzp-method") : "upi",
+      });
     });
+  }
+
+  var razorpayMessages = {
+    PROVIDER_UNSUPPORTED: "Razorpay payments are not available right now. Please choose another way to pay.",
+    PROVIDER_NOT_CONFIGURED: "Razorpay payments are not available right now. Please choose another way to pay.",
+    CURRENCY_UNSUPPORTED: "Razorpay can only take payments in Indian rupees, so this invoice cannot be paid this way.",
+    AMOUNT_TOO_SMALL: "Razorpay payments must be at least ₹1.00.",
+    RAZORPAY_ERROR: "Razorpay could not start the payment. Please try again in a moment.",
+    PAYMENT_NOT_COMPLETED: "The payment did not go through. Please try again.",
+    ALREADY_PAID: "This invoice has already been paid.",
+    NOT_PAYABLE: "This invoice can no longer be paid online.",
+  };
+
+  // A refusal after Razorpay has taken the money must not invite a second payment, so these keep the Pay button off.
+  var razorpayAfterPaymentCodes = ["INVALID_SIGNATURE", "PAYMENT_MISMATCH", "AMOUNT_MISMATCH", "NOT_PAYABLE", "NO_BALANCE", "EXCEEDS_BALANCE", "INVALID_AMOUNT_WITH_FEE"];
+
+  var razorpayScript = null;
+
+  function loadRazorpayCheckout() {
+    if (typeof window.Razorpay !== "undefined") return Promise.resolve();
+    if (!razorpayScript) {
+      razorpayScript = new Promise(function (resolve, reject) {
+        var script = document.createElement("script");
+        script.src = "https://checkout.razorpay.com/v1/checkout.js";
+        script.onload = resolve;
+        script.onerror = function () {
+          razorpayScript = null;
+          script.remove();
+          reject(new Error("Razorpay did not load"));
+        };
+        document.head.appendChild(script);
+      });
+    }
+    return razorpayScript;
+  }
+
+  function startRazorpayPayment(customer) {
+    var submitBtn = document.getElementById("portal-razorpay-submit");
+    var errorEl = document.getElementById("portal-rzp-errors");
+    var amount = getPaymentAmount();
+
+    submitBtn.disabled = true;
+    showProcessing();
+
+    var order = fetch(apiBase + "/checkout.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        invoice_token: invoiceToken,
+        method: "razorpay",
+        amount: amount,
+      }),
+    }).then(function (r) {
+      return r.json();
+    });
+
+    Promise.all([order, loadRazorpayCheckout()])
+      .then(function (results) {
+        var data = results[0];
+        hideProcessing();
+        if (!data.success) {
+          submitBtn.disabled = false;
+          var disconnected = getDisconnectedProvider(data);
+          if (disconnected) {
+            handleProviderDisconnected(disconnected);
+            return;
+          }
+          errorEl.textContent = razorpayMessages[data.errorCode] || data.message || "The payment could not be started. Please try again.";
+          return;
+        }
+
+        var options = {
+          key: data.key,
+          order_id: data.order_id,
+          amount: data.amount,
+          currency: data.currency,
+          name: data.name,
+          description: data.description,
+          prefill: customer,
+          handler: function (response) {
+            confirmRazorpayPayment(response, amount, data.name);
+          },
+          modal: {
+            ondismiss: function () {
+              submitBtn.disabled = false;
+            },
+          },
+        };
+        if (data.image) options.image = data.image;
+
+        var checkout = new window.Razorpay(options);
+        checkout.on("payment.failed", function (response) {
+          var description = response && response.error && response.error.description;
+          errorEl.textContent = description || "The payment did not go through. Please try again.";
+        });
+        checkout.open();
+      })
+      .catch(function () {
+        hideProcessing();
+        submitBtn.disabled = false;
+        errorEl.textContent = "The payment could not be started. Please check your connection and try again.";
+      });
+  }
+
+  function confirmRazorpayPayment(response, amount, businessName) {
+    var submitBtn = document.getElementById("portal-razorpay-submit");
+    var errorEl = document.getElementById("portal-rzp-errors");
+    var paymentId = response.razorpay_payment_id;
+
+    submitBtn.disabled = true;
+    showProcessing();
+
+    fetch(apiBase + "/process-payment.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        invoice_token: invoiceToken,
+        method: "razorpay",
+        amount: amount,
+        razorpay_payment_id: paymentId,
+        razorpay_order_id: response.razorpay_order_id,
+        razorpay_signature: response.razorpay_signature,
+      }),
+    })
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (result) {
+        if (result.success) {
+          showConfirmation(amount, result.reference_number, "Razorpay");
+          return;
+        }
+        if (result.errorCode === "PAYMENT_NOT_COMPLETED") {
+          hideProcessing();
+          submitBtn.disabled = false;
+          errorEl.textContent = razorpayMessages.PAYMENT_NOT_COMPLETED;
+          return;
+        }
+        if (razorpayAfterPaymentCodes.indexOf(result.errorCode) !== -1) {
+          hideProcessing();
+          errorEl.textContent =
+            "We could not confirm this payment. Please contact " + (businessName || "the business") +
+            " and quote Razorpay payment ID " + paymentId + " before paying again.";
+          return;
+        }
+        showConfirmation(amount, paymentId, "Razorpay", true);
+      })
+      .catch(function () {
+        // Razorpay has already taken the payment, so a lost answer reads as being confirmed and the webhook records it.
+        showConfirmation(amount, paymentId, "Razorpay", true);
+      });
   }
 
   // Rupee amounts are grouped the Indian way, so 125000 reads 1,25,000.00.
@@ -687,6 +845,10 @@ document.addEventListener("DOMContentLoaded", function () {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
+  }
+
+  function displayAmount(amount) {
+    return currency === "INR" ? formatAmount(amount) : amount.toFixed(2);
   }
 
   // ============= UI HELPERS =============
@@ -787,7 +949,8 @@ document.addEventListener("DOMContentLoaded", function () {
       "</div>";
   }
 
-  function showConfirmation(amount, referenceNumber, method) {
+  // A pending payment has been taken but not yet confirmed by the provider, so the balance and status stay as they are.
+  function showConfirmation(amount, referenceNumber, method, pending) {
     hideProcessing();
 
     // Hide payment section
@@ -806,7 +969,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
       if (confAmount)
         confAmount.textContent =
-          currencySymbol + amount.toFixed(2) + " " + currency;
+          currencySymbol + displayAmount(amount) + " " + currency;
       if (confRef) confRef.textContent = referenceNumber;
       if (confMethod) confMethod.textContent = method;
       if (confDate)
@@ -816,13 +979,24 @@ document.addEventListener("DOMContentLoaded", function () {
           day: "numeric",
         });
 
+      if (pending) {
+        var heading = confirmation.querySelector("h3");
+        var note = confirmation.querySelector(".confirmation-note");
+        if (heading) heading.textContent = "Payment Being Confirmed";
+        if (note)
+          note.textContent =
+            method + " is confirming this payment. There is no need to pay again; the invoice will show as paid once it is confirmed.";
+        confirmation.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+
       // Update balance display (balance decreases by invoice amount, not fee)
       var balanceEl = document.querySelector(".total-row-balance span:last-child");
       var invoiceAmount = amount - processingFee;
       var newBalance = Math.max(0, balanceDue - invoiceAmount);
       if (balanceEl) {
         balanceEl.textContent =
-          currencySymbol + newBalance.toFixed(2) + " " + currency;
+          currencySymbol + displayAmount(newBalance) + " " + currency;
       }
 
       // Update status badge and hide fee rows
