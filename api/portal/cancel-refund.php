@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/_audit.php';
+require_once __DIR__ . '/../../shared/currencies.php';
 
 global $pdo;
 $token = (string)($_GET['token'] ?? $_POST['token'] ?? '');
@@ -57,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ['ip' => $_SERVER['REMOTE_ADDR'] ?? null]
     );
 
-    $amount = number_format($req['amount_cents'] / 100, 2) . ' ' . htmlspecialchars($req['currency']);
+    $amount = argo_currency_number_format($req['amount_cents'] / 100, (string) $req['currency']) . ' ' . htmlspecialchars($req['currency']);
     $invoice = htmlspecialchars($req['invoice_number']);
     echo cancel_refund_layout('Refund cancelled',
         "<p>The refund of <strong>$amount</strong> on invoice <strong>$invoice</strong> has been cancelled.</p>"
@@ -66,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // GET: show confirmation
-$amount = number_format($req['amount_cents'] / 100, 2) . ' ' . htmlspecialchars($req['currency']);
+$amount = argo_currency_number_format($req['amount_cents'] / 100, (string) $req['currency']) . ' ' . htmlspecialchars($req['currency']);
 $invoice = htmlspecialchars($req['invoice_number']);
 echo cancel_refund_layout('Cancel this refund?',
     "<p>You're about to cancel a refund of <strong>$amount</strong> on invoice <strong>$invoice</strong>.</p>"

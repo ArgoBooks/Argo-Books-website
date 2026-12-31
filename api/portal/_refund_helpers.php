@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/_audit.php';
 require_once __DIR__ . '/../../email_sender.php';
+require_once __DIR__ . '/../../shared/currencies.php';
 
 // --- Code generation, hashing, and email helpers ---------------
 
@@ -122,7 +123,7 @@ function refund_load_request(PDO $pdo, int $company_id, int $request_id): array 
 // --- Email senders for the refund flow ------------------------
 
 function refund_email_send_code(string $to, string $code, string $invoice_number, int $amount_cents, string $currency): void {
-    $amount_str = htmlspecialchars(number_format($amount_cents / 100, 2) . ' ' . $currency);
+    $amount_str = htmlspecialchars(argo_currency_number_format($amount_cents / 100, (string) $currency) . ' ' . $currency);
     $invoice_safe = htmlspecialchars($invoice_number);
     $subject = "Argo Books refund code: $code";
     $body = <<<HTML
@@ -135,7 +136,7 @@ HTML;
 }
 
 function refund_email_send_issued(string $to, array $req): void {
-    $amount_str = htmlspecialchars(number_format($req['amount_cents'] / 100, 2) . ' ' . $req['currency']);
+    $amount_str = htmlspecialchars(argo_currency_number_format($req['amount_cents'] / 100, (string) $req['currency']) . ' ' . $req['currency']);
     $invoice_safe = htmlspecialchars($req['invoice_number']);
     $subject = "Refund issued: $invoice_safe";
     $body = <<<HTML
@@ -151,7 +152,7 @@ HTML;
  * customer-facing and tells them what to expect in their bank/card account.
  */
 function refund_email_send_customer_refunded(string $to, ?string $customer_name, string $invoice_number, int $amount_cents, string $currency, ?string $business_name = null, ?string $reason = null): void {
-    $amount_str    = htmlspecialchars(number_format($amount_cents / 100, 2) . ' ' . $currency);
+    $amount_str    = htmlspecialchars(argo_currency_number_format($amount_cents / 100, (string) $currency) . ' ' . $currency);
     $invoice_safe  = htmlspecialchars($invoice_number);
     $greeting      = !empty($customer_name) ? 'Hi ' . htmlspecialchars($customer_name) . ',' : 'Hi,';
     $business_safe = !empty($business_name) ? htmlspecialchars($business_name) : 'the merchant';
@@ -275,7 +276,7 @@ HTML;
 function refund_email_send_cooling_off(string $to, array $req, string $token): void {
     $base = rtrim($_ENV['SITE_URL'] ?? 'https://argobooks.app', '/');
     $url = $base . '/api/portal/cancel-refund.php?token=' . urlencode($token);
-    $amount_str = htmlspecialchars(number_format($req['amount_cents'] / 100, 2) . ' ' . $req['currency']);
+    $amount_str = htmlspecialchars(argo_currency_number_format($req['amount_cents'] / 100, (string) $req['currency']) . ' ' . $req['currency']);
     $invoice_safe = htmlspecialchars($req['invoice_number']);
     $subject = "Refund pending review: $amount_str on invoice $invoice_safe";
     $body = <<<HTML
@@ -296,7 +297,7 @@ HTML;
  * Best-effort, caller wraps in try/catch.
  */
 function refund_email_send_hard_block(string $to, array $req): void {
-    $amount_str = htmlspecialchars(number_format($req['amount_cents'] / 100, 2) . ' ' . $req['currency']);
+    $amount_str = htmlspecialchars(argo_currency_number_format($req['amount_cents'] / 100, (string) $req['currency']) . ' ' . $req['currency']);
     $invoice_safe = htmlspecialchars($req['invoice_number']);
     $subject = "Refund paused: $amount_str on invoice $invoice_safe";
     $body = <<<HTML
@@ -325,7 +326,7 @@ function refund_notify_admin_of_hard_block(array $company, array $request, array
     $env_label     = htmlspecialchars((string)($company['environment'] ?? 'production'));
 
     $amount_cents  = (int)($request['amount_cents'] ?? 0);
-    $amount_str    = htmlspecialchars(number_format($amount_cents / 100, 2) . ' ' . ($request['currency'] ?? 'USD'));
+    $amount_str    = htmlspecialchars(argo_currency_number_format($amount_cents / 100, (string) ($request['currency'] ?? 'USD')) . ' ' . ($request['currency'] ?? 'USD'));
     $invoice_safe  = htmlspecialchars((string)($request['invoice_number'] ?? '(unknown)'));
     $provider_safe = htmlspecialchars((string)($request['provider'] ?? '(unknown)'));
     $reason_safe   = htmlspecialchars((string)($request['reason'] ?? ''));
