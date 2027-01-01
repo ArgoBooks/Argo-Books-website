@@ -1100,6 +1100,25 @@ function send_free_subscription_key_email($email, $subscriptionKey, $durationMon
     return send_styled_email($email, 'Your Free Argo Books Premium Key', $body, 'premium');
 }
 
+/** Emails a phone visitor the download page link so they can open it on their computer. */
+function send_download_link_email(string $email, string $link): bool
+{
+    $safeLink = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');
+
+    $body = <<<HTML
+        <h1>Your Argo Books download link</h1>
+        <p>You asked for this link on your phone. Open this email on your computer and download Argo Books from there. It runs on Windows, Mac and Linux, and it's free to start.</p>
+
+        <div class="button-container">
+            <a href="{$safeLink}" class="button">Download Argo Books</a>
+        </div>
+
+        <p class="text-muted">If you didn't ask for this, you can ignore this email. We won't email you again.</p>
+        HTML;
+
+    return send_styled_email($email, 'Your Argo Books download link', $body, '', null, null, null, [], 'Open this on your computer to download Argo Books.');
+}
+
 /**
  * Build a short plain-text excerpt from HTML/markdown content for use in
  * notification emails. Strips tags, decodes entities, collapses whitespace,

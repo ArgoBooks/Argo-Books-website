@@ -932,6 +932,41 @@ include __DIR__ . '/../admin_header.php';
         </div>
     </div>
 
+    <?php
+        $download_page = funnel_download_page_breakdown($funnel_period_start_dt, $funnel_source_filter ?: null);
+        $came_back_note = $download_page['came_back'] > 0
+            ? ' ' . number_format($download_page['came_back']) . ' came back from a link they emailed themselves.'
+            : '';
+    ?>
+    <!-- Download page: device, and what each visitor did there -->
+    <div class="analytics-row analytics-row-full">
+        <div class="analytics-card">
+            <div class="bd-tabs" role="tablist">
+                <button class="bd-tab active" data-bd="dl-outcome">Download page</button>
+                <button class="bd-tab" data-bd="dl-device">Device</button>
+                <button class="bd-tab" data-bd="dl-left">Who left</button>
+                <?php echo funnel_render_download_btn('download-page', [
+                    funnel_export_dataset('What they did', $download_page['outcomes']),
+                    funnel_export_dataset('Device',        $download_page['devices']),
+                    funnel_export_dataset('Who left',      $download_page['left']),
+                ]); ?>
+            </div>
+
+            <div class="bd-panel active" data-bd-panel="dl-outcome">
+                <?php echo funnel_render_panel_desc('What each of the ' . number_format($download_page['visitors']) . ' visitors to the download page did there, counted once under the furthest step they took. Store clicks and emailed links are counted from 1 January 2027.' . $came_back_note); ?>
+                <?php echo funnel_render_bar_list($download_page['outcomes'], ['revenue' => false, 'limit' => 9, 'empty' => 'Nobody reached the download page in this period.']); ?>
+            </div>
+            <div class="bd-panel" data-bd-panel="dl-device">
+                <?php echo funnel_render_panel_desc('Whether visitors to the download page were on a computer, a phone or a tablet. Phones and tablets cannot install the app. An iPad in desktop mode counts as a computer.'); ?>
+                <?php echo funnel_render_bar_list($download_page['devices'], ['revenue' => false, 'limit' => 9, 'empty' => 'Nobody reached the download page in this period.']); ?>
+            </div>
+            <div class="bd-panel" data-bd-panel="dl-left">
+                <?php echo funnel_render_panel_desc('The visitors who left the download page without downloading, going to a store or emailing themselves the link, by device.'); ?>
+                <?php echo funnel_render_bar_list($download_page['left'], ['revenue' => false, 'limit' => 9, 'empty' => 'Nobody left the download page without a next step in this period.']); ?>
+            </div>
+        </div>
+    </div>
+
     <!-- Pages: most popular / entry / exit (site-wide page_view stream) -->
     <div class="analytics-row analytics-row-full">
         <div class="analytics-card">

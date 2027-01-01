@@ -982,3 +982,130 @@ function get_funnel_per_source(?string $period_start, string $environment): arra
     $stmt->execute($bind);
     return $stmt->fetchAll();
 }
+
+
+// An iPad in its default desktop mode reports a Mac, so it counts as a computer here.
+function funnel_device_from_ua(?string $ua): string
+{
+    $ua = (string) $ua;
+    if (preg_match('/iPad|Tablet/i', $ua) || (stripos($ua, 'Android') !== false && stripos($ua, 'Mobile') === false)) {
+        return 'tablet';
+    }
+    if (preg_match('/Mobi|iPhone|iPod|Android/i', $ua)) {
+        return 'phone';
+    }
+    return 'computer';
+}
+
+// Each visitor counts once, under the furthest step they took, so the outcomes add up to the visitors.
+function funnel_download_page_breakdown(?string $period_start, ?string $source_filter): array
+{
+    global $pdo;
+
+    $scope = "event_type = 'downloads_page' AND js_confirmed = 1 AND environment = ? AND visitor_id IS NOT NULL";
+    $scope_params = [current_environment()];
+    if ($period_start !== null) {
+        $scope .= ' AND created_at >= ?';
+        $scope_params[] = $period_start;
+    }
+    if ($source_filter !== null && $source_filter !== '') {
+        $scope .= ' AND source_code = ?';
+        $scope_params[] = $source_filter;
+    }
+
+    $stmt = $pdo->prepare(
+        "SELECT visitor_id, MIN(user_agent) AS user_agent,
+                MAX(JSON_UNQUOTE(JSON_EXTRACT(event_data, '$.via')) = 'email-link') AS came_back
+           FROM referral_events
+          WHERE $scope
+          GROUP BY visitor_id"
+    );
+    $stmt->execute($scope_params);
+    $visitors = [];
+    $came_back = 0;
+    foreach ($stmt->fetchAll() as $row) {
+        $visitors[$row['visitor_id']] = ['device' => funnel_device_from_ua($row['user_agent']), 'outcome' => 'left'];
+        $came_back += (int) $row['came_back'];
+    }
+
+    $period_clause = $period_start !== null ? ' AND created_at >= ?' : '';
+    $stmt = $pdo->prepare(
+        "SELECT visitor_id, event_type, event_data
+           FROM referral_events
+          WHERE environment = ?
+            AND event_type IN ('download_click', 'store_click', 'download_link_email')
+            $period_clause
+            AND visitor_id IN (SELECT visitor_id FROM referral_events WHERE $scope)"
+    );
+    $stmt->execute(array_merge(
+        [current_environment()],
+        $period_start !== null ? [$period_start] : [],
+        $scope_params
+    ));
+
+    $rank = ['left' => 0, 'email' => 1, 'store' => 2, 'download' => 3];
+    $download_labels = [
+        'windows'     => 'Downloaded for Windows',
+        'macos-arm64' => 'Downloaded for Mac',
+        'macos-x64'   => 'Downloaded for Mac',
+        'linux'       => 'Downloaded for Linux',
+    ];
+    $store_labels = [
+        'microsoft-store' => 'Went to the Microsoft Store',
+        'mac-app-store'   => 'Went to the Mac App Store',
+        'flathub'         => 'Went to Flathub',
+        'snap-store'      => 'Went to the Snap Store',
+    ];
+    foreach ($stmt->fetchAll() as $row) {
+        $id = $row['visitor_id'];
+        if (!isset($visitors[$id])) {
+            continue;
+        }
+        $data = json_decode((string) $row['event_data'], true) ?: [];
+        if ($row['event_type'] === 'download_click') {
+            $kind = 'download';
+            $label = $download_labels[$data['platform'] ?? ''] ?? 'Downloaded';
+        } elseif ($row['event_type'] === 'store_click') {
+            $kind = 'store';
+            $label = $store_labels[$data['store'] ?? ''] ?? 'Went to an app store';
+        } else {
+            $kind = 'email';
+            $label = 'Emailed themselves the link';
+        }
+        $current = $visitors[$id]['outcome_kind'] ?? 'left';
+        if ($rank[$kind] > $rank[$current]) {
+            $visitors[$id]['outcome_kind'] = $kind;
+            $visitors[$id]['outcome'] = $label;
+        }
+    }
+
+    $device_labels = ['computer' => 'Computer', 'phone' => 'Phone', 'tablet' => 'Tablet'];
+    $tally = function (array $counts, array $labels = []): array {
+        arsort($counts);
+        $rows = [];
+        foreach ($counts as $key => $visits) {
+            $rows[] = ['key' => $key, 'label' => $labels[$key] ?? $key, 'visits' => $visits, 'revenue' => 0];
+        }
+        return $rows;
+    };
+
+    $devices = [];
+    $outcomes = [];
+    $left = [];
+    foreach ($visitors as $v) {
+        $devices[$v['device']] = ($devices[$v['device']] ?? 0) + 1;
+        $outcome = $v['outcome'] === 'left' ? 'Left without downloading' : $v['outcome'];
+        $outcomes[$outcome] = ($outcomes[$outcome] ?? 0) + 1;
+        if ($v['outcome'] === 'left') {
+            $left[$v['device']] = ($left[$v['device']] ?? 0) + 1;
+        }
+    }
+
+    return [
+        'visitors'  => count($visitors),
+        'devices'   => $tally($devices, $device_labels),
+        'outcomes'  => $tally($outcomes),
+        'left'      => $tally($left, $device_labels),
+        'came_back' => $came_back,
+    ];
+}

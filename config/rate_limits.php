@@ -225,6 +225,10 @@ function rate_limits(): array
 
         // The desktop reads its trial once per launch, so this only stops a script hammering it.
         'premium_trial_status_ip' => [_rl_env('RL_PREMIUM_TRIAL_STATUS_IP_MAX', 60), _rl_env('RL_PREMIUM_TRIAL_STATUS_IP_WINDOW', 3600)],
+
+        // A stranger types the address the download link goes to, so the per-address ceiling is what stops the form flooding someone else's inbox.
+        'download_link_email_ip' => [_rl_env('RL_DOWNLOAD_LINK_EMAIL_IP_MAX', 5), _rl_env('RL_DOWNLOAD_LINK_EMAIL_IP_WINDOW', 3600)],
+        'download_link_email_to' => [_rl_env('RL_DOWNLOAD_LINK_EMAIL_TO_MAX', 2), _rl_env('RL_DOWNLOAD_LINK_EMAIL_TO_WINDOW', 86400)],
     ];
 
     $limits = [];

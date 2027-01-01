@@ -41,7 +41,7 @@ $guide_asset_base = $guide_asset_base ?? '../';
 $smartScreenGuides = [
     'edge' => [
         'browser_name' => 'Microsoft Edge',
-        'intro' => 'Edge sometimes flags new apps before they are widely downloaded. Here\'s how to keep the installer:',
+        'intro' => 'Edge sometimes checks new apps before they are widely downloaded. If it does, here\'s how to keep the installer:',
         'steps' => [
             [
                 'title' => 'Open the Downloads panel, hover the file, and click the ⋯ menu',
@@ -73,7 +73,7 @@ $browserKey = detectBrowserForGuide();
 $smartScreenGuide = $smartScreenGuides[$browserKey] ?? null;
 
 if ($smartScreenGuide) {
-    $guideHeading = $smartScreenGuide['browser_name'] . ' has an extra confirmation step';
+    $guideHeading = 'If ' . $smartScreenGuide['browser_name'] . ' asks you to confirm the download';
     $guideIntro   = $smartScreenGuide['intro'];
     $guideSteps   = $smartScreenGuide['steps'];
 } else {

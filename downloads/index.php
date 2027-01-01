@@ -5,7 +5,8 @@ require_once __DIR__ . '/../track_referral.php';
 require_once __DIR__ . '/../partials/fonts.php';
 require_once __DIR__ . '/../resources/includes/release-files.php';
 
-track_referral_event('downloads_page');
+// A visit from the emailed link is marked so the funnel can count the phone visitors who came back on a computer.
+track_referral_event('downloads_page', ($_GET['via'] ?? '') === 'email-link' ? ['event_data' => ['via' => 'email-link']] : []);
 
 $hide_header_cta = true;
 /**
@@ -36,6 +37,12 @@ function visitorDesktopOs(): ?string
         return 'linux';
     }
     return null;
+}
+
+// An iPad in desktop mode reports a Mac, so the page's script also checks for a touch screen.
+function visitorIsPhone(): bool
+{
+    return (bool) preg_match('/Android|iPhone|iPad|iPod/i', $_SERVER['HTTP_USER_AGENT'] ?? '');
 }
 
 // Load system requirements from JSON
@@ -189,6 +196,24 @@ $systemRequirements = getSystemRequirements();
     </section>
 
     <div class="container">
+        <div class="phone-link" id="phoneLink"<?= visitorIsPhone() ? '' : ' hidden' ?>>
+            <div class="phone-link-text">
+                <h2>On your phone?</h2>
+                <p>Argo Books runs on Windows, Mac and Linux computers. Send yourself the link and download it there.</p>
+            </div>
+            <form class="phone-link-form" id="phoneLinkForm" novalidate>
+                <label class="phone-link-label" for="phoneLinkEmail">Your email address</label>
+                <div class="phone-link-row">
+                    <input type="email" id="phoneLinkEmail" name="email" autocomplete="email" inputmode="email"
+                           placeholder="you@example.com" maxlength="254" required>
+                    <button type="submit" class="btn btn-blue" id="phoneLinkButton">Email me the link</button>
+                </div>
+                <input type="text" name="website" class="phone-link-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <p class="phone-link-status" id="phoneLinkStatus" role="status" aria-live="polite"></p>
+                <p class="phone-link-note">We only use your email to send this one link.</p>
+            </form>
+        </div>
+
         <?php
         // One shape for every platform: a version tag, then a button per download carrying its own size, because macOS has two builds.
         $platformCards = [
@@ -281,6 +306,7 @@ $systemRequirements = getSystemRequirements();
                 'w'       => 200,
                 'h'       => 55,
                 'alt'     => 'Download Argo Books from the Microsoft Store',
+                'key'     => 'microsoft-store',
                 'os'      => 'windows',
             ],
             [
@@ -290,6 +316,7 @@ $systemRequirements = getSystemRequirements();
                 'w'       => 200,
                 'h'       => 55,
                 'alt'     => 'Download Argo Books on the Mac App Store',
+                'key'     => 'mac-app-store',
                 'os'      => 'macos',
             ],
             [
@@ -299,6 +326,7 @@ $systemRequirements = getSystemRequirements();
                 'w'       => 165,
                 'h'       => 55,
                 'alt'     => 'Get Argo Books on Flathub',
+                'key'     => 'flathub',
                 'os'      => 'linux',
             ],
             [
@@ -308,6 +336,7 @@ $systemRequirements = getSystemRequirements();
                 'w'       => 179,
                 'h'       => 55,
                 'alt'     => 'Get Argo Books from the Snap Store',
+                'key'     => 'snap-store',
                 'os'      => 'linux',
             ],
         ], fn($b) => $b['enabled'] && $b['url'] !== ''));
@@ -334,7 +363,7 @@ $systemRequirements = getSystemRequirements();
             <p class="store-badges-label">Also available from</p>
             <div class="store-badges-row">
                 <?php foreach ($store_badges as $badge): ?>
-                <a href="<?= htmlspecialchars($badge['url']) ?>" target="_blank" rel="noopener">
+                <a href="<?= htmlspecialchars($badge['url']) ?>" target="_blank" rel="noopener" data-store="<?= htmlspecialchars($badge['key']) ?>">
                     <img src="<?= htmlspecialchars($badge['img']) ?>"
                          width="<?= (int) $badge['w'] ?>" height="<?= (int) $badge['h'] ?>"
                          alt="<?= htmlspecialchars($badge['alt']) ?>, opens in a new tab"
@@ -544,6 +573,75 @@ $systemRequirements = getSystemRequirements();
 
         wireInstallModal('linuxInstallHelp', 'linuxInstallModal');
         wireInstallModal('macInstallHelp', 'macInstallModal');
+
+        // Store badges open another site, so the click is counted on the way out or the funnel would show it as leaving.
+        document.querySelectorAll('.store-badges a[data-store]').forEach(function(link) {
+            link.addEventListener('click', function() {
+                try {
+                    const url = '../api/referral/store-click.php';
+                    const body = JSON.stringify({ store: link.dataset.store });
+                    if (navigator.sendBeacon) {
+                        navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }));
+                    } else {
+                        fetch(url, { method: 'POST', body: body, keepalive: true, credentials: 'same-origin',
+                                     headers: { 'Content-Type': 'application/json' } }).catch(function() {});
+                    }
+                } catch (e) { /* counting must never stop the visitor reaching the store */ }
+            });
+        });
+
+        // Phone visitors get a form to email themselves the link. An iPad in desktop mode reports a Mac user agent, so it is found by its touch screen.
+        const phoneLink = document.getElementById('phoneLink');
+        if (phoneLink && phoneLink.hidden && navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) {
+            phoneLink.hidden = false;
+        }
+
+        const phoneLinkForm = document.getElementById('phoneLinkForm');
+        if (phoneLinkForm) {
+            const emailInput = document.getElementById('phoneLinkEmail');
+            const sendButton = document.getElementById('phoneLinkButton');
+            const status = document.getElementById('phoneLinkStatus');
+            const failed = "We couldn't send the email just now. Please try again in a few minutes.";
+
+            function showStatus(text, kind) {
+                status.textContent = text;
+                status.className = 'phone-link-status' + (kind ? ' is-' + kind : '');
+            }
+
+            phoneLinkForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const email = emailInput.value.trim();
+                if (email === '' || !emailInput.checkValidity()) {
+                    showStatus('Please enter a valid email address.', 'error');
+                    emailInput.focus();
+                    return;
+                }
+
+                sendButton.disabled = true;
+                showStatus('Sending\u2026', '');
+                fetch('../api/referral/email-link.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, website: phoneLinkForm.elements.website.value })
+                })
+                    .then(function(response) {
+                        return response.json()
+                            .catch(function() { return {}; })
+                            .then(function(data) { return { ok: response.ok && data.ok === true, error: data.error }; });
+                    })
+                    .then(function(result) {
+                        if (result.ok) {
+                            showStatus('Sent. Open the email on your computer to download Argo Books.', 'success');
+                            phoneLinkForm.reset();
+                        } else {
+                            showStatus(result.error || failed, 'error');
+                        }
+                    })
+                    .catch(function() { showStatus(failed, 'error'); })
+                    .finally(function() { sendButton.disabled = false; });
+            });
+        }
     </script>
 </body>
 
