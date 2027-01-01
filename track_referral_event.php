@@ -4,7 +4,7 @@
  *
  * Writes one row per funnel step (landing, downloads_page, download_click,
  * app_first_run, premium_buy_click, premium_checkout, premium_signup,
- * premium_paid, premium_churned) into the
+ * premium_paid, premium_churned, store_click, download_link_email) into the
  * referral_events table. Events are tied together by a 1-year visitor_id
  * cookie so a user who lands on an ad today and buys Premium next week
  * still gets attributed to the original source.
@@ -176,7 +176,8 @@ function lookup_country_for_ip(?string $ip): ?string
  *
  * @param string $event_type One of: landing, downloads_page, download_click,
  *                           app_first_run, premium_buy_click, premium_checkout,
- *                           premium_signup, premium_paid, premium_churned
+ *                           premium_signup, premium_paid, premium_churned,
+ *                           store_click, download_link_email
  * @param array  $opts       Optional overrides. Recognized keys:
  *                             - visitor_id      (string)   defaults to cookie
  *                             - source_code     (string)   defaults to $_SESSION['referral_source']

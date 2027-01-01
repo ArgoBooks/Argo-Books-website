@@ -3,6 +3,7 @@
 require_once __DIR__ . '/smtp_mailer.php';
 require_once __DIR__ . '/config/pricing.php';
 require_once __DIR__ . '/premium_entitlement.php';
+require_once __DIR__ . '/resources/includes/i18n.php';
 
 /**
  * Strip CR/LF and the rest of the ASCII control range from any value that
@@ -1109,6 +1110,27 @@ function send_free_subscription_key_email($email, $subscriptionKey, $durationMon
         HTML;
 
     return send_styled_email($email, 'Your Free Argo Books Premium Key', $body, 'premium');
+}
+
+/** Emails a phone visitor the download page link, in the language of the page they asked from, so they can open it on their computer. */
+function send_download_link_email(string $email, string $link, string $lang = 'en'): bool
+{
+    $safeLink = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');
+    $say = fn(string $key): string => htmlspecialchars(t_in($lang, $key), ENT_QUOTES, 'UTF-8');
+    $subject = t_in($lang, 'email.download_link_subject');
+
+    $body = <<<HTML
+        <h1>{$say('email.download_link_subject')}</h1>
+        <p>{$say('email.download_link_text')}</p>
+
+        <div class="button-container">
+            <a href="{$safeLink}" class="button">{$say('email.download_link_button')}</a>
+        </div>
+
+        <p class="text-muted">{$say('email.download_link_ignore')}</p>
+        HTML;
+
+    return send_styled_email($email, $subject, $body, '', null, null, null, [], t_in($lang, 'email.download_link_preheader'));
 }
 
 /**

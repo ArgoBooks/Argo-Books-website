@@ -1447,7 +1447,8 @@ CREATE TABLE IF NOT EXISTS referral_events (
     event_type ENUM(
         'landing','downloads_page','download_click','app_first_run',
         'premium_signup','premium_paid','premium_churned',
-        'premium_buy_click','premium_checkout'
+        'premium_buy_click','premium_checkout',
+        'store_click','download_link_email'
     ) NOT NULL,
     event_data JSON DEFAULT NULL,
     subscription_id VARCHAR(50) DEFAULT NULL,

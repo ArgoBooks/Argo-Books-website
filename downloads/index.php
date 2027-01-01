@@ -11,7 +11,8 @@ set_site_page('downloads/');
 $lang = site_lang();
 $base = site_base_path();
 
-track_referral_event('downloads_page');
+// A visit from the emailed link is marked so the funnel can count the phone visitors who came back on a computer.
+track_referral_event('downloads_page', ($_GET['via'] ?? '') === 'email-link' ? ['event_data' => ['via' => 'email-link']] : []);
 
 $hide_header_cta = true;
 /**
@@ -42,6 +43,12 @@ function visitorDesktopOs(): ?string
         return 'linux';
     }
     return null;
+}
+
+// An iPad in desktop mode reports a Mac, so the page's script also checks for a touch screen.
+function visitorIsPhone(): bool
+{
+    return (bool) preg_match('/Android|iPhone|iPad|iPod/i', $_SERVER['HTTP_USER_AGENT'] ?? '');
 }
 
 // Load system requirements from JSON
@@ -199,6 +206,24 @@ $fileSize = fn(int $bytes) => htmlspecialchars(t_text(str_replace('.', t_raw('do
     </section>
 
     <div class="container">
+        <div class="phone-link" id="phoneLink"<?= visitorIsPhone() ? '' : ' hidden' ?>>
+            <div class="phone-link-text">
+                <h2><?= t('downloads.phone_title') ?></h2>
+                <p><?= t('downloads.phone_text') ?></p>
+            </div>
+            <form class="phone-link-form" id="phoneLinkForm" novalidate>
+                <label class="phone-link-label" for="phoneLinkEmail"><?= t('downloads.phone_label') ?></label>
+                <div class="phone-link-row">
+                    <input type="email" id="phoneLinkEmail" name="email" autocomplete="email" inputmode="email"
+                           placeholder="you@example.com" maxlength="254" required>
+                    <button type="submit" class="btn btn-blue" id="phoneLinkButton"><?= t('downloads.phone_button') ?></button>
+                </div>
+                <input type="text" name="website" class="phone-link-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <p class="phone-link-status" id="phoneLinkStatus" role="status" aria-live="polite"></p>
+                <p class="phone-link-note"><?= t('downloads.phone_note') ?></p>
+            </form>
+        </div>
+
         <?php
         // One shape for every platform: a version tag, then a button per download carrying its own size, because macOS has two builds.
         $platformCards = [
@@ -291,6 +316,7 @@ $fileSize = fn(int $bytes) => htmlspecialchars(t_text(str_replace('.', t_raw('do
                 'w'       => 200,
                 'h'       => 55,
                 'alt'     => t_raw('downloads.ms_store_alt'),
+                'key'     => 'microsoft-store',
                 'os'      => 'windows',
             ],
             [
@@ -300,6 +326,7 @@ $fileSize = fn(int $bytes) => htmlspecialchars(t_text(str_replace('.', t_raw('do
                 'w'       => 200,
                 'h'       => 55,
                 'alt'     => t_raw('downloads.mac_store_alt'),
+                'key'     => 'mac-app-store',
                 'os'      => 'macos',
             ],
             [
@@ -309,6 +336,7 @@ $fileSize = fn(int $bytes) => htmlspecialchars(t_text(str_replace('.', t_raw('do
                 'w'       => 165,
                 'h'       => 55,
                 'alt'     => t_raw('downloads.flathub_alt'),
+                'key'     => 'flathub',
                 'os'      => 'linux',
             ],
             [
@@ -318,6 +346,7 @@ $fileSize = fn(int $bytes) => htmlspecialchars(t_text(str_replace('.', t_raw('do
                 'w'       => 179,
                 'h'       => 55,
                 'alt'     => t_raw('downloads.snap_alt'),
+                'key'     => 'snap-store',
                 'os'      => 'linux',
             ],
         ], fn($b) => $b['enabled'] && $b['url'] !== ''));
@@ -344,7 +373,7 @@ $fileSize = fn(int $bytes) => htmlspecialchars(t_text(str_replace('.', t_raw('do
             <p class="store-badges-label"><?= t('downloads.also_from') ?></p>
             <div class="store-badges-row">
                 <?php foreach ($store_badges as $badge): ?>
-                <a href="<?= htmlspecialchars($badge['url']) ?>" target="_blank" rel="noopener">
+                <a href="<?= htmlspecialchars($badge['url']) ?>" target="_blank" rel="noopener" data-store="<?= htmlspecialchars($badge['key']) ?>">
                     <img src="<?= htmlspecialchars($badge['img']) ?>"
                          width="<?= (int) $badge['w'] ?>" height="<?= (int) $badge['h'] ?>"
                          alt="<?= t('downloads.new_tab', ['{label}' => htmlspecialchars($badge['alt'])]) ?>"
@@ -554,6 +583,80 @@ $fileSize = fn(int $bytes) => htmlspecialchars(t_text(str_replace('.', t_raw('do
 
         wireInstallModal('linuxInstallHelp', 'linuxInstallModal');
         wireInstallModal('macInstallHelp', 'macInstallModal');
+
+        // Store badges open another site, so the click is counted on the way out or the funnel would show it as leaving.
+        document.querySelectorAll('.store-badges a[data-store]').forEach(function(link) {
+            link.addEventListener('click', function() {
+                try {
+                    const url = <?= json_encode($base . 'api/referral/store-click.php', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;
+                    const body = JSON.stringify({ store: link.dataset.store });
+                    if (navigator.sendBeacon) {
+                        navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }));
+                    } else {
+                        fetch(url, { method: 'POST', body: body, keepalive: true, credentials: 'same-origin',
+                                     headers: { 'Content-Type': 'application/json' } }).catch(function() {});
+                    }
+                } catch (e) { /* counting must never stop the visitor reaching the store */ }
+            });
+        });
+
+        // Phone visitors get a form to email themselves the link. An iPad in desktop mode reports a Mac user agent, so it is found by its touch screen.
+        const phoneLink = document.getElementById('phoneLink');
+        if (phoneLink && phoneLink.hidden && navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) {
+            phoneLink.hidden = false;
+        }
+
+        const phoneLinkForm = document.getElementById('phoneLinkForm');
+        if (phoneLinkForm) {
+            const emailInput = document.getElementById('phoneLinkEmail');
+            const sendButton = document.getElementById('phoneLinkButton');
+            const status = document.getElementById('phoneLinkStatus');
+            const text = <?= json_encode([
+                'sending' => t_raw('downloads.phone_sending'),
+                'sent'    => t_raw('downloads.phone_sent'),
+                'invalid' => t_raw('downloads.phone_invalid'),
+                'failed'  => t_raw('downloads.phone_failed'),
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS) ?>;
+
+            function showStatus(text, kind) {
+                status.textContent = text;
+                status.className = 'phone-link-status' + (kind ? ' is-' + kind : '');
+            }
+
+            phoneLinkForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const email = emailInput.value.trim();
+                if (email === '' || !emailInput.checkValidity()) {
+                    showStatus(text.invalid, 'error');
+                    emailInput.focus();
+                    return;
+                }
+
+                sendButton.disabled = true;
+                showStatus(text.sending, '');
+                fetch(<?= json_encode($base . 'api/referral/email-link.php', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, website: phoneLinkForm.elements.website.value, lang: <?= json_encode($lang) ?> })
+                })
+                    .then(function(response) {
+                        return response.json()
+                            .catch(function() { return {}; })
+                            .then(function(data) { return { ok: response.ok && data.ok === true, error: data.error }; });
+                    })
+                    .then(function(result) {
+                        if (result.ok) {
+                            showStatus(text.sent, 'success');
+                            phoneLinkForm.reset();
+                        } else {
+                            showStatus(result.error || text.failed, 'error');
+                        }
+                    })
+                    .catch(function() { showStatus(text.failed, 'error'); })
+                    .finally(function() { sendButton.disabled = false; });
+            });
+        }
     </script>
 </body>
 

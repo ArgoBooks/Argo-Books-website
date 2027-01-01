@@ -278,6 +278,10 @@ function rate_limits(): array
         'dpa_sign_ip' => [_rl_env('RL_DPA_SIGN_IP_MAX', 5), _rl_env('RL_DPA_SIGN_IP_WINDOW', 3600)],
         'partner_list_upload' => [_rl_env('RL_PARTNER_LIST_UPLOAD_MAX', 20), _rl_env('RL_PARTNER_LIST_UPLOAD_WINDOW', 3600)],
         'key_order_email' => [_rl_env('RL_KEY_ORDER_EMAIL_MAX', 300), _rl_env('RL_KEY_ORDER_EMAIL_WINDOW', 86400)],
+
+        // A stranger types the address the download link goes to, so the per-address ceiling is what stops the form flooding someone else's inbox.
+        'download_link_email_ip' => [_rl_env('RL_DOWNLOAD_LINK_EMAIL_IP_MAX', 5), _rl_env('RL_DOWNLOAD_LINK_EMAIL_IP_WINDOW', 3600)],
+        'download_link_email_to' => [_rl_env('RL_DOWNLOAD_LINK_EMAIL_TO_MAX', 2), _rl_env('RL_DOWNLOAD_LINK_EMAIL_TO_WINDOW', 86400)],
     ];
 
     $limits = [];
