@@ -107,6 +107,16 @@ $sidebarSections = [
     ]
 ];
 
+// The Square, Wise and Qonto guides answer 404 while the feeds are switched off, so they are listed only when the feeds are on.
+require_once __DIR__ . '/../api/feeds/lib/switch.php';
+if (feeds_enabled()) {
+    $sidebarSections['Integrations']['pages'] += [
+        'square-integration' => ['title' => 'Square Integration'],
+        'wise-integration' => ['title' => 'Wise Integration'],
+        'qonto-integration' => ['title' => 'Qonto Integration'],
+    ];
+}
+
 // Determine base path based on current file location
 $docBasePath = isset($pageCategory) ? '../../' : '';
 

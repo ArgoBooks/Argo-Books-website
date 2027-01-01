@@ -19,6 +19,7 @@
 
 require_once __DIR__ . '/env_helper.php';
 require_once __DIR__ . '/resources/includes/i18n.php';
+require_once __DIR__ . '/api/feeds/lib/switch.php';
 
 /**
  * Queue one entry. <lastmod>/mtime are taken from $file's modification time
@@ -120,6 +121,10 @@ function sitemap_build_urls(): array
     foreach (glob($root . '/documentation/pages/*/*.php') as $file) {
         $category = basename(dirname($file));
         $slug     = basename($file, '.php');
+        // The Square, Wise and Qonto guides answer 404 while the feeds are switched off.
+        if (in_array($slug, FEEDS_GUIDE_PAGES, true) && !feeds_enabled()) {
+            continue;
+        }
         sitemap_add_url($urls, site_url('/documentation/pages/' . $category . '/' . $slug . '.php'), $file, '0.6', 'monthly');
     }
 
