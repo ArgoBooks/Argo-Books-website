@@ -76,6 +76,8 @@ Deny from all
     RewriteRule ^shopify-app/ - [F,L]
     # The partner kit's library runs only when its pages include it.
     RewriteRule ^partners/lib/ - [F,L]
+    # The Square and Qonto feed library runs only when an endpoint includes it.
+    RewriteRule ^api/feeds/lib/ - [F,L]
 </IfModule>
 
 # Prevent directory listing

@@ -3159,3 +3159,39 @@ CREATE TABLE IF NOT EXISTS key_order_keys (
     INDEX idx_kok_order (order_id),
     CONSTRAINT fk_kok_order FOREIGN KEY (order_id) REFERENCES key_orders(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A company's connection to its own Square or Qonto account: the website keeps the OAuth tokens and passes the desktop's reads through (read-me/Bank-and-sales-feeds.md).
+CREATE TABLE IF NOT EXISTS feed_connections (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    provider ENUM('square','qonto') NOT NULL,
+    status ENUM('pending','connected','denied','cancelled','revoked','expired','disconnected') NOT NULL DEFAULT 'pending',
+    state_hash CHAR(64) NULL COMMENT 'SHA-256 of the OAuth state sent to the provider.',
+    poll_token_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the fp_ token the desktop polls status.php with.',
+    device_hash CHAR(64) NULL COMMENT 'SHA-256 of the X-Device-Id the desktop started the sign-in with, when it sent one.',
+    connection_token_hash CHAR(64) NULL COMMENT 'SHA-256 of the fc_ token the desktop reads with; NULL until connected.',
+    connection_token_enc TEXT NULL COMMENT 'portal_encrypt() of the fc_ token, until status.php hands it over once.',
+    connection_token_claimed_at DATETIME NULL,
+    access_token_enc TEXT NULL COMMENT 'portal_encrypt() of the provider access token.',
+    refresh_token_enc TEXT NULL COMMENT 'portal_encrypt() of the provider refresh token.',
+    access_expires_at DATETIME NULL,
+    refresh_expires_at DATETIME NULL COMMENT 'Qonto only: each refresh token lasts 90 days. Square''s never expire.',
+    token_refreshed_at DATETIME NULL,
+    scopes VARCHAR(255) NULL,
+    account_id VARCHAR(64) NULL COMMENT 'The Square merchant id or the Qonto organization id.',
+    account_name VARCHAR(255) NULL,
+    provider_webhook_id VARCHAR(64) NULL COMMENT 'Qonto only: the v1/consent-revocations webhook subscription id.',
+    webhook_secret_enc TEXT NULL COMMENT 'portal_encrypt() of that subscription''s signing secret.',
+    error_code VARCHAR(64) NULL COMMENT 'Why a sign-in was denied, such as access_denied or exchange_failed.',
+    ended_reason ENUM('revoked','expired','disconnected') NULL,
+    ended_at DATETIME NULL,
+    last_read_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_fc_poll (poll_token_hash),
+    UNIQUE KEY uq_fc_connection (connection_token_hash),
+    INDEX idx_fc_account (environment, provider, account_id),
+    INDEX idx_fc_state (state_hash),
+    INDEX idx_fc_webhook (provider_webhook_id),
+    INDEX idx_fc_env_status (environment, status, provider)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

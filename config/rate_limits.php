@@ -197,6 +197,11 @@ function rate_limits(): array
         'shopify_desktop' => [_rl_env('RL_SHOPIFY_DESKTOP_MAX', 3000), _rl_env('RL_SHOPIFY_DESKTOP_WINDOW', 3600)],
         'shopify_session' => [_rl_env('RL_SHOPIFY_SESSION_MAX', 600), _rl_env('RL_SHOPIFY_SESSION_WINDOW', 900)],
 
+        // Square and Qonto connections (read-me/Bank-and-sales-feeds.md). The desktop polls a sign-in every 3 seconds for up to 30 minutes, which is 600 polls.
+        'feeds_connect_ip' => [_rl_env('RL_FEEDS_CONNECT_IP_MAX', 30), _rl_env('RL_FEEDS_CONNECT_IP_WINDOW', 3600)],
+        'feeds_poll' => [_rl_env('RL_FEEDS_POLL_MAX', 900), _rl_env('RL_FEEDS_POLL_WINDOW', 1800)],
+        'feeds_read' => [_rl_env('RL_FEEDS_READ_MAX', 3000), _rl_env('RL_FEEDS_READ_WINDOW', 3600)],
+
         // The free web receipt scanner. The per-visitor and site-wide daily caps stay in
         // config/pricing.php, since they are what the marketing pages quote.
         'web_receipt_ip' => [_rl_env('RL_WEB_RECEIPT_IP_MAX', 200), _rl_env('RL_WEB_RECEIPT_IP_WINDOW', 86400)],
