@@ -39,7 +39,7 @@ function referral_default_category(string $source_code): string
     $code = strtolower($source_code);
     $prefixes = [
         'google-ads-' => 'paid', 'bing-ads-' => 'paid', 'ads-' => 'paid', 'paid-' => 'paid',
-        'guide-' => 'website', 'invgen-' => 'invgen', 'loop-' => 'loop',
+        'guide-' => 'website', 'invgen-' => 'invgen', 'loop-' => 'loop', 'made-with-' => 'loop',
         'outreach-' => 'outreach', 'social-' => 'social', 'youtube-' => 'youtube',
         'ai-' => 'ai', 'dir-' => 'directory', 'aff-' => 'affiliate', 'ag-' => 'agent',
     ];

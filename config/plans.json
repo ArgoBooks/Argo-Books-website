@@ -14,7 +14,10 @@
         "",
         "Labels are translation keys in the desktop app (PlanFeature.DisplayText",
         "calls .Translate()), so changing one means re-running the translation",
-        "generator, which pulls these strings from /api/pricing/plans.php."
+        "generator, which pulls these strings from /api/pricing/plans.php.",
+        "",
+        "A feature with a 'setting' is listed only while that .env setting is true,",
+        "for a benefit whose feature is built but not yet switched on."
     ],
     "free": {
         "features": [
@@ -37,6 +40,7 @@
             {"label": "Connect your store and apps to the API"},
             {"label": "Forecast revenue and spot trends early"},
             {"label": "Sign in with your fingerprint or face"},
+            {"label": "No “Made with Argo Books” line", "setting": "MADE_WITH_LINE_ENABLED"},
             {"label": "Priority support when you need it"}
         ]
     },

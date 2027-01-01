@@ -166,7 +166,7 @@ function razorpay_payment_problem(array $order, array $payment): ?string
 function razorpay_portal_invoice(PDO $pdo, int $companyId, string $invoiceId): ?array
 {
     $stmt = $pdo->prepare(
-        'SELECT pi.invoice_id, pi.customer_name, pi.customer_email, pc.company_name
+        'SELECT pi.id, pi.invoice_id, pi.customer_name, pi.customer_email, pc.company_name
          FROM portal_invoices pi
          JOIN portal_companies pc ON pc.id = pi.company_id
          WHERE pi.company_id = ? AND pi.invoice_id = ? AND pi.environment = ?
@@ -209,6 +209,7 @@ function razorpay_record_payment(PDO $pdo, array $order, string $paymentId, ?arr
                 'currency' => 'INR',
                 'referenceNumber' => $result['reference_number'],
                 'paymentMethod' => 'razorpay',
+                'freePlan' => isset($invoice['id']) ? portal_invoice_free_plan($pdo, (int) $invoice['id']) : null,
             ]);
         } catch (\Throwable $e) {
             error_log("Portal Razorpay confirmation email for $paymentId failed: " . $e->getMessage());

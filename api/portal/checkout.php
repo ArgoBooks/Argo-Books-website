@@ -332,6 +332,7 @@ function process_square_payment(array $invoice, array $company, array $data, int
                     'currency' => strtoupper($currency),
                     'referenceNumber' => $customerReference,
                     'paymentMethod' => 'square',
+                    'freePlan' => made_with_line_stored_plan($invoice),
                 ]);
             }
 

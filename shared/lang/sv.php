@@ -389,6 +389,7 @@ return [
         'Connect your store and apps to the API' => 'Koppla din butik och dina appar till API:et',
         'Forecast revenue and spot trends early' => 'Prognostisera intäkter och upptäck trender tidigt',
         'Sign in with your fingerprint or face' => 'Logga in med ditt fingeravtryck eller ansikte',
+        'No “Made with Argo Books” line' => 'Utan raden ”Made with Argo Books”',
         'Priority support when you need it' => 'Prioriterad support när du behöver det',
         'Payroll built for your country\'s tax rules' => 'Lön anpassad efter skattereglerna i ditt land',
         'Any number of employees, no per-head fees' => 'Hur många anställda som helst, ingen avgift per person',
