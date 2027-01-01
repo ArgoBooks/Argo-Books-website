@@ -166,6 +166,7 @@ The `read-me/` directory has authoritative reference docs:
 - `read-me/Catch-up-bookkeeping.md`: the paid catch-up bookkeeping service at `/catch-up-bookkeeping/`: how a job runs, endpoints, how files are read and checked, payment, retention, limits, env vars, the sample and the HeidiSQL block
 - `read-me/AppSumo.md`: the AppSumo lifetime deal: tiers and their limits, the webhook and redeem page, how a license maps to a Premium key, env vars and tables
 - `read-me/Exchange-rates.md`: where the app's exchange rates come from, how they are stored, and the Open Exchange Rates allowance
+- `read-me/Bank-and-sales-feeds.md`: the Square and Qonto feed connections: the `FEEDS_ENABLED` switch, env vars, redirect and webhook URLs, how a connection works, the HeidiSQL block and what to check once real accounts exist
 - `read-me/Api-costs.md`: every paid outside service and the features that use it
 - `read-me/Deployment.md`: how `.github/workflows/deploy.yml` ships code to the server
 - `read-me/Email-outreach.md`: outreach pipeline behavior

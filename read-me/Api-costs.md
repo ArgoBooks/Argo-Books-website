@@ -97,6 +97,10 @@ Signs the Windows build for each release, $9.99 a month on the Basic plan.
 
 Stripe and Square charge per transaction, not per API call. Premium subscriptions and renewals go through Stripe Managed Payments, which takes the standard Stripe rate plus 3.5% from each sale and in return collects and files the sales tax. Invoice payments through the portal are charged to the business's own Stripe or Square account.
 
+## Square and Qonto feeds
+
+Free to call. The Square sales sync and the Qonto bank feed read each business's own account with that business's consent, and neither Square nor Qonto charges for API calls. Square does not publish its rate limits; Qonto allows each organization 15 requests a second on average. See [Bank and sales feeds](Bank-and-sales-feeds.md).
+
 ## Free plans
 
 These cost nothing while usage stays within each service's free plan.

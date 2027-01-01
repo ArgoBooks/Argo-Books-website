@@ -435,6 +435,19 @@ return (static function (): array {
             ],
             'expected_interval_hours' => 48,
         ],
+        'refresh_feed_tokens' => [
+            'label'     => 'Square and Qonto feed tokens',
+            'frequency' => 'daily',
+            'description' => "Renews the Square access token of each business connected for the sales sync once it is 6 days old, so no token goes a week without renewal, as Square asks. Qonto tokens are renewed when the desktop reads, so this run leaves them alone. It also marks sign-ins left pending for 30 minutes as expired. 'Failed' counts renewals Square did not answer or refused while the business's access still worked; the business stays connected and the next day's run tries again. 'Removed' counts businesses whose access Square refused outright, which Argo Books then shows as removed so the owner can connect again. The run is an error only when every renewal failed, which points at the Square feed application keys in .env. While FEEDS_ENABLED is off, a run does nothing and records 'Runs with feeds off'.",
+            'metrics'   => [
+                'refreshed'       => 'Renewed',
+                'failed'          => 'Failed, still connected',
+                'revoked'         => 'Removed at Square',
+                'expired_pending' => 'Sign-ins expired',
+                'skipped'         => 'Runs with feeds off',
+            ],
+            'expected_interval_hours' => 48,
+        ],
     ];
     $cronConfig['shopify_sync_sandbox'] = [
         'label'       => 'Shopify sync (dev)',
@@ -444,6 +457,10 @@ return (static function (): array {
         'label'       => 'Razorpay token renewal (dev)',
         'description' => "The same Razorpay token renewal on the dev host, for businesses connected in Razorpay's test mode. Its runs are recorded apart from production's, so neither card shows the other's results.",
     ] + $cronConfig['razorpay_token_refresh'];
+    $cronConfig['refresh_feed_tokens_sandbox'] = [
+        'label'       => 'Square and Qonto feed tokens (dev)',
+        'description' => "The same feed token renewal on the dev host, for businesses connected to Square's sandbox. Its runs are recorded apart from production's, so neither card shows the other's results.",
+    ] + $cronConfig['refresh_feed_tokens'];
 
     return $cronConfig;
 })();

@@ -1077,3 +1077,42 @@ php razorpay_token_refresh.php --dry-run  # Count the businesses due for renewal
 ### Logs
 
 No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 32. Square and Qonto Feed Tokens
+
+**Script:** `cron/refresh_feed_tokens.php`
+**Frequency:** daily at 3:50 AM, on each host
+
+```
+50 3 * * * /usr/bin/php /home/argorobots/public_html/cron/refresh_feed_tokens.php
+```
+
+The dev site needs its own line with its own folder, the dev subdomain's document root as cPanel > Domains shows it, in place of `public_html`:
+
+```
+50 3 * * * /usr/bin/php /home/argorobots/{dev folder}/cron/refresh_feed_tokens.php
+```
+
+Both hosts write to the same `cron_runs` table, so each records its runs under its own name: production's runs are the "Square and Qonto feed tokens" card on `/admin/crons/` and the dev site's are the "Square and Qonto feed tokens (dev)" card.
+
+### What It Does
+
+Keeps each Square sales sync connection alive ([Bank and sales feeds](Bank-and-sales-feeds.md)). Square's access token lasts 30 days and Square asks for a renewal at least every 7 days, so each run renews, through `feeds_refresh()`, every connected Square row in this environment whose token was last renewed more than 6 days ago, the oldest first. It also marks sign-ins still pending after 30 minutes as `expired`.
+
+Qonto's tokens are left alone: its access token lasts an hour and is renewed when the desktop reads, and a renewal without a read would keep a connection alive that Qonto expects to end after 90 days without a sync.
+
+### Behaviour Worth Knowing
+
+- **A failed renewal keeps the connection.** When Square does not answer, or refuses while the business's access token still works, the business stays connected and the failure is counted under "Failed, still connected". The next day's run tries again, and the token has over three weeks left.
+- **A refusal with a dead token removes.** When Square refuses the renewal and also refuses the access token itself, the business removed Argo Books, so the row is marked `revoked`, its tokens are wiped and the desktop shows the removed panel. A wrong client secret in `.env` is refused too but leaves the access token working, so it can never end every connection at once.
+- **One lock per connection.** Each renewal takes a row lock (`SELECT ... FOR UPDATE`), which the desktop's own reads take too, so a renewal and a read never renew the same token twice.
+- **An error only when every renewal failed.** That points at `SQUARE_FEED_SANDBOX_APP_ID` and `SQUARE_FEED_SANDBOX_APP_SECRET` on dev or the `SQUARE_FEED_LIVE_` pair on production, and the run's note says which.
+- **Switched off is not an error.** While `FEEDS_ENABLED` is not `true`, a run does nothing and records an ok run with "Runs with feeds off" at 1.
+
+Overlap protection: an exclusive lock on `cron/logs/refresh_feed_tokens.lock`. A run that cannot take it is recorded in `cron_runs` as skipped.
+
+### Logs
+
+No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.
