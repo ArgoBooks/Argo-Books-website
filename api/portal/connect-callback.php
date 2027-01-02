@@ -10,14 +10,28 @@
  */
 
 require_once __DIR__ . '/portal-helper.php';
+require_once __DIR__ . '/_razorpay_connect.php';
+require_once __DIR__ . '/_connect_result_page.php';
 require_once __DIR__ . '/../../vendor/autoload.php';
 
 // This is a browser redirect, not an API call. Output HTML
 header('Content-Type: text/html; charset=utf-8');
 
 $provider = $_GET['provider'] ?? '';
-if (!in_array($provider, ['stripe', 'paypal', 'square'])) {
+if (!in_array($provider, ['stripe', 'paypal', 'square', 'razorpay'])) {
     show_result_page(false, 'Invalid provider.');
+    exit;
+}
+
+if ($provider === 'razorpay') {
+    try {
+        $outcome = razorpay_handle_callback($pdo, $_GET);
+    } catch (Throwable $e) {
+        error_log('OAuth callback error (razorpay): ' . $e->getMessage());
+        $outcome = RAZORPAY_ERROR_FAILED;
+    }
+    $page = razorpay_result_page($outcome);
+    show_result_page($page['success'], $page['message'], '', $page['hint'], $page['title']);
     exit;
 }
 
@@ -278,67 +292,4 @@ function handle_square_callback(PDO $db, int $companyId, string $code, bool $is_
          WHERE id = ?'
     );
     $stmt->execute([$merchantId, $encryptedAccessToken, $locationId, $email, $companyId]);
-}
-
-/**
- * Show an HTML result page after the OAuth callback.
- * The user sees this in their browser and can close it to return to Argo Books.
- */
-function show_result_page(bool $success, string $message, string $companyName = ''): void
-{
-    $statusClass = $success ? 'success' : 'error';
-    $statusText = $success ? 'Connection Successful' : 'Connection Failed';
-    $iconColor = $success ? '#22c55e' : '#ef4444';
-    $iconSvg = $success
-        ? '<svg width="56" height="56" viewBox="0 0 56 56" fill="none"><circle cx="28" cy="28" r="28" fill="' . $iconColor . '" opacity="0.1"/><circle cx="28" cy="28" r="20" fill="' . $iconColor . '" opacity="0.15"/><path d="M20 28.5L25.5 34L36 22" stroke="' . $iconColor . '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-        : '<svg width="56" height="56" viewBox="0 0 56 56" fill="none"><circle cx="28" cy="28" r="28" fill="' . $iconColor . '" opacity="0.1"/><circle cx="28" cy="28" r="20" fill="' . $iconColor . '" opacity="0.15"/><path d="M22 22L34 34M34 22L22 34" stroke="' . $iconColor . '" stroke-width="3" stroke-linecap="round"/></svg>';
-
-    ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="noindex, nofollow">
-    <title><?= htmlspecialchars($statusText) ?> - Argo Books</title>
-    <link rel="shortcut icon" type="image/x-icon" href="/resources/images/argo-logo/argo-icon.ico">
-    <link rel="stylesheet" href="/resources/styles/custom-colors.css">
-    <link rel="stylesheet" href="/portal/style.css">
-    <style>
-        .callback-result { text-align: center; padding: 60px 20px; max-width: 480px; margin: 0 auto; }
-        .callback-icon { margin-bottom: 20px; }
-        .callback-title { font-size: 22px; font-weight: 600; color: var(--gray-900, #111); margin: 0; }
-        .callback-message { color: var(--gray-900, #111); font-size: 15px; margin-top: 12px; line-height: 1.5; }
-        .callback-hint { color: var(--gray-900, #111); font-size: 13px; margin-top: 24px; }
-    </style>
-</head>
-<body>
-    <div class="portal-page">
-        <header class="portal-header">
-            <div class="portal-header-inner">
-                <div class="company-info">
-                    <h1 class="company-name">Payment Portal</h1>
-                    <span class="portal-subtitle">Powered by Argo Books</span>
-                </div>
-            </div>
-        </header>
-        <main class="portal-main">
-            <div class="callback-result">
-                <div class="callback-icon"><?= $iconSvg ?></div>
-                <h2 class="callback-title"><?= htmlspecialchars($statusText) ?></h2>
-                <p class="callback-message"><?= htmlspecialchars($message) ?></p>
-                <?php if ($success): ?>
-                <p class="callback-hint">You can close this window and return to Argo Books. It may take a few seconds for the app to update.</p>
-                <?php else: ?>
-                <p class="callback-hint">You can close this window and try again from Argo Books.</p>
-                <?php endif; ?>
-            </div>
-        </main>
-        <footer class="portal-footer">
-            <p>Secure payments powered by <a href="https://argorobots.com" target="_blank" rel="noopener">Argo Books</a></p>
-        </footer>
-    </div>
-</body>
-</html>
-    <?php
 }

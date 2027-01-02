@@ -65,18 +65,42 @@ function rate_limits(): array
         'purchase_order_email_ip_daily' => [_rl_env('RL_PURCHASE_ORDER_EMAIL_IP_DAILY_MAX', 100), _rl_env('RL_PURCHASE_ORDER_EMAIL_IP_DAILY_WINDOW', 86400)],
         'accountant_email_ip_daily' => [_rl_env('RL_ACCOUNTANT_EMAIL_IP_DAILY_MAX', 100), _rl_env('RL_ACCOUNTANT_EMAIL_IP_DAILY_WINDOW', 86400)],
 
+        // Argo accountants (read-me/Accountants.md). Joining, invites and the profile contact form each send email, so they are kept tight.
+        'accountant_apply_ip' => [_rl_env('RL_ACCOUNTANT_APPLY_IP_MAX', 10), _rl_env('RL_ACCOUNTANT_APPLY_IP_WINDOW', 3600)],
+        'accountant_invite_ip' => [_rl_env('RL_ACCOUNTANT_INVITE_IP_MAX', 10), _rl_env('RL_ACCOUNTANT_INVITE_IP_WINDOW', 3600)],
+        'accountant_invite_email' => [_rl_env('RL_ACCOUNTANT_INVITE_EMAIL_MAX', 3), _rl_env('RL_ACCOUNTANT_INVITE_EMAIL_WINDOW', 86400)],
+        'accountant_contact_ip' => [_rl_env('RL_ACCOUNTANT_CONTACT_IP_MAX', 5), _rl_env('RL_ACCOUNTANT_CONTACT_IP_WINDOW', 3600)],
+        'accountant_contact_to' => [_rl_env('RL_ACCOUNTANT_CONTACT_TO_MAX', 20), _rl_env('RL_ACCOUNTANT_CONTACT_TO_WINDOW', 86400)],
+        'accountant_remind' => [_rl_env('RL_ACCOUNTANT_REMIND_MAX', 3), _rl_env('RL_ACCOUNTANT_REMIND_WINDOW', 86400)],
+        'accountant_lookup_ip' => [_rl_env('RL_ACCOUNTANT_LOOKUP_IP_MAX', 60), _rl_env('RL_ACCOUNTANT_LOOKUP_IP_WINDOW', 600)],
+        'accountant_api_auth' => [_rl_env('RL_ACCOUNTANT_API_AUTH_MAX', 30), _rl_env('RL_ACCOUNTANT_API_AUTH_WINDOW', 600)],
+        'accountant_transfer_start' => [_rl_env('RL_ACCOUNTANT_TRANSFER_START_MAX', 20), _rl_env('RL_ACCOUNTANT_TRANSFER_START_WINDOW', 86400)],
+        'accountant_transfer_ip' => [_rl_env('RL_ACCOUNTANT_TRANSFER_IP_MAX', 400), _rl_env('RL_ACCOUNTANT_TRANSFER_IP_WINDOW', 3600)],
+        'franchise_transfer_start' => [_rl_env('RL_FRANCHISE_TRANSFER_START_MAX', 150), _rl_env('RL_FRANCHISE_TRANSFER_START_WINDOW', 86400)],
+        'franchise_reminder' => [_rl_env('RL_FRANCHISE_REMINDER_MAX', 100), _rl_env('RL_FRANCHISE_REMINDER_WINDOW', 86400)],
+        'franchise_brand_fund' => [_rl_env('RL_FRANCHISE_BRAND_FUND_MAX', 300), _rl_env('RL_FRANCHISE_BRAND_FUND_WINDOW', 86400)],
+        'franchise_email_to' => [_rl_env('RL_FRANCHISE_EMAIL_TO_MAX', 5), _rl_env('RL_FRANCHISE_EMAIL_TO_WINDOW', 86400)],
+        'franchise_report_download' => [_rl_env('RL_FRANCHISE_REPORT_DOWNLOAD_MAX', 300), _rl_env('RL_FRANCHISE_REPORT_DOWNLOAD_WINDOW', 3600)],
+        'accountant_download' => [_rl_env('RL_ACCOUNTANT_DOWNLOAD_MAX', 30), _rl_env('RL_ACCOUNTANT_DOWNLOAD_WINDOW', 3600)],
+
         // Sized for the largest honest import: a spreadsheet sends up to 100 rows a call and the rescue path can reach about 500 calls.
         'ai_completions' => [_rl_env('RL_AI_COMPLETIONS_MAX', 600), _rl_env('RL_AI_COMPLETIONS_WINDOW', 900)],
         'ai_completions_ip' => [_rl_env('RL_AI_COMPLETIONS_IP_MAX', 600), _rl_env('RL_AI_COMPLETIONS_IP_WINDOW', 900)],
         'ai_priors' => [_rl_env('RL_AI_PRIORS_MAX', 120), _rl_env('RL_AI_PRIORS_WINDOW', 900)],
         'bank_extract' => [_rl_env('RL_BANK_EXTRACT_MAX', 30), _rl_env('RL_BANK_EXTRACT_WINDOW', 900)],
         'bank_extract_ip' => [_rl_env('RL_BANK_EXTRACT_IP_MAX', 60), _rl_env('RL_BANK_EXTRACT_IP_WINDOW', 900)],
+        // The free plan reads 5 statements a month per computer, so 50 a day covers several computers on one connection or a trial catching up two years at once.
+        'bank_extract_ip_daily' => [_rl_env('RL_BANK_EXTRACT_IP_DAILY_MAX', 50), _rl_env('RL_BANK_EXTRACT_IP_DAILY_WINDOW', 86400)],
+        // Every read without a Premium licence together, so free copies run by a script show up as refusals and not as a Gemini bill.
+        'bank_extract_free_site' => [_rl_env('RL_BANK_EXTRACT_FREE_SITE_MAX', 300), _rl_env('RL_BANK_EXTRACT_FREE_SITE_WINDOW', 86400)],
         // A diagnostic file is offered only after an import fails, so a handful an hour from one device is already generous.
         'import_diagnostic' => [_rl_env('RL_IMPORT_DIAGNOSTIC_MAX', 5), _rl_env('RL_IMPORT_DIAGNOSTIC_WINDOW', 3600)],
 
         // Exchange rates: a wide ceiling, because the app asks for single dates while transactions
         // wait on a rate, on top of the one large batch a multi-year import sends.
         'exchange_rates' => [_rl_env('RL_EXCHANGE_RATES_MAX', 1000), _rl_env('RL_EXCHANGE_RATES_WINDOW', 900)],
+        // A device id is self-asserted and can be rotated, so one address gets room for two computers at their own ceiling and no more.
+        'exchange_rates_ip' => [_rl_env('RL_EXCHANGE_RATES_IP_MAX', 2000), _rl_env('RL_EXCHANGE_RATES_IP_WINDOW', 900)],
 
         // Licence endpoints. Guessing a key is the thing being slowed down here.
         'license_validate' => [_rl_env('RL_LICENSE_VALIDATE_MAX', 60), _rl_env('RL_LICENSE_VALIDATE_WINDOW', 600)],
@@ -161,11 +185,27 @@ function rate_limits(): array
         'slowsunday_scores_ip' => [_rl_env('RL_SLOWSUNDAY_SCORES_IP_MAX', 60), _rl_env('RL_SLOWSUNDAY_SCORES_IP_WINDOW', 3600)],
         'slowsunday_scores_player' => [_rl_env('RL_SLOWSUNDAY_SCORES_PLAYER_MAX', 30), _rl_env('RL_SLOWSUNDAY_SCORES_PLAYER_WINDOW', 3600)],
 
-        // Mobile sync pairing.
-        'sync_push' => [_rl_env('RL_SYNC_PUSH_MAX', 120), _rl_env('RL_SYNC_PUSH_WINDOW', 900)],
+        // Mobile sync. Each phone has its own push allowance, so the per-address one is wide enough for several phones on one office connection.
+        'sync_push' => [_rl_env('RL_SYNC_PUSH_MAX', 600), _rl_env('RL_SYNC_PUSH_WINDOW', 900)],
+        'sync_push_device' => [_rl_env('RL_SYNC_PUSH_DEVICE_MAX', 120), _rl_env('RL_SYNC_PUSH_DEVICE_WINDOW', 900)],
         'sync_redeem' => [_rl_env('RL_SYNC_REDEEM_MAX', 30), _rl_env('RL_SYNC_REDEEM_WINDOW', 900)],
         'sync_pair' => [_rl_env('RL_SYNC_PAIR_MAX', 30), _rl_env('RL_SYNC_PAIR_WINDOW', 900)],
         'sync_claim' => [_rl_env('RL_SYNC_CLAIM_MAX', 10), _rl_env('RL_SYNC_CLAIM_WINDOW', 900)],
+        // The sync endpoints need no license, so the daily caps on new copies of the books and on pushed items bound what one address can store.
+        'sync_push_daily' => [_rl_env('RL_SYNC_PUSH_DAILY_MAX', 1000), _rl_env('RL_SYNC_PUSH_DAILY_WINDOW', 86400)],
+        'sync_snapshot' => [_rl_env('RL_SYNC_SNAPSHOT_MAX', 60), _rl_env('RL_SYNC_SNAPSHOT_WINDOW', 900)],
+        'sync_snapshot_new' => [_rl_env('RL_SYNC_SNAPSHOT_NEW_MAX', 20), _rl_env('RL_SYNC_SNAPSHOT_NEW_WINDOW', 86400)],
+        'sync_receiver' => [_rl_env('RL_SYNC_RECEIVER_MAX', 30), _rl_env('RL_SYNC_RECEIVER_WINDOW', 900)],
+
+        // Shopify app. Only failed pairing claims count, so guessing a 6-character code is what is slowed down.
+        'shopify_pair_claim' => [_rl_env('RL_SHOPIFY_PAIR_CLAIM_MAX', 10), _rl_env('RL_SHOPIFY_PAIR_CLAIM_WINDOW', 900)],
+        'shopify_desktop' => [_rl_env('RL_SHOPIFY_DESKTOP_MAX', 3000), _rl_env('RL_SHOPIFY_DESKTOP_WINDOW', 3600)],
+        'shopify_session' => [_rl_env('RL_SHOPIFY_SESSION_MAX', 600), _rl_env('RL_SHOPIFY_SESSION_WINDOW', 900)],
+
+        // Square and Qonto connections (read-me/Bank-and-sales-feeds.md). The desktop polls a sign-in every 3 seconds for up to 30 minutes, which is 600 polls.
+        'feeds_connect_ip' => [_rl_env('RL_FEEDS_CONNECT_IP_MAX', 30), _rl_env('RL_FEEDS_CONNECT_IP_WINDOW', 3600)],
+        'feeds_poll' => [_rl_env('RL_FEEDS_POLL_MAX', 900), _rl_env('RL_FEEDS_POLL_WINDOW', 1800)],
+        'feeds_read' => [_rl_env('RL_FEEDS_READ_MAX', 3000), _rl_env('RL_FEEDS_READ_WINDOW', 3600)],
 
         // The free web receipt scanner. The per-visitor and site-wide daily caps stay in
         // config/pricing.php, since they are what the marketing pages quote.
@@ -175,8 +215,21 @@ function rate_limits(): array
         'profit_analyzer' => [_rl_env('RL_PROFIT_ANALYZER_MAX', 5), _rl_env('RL_PROFIT_ANALYZER_WINDOW', 86400)],
         'profit_analyzer_email' => [_rl_env('RL_PROFIT_ANALYZER_EMAIL_MAX', 5), _rl_env('RL_PROFIT_ANALYZER_EMAIL_WINDOW', 3600)],
 
+        // Catch-up bookkeeping reads files with the model before anyone pays, so jobs and files are capped per visitor and files site-wide.
+        'catchup_jobs' => [_rl_env('RL_CATCHUP_JOBS_MAX', 4), _rl_env('RL_CATCHUP_JOBS_WINDOW', 86400)],
+        'catchup_files' => [_rl_env('RL_CATCHUP_FILES_MAX', 80), _rl_env('RL_CATCHUP_FILES_WINDOW', 86400)],
+        'catchup_files_site' => [_rl_env('RL_CATCHUP_FILES_SITE_MAX', 600), _rl_env('RL_CATCHUP_FILES_SITE_WINDOW', 86400)],
+        'catchup_requests' => [_rl_env('RL_CATCHUP_REQUESTS_MAX', 600), _rl_env('RL_CATCHUP_REQUESTS_WINDOW', 3600)],
+        'catchup_checkout' => [_rl_env('RL_CATCHUP_CHECKOUT_MAX', 12), _rl_env('RL_CATCHUP_CHECKOUT_WINDOW', 3600)],
+        'catchup_email' => [_rl_env('RL_CATCHUP_EMAIL_MAX', 5), _rl_env('RL_CATCHUP_EMAIL_WINDOW', 3600)],
+
         // Shared by every free tool's "email me these results" box (api/tool-email.php).
         'tool_email' => [_rl_env('RL_TOOL_EMAIL_MAX', 5), _rl_env('RL_TOOL_EMAIL_WINDOW', 3600)],
+
+        // The app's Create Company email field, which subscribes with no confirmation email, so a script cannot fill the list from one address.
+        'onboarding_subscribe_ip' => [_rl_env('RL_ONBOARDING_SUBSCRIBE_IP_MAX', 10), _rl_env('RL_ONBOARDING_SUBSCRIBE_IP_WINDOW', 3600)],
+        // One company is created with one address, so 20 a day is plenty for an office, while a script running all day gets 20 strangers into the series and not 240.
+        'onboarding_subscribe_ip_daily' => [_rl_env('RL_ONBOARDING_SUBSCRIBE_IP_DAILY_MAX', 20), _rl_env('RL_ONBOARDING_SUBSCRIBE_IP_DAILY_WINDOW', 86400)],
 
         // Sign in and anything that emails a code. Five wrong tries in fifteen minutes.
         'admin_login' => [_rl_env('RL_ADMIN_LOGIN_MAX', 5), _rl_env('RL_ADMIN_LOGIN_WINDOW', 900)],
@@ -225,6 +278,16 @@ function rate_limits(): array
 
         // The desktop reads its trial once per launch, so this only stops a script hammering it.
         'premium_trial_status_ip' => [_rl_env('RL_PREMIUM_TRIAL_STATUS_IP_MAX', 60), _rl_env('RL_PREMIUM_TRIAL_STATUS_IP_WINDOW', 3600)],
+        // The Refer a friend window reads its link when it opens and a free copy checks once per launch, so this only stops a script making links.
+        'refer_status_ip' => [_rl_env('RL_REFER_STATUS_IP_MAX', 60), _rl_env('RL_REFER_STATUS_IP_WINDOW', 3600)],
+
+        // The partner kit: member claims and their resends, checkout codes, signed agreements, member list uploads and bulk key emails.
+        'partner_claim_ip' => [_rl_env('RL_PARTNER_CLAIM_IP_MAX', 10), _rl_env('RL_PARTNER_CLAIM_IP_WINDOW', 3600)],
+        'partner_claim_resend' => [_rl_env('RL_PARTNER_CLAIM_RESEND_MAX', 3), _rl_env('RL_PARTNER_CLAIM_RESEND_WINDOW', 3600)],
+        'checkout_code_ip' => [_rl_env('RL_CHECKOUT_CODE_IP_MAX', 20), _rl_env('RL_CHECKOUT_CODE_IP_WINDOW', 3600)],
+        'dpa_sign_ip' => [_rl_env('RL_DPA_SIGN_IP_MAX', 5), _rl_env('RL_DPA_SIGN_IP_WINDOW', 3600)],
+        'partner_list_upload' => [_rl_env('RL_PARTNER_LIST_UPLOAD_MAX', 20), _rl_env('RL_PARTNER_LIST_UPLOAD_WINDOW', 3600)],
+        'key_order_email' => [_rl_env('RL_KEY_ORDER_EMAIL_MAX', 300), _rl_env('RL_KEY_ORDER_EMAIL_WINDOW', 86400)],
 
         // A stranger types the address the download link goes to, so the per-address ceiling is what stops the form flooding someone else's inbox.
         'download_link_email_ip' => [_rl_env('RL_DOWNLOAD_LINK_EMAIL_IP_MAX', 5), _rl_env('RL_DOWNLOAD_LINK_EMAIL_IP_WINDOW', 3600)],

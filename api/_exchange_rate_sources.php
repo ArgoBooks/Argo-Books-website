@@ -13,8 +13,8 @@ const EXCHANGE_RATE_MAX_CARRY_DAYS = 7;
 /** Bulgarian lev per euro, fixed by law since 1999; Frankfurter stopped publishing the lev when Bulgaria adopted the euro. */
 const EXCHANGE_RATE_BGN_PER_EUR = 1.95583;
 
-/** Currencies the app supports that did not exist before these dates, so a day before then is complete without them. */
-const EXCHANGE_RATE_CURRENCY_INTRODUCED = ['GHS' => '2007-07-03', 'BYN' => '2016-07-01'];
+/** Currencies the app supports with no published rate before these dates, so a day before then is complete without them. */
+const EXCHANGE_RATE_CURRENCY_INTRODUCED = ['GHS' => '2007-07-03', 'BYN' => '2016-07-01', 'ZWG' => '2024-09-02'];
 
 function exchange_rate_frankfurter_url(string $date): string
 {
@@ -82,21 +82,56 @@ function exchange_rate_complete_or_null(?array $rates, string $date): ?array
 /** The first date the fawazahmed0 currency API publishes, checked against the API: earlier dates return 404. */
 const EXCHANGE_RATE_FAWAZ_FIRST_DATE = '2024-03-02';
 
-/** How many Open Exchange Rates requests the server allows itself in any 31 days, below the free plan's 1,000 a month so failed requests and other tools have room. */
+/** Open Exchange Rates' history starts on this date, so an earlier one would be a request that can never be answered. */
+const EXCHANGE_RATE_OER_FIRST_DATE = '1999-01-01';
+
+/** How long a date Open Exchange Rates could not price is left alone, so a day it lacks a currency for costs one request a day and not one every time it is asked for. */
+const EXCHANGE_RATE_OER_MISS_HOURS = 24;
+
+/** How many Open Exchange Rates requests the server allows itself in any 31 days, below the free plan's 1,000 a month so requests made outside the server have room. */
 function exchange_rate_oer_budget(): int
 {
     $configured = $_ENV['OER_MONTHLY_BUDGET'] ?? getenv('OER_MONTHLY_BUDGET');
     return is_numeric($configured) ? max(0, (int) $configured) : 900;
 }
 
-/** Requests left in the budget; every stored Open Exchange Rates row was one request, and 31 days covers any billing month whatever day it resets. */
+/** Requests left in the budget: every request is either a stored Open Exchange Rates row or a miss, and 31 days covers any billing month whatever day it resets. */
 function exchange_rate_oer_calls_left(PDO $pdo): int
 {
     $stmt = $pdo->prepare(
-        'SELECT COUNT(*) FROM exchange_rates WHERE source = ? AND fetched_at > NOW() - INTERVAL 31 DAY'
+        'SELECT (SELECT COUNT(*) FROM exchange_rates WHERE source = ? AND fetched_at > NOW() - INTERVAL 31 DAY)
+              + (SELECT COUNT(*) FROM exchange_rate_oer_misses WHERE missed_at > NOW() - INTERVAL 31 DAY)'
     );
     $stmt->execute([EXCHANGE_RATE_SOURCE_OER]);
     return max(0, exchange_rate_oer_budget() - (int) $stmt->fetchColumn());
+}
+
+/** The dates among $dates that Open Exchange Rates could not price within the last EXCHANGE_RATE_OER_MISS_HOURS hours. */
+function exchange_rate_oer_recent_misses(PDO $pdo, array $dates): array
+{
+    if (!$dates) {
+        return [];
+    }
+    $placeholders = implode(',', array_fill(0, count($dates), '?'));
+    $stmt = $pdo->prepare(
+        "SELECT DISTINCT rate_date FROM exchange_rate_oer_misses
+          WHERE rate_date IN ($placeholders) AND missed_at > NOW() - INTERVAL " . EXCHANGE_RATE_OER_MISS_HOURS . ' HOUR'
+    );
+    $stmt->execute(array_values($dates));
+    return $stmt->fetchAll(PDO::FETCH_COLUMN);
+}
+
+/** Records each Open Exchange Rates request whose answer was not stored, so it counts against the budget and its date is not asked again for a while. */
+function exchange_rate_oer_record_misses(PDO $pdo, array $dates): void
+{
+    if (!$dates) {
+        return;
+    }
+    $insert = $pdo->prepare('INSERT INTO exchange_rate_oer_misses (rate_date, missed_at) VALUES (?, NOW())');
+    foreach ($dates as $date) {
+        $insert->execute([$date]);
+    }
+    $pdo->exec('DELETE FROM exchange_rate_oer_misses WHERE missed_at < NOW() - INTERVAL 31 DAY');
 }
 
 function exchange_rate_oer_url(string $date, string $today, string $apiKey): string
@@ -200,21 +235,27 @@ function exchange_rates_fetch_and_store(PDO $pdo, array $dates, string $today, ?
     }
 
     $apiKey = (string) ($_ENV['OPENEXCHANGERATES_API_KEY'] ?? getenv('OPENEXCHANGERATES_API_KEY') ?: '');
-    $unpriced = array_values(array_filter($dates, fn($d) => !isset($fetched[$d])));
+    $unpriced = array_values(array_filter($dates, fn($d) => !isset($fetched[$d]) && $d >= EXCHANGE_RATE_OER_FIRST_DATE));
+    if ($apiKey !== '' && $unpriced) {
+        $unpriced = array_values(array_diff($unpriced, exchange_rate_oer_recent_misses($pdo, $unpriced)));
+    }
     $oerDates = $apiKey !== '' && $unpriced ? array_slice($unpriced, 0, exchange_rate_oer_calls_left($pdo)) : [];
     if ($oerDates) {
         $urls = [];
         foreach ($oerDates as $date) {
             $urls[$date] = exchange_rate_oer_url($date, $today, $apiKey);
         }
+        $missed = [];
         foreach ($getMany($urls) as $date => [$status, $body]) {
             $rates = $status === 200 ? exchange_rate_complete_or_null(exchange_rate_parse_oer($body), (string) $date) : null;
             if ($rates !== null) {
                 $fetched[$date] = [$rates, EXCHANGE_RATE_SOURCE_OER];
             } else {
+                $missed[] = (string) $date;
                 error_log("Open Exchange Rates returned HTTP $status for $date: " . substr((string) $body, 0, 200));
             }
         }
+        exchange_rate_oer_record_misses($pdo, $missed);
     }
 
     // Each mirror is asked only for what the one before it could not answer.
@@ -240,15 +281,21 @@ function exchange_rates_fetch_and_store(PDO $pdo, array $dates, string $today, ?
     $insert = $pdo->prepare('INSERT IGNORE INTO exchange_rates (rate_date, rates, source, fetched_at) VALUES (?, ?, ?, NOW())');
     $read = $pdo->prepare('SELECT rates FROM exchange_rates WHERE rate_date = ?');
     $result = [];
+    $oerBeaten = [];
     foreach ($fetched as $date => [$rates, $source]) {
         $insert->execute([$date, json_encode($rates), $source]);
         if ($insert->rowCount() === 0) {
             $read->execute([$date]);
             $stored = json_decode((string) $read->fetchColumn(), true);
             $rates = is_array($stored) && $stored ? $stored : $rates;
+            if ($source === EXCHANGE_RATE_SOURCE_OER) {
+                $oerBeaten[] = (string) $date;
+            }
         }
         $result[$date] = $rates;
     }
+    // An answer another request beat to the date leaves no row of its own, but it was still a request on the plan.
+    exchange_rate_oer_record_misses($pdo, $oerBeaten);
     return $result;
 }
 

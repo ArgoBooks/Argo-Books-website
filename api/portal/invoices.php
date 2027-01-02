@@ -8,6 +8,7 @@
  */
 
 require_once __DIR__ . '/portal-helper.php';
+require_once __DIR__ . '/_email_once.php';
 
 set_portal_headers();
 require_method(['POST']);
@@ -47,6 +48,17 @@ function handle_publish_invoice(): void
     global $pdo;
     $companyId = $company['id'];
     $invoiceId = $data['invoiceId'];
+
+    $emailKey = $data['emailKey'] ?? null;
+    if ($emailKey !== null && (!is_string($emailKey) || !preg_match('/^[A-Za-z0-9-]{1,64}$/D', $emailKey))) {
+        send_error_response(400, 'emailKey must be 1 to 64 letters, digits or hyphens.', 'INVALID_EMAIL_KEY');
+    }
+
+    // A desktop out of free sends asks only whether this key's email already went, changing nothing, so a repeat is neither refused nor counted again.
+    if (filter_var($data['emailRepeatOnly'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+        $sent = $emailKey !== null && portal_email_key_was_sent($pdo, (int) $companyId, $emailKey);
+        send_json_response(200, ['success' => true, 'emailSent' => $sent, 'emailRepeat' => $sent, 'timestamp' => date('c')]);
+    }
 
     // Check if invoice already exists (update vs create)
     $stmt = $pdo->prepare(
@@ -88,6 +100,7 @@ function handle_publish_invoice(): void
     // Prevent callers from directly setting status to 'paid': that should only happen through payment processing.
     if ($status === 'paid') { $status = $existing['status'] ?? 'pending'; }
     $passProcessingFee = filter_var($data['passProcessingFee'] ?? true, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+    $freePlan = made_with_line_plan_from($data);
 
     if ($existing) {
         // Update existing invoice
@@ -131,15 +144,25 @@ function handle_publish_invoice(): void
         send_error_response(500, 'Failed to save invoice. Please try again.', 'DB_ERROR');
     }
 
+    // The plan is kept with the invoice so the reminders and payment confirmation sent later end the way this email does.
+    if (made_with_line_enabled()) {
+        try {
+            $pdo->prepare('UPDATE portal_invoices SET free_plan = ? WHERE company_id = ? AND invoice_id = ?')
+                ->execute([$freePlan === null ? null : (int) $freePlan, $companyId, $invoiceId]);
+        } catch (\PDOException $e) {
+            error_log('Portal invoice plan not saved: ' . $e->getMessage());
+        }
+    }
+
     $invoiceUrl = site_url('/invoice/' . $invoiceToken);
     $portalUrl = site_url('/portal/' . $customerToken);
 
     // Send notification email if requested (never let email failure block the publish)
     $emailSent = false;
+    $emailRepeat = false;
     $sendEmail = filter_var($data['sendEmail'] ?? false, FILTER_VALIDATE_BOOLEAN);
     if ($sendEmail && !empty($customerEmail)) {
-        try {
-            $emailResult = send_invoice_notification([
+        $once = portal_send_invoice_email_once($pdo, (int) $companyId, (string) $invoiceId, $emailKey, fn (): bool => send_invoice_notification([
                 'customerEmail' => $customerEmail,
                 'customerName' => $customerName,
                 'companyName' => $company['company_name'],
@@ -152,12 +175,13 @@ function handle_publish_invoice(): void
                 'portalUrl' => $portalUrl,
                 'passProcessingFee' => (bool)$passProcessingFee,
                 'canPay' => count(get_available_payment_methods($company)) > 0,
-            ]);
-            $emailSent = $emailResult['success'];
-        } catch (\Throwable $e) {
-            error_log('Invoice publish email failed: ' . $e->getMessage());
-            $emailSent = false;
+                'freePlan' => $freePlan,
+            ])['success']);
+        if ($once['emailSent'] === null) {
+            send_error_response(409, 'This email is still being sent. Please try again in a minute.', 'EMAIL_IN_PROGRESS');
         }
+        $emailSent = $once['emailSent'];
+        $emailRepeat = $once['repeat'];
     }
 
     // Return currently connected payment methods so the desktop app stays in sync
@@ -170,6 +194,7 @@ function handle_publish_invoice(): void
         'invoiceUrl' => $invoiceUrl,
         'portalUrl' => $portalUrl,
         'emailSent' => $emailSent,
+        'emailRepeat' => $emailRepeat,
         'payment_methods' => $paymentMethods,
         'message' => $existing ? 'Invoice updated' : 'Invoice published',
         'timestamp' => date('c')

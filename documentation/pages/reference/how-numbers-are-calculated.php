@@ -122,12 +122,13 @@ include __DIR__ . '/../../docs-header.php';
             </ul>
 
             <h2 id="tax">Tax</h2>
-            <p>Argo Books tracks two tax numbers:</p>
+            <p>Every sale, purchase and invoice line carries a tax code, which splits its tax into parts, such as GST and QST, each owed to its own agency. See <a href="../features/tax-codes.php" class="link">Tax Codes</a>.</p>
             <ul>
-                <li><strong>Tax Collected:</strong> the sales tax you charged customers on your invoices.</li>
-                <li><strong>Tax Paid:</strong> the sales tax you paid suppliers on your expenses (when you record it).</li>
+                <li><strong>Tax Collected:</strong> the sales tax you charged customers on your sales and invoices.</li>
+                <li><strong>Tax Paid:</strong> the sales tax you paid suppliers on your purchases. The part you can claim back comes off what you owe. The part you can't, such as half the tax on a business meal, is part of what the purchase cost you, so it counts in your expenses for profit. See <a href="../features/reverse-charge-and-partly-claimable.php" class="link">Reverse Charge and Partly Claimable Purchases</a>.</li>
             </ul>
-            <p>The <a href="../features/sales-tax.php" class="link">Sales Tax</a> page takes the tax you can claim back off the tax you collected, for each filing period, and shows what each return owes.</p>
+            <p>The <a href="../features/sales-tax.php" class="link">Sales Tax</a> page works out, for each agency and filing period, the tax collected, less refunds, less what you can claim back, plus any reverse charge, and shows what each return owes.</p>
+            <p>Under a simplified scheme, such as the Quick Method or the Flat Rate Scheme, what you owe is set by the scheme, and the tax you collected beyond that is yours to keep. That kept tax counts as income in your profit. See <a href="../features/simplified-tax-schemes.php" class="link">Simplified Tax Schemes</a>.</p>
 
             <p>Argo Books does not file or send the return for you. Once you have paid a return, record it on the Sales Tax page so your reports show it as paid.</p>
 
@@ -250,6 +251,9 @@ include __DIR__ . '/../../docs-header.php';
             <div class="info-box">
                 <strong>If a total looks too low:</strong> check whether any transactions in that period show Pending. Connecting to the internet and reopening the company is usually enough to resolve them. Future-dated transactions stay pending until their date arrives, which is expected.
             </div>
+
+            <h3 id="central-bank-rates">Tax in your own currency on invoices</h3>
+            <p>In some countries, an invoice in another currency must also show its tax in your own currency, at the rate the tax law there names. In Poland, Czechia, Hungary, Slovakia, Croatia, Lithuania, Romania, Sweden, the United Arab Emirates and Saudi Arabia, that is a central bank's published rate, so the invoice converts its tax at that bank's rate and names the bank and the date. The bank's rate can be from a day or two before the invoice, such as its last working day before the date of supply, because that is the rate the law asks for. Your sales tax return counts the invoice's tax at the same rate, so the two always agree. In the United Kingdom, and wherever the bank has no rate for the currency, Argo Books' own rate for the day is used. See <a href="../features/invoicing.php#home-currency-tax" class="link">Tax in Your Own Currency</a>.</p>
 
             <h2 id="invoice-status">Invoice status meanings</h2>
             <p>The status badge on each invoice is computed from the payment history:</p>

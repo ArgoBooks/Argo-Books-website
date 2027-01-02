@@ -16,7 +16,7 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Page Controls</h2>
             <p>Two controls in the top-right corner apply to the whole page:</p>
             <ul>
-                <li><strong>Date Range:</strong> the period every stat card and chart is calculated over</li>
+                <li><strong>Date Range:</strong> the period every stat card and chart is calculated over. A custom range is remembered the next time you open Argo Books</li>
                 <li><strong>Chart:</strong> the chart style used by every chart widget</li>
             </ul>
 
@@ -27,7 +27,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Settings:</strong> choose the widget's width, and set any options the widget has of its own</li>
                 <li><strong>Remove:</strong> take the widget off the dashboard</li>
             </ul>
-            <p>Use <strong>Add Widget</strong> to open the catalog, or <strong>Reset to Default</strong> to go back to the standard layout. Nothing is kept until you click <strong>Save</strong>, and <strong>Cancel</strong> discards the whole editing session.</p>
+            <p>Use <strong>Add Widget</strong> to open the catalog, or <strong>Reset to Default</strong> to go back to the standard layout. The catalog is split into Stat Cards, Charts, Tables and Other, and the Charts tab has a search box. Click <strong>Add Row</strong> to start a new row, and use a row's own buttons to drag it, add a widget to it, or delete it. An empty row is removed when you save. Nothing is kept until you click <strong>Save</strong>, and <strong>Cancel</strong> discards the whole editing session.</p>
 
             <div class="info-box">
                 <strong>Tip:</strong> Widget widths are set as a share of the row: a quarter, a third, a half, three quarters, or the full width. Widgets flow into rows automatically, so a widget that does not fit beside the ones already there moves to the next row.
@@ -50,16 +50,19 @@ include __DIR__ . '/../../docs-header.php';
                     <li>Inventory Value</li>
                     <li>Active Rentals</li>
                     <li>Next Remittance Due (payroll)</li>
+                    <li>Set aside for taxes</li>
                 </ul>
             </div>
 
+            <p><strong>Set aside for taxes</strong> is offered to sole proprietors in Canada and the US. It shows roughly how much income tax to put aside on your profit from January 1 to today, whatever date range is selected. It needs your province or state, which you set in your company settings.</p>
+
             <h3>Charts</h3>
-            <p>Every chart from the <a class="link" href="analytics.php">Analytics</a> page can be placed on the Dashboard, apart from the world map. That covers revenue, expenses, profit, transactions, customers, tax, returns, losses, geography, and products. Add the two or three you actually watch instead of switching to Analytics for them.</p>
+            <p>Every chart from the <a class="link" href="analytics.php">Analytics</a> page can be placed on the Dashboard, apart from the world map. That covers revenue, expenses, profit, transactions, customers, tax, returns, losses, geography, and products. Add the two or three you actually watch instead of switching to Analytics for them. In a geography chart's settings, choose whether it groups by country, region or city.</p>
 
             <h3>Tables</h3>
             <ul>
                 <li><strong>Recent Transactions:</strong> your latest revenue and expense entries</li>
-                <li><strong>Active Rentals:</strong> currently active and overdue rentals</li>
+                <li><strong>Active Rentals Table:</strong> currently active and overdue rentals</li>
                 <li><strong>Top Customers:</strong> your highest revenue customers</li>
             </ul>
 
@@ -94,6 +97,9 @@ include __DIR__ . '/../../docs-header.php';
                     <li>Stock Adjustment</li>
                 </ul>
             </div>
+
+            <h2>Sales Tax Reminders</h2>
+            <p>When a sales tax return is coming due, a message at the top of the Dashboard names the return and its due date. Click <strong>File now</strong> to open the <a class="link" href="sales-tax.php">Sales Tax</a> page.</p>
 
             <div class="info-box">
                 <strong>Tip:</strong> The Dashboard updates automatically as you add new transactions, so it always reflects your current business data. Note that the sample company is a preview only, so dashboard changes made there are not kept.

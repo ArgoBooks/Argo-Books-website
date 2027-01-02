@@ -2,10 +2,13 @@
 declare(strict_types=1);
 
 /**
- * Emails the admin from 15 December until the CRA and IRS mileage rates for the new year are in resources/downloads/mileage/mileage.json, and once in June for a mid-year IRS change.
+ * Emails the admin when any country's latest mileage rate period in resources/downloads/mileage/mileage.json ends within 30 days or has ended (read-me/Cron-jobs.md).
  *
  * Schedule: daily.
  *   5 8 * * * /usr/bin/php /home/argorobots/public_html/cron/mileage_rate_reminder.php
+ *
+ * Flags:
+ *   --dry-run   Work out what would be sent and record it on the Crons page; send and record nothing.
  */
 
 // Only allow CLI, or CGI cron (no REMOTE_ADDR means not a web request).
@@ -17,145 +20,98 @@ if (php_sapi_name() !== 'cli' && !empty($_SERVER['REMOTE_ADDR'])) {
 require_once __DIR__ . '/../db_connect.php';
 require_once __DIR__ . '/../email_sender.php';
 require_once __DIR__ . '/lib/run_tracker.php';
+require_once __DIR__ . '/lib/owner_reminders.php';
 
 global $pdo;
 
+$dryRun = in_array('--dry-run', $argv ?? [], true);
 $runId = cron_run_start($pdo, 'mileage_rate_reminder');
 
 try {
+    $rateFile = __DIR__ . '/../resources/downloads/mileage/mileage.json';
+    $filePresent = is_file($rateFile);
+    cron_metric_set('file_present', $filePresent ? 1 : 0);
 
-$month = (int) date('n');
-$day   = (int) date('j');
-$year  = (int) date('Y');
-
-// The IRS and the Department of Finance announce the next year's rates late in December, often after the 20th, so the year-end check runs until the end of January.
-$yearEnd = ($month === 12 && $day >= 15) || $month === 1;
-$midYear = $month === 6 && $day >= 10 && $day <= 20;
-
-if (!$yearEnd && !$midYear) {
-    cron_metric_set('in_window', 0);
-    cron_run_finish($pdo, $runId, 'ok');
-    exit(0);
-}
-
-cron_metric_set('in_window', 1);
-
-$rateFile    = __DIR__ . '/../resources/downloads/mileage/mileage.json';
-$filePresent = is_file($rateFile);
-$data        = $filePresent ? json_decode((string) file_get_contents($rateFile), true) : null;
-$data        = is_array($data) ? $data : [];
-$reviewedOn  = isset($data['reviewedOn']) && is_string($data['reviewedOn']) ? substr($data['reviewedOn'], 0, 10) : null;
-
-cron_metric_set('file_present', $filePresent ? 1 : 0);
-
-$coversDay = static function ($periods, string $date): bool {
-    foreach (is_array($periods) ? $periods : [] as $period) {
-        if (($period['from'] ?? '9999') <= $date && ($period['to'] ?? '0000') >= $date) {
-            return true;
-        }
+    $data = $filePresent ? json_decode((string) file_get_contents($rateFile), true) : null;
+    if (!is_array($data)) {
+        $problem = $filePresent ? 'mileage.json on the server will not parse' : 'There is no mileage.json on the server';
+        error_log('mileage_rate_reminder: ' . $problem);
+        cron_run_finish($pdo, $runId, 'error', $problem . ', so no period ends could be read.');
+        exit(1);
     }
-    return false;
-};
 
-if ($yearEnd) {
-    $rateYear = $month === 12 ? $year + 1 : $year;
-    $newYear  = $rateYear . '-01-01';
-    $missing  = [];
-    if (!$coversDay($data['canada'] ?? null, $newYear)) {
-        $missing[] = 'CRA';
+    cron_metric_set('countries_checked', count(mileage_latest_period_ends($data)));
+
+    $due = mileage_periods_due($data, new DateTimeImmutable('today'));
+    cron_metric_set('countries_due', count($due));
+
+    $new = array_values(array_filter($due, static fn(array $d) => owner_reminder_sent_at($pdo, $d['key']) === null));
+    cron_metric_set('already_sent', count($due) - count($new));
+
+    if (!$new) {
+        cron_run_finish($pdo, $runId, 'ok', $due ? 'Every country due was in an earlier email.' : null);
+        exit(0);
     }
-    if (!$coversDay($data['unitedStates'] ?? null, $newYear)) {
-        $missing[] = 'IRS';
+
+    $codes = implode(', ', array_map(static fn(array $d) => $d['country'] . ' ' . $d['ends'], $new));
+
+    if ($dryRun) {
+        cron_run_finish($pdo, $runId, 'ok', '[DRY RUN] Would send a mileage reminder for ' . $codes);
+        exit(0);
     }
-    // A review done before the announcements leaves the new year without a rate, so only rates for 1 January end the reminders.
-    $done        = $missing === [];
-    $window      = $rateYear . ' rates';
-    $repeatDays  = 7;
-    $doneSummary = 'mileage.json has CRA and IRS rates for ' . $newYear . ', nothing to remind about';
-} else {
-    $done        = $reviewedOn !== null && $reviewedOn >= date('Y-m-01');
-    $window      = date('Y-m');
-    $repeatDays  = 30;
-    $doneSummary = 'mileage.json was reviewed on ' . $reviewedOn . ', nothing to remind about';
-}
 
-if ($done) {
-    cron_metric_set('reviewed', 1);
-    cron_run_finish($pdo, $runId, 'ok', $doneSummary);
-    exit(0);
-}
+    if (!owner_reminders_can_send()) {
+        cron_metric_set('not_production', 1);
+        cron_run_finish($pdo, $runId, 'ok', 'Not production, nothing sent. Due: ' . $codes);
+        exit(0);
+    }
 
-cron_metric_set('reviewed', 0);
+    $rows = '';
+    foreach ($due as $d) {
+        $when = $d['daysLeft'] < 0
+            ? 'ended ' . abs($d['daysLeft']) . ' day' . (abs($d['daysLeft']) === 1 ? '' : 's') . ' ago'
+            : ($d['daysLeft'] === 0 ? 'ends today' : 'ends in ' . $d['daysLeft'] . ' day' . ($d['daysLeft'] === 1 ? '' : 's'));
+        $rows .= '<li><strong>' . htmlspecialchars($d['name']) . '</strong>: latest period runs to '
+               . htmlspecialchars($d['ends']) . ', ' . $when . '</li>';
+    }
 
-// The year-end reminder repeats weekly until the new rates are in, and the June one is sent once, found by its summary line in cron_runs.
-$already = $pdo->prepare("
-    SELECT COUNT(*) FROM cron_runs
-    WHERE cron_name = 'mileage_rate_reminder'
-      AND status = 'ok'
-      AND error_message LIKE ?
-      AND started_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
-");
-$already->execute(['%reminder for ' . $window . '%', $repeatDays]);
+    $subject = count($due) === 1
+        ? 'Mileage rates for ' . $due[0]['name'] . ' run out on ' . $due[0]['ends']
+        : 'Mileage rates for ' . count($due) . ' countries run out soon';
 
-if ((int) $already->fetchColumn() > 0) {
-    cron_metric_set('already_sent', 1);
-    cron_run_finish($pdo, $runId, 'ok');
-    exit(0);
-}
+    $body = '
+    <p>The mileage rates in <code>mileage.json</code> run out soon for these countries. After a
+    country\'s last period ends, the app has no rate to price a trip there with.</p>
+    <ul>' . $rows . '</ul>
 
-$to = $pdo->query('SELECT notification_email FROM admin_notification_prefs WHERE id = 1')->fetchColumn();
-if (!$to) {
-    $to = 'contact@argorobots.com';
-}
-
-$status = $filePresent
-    ? '<p>The file on the server was last reviewed on <strong>' . htmlspecialchars($reviewedOn ?? 'an unknown date') . '</strong>.</p>'
-    : '<p><strong>There is no mileage.json on the server yet</strong>, so every install is using the copy built into it.</p>';
-if ($yearEnd) {
-    $status .= '<p>It has no ' . implode(' or ', $missing) . ' rate for 1 January ' . $rateYear
-        . ', so trips from that day get no rate until one is added.</p>';
-}
-$stopsWhen = $yearEnd
-    ? 'This email repeats weekly until the file on the server has CRA and IRS rates for 1 January ' . $rateYear . '.'
-    : 'This email stops once the file on the server has a <code>reviewedOn</code> date this month.';
-
-$subject = 'Check the mileage rates';
-$body = '
-    <p>Time for the twice-yearly check of the mileage rates. Argo Books prices each trip at the
-    CRA\'s automobile allowance rate for Canadian companies and the IRS standard mileage rate for
-    US ones, so a rate that changed would otherwise pay staff back the wrong amount.</p>
-    ' . $status . '
-
-    <p>Full instructions are in <code>docs/MileageRateUpdates.md</code> in the desktop repository.</p>
+    <p>Full instructions are in <code>docs/MileageRateUpdates.md</code> in the desktop repository,
+    and the file\'s <code>sources</code> list says where each country\'s rate comes from.</p>
 
     <p>Rough steps:</p>
     <ol>
-        <li>The IRS announces the next year\'s rate in December, and the Department of Finance
-            announces the CRA\'s new rates around the same time. Also check for a mid-year IRS change.</li>
-        <li>Check the CRA\'s "Automobile and motor vehicle allowances" page for the new year\'s
-            first-5,000-km and after-5,000-km rates.</li>
-        <li>Add a period for any new rate and leave the past periods alone. Either way, raise
-            <code>revision</code> by one and set <code>reviewedOn</code> to today: the app only takes
-            a higher revision.</li>
+        <li>Look up each country\'s rate for the next period. When it has not changed, extend the
+            period\'s <code>to</code> date or add a period with the same rate.</li>
+        <li>Leave past periods alone, raise <code>revision</code> by one and set
+            <code>reviewedOn</code> to today: the app only takes a higher revision.</li>
         <li>Upload it to <code>resources/downloads/mileage/</code> on this server, and commit the same
             file to <code>ArgoBooks.Core/Resources/Mileage/</code> in the desktop repository.</li>
     </ol>
 
-    <p>' . $stopsWhen . '</p>
+    <p>Each country is mentioned once per period end, so adding a later period is what stops it
+    coming back.</p>
 ';
 
-$sent = send_styled_email($to, $subject, $body, 'orange');
+    if (!send_styled_email(admin_notification_email(), $subject, $body, 'orange')) {
+        error_log('mileage_rate_reminder: failed to send the reminder for ' . $codes);
+        cron_run_finish($pdo, $runId, 'error', 'Could not send the reminder for ' . $codes);
+        exit(1);
+    }
 
-cron_metric_set('email_sent', $sent ? 1 : 0);
-
-if (!$sent) {
-    error_log('mileage_rate_reminder: failed to send the reminder for ' . $window);
-    cron_run_finish($pdo, $runId, 'error', 'Could not send the reminder for ' . $window);
-    exit(1);
-}
-
-// This wording is the dedupe key above, so keep "reminder for <window>" intact.
-cron_run_finish($pdo, $runId, 'ok', 'Sent reminder for ' . $window);
+    foreach ($due as $d) {
+        owner_reminder_mark($pdo, $d['key'], 'Mileage period for ' . $d['country'] . ' ends ' . $d['ends']);
+    }
+    cron_metric_set('email_sent', 1);
+    cron_run_finish($pdo, $runId, 'ok', 'Sent reminder for ' . $codes);
 
 } catch (Throwable $e) {
     error_log('mileage_rate_reminder: ' . $e->getMessage());

@@ -14,21 +14,21 @@ include __DIR__ . '/../../docs-header.php';
             <h2>1. Create Your First Company</h2>
             <p>When you launch Argo Books for the first time, you'll see the Welcome Screen. Click "Create New Company" to open the setup wizard:</p>
             <ol class="steps-list">
-                <li><strong>Step 1 – Company Information:</strong> Enter your company name, select your country and default currency. You can also fill in optional details like business type, industry, phone, email, and address.</li>
+                <li><strong>Step 1 – Company Information:</strong> Enter your company name, default currency, country (and province or state where it's needed), and business type. Argo Books suggests the sales tax registrations businesses in your area usually have, so untick any you aren't registered with. You can also pick an industry and enter your bank balance today. Your phone, email and address go in Edit Company later.</li>
                 <li><strong>Step 2 – Security & Branding:</strong> Optionally upload a company logo and set a password to protect your file.</li>
             </ol>
             <p>Each company's data is stored in a single <strong>.argo</strong> file that you can back up, copy, or move between computers.</p>
 
             <div class="info-box">
-                <strong>Tip:</strong> Want to explore the app first? You can open the <strong>Sample Company</strong> from the welcome screen to see Argo Books populated with example data before setting up your own.
+                <strong>Tip:</strong> Want to explore the app first? Click <strong>Explore Sample Company</strong> on the welcome screen to see Argo Books populated with example data before setting up your own. The sample company is a sole proprietorship, so its dashboard also shows the <a class="link" href="../features/dashboard.php">Set aside for taxes</a> card.
             </div>
 
             <h2>2. Find Your Way Around the Sidebar</h2>
             <p>Argo Books keeps the expense side and the revenue side of your business apart, and the sidebar reflects that:</p>
             <ul>
-                <li><strong>Main:</strong> Dashboard, Analytics, Insights, Reports</li>
-                <li><strong>Expenses:</strong> Expenses, Expense categories, Expense products, Suppliers</li>
-                <li><strong>Revenue:</strong> Revenue, Invoices, Revenue categories, Revenue products, Customers</li>
+                <li><strong>Main:</strong> Dashboard, Analytics, Insights, Reports, Sales Tax</li>
+                <li><strong>Expenses:</strong> Expenses, Owner Money, Loans, Expense categories, Expense products, Suppliers, Assets, Mileage</li>
+                <li><strong>Revenue:</strong> Revenue, Quotes, Invoices, Revenue categories, Revenue products, Customers</li>
                 <li><strong>Import:</strong> Bank Matching, Receipts</li>
                 <li><strong>Payroll:</strong> Employees, Pay Runs</li>
                 <li><strong>Inventory:</strong> Stock Levels, Adjustments, Locations, Purchase Orders</li>

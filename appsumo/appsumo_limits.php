@@ -1,8 +1,18 @@
 <?php
-// The monthly scan and import limits of each AppSumo tier, kept apart so the quota endpoints load nothing else.
+// What the quota endpoints and the licence check need to know about an AppSumo key, kept apart so they load nothing else.
 
 /** Monthly receipt scans, spreadsheet imports and bank statement imports for each AppSumo tier. */
 const APPSUMO_TIER_MONTHLY_LIMITS = [1 => 100, 2 => 250, 3 => 500];
+
+const APPSUMO_KEY_BATCH = 'AppSumo';
+const APPSUMO_TEST_KEY_BATCH = 'AppSumo test';
+
+/** Whether a Premium key's batch marks it as bought on AppSumo. Keys from AppSumo's test webhooks count only off the live site. */
+function appsumo_is_key_batch(?string $batch): bool
+{
+    return $batch === APPSUMO_KEY_BATCH
+        || ($batch === APPSUMO_TEST_KEY_BATCH && current_environment() !== 'production');
+}
 
 function appsumo_tier_monthly_limit(int $tier): int
 {

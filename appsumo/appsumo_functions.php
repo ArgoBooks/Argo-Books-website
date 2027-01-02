@@ -9,8 +9,6 @@ const APPSUMO_TOKEN_URL = 'https://appsumo.com/openid/token/';
 const APPSUMO_OAUTH_LICENSE_URL = 'https://appsumo.com/openid/license_key/';
 const APPSUMO_LICENSING_API_URL = 'https://api.licensing.appsumo.com/v2/';
 const APPSUMO_MAX_CLOCK_SKEW_MS = 300000;
-const APPSUMO_KEY_BATCH = 'AppSumo';
-const APPSUMO_TEST_KEY_BATCH = 'AppSumo test';
 const APPSUMO_DISABLED_REASON = 'AppSumo license deactivated';
 
 function appsumo_config(string $name): string
@@ -67,8 +65,8 @@ function appsumo_event_is_current(int $createdAt, int $rank, ?int $lastCreatedAt
 function appsumo_mint_key(PDO $pdo, string $licenseKey, bool $test): string
 {
     $insert = $pdo->prepare("
-        INSERT INTO premium_subscription_keys (subscription_key, duration_months, notes, batch_label)
-        VALUES (?, 0, ?, ?)
+        INSERT INTO premium_subscription_keys (subscription_key, duration_months, plan_tier, notes, batch_label)
+        VALUES (?, 0, 'premium_payroll_ca', ?, ?)
     ");
     for ($attempt = 0; $attempt < 5; $attempt++) {
         $key = generate_license_key();

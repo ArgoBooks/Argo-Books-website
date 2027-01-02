@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../../track_referral_event.php';
 require_once __DIR__ . '/../../email_sender.php';
 require_once __DIR__ . '/../../rate_limit_helper.php';
+require_once __DIR__ . '/../../resources/includes/i18n.php';
 
 header('Content-Type: application/json');
 
@@ -29,6 +30,7 @@ if (!is_array($input)) {
     email_link_respond(400, ['ok' => false, 'error' => 'Please enter your email address.']);
 }
 
+$lang = is_string($input['lang'] ?? null) && isset(site_languages()[$input['lang']]) ? $input['lang'] : 'en';
 $email = trim((string) ($input['email'] ?? ''));
 $honeypot = trim((string) ($input['website'] ?? ''));
 
@@ -38,21 +40,15 @@ if ($honeypot !== '' || is_likely_bot($_SERVER['HTTP_USER_AGENT'] ?? '')) {
 }
 
 if (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-    email_link_respond(422, ['ok' => false, 'error' => 'Please enter a valid email address.']);
+    email_link_respond(422, ['ok' => false, 'error' => t_in($lang, 'downloads.phone_invalid')]);
 }
 
 if (rate_limit_hit('download_link_email_ip', $_SERVER['REMOTE_ADDR'] ?? 'unknown')) {
-    email_link_respond(429, [
-        'ok'    => false,
-        'error' => 'Too many tries from this connection. Please try again in ' . rate_limit_wait_phrase('download_link_email_ip') . '.',
-    ]);
+    email_link_respond(429, ['ok' => false, 'error' => t_in($lang, 'downloads.phone_too_many')]);
 }
 
 if (rate_limit_hit('download_link_email_to', hash('sha256', strtolower($email)))) {
-    email_link_respond(429, [
-        'ok'    => false,
-        'error' => 'We have already sent the link to this address today. Check your inbox and your spam folder.',
-    ]);
+    email_link_respond(429, ['ok' => false, 'error' => t_in($lang, 'downloads.phone_already_sent')]);
 }
 
 // The link carries the visitor's source code so the install on their computer is still credited to where they first came from.
@@ -65,9 +61,9 @@ $query = ['via' => 'email-link'];
 if (is_string($source) && preg_match('/^[a-zA-Z0-9_-]{1,100}$/', $source)) {
     $query = ['source' => $source] + $query;
 }
-$link = site_url('downloads/') . '?' . http_build_query($query);
+$link = site_url(site_page_path('downloads/', $lang)) . '?' . http_build_query($query);
 
-$sent = send_download_link_email($email, $link);
+$sent = send_download_link_email($email, $link, $lang);
 
 $referer_path = parse_url($_SERVER['HTTP_REFERER'] ?? '', PHP_URL_PATH);
 track_referral_event('download_link_email', [
@@ -76,7 +72,7 @@ track_referral_event('download_link_email', [
 ]);
 
 if (!$sent) {
-    email_link_respond(500, ['ok' => false, 'error' => "We couldn't send the email just now. Please try again in a few minutes."]);
+    email_link_respond(500, ['ok' => false, 'error' => t_in($lang, 'downloads.phone_failed')]);
 }
 
 email_link_respond(200, ['ok' => true]);

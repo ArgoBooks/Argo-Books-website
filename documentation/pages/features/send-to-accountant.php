@@ -18,12 +18,12 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Where to Find It</h2>
             <p>Two places, both doing the same thing:</p>
             <ul>
-                <li>The <strong>File</strong> menu, under Import and Export As</li>
-                <li>The <strong>Reports</strong> page, beside the Templates and Custom tabs</li>
+                <li>The <strong>File</strong> menu: <strong>Send to Accountant...</strong>, under Import and Export As</li>
+                <li>The <strong>Reports</strong> page: <strong>Send to Accountant</strong>, under For your accountant in the report list</li>
             </ul>
 
             <h2>Choosing the Period</h2>
-            <p>Pick a year from the list, or <strong>Custom range</strong> for anything else. The list runs
+            <p>Pick a year from the <strong>Tax year</strong> list, or <strong>Custom range</strong> for anything else. The list runs
             back to your earliest records, up to fifteen years, and starts on last year, since books usually
             go to the accountant once the year has closed.</p>
 
@@ -31,7 +31,7 @@ include __DIR__ . '/../../docs-header.php';
             <p>Three parts, each of which can be left out:</p>
             <ul>
                 <li><strong>Reports.</strong> Income Statement, Balance Sheet, Cash Flow Statement, General
-                    Ledger and Tax Summary, as PDFs</li>
+                    Ledger and Sales Tax Summary, as PDFs</li>
                 <li><strong>Transactions.</strong> Every revenue, expense, invoice and payment in the period,
                     one sheet each, in a single spreadsheet</li>
                 <li><strong>Receipts.</strong> The receipt files attached to those transactions, each named by
@@ -43,13 +43,14 @@ include __DIR__ . '/../../docs-header.php';
             opening anything.</p>
 
             <h2>Saving or Emailing</h2>
-            <p>Save the pack as a zip and send it however you like, or have Argo Books email it straight to
-            your accountant.</p>
+            <p>Click <strong>Save as Zip</strong> and send it however you like, or enter your accountant's
+            name and email, add a note if you want, and click <strong>Email to Accountant</strong>. Argo Books
+            remembers your accountant's details for next time.</p>
 
             <div class="info-box">
                 <p><strong>Note:</strong> Email has a size limit, so a year with a lot of receipts may be too
-                large to send that way. Argo Books tells you before you send rather than after, and saving the
-                zip has no limit. It also tells you when the period you picked has nothing in it.</p>
+                large to send that way. Argo Books shows the size before you send, and if the receipts do not fit, the
+                email goes without them and tells you so. Saving the zip has no limit. It also tells you when the period you picked has nothing in it.</p>
             </div>
 
             <h2>What It Does Not Do</h2>

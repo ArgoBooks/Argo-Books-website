@@ -19,10 +19,26 @@ $dotenv->safeLoad();
 set_portal_headers();
 require_method(['POST']);
 
-// Authenticate using license key (premium) or device ID (free)
-$license = authenticate_license_request();
+// Authenticate a paired phone by its sync token, using license key (premium) or device ID (free)
+$license = null;
 $deviceIdHash = null;
-if (!$license) {
+$phoneIdentity = null;
+$phoneToken = (string) ($_SERVER['HTTP_X_SYNC_DEVICE_TOKEN'] ?? '');
+if ($phoneToken !== '') {
+    require_once __DIR__ . '/../receipt/scan_quota.php';
+    $phoneIdentity = receipt_scan_quota_identity_for_phone($pdo, $phoneToken);
+    if ($phoneIdentity === null) {
+        send_error_response(401, 'This phone is no longer connected to the company. Connect it again from Argo Books on your computer.', 'DEVICE_REVOKED');
+    }
+    if ($phoneIdentity['tier'] === 'premium') {
+        $license = ['license_key_hash' => hash('sha256', $phoneIdentity['identifier'])];
+    } else {
+        $deviceIdHash = hash('sha256', $phoneIdentity['identifier']);
+    }
+} else {
+    $license = authenticate_license_request();
+}
+if (!$license && $deviceIdHash === null) {
     $deviceIdHash = authenticate_device_request();
     if (!$deviceIdHash) {
         send_error_response(401, 'Invalid or missing license key.', 'UNAUTHORIZED');
@@ -107,7 +123,7 @@ if ($isReceiptExtraction) {
         $rawLicenseKey = $m[1];
     }
 
-    $identity = receipt_scan_quota_identity($pdo, $rawLicenseKey, $deviceIdHash);
+    $identity = $phoneIdentity ?? receipt_scan_quota_identity($pdo, $rawLicenseKey, $deviceIdHash);
     if ($identity === null) {
         send_error_response(401, 'Invalid or missing license key.', 'UNAUTHORIZED');
     }

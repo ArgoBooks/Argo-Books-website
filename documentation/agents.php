@@ -20,11 +20,11 @@ These are instructions for an AI coding agent. Follow them in order to connect t
 
 You cannot create a key yourself. Ask the user for one and tell them how to get it:
 
-- They need Argo Books Premium, which the API is part of.
-- In the Argo Books desktop app, they open **Settings**, then **Integrations**, then **Argo Books API**, turn it on, click **Create key**, and name it after this project.
+- They need Argo Books Premium, which the API is part of, or the 14-day Premium trial.
+- In the Argo Books desktop app, they open **Settings**, then **Integrations**, then **Argo Books API**, click **Connect**, name a key after this project, and click **Create key**. Argo Books copies the key to their clipboard.
 - The key starts with `ab_` and is shown once.
 
-Ask for a key with only the scopes the project needs: `read` for reporting, `write` for sending data, or both.
+Keys made in the app can both read and write, so keep the key on the server and use only the calls the project needs.
 
 There is no test mode and no sandbox key. If the user wants somewhere safe to try things, they can create a separate company in Argo Books for free and make the key there.
 

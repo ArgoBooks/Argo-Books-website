@@ -9,7 +9,7 @@ include __DIR__ . '/../../docs-header.php';
 ?>
 
         <div class="docs-content">
-            <p>Bank Matching lets you import a bank statement and check it against what you have recorded in Argo Books. Each line on the statement is matched to your recorded revenue and expenses, so you can confirm your books are complete and catch anything that is missing or entered twice. There are no bank connections to set up. You import a CSV or Excel statement that you download from your bank.</p>
+            <p>Bank Matching lets you import a bank statement and check it against what you have recorded in Argo Books. Each line on the statement is matched to your recorded revenue and expenses, so you can confirm your books are complete and catch anything that is missing or entered twice. There are no bank connections to set up. You import a statement that you download from your bank.</p>
 
             <p>Bank statement lines are reference data only. Importing a statement never creates expenses or revenue, and it never changes your transactions. The only thing matching does is mark a record as matched to a statement line.</p>
 
@@ -20,13 +20,13 @@ include __DIR__ . '/../../docs-header.php';
             <h2>How Bank Matching Works</h2>
             <ol class="steps-list">
                 <li>Open <strong>Bank Matching</strong> from the sidebar, under Import</li>
-                <li>Click <strong>Import statement</strong> and choose a CSV, Excel or PDF statement from your bank</li>
+                <li>Click <strong>Import statement</strong>, then <strong>Choose statement</strong>, and pick the statement file from your bank</li>
                 <li>Argo Books reads the columns and automatically matches each line against your books</li>
                 <li>Review the results: confident matches are confirmed for you, likely matches are suggested for you to accept, and anything left over is flagged as unmatched</li>
             </ol>
 
             <h2>Importing a Statement</h2>
-            <p>The importer reads CSV, Excel and PDF bank statements and maps their columns to the fields Bank Matching needs:</p>
+            <p>The importer reads CSV and Excel statements, PDF statements, the OFX, QFX and QBO files most banks offer for Quicken and QuickBooks, and photos or scans of a paper statement (JPG, PNG, WebP, HEIC or TIFF). For a CSV or Excel statement, it maps the columns to the fields Bank Matching needs:</p>
             <div class="two-column-list">
                 <ul>
                     <li>Date</li>
@@ -39,7 +39,12 @@ include __DIR__ . '/../../docs-header.php';
                     <li>Reference</li>
                 </ul>
             </div>
-            <p>Column detection happens locally and instantly, recognizing common header names (and tolerating a few preamble rows). If your statement uses unusual or cryptic headers that can't be recognized, the AI smart importer is used as a backup to map the columns. A PDF statement is always read with AI. Either way, it counts as one of your monthly bank statement imports. A statement only needs a date and either an Amount column or Debit/Credit columns.</p>
+            <p>Column detection happens locally and instantly, recognizing common header names (and tolerating a few preamble rows). If your statement uses unusual or cryptic headers that can't be recognized, the AI smart importer is used as a backup to map the columns. A PDF statement or a photo is always read with AI. Whenever AI reads a statement, it counts as one of your monthly bank statement imports. A statement only needs a date and either an Amount column or Debit/Credit columns.</p>
+            <p>If most lines on a statement are money in, as on a card statement that lists purchases as positive amounts, Argo Books asks whether to make them money out before adding them.</p>
+            <p>Lines you have already imported from an earlier statement are left out, so overlapping statements are safe to import. In the sample company, <strong>Use a sample statement</strong> lets you try Bank Matching without a file of your own.</p>
+
+            <h3>Keeping Statements Up to Date</h3>
+            <p>The top of the Bank Matching page shows the date your statements are imported up to. If that date is more than five weeks ago, Argo Books reminds you when you open your company, and clicking the reminder takes you straight to the import.</p>
 
             <h2>Match Statuses</h2>
             <ul>

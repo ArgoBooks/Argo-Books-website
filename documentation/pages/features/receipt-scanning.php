@@ -24,6 +24,7 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Photos</strong> of printed or handwritten receipts</li>
                 <li><strong>Screenshots</strong> of digital receipts and email invoices</li>
                 <li><strong>Image files</strong> in JPG, PNG, WEBP, HEIC or HEIF</li>
+                <li><strong>Scans</strong> from an office scanner saved as TIFF. A scan of several pages stays together as one receipt</li>
                 <li><strong>PDFs</strong> of receipts or invoices</li>
             </ul>
             <p>HEIC is what iPhones save photos as by default, so a photo taken on an iPhone
@@ -35,10 +36,14 @@ include __DIR__ . '/../../docs-header.php';
             <ol class="steps-list">
                 <li>Get the receipt onto your computer: photograph it with your phone and
                     copy the picture across, or use an image or PDF you already have</li>
+                <li>Go to "Receipts" in the navigation menu, under Import, and click "Scan Receipt". You can also drop receipt files straight onto the Receipts page</li>
+                <li>Drag and drop your receipts into the window, or click "Browse Files", then click "Scan All"</li>
                 <li>Our AI analyzes the receipt and extracts all relevant information</li>
-                <li>Review the extracted data and make any corrections</li>
-                <li>Save to automatically create a categorized expense record</li>
+                <li>Review the extracted data and make any corrections. Fields the AI is unsure of are marked, and the confidence shows as High, Medium or Low</li>
+                <li>Choose Expense or Revenue under "Transaction Type", then click "Create Expense" or "Create Revenue"</li>
             </ol>
+            <p>When you scan several receipts at once, they are read together and you review them one by one. Click "Approve" on each one you want to keep, or "Skip" to leave it out, then click "Create All Approved" to save them all.</p>
+            <p>If a product or supplier on the receipt is not in Argo Books yet, it is shown as suggested, and you can create it in one click. "Create All Suggested Products" creates every suggested product at once.</p>
 
             <h3>Getting a photo from your phone to your computer</h3>
             <p>Argo Books runs on your computer, so the photo needs to reach it first. Any of
@@ -57,8 +62,20 @@ include __DIR__ . '/../../docs-header.php';
                 <li><strong>Date:</strong> Transaction date</li>
                 <li><strong>Line Items:</strong> Individual items with quantities and prices</li>
                 <li><strong>Subtotal, Tax, & Total:</strong> All totals are captured</li>
+                <li><strong>Each tax:</strong> Every tax printed on the receipt is kept with its amount, such as GST and PST, or TPS and TVQ</li>
+                <li><strong>Discount and Shipping:</strong> If shown on the receipt</li>
+                <li><strong>Currency:</strong> The currency the receipt is in</li>
                 <li><strong>Payment Method:</strong> If shown on the receipt</li>
             </ul>
+
+            <h2>Sales Tax on Scanned Receipts</h2>
+            <p>Argo Books picks the tax code whose taxes match the ones printed, and keeps the printed amounts:</p>
+            <ul>
+                <li>A BC receipt with GST CA$5.00 and PST CA$7.00 on CA$100.00 gets <strong>GST 5% + PST 7%</strong>, with CA$5.00 and CA$7.00.</li>
+                <li>A receipt with TPS CA$2.50 and TVQ CA$4.99 gets <strong>GST 5% + QST 9.975%</strong>, since TPS and TVQ are the French names of the GST and QST.</li>
+                <li>A receipt with one line called "TAX" gets the code Argo Books would choose for the supplier, with the whole tax on it. On an Ontario receipt, CA$13.00 of tax becomes <strong>HST 13% (ON)</strong>.</li>
+            </ul>
+            <p>If you change the tax in the review, the taxes are shared out to match it. You can change the code on the saved sale or purchase like any other. See <a class="link" href="tax-codes.php">Tax Codes</a>.</p>
 
             <h2>Tips for Best Results</h2>
             <ul>

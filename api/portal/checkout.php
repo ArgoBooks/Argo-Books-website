@@ -4,12 +4,13 @@
  *
  * POST /api/portal/checkout - Create a payment session for an invoice
  *
- * Handles creating payment intents/orders for Stripe, PayPal, and Square.
+ * Handles creating payment intents/orders for Stripe, PayPal, Square and Razorpay.
  * Money flows to the Argo Books user's connected account (Stripe Connect,
- * PayPal for Marketplaces, Square OAuth), NOT to ArgoRobots.
+ * PayPal for Marketplaces, Square OAuth, Razorpay partner OAuth), NOT to ArgoRobots.
  */
 
 require_once __DIR__ . '/portal-helper.php';
+require_once __DIR__ . '/_razorpay_payments.php';
 require_once __DIR__ . '/../../vendor/autoload.php';
 
 set_portal_headers();
@@ -100,8 +101,11 @@ try {
         case 'square':
             handle_square_checkout($invoice, $amountCents, $currency, $requestedAmount, $data, $processingFee);
             break;
+        case 'razorpay':
+            handle_razorpay_checkout($invoice, $amountCents, $processingFee);
+            break;
         default:
-            send_error_response(400, 'Invalid payment method. Must be stripe, paypal, or square.', 'INVALID_METHOD');
+            send_error_response(400, 'Invalid payment method. Must be stripe, paypal, square or razorpay.', 'INVALID_METHOD');
     }
 } catch (Exception $e) {
     error_log('Portal checkout error: ' . $e->getMessage());
@@ -226,6 +230,22 @@ function handle_square_checkout(array $invoice, int $amountCents, string $curren
 }
 
 /**
+ * Create a Razorpay order on the business's own Razorpay account and return what Razorpay Checkout opens with
+ */
+function handle_razorpay_checkout(array $invoice, int $amountCents, float $processingFee): void
+{
+    global $pdo;
+
+    try {
+        $checkout = razorpay_create_checkout($pdo, $invoice, $amountCents, $processingFee);
+    } catch (RazorpayPortalError $e) {
+        send_error_response($e->httpStatus, $e->getMessage(), $e->errorCode);
+    }
+
+    send_json_response(200, ['success' => true, 'method' => 'razorpay'] + $checkout + ['timestamp' => date('c')]);
+}
+
+/**
  * Process a Square payment using the business's access token
  */
 function process_square_payment(array $invoice, array $company, array $data, int $amountCents, string $currency, float $amount, float $processingFee = 0.00): void
@@ -312,6 +332,7 @@ function process_square_payment(array $invoice, array $company, array $data, int
                     'currency' => strtoupper($currency),
                     'referenceNumber' => $customerReference,
                     'paymentMethod' => 'square',
+                    'freePlan' => made_with_line_stored_plan($invoice),
                 ]);
             }
 

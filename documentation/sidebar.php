@@ -36,6 +36,11 @@ $sidebarSections = [
             'owner-money' => ['title' => 'Owner Money'],
             'loans' => ['title' => 'Loans'],
             'sales-tax' => ['title' => 'Sales Tax'],
+            'tax-codes' => ['title' => 'Tax Codes'],
+            'tax-registrations' => ['title' => 'Tax Registrations'],
+            'simplified-tax-schemes' => ['title' => 'Simplified Tax Schemes'],
+            'reverse-charge-and-partly-claimable' => ['title' => 'Reverse Charge & Partly Claimable'],
+            'prices-include-tax' => ['title' => 'Prices That Include Tax'],
             'payment-portal' => ['title' => 'Payment Portal'],
             'quotes' => ['title' => 'Quotes'],
             'invoicing' => ['title' => 'Invoicing & Payments'],
@@ -67,7 +72,8 @@ $sidebarSections = [
     'Integrations' => [
         'folder' => 'pages/integrations',
         'pages' => [
-            'stripe-integration' => ['title' => 'Stripe Integration']
+            'stripe-integration' => ['title' => 'Stripe Integration'],
+            'shopify-integration' => ['title' => 'Shopify Integration']
         ]
     ],
     'Developer API' => [
@@ -86,6 +92,7 @@ $sidebarSections = [
         'pages' => [
             'how-numbers-are-calculated' => ['title' => 'How Numbers Are Calculated'],
             'supported-currencies' => ['title' => 'Supported Currencies'],
+            'supported-countries' => ['title' => 'Supported Countries'],
             'supported-languages' => ['title' => 'Supported Languages'],
             'keyboard_shortcuts' => ['title' => 'Keyboard Shortcuts']
         ]
@@ -99,6 +106,16 @@ $sidebarSections = [
         ]
     ]
 ];
+
+// The Square, Wise and Qonto guides answer 404 while the feeds are switched off, so they are listed only when the feeds are on.
+require_once __DIR__ . '/../api/feeds/lib/switch.php';
+if (feeds_enabled()) {
+    $sidebarSections['Integrations']['pages'] += [
+        'square-integration' => ['title' => 'Square Integration'],
+        'wise-integration' => ['title' => 'Wise Integration'],
+        'qonto-integration' => ['title' => 'Qonto Integration'],
+    ];
+}
 
 // Determine base path based on current file location
 $docBasePath = isset($pageCategory) ? '../../' : '';

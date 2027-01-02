@@ -28,10 +28,12 @@ require_once PROJECT_ROOT . '/api/portal/webhooks/_square_helpers.php';
 require_once PROJECT_ROOT . '/api/portal/webhooks/_stripe_refund_db.php';
 require_once PROJECT_ROOT . '/api/portal/_refund_helpers.php';
 require_once PROJECT_ROOT . '/api/portal/_invoice_balance.php';
+require_once PROJECT_ROOT . '/api/portal/_email_once.php';
 require_once PROJECT_ROOT . '/premium_trial.php';
 require_once PROJECT_ROOT . '/cron/lib/purge_helpers.php';
 require_once PROJECT_ROOT . '/cron/lib/api_retention_helpers.php';
 require_once PROJECT_ROOT . '/cron/lib/invoice_reminder_helpers.php';
+require_once PROJECT_ROOT . '/cron/lib/onboarding_helpers.php';
 
 // Public API (/v1). API_TESTING must be defined BEFORE the lib loads, so api_json() throws ApiResponseSent instead of ending the process and every validator can be exercised in-process.
 define('API_TESTING', true);

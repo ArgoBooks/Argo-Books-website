@@ -112,7 +112,7 @@
             <h3>4.1 What We Collect and Why</h3>
             <p>Anonymous usage data is collected to help us improve Argo Books. We use it to understand how the
                 software is used, identify and fix bugs, diagnose performance issues, prioritize new features, and
-                optimize the app for different regions. Anonymous data collection is a built-in part of the Software.
+                optimize the app for different regions. Anonymous data collection is on by default, and you can turn it off in the Software's settings.
                 Data collected includes:</p>
             <ul>
                 <li>Error and crash reports (error category, exception type, source filename, line number, and method
@@ -128,8 +128,8 @@
 
             <h3>4.2 Storage and Control</h3>
             <p>Anonymous data is recorded on your device during use and uploaded to our servers when the application
-                is closed. You can view the local copy of this data, and delete it from your device, at any time
-                through the Settings panel. Geographic data helps us understand our global user base and optimize the
+                is closed. You can view the local copy of this data, delete it from your device, or turn data
+                collection off, at any time through the Settings panel. Geographic data helps us understand our global user base and optimize the
                 Software for different regions.</p>
 
             <h2>5. Third-Party Services</h2>

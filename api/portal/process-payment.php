@@ -4,11 +4,12 @@
  *
  * POST /api/portal/process-payment - Finalize a payment after client-side confirmation
  *
- * Called after Stripe confirmCardPayment() or PayPal order capture to record
+ * Called after Stripe confirmCardPayment(), PayPal order capture or Razorpay Checkout to record
  * the payment in our database and update the invoice balance.
  */
 
 require_once __DIR__ . '/portal-helper.php';
+require_once __DIR__ . '/_razorpay_payments.php';
 require_once __DIR__ . '/../../vendor/autoload.php';
 
 set_portal_headers();
@@ -47,10 +48,11 @@ $amount = floatval($data['amount']);
 $referenceNumber = generate_reference_number();
 $is_production = ($_ENV['APP_ENV'] ?? 'sandbox') === 'production';
 
-// payment_intent.succeeded can be recorded before the browser gets here, and by then it has already cleared the balance.
-$alreadyRecorded = $method === 'stripe'
-    && is_string($data['payment_intent_id'] ?? null)
-    && find_recorded_portal_payment($data['payment_intent_id'], (int) $invoice['company_id'], $invoice['invoice_id']) !== null;
+// The provider's webhook can record the payment before the browser gets here, and by then it has already cleared the balance.
+$providerPaymentField = ['stripe' => 'payment_intent_id', 'razorpay' => 'razorpay_payment_id'][$method] ?? null;
+$alreadyRecorded = $providerPaymentField !== null
+    && is_string($data[$providerPaymentField] ?? null)
+    && find_recorded_portal_payment($data[$providerPaymentField], (int) $invoice['company_id'], $invoice['invoice_id']) !== null;
 
 // Calculate processing fee if enabled for this invoice
 $passProcessingFee = !empty($invoice['pass_processing_fee']);
@@ -97,6 +99,9 @@ try {
             break;
         case 'paypal':
             process_paypal_payment($invoice, $data, $amount, $referenceNumber, $processingFee);
+            break;
+        case 'razorpay':
+            process_razorpay_payment($invoice, $data, $amount);
             break;
         default:
             // Square payments are processed directly in checkout.php
@@ -192,6 +197,7 @@ function process_stripe_payment(array $invoice, array $data, float $amount, stri
             'currency' => strtoupper($invoice['currency'] ?: 'usd'),
             'referenceNumber' => $result['reference_number'],
             'paymentMethod' => 'stripe',
+            'freePlan' => made_with_line_stored_plan($invoice),
         ]);
     }
 
@@ -219,4 +225,54 @@ function process_stripe_payment(array $invoice, array $data, float $amount, stri
 function process_paypal_payment(array $invoice, array $data, float $amount, string $referenceNumber, float $processingFee = 0.00): void
 {
     send_error_response(503, 'PayPal is not currently supported. Pay with Stripe or Square instead.', 'PROVIDER_UNSUPPORTED');
+}
+
+/**
+ * Check a payment Razorpay Checkout reported against the order checkout made, and record it once Razorpay has captured it
+ */
+function process_razorpay_payment(array $invoice, array $data, float $amount): void
+{
+    global $pdo;
+
+    foreach (['razorpay_payment_id', 'razorpay_order_id', 'razorpay_signature'] as $field) {
+        if (!is_string($data[$field] ?? null) || $data[$field] === '') {
+            send_error_response(400, "Missing $field.", 'MISSING_FIELD');
+        }
+    }
+
+    try {
+        $result = razorpay_confirm_payment(
+            $pdo,
+            $invoice,
+            $data['razorpay_payment_id'],
+            $data['razorpay_order_id'],
+            $data['razorpay_signature'],
+            (int) round($amount * 100)
+        );
+    } catch (RazorpayPortalError $e) {
+        send_error_response($e->httpStatus, $e->getMessage(), $e->errorCode);
+    }
+
+    if ($result['status'] === 'pending') {
+        send_json_response(202, [
+            'success' => false,
+            'pending' => true,
+            'method' => 'razorpay',
+            'message' => 'Your payment is being confirmed by Razorpay. There is no need to pay again.',
+            'errorCode' => 'PAYMENT_PENDING',
+            'payment_id' => $result['payment_id'],
+            'invoice_id' => $invoice['invoice_id'],
+            'timestamp' => date('c'),
+        ]);
+    }
+
+    send_json_response(200, [
+        'success' => true,
+        'method' => 'razorpay',
+        'reference_number' => $result['reference_number'],
+        'amount' => $result['amount'],
+        'currency' => 'INR',
+        'invoice_id' => $invoice['invoice_id'],
+        'timestamp' => date('c'),
+    ]);
 }

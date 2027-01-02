@@ -137,6 +137,7 @@ $issueDate = $quoteData['issueDate'] ?? null;
             </div>
 
             <?php if (!empty($customQuoteHtml)): ?>
+                <script src="/portal/document-frame.js"></script>
                 <div class="custom-invoice-container">
                     <iframe
                         id="custom-quote-frame"
@@ -147,34 +148,7 @@ $issueDate = $quoteData['issueDate'] ?? null;
                         frameborder="0">
                     </iframe>
                 </div>
-                <script>
-                (function() {
-                    var iframe = document.getElementById('custom-quote-frame');
-                    iframe.addEventListener('load', function() {
-                        try {
-                            var doc = iframe.contentDocument;
-
-                            // Strip email wrapper styling so the quote fills the container
-                            var style = doc.createElement('style');
-                            style.textContent =
-                                'html, body { margin: 0 !important; padding: 0 !important; background: transparent !important; overflow: hidden !important; }' +
-                                'body > table { background: transparent !important; }' +
-                                'body > table > tbody > tr > td { padding: 0 !important; }' +
-                                'body > table > tbody > tr > td > table { max-width: 100% !important; width: 100% !important; box-shadow: none !important; border-radius: 0 !important; }';
-                            doc.head.appendChild(style);
-
-                            iframe.style.height = doc.documentElement.scrollHeight + 'px';
-                        } catch(e) {}
-                    });
-                    window.addEventListener('resize', function() {
-                        setTimeout(function() {
-                            try {
-                                iframe.style.height = iframe.contentDocument.documentElement.scrollHeight + 'px';
-                            } catch(e) {}
-                        }, 100);
-                    });
-                })();
-                </script>
+                <script>portalShowDocumentFrame(document.getElementById('custom-quote-frame'));</script>
             <?php else: ?>
                 <div class="invoice-header-section">
                     <div class="invoice-title-row">
@@ -231,10 +205,10 @@ $issueDate = $quoteData['issueDate'] ?? null;
                                             <?php echo htmlspecialchars((string) ($item['quantity'] ?? 1)); ?>
                                         </td>
                                         <td class="col-price" data-label="Price">
-                                            <?php echo $currencySymbol . number_format((float) ($item['unitPrice'] ?? 0), 2); ?>
+                                            <?php echo $currencySymbol . argo_currency_number_format((float) ($item['unitPrice'] ?? 0), $currency); ?>
                                         </td>
                                         <td class="col-total" data-label="Amount">
-                                            <?php echo $currencySymbol . number_format((float) ($item['amount'] ?? 0), 2); ?>
+                                            <?php echo $currencySymbol . argo_currency_number_format((float) ($item['amount'] ?? 0), $currency); ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -249,7 +223,7 @@ $issueDate = $quoteData['issueDate'] ?? null;
                     <div class="invoice-totals">
                         <div class="total-row total-row-main">
                             <span>Total</span>
-                            <span><?php echo $currencySymbol . number_format($totalAmount, 2); ?> <?php echo htmlspecialchars($currency); ?></span>
+                            <span><?php echo $currencySymbol . argo_currency_number_format($totalAmount, $currency); ?> <?php echo htmlspecialchars($currency); ?></span>
                         </div>
                     </div>
                 </div>

@@ -9,6 +9,7 @@
  */
 
 require_once __DIR__ . '/../../smtp_mailer.php';
+require_once __DIR__ . '/../../made_with_argo.php';
 
 class PurchaseOrderEmailSender
 {
@@ -29,9 +30,10 @@ class PurchaseOrderEmailSender
      * Send a purchase order email.
      *
      * @param array $data Email data from API request
+     * @param bool $premium Whether the request carried a licence key, which only Premium has
      * @return array Result with success, message, messageId, errorCode, timestamp
      */
-    public function send(array $data): array
+    public function send(array $data, bool $premium = false): array
     {
         $timestamp = date('c');
 
@@ -43,13 +45,17 @@ class PurchaseOrderEmailSender
             $toEmail = $data['to'];
             $toName = $data['toName'] ?? '';
             $subject = $data['subject'];
-            $textBody = $data['text'];
+            $textBody = rtrim($data['text']);
 
             // A purchase order goes to another business that keeps its own books, so the body
             // ends with one line naming Argo Books, tracked like the other document links.
-            $textBody = rtrim($textBody) . PHP_EOL . PHP_EOL
-                . 'Sent with Argo Books, free accounting software for small businesses: '
-                . 'https://argorobots.com/downloads/?source=loop-po-email';
+            if (!made_with_line_enabled()) {
+                $textBody .= PHP_EOL . PHP_EOL
+                    . 'Sent with Argo Books, free accounting software for small businesses: '
+                    . 'https://argorobots.com/downloads/?source=loop-po-email';
+            } elseif (!$premium) {
+                $textBody .= PHP_EOL . PHP_EOL . made_with_line_text();
+            }
 
             // Strip CR/LF and control bytes from any value that ends up in a header (Subject, To, From, Reply-To, Cc, Bcc) to prevent header injection via the mail() fallback path.
             $headerSafe = static fn($v) => preg_replace('/[\r\n\x00-\x1f]+/', ' ', (string) $v);

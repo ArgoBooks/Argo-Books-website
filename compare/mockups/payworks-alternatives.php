@@ -2,7 +2,7 @@
 // compare/mockups/payworks-alternatives.php
 //
 // Decorative cost chart for the Payworks comparison, included by
-// compare/compare-page.php inside .diff-mockup. Reads $argo_monthly and the
+// compare/compare-page.php inside .diff-mockup. Reads $argo_payroll_monthly and the
 // $pw_* variables declared in the matching data file; both are included at
 // global scope by the template.
 //
@@ -15,7 +15,7 @@ foreach ($groups as $n) {
     $costs[$n] = payroll_monthly_cost('payworks', 'payroll', $n);
 }
 
-$max   = max(max($costs), $argo_monthly);
+$max   = max(max($costs), $argo_payroll_monthly);
 $baseY = 340;
 $scale = 190 / max($max, 1);
 ?>
@@ -34,7 +34,7 @@ $scale = 190 / max($max, 1);
 
                                 <!-- Legend -->
                                 <rect x="40" y="98" width="11" height="11" rx="3" fill="#3f63e8"/>
-                                <text x="58" y="108" font-size="12" fill="#334155">Argo Books Premium</text>
+                                <text x="58" y="108" font-size="12" fill="#334155">Premium with payroll</text>
                                 <rect x="196" y="98" width="11" height="11" rx="3" fill="#ef4444"/>
                                 <text x="214" y="108" font-size="12" fill="#334155">Payworks, paid every two weeks</text>
 
@@ -44,12 +44,12 @@ $scale = 190 / max($max, 1);
 <?php
 $x = 100;
 foreach ($groups as $n):
-    $argoH = max(2, $argo_monthly * $scale);
+    $argoH = max(2, $argo_payroll_monthly * $scale);
     $compH = max(2, $costs[$n] * $scale);
 ?>
                                 <!-- <?= $n ?> employees -->
                                 <rect x="<?= $x ?>" y="<?= $baseY - $argoH ?>" width="46" height="<?= $argoH ?>" rx="4" fill="#3f63e8"/>
-                                <text x="<?= $x + 23 ?>" y="<?= $baseY - $argoH - 9 ?>" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">$<?= $argo_monthly ?></text>
+                                <text x="<?= $x + 23 ?>" y="<?= $baseY - $argoH - 9 ?>" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">$<?= $argo_payroll_monthly ?></text>
 
                                 <rect x="<?= $x + 54 ?>" y="<?= $baseY - $compH ?>" width="46" height="<?= $compH ?>" rx="4" fill="#ef4444"/>
                                 <text x="<?= $x + 77 ?>" y="<?= $baseY - $compH - 9 ?>" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">$<?= number_format($costs[$n]) ?></text>

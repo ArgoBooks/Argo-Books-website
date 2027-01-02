@@ -1,0 +1,5 @@
+# Locked accountant's copies and changes files. Nothing here is served over HTTP: api/accountant/transfer/download.php reads them from disk.
+Deny from all
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>

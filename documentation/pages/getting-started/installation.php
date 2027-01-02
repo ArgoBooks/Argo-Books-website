@@ -14,14 +14,16 @@ include __DIR__ . '/../../docs-header.php';
             <h2>Windows</h2>
             <ol class="steps-list">
                 <li>Download the installer from the <a class="link" href="../../../downloads/">downloads page</a></li>
-                <li>Run the installer file (<strong>Argo Books Installer.exe</strong>)</li>
-                <li>Follow the installation wizard to complete the setup</li>
-                <li>Launch Argo Books from your desktop shortcut or start menu</li>
+                <li>Run the installer file (<strong>ArgoBooks-<em>version</em>-win-Setup.exe</strong>)</li>
+                <li>Argo Books installs and opens by itself. There are no setup screens to click through</li>
+                <li>Next time, launch Argo Books from your desktop shortcut or start menu</li>
             </ol>
 
             <div class="info-box">
                 <strong>Tip:</strong> Windows may display a SmartScreen warning because the application is from a newer publisher. Click "More info" and then "Run anyway" to proceed with the installation.
             </div>
+
+            <p>You can also install Argo Books from the <a class="link" href="https://apps.microsoft.com/detail/xpdmdvrxj0xs0m" target="_blank" rel="noopener">Microsoft Store</a>.</p>
 
             <h2>macOS</h2>
             <ol class="steps-list">
@@ -34,6 +36,8 @@ include __DIR__ . '/../../docs-header.php';
             <div class="info-box">
                 <strong>Tip:</strong> macOS requires 14 Sonoma or later. Downloading the build for the wrong processor is harmless: it simply will not open, and you can take the other one instead.
             </div>
+
+            <p>If you use Homebrew, you can install it from a terminal instead with <code>brew install --cask argo-books</code>.</p>
 
             <h2>Linux</h2>
             <ol class="steps-list">

@@ -1,0 +1,2142 @@
+{
+  "generatedOn": "2026-12-26T00:00:00-06:00",
+  "countries": [
+    {
+      "code": "AE",
+      "name": "United Arab Emirates",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 5%"
+      ],
+      "partlyClaimable": [
+        "VAT 5% (entertainment, not claimable)",
+        "VAT 5% (vehicles available for personal use, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "AR",
+      "name": "Argentina",
+      "revision": 1,
+      "checkedOn": "2026-12-21T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "IVA 21%",
+        "IVA (reduced) 10.5%",
+        "IVA (utilities) 27%"
+      ],
+      "partlyClaimable": [
+        "IVA 21% (restaurants and hotels, no credit)",
+        "IVA 21% (cars, credit capped)"
+      ],
+      "schemes": [],
+      "reverseCharge": false,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "AT",
+      "name": "Austria",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 20%",
+        "VAT 10%",
+        "VAT 13%",
+        "VAT 4.9%",
+        "VAT (Jungholz and Mittelberg) 19%"
+      ],
+      "partlyClaimable": [
+        "VAT 20% (meals, no claim)",
+        "VAT 20% (entertainment, no claim)",
+        "VAT 20% (cars and motorcycles, no claim)"
+      ],
+      "schemes": [
+        "Small business (Kleinunternehmer, \u00A7 6 Abs. 1 Z 27 UStG, no VAT charged or claimed)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "AU",
+      "name": "Australia",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "GST 10%"
+      ],
+      "partlyClaimable": [
+        "GST 10% (business meals, no GST credit)",
+        "GST 10% (entertainment, no GST credit)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "BE",
+      "name": "Belgium",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-25T00:00:00",
+      "parts": [
+        "TVA/BTW 21%",
+        "TVA/BTW 12%",
+        "TVA/BTW 6%",
+        "TVA/BTW 12%",
+        "TVA/BTW 21%"
+      ],
+      "partlyClaimable": [
+        "VAT 21% (cars, at most 50% claimable)",
+        "VAT 21% (car fuel, at most 50% claimable)",
+        "VAT 12% (restaurant meals, not claimable)",
+        "VAT 21% (reception costs, not claimable)"
+      ],
+      "schemes": [
+        "Small business franchise (no VAT charged or claimed)"
+      ],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "BG",
+      "name": "Bulgaria",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-25T00:00:00",
+      "parts": [
+        "VAT 20%",
+        "VAT (reduced) 9%"
+      ],
+      "partlyClaimable": [],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "BW",
+      "name": "Botswana",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 14%"
+      ],
+      "partlyClaimable": [
+        "VAT 14% (passenger vehicle, not claimable)",
+        "VAT 14% (entertainment, not claimable)",
+        "VAT 14% (meals, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "TwoMonthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "CA",
+      "name": "Canada",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-04-01T00:00:00",
+      "parts": [
+        "GST 5%",
+        "HST 13%",
+        "HST 14%",
+        "HST 15%",
+        "HST 15%",
+        "HST 15%",
+        "QST 9.975%",
+        "PST 7%",
+        "PST 6%",
+        "RST 7%",
+        "PST 8%",
+        "MRDT 2%",
+        "MRDT 3%",
+        "PST 10%",
+        "LCT 10%"
+      ],
+      "partlyClaimable": [
+        "GST 5% \u002B PST 7%",
+        "GST 5% \u002B PST 7% (BC software and telecom)",
+        "GST 5% \u002B PST 6%",
+        "GST 5% \u002B RST 7%",
+        "PST 7% (BC)",
+        "PST 6% (SK)",
+        "RST 7% (MB)",
+        "GST 5% (meals, 50% claimable)",
+        "GST 5% (entertainment, 50% claimable)",
+        "HST 13% (ON, meals, 50% claimable)",
+        "HST 13% (ON, entertainment, 50% claimable)",
+        "GST 5% \u002B QST 9.975% (meals, 50% claimable)",
+        "GST 5% \u002B QST 9.975% (entertainment, 50% claimable)",
+        "HST 14% (NS, meals, 50% claimable)",
+        "HST 14% (NS, entertainment, 50% claimable)",
+        "HST 15% (NB, meals, 50% claimable)",
+        "HST 15% (NB, entertainment, 50% claimable)",
+        "HST 15% (NL, meals, 50% claimable)",
+        "HST 15% (NL, entertainment, 50% claimable)",
+        "HST 15% (PE, meals, 50% claimable)",
+        "HST 15% (PE, entertainment, 50% claimable)",
+        "GST 5% \u002B PST 6% (meals, 50% of GST claimable)",
+        "GST 5% \u002B RST 7% (meals, 50% of GST claimable)",
+        "GST 5% \u002B PST 7% (BC legal services, repairs to goods)",
+        "GST 5% \u002B PST 8% (BC accommodation)",
+        "GST 5% \u002B PST 8% \u002B MRDT 2% (BC accommodation)",
+        "GST 5% \u002B PST 8% \u002B MRDT 3% (BC accommodation)",
+        "GST 5% \u002B PST 10% (BC liquor)",
+        "GST 5% \u002B PST 6% (SK taxable services)",
+        "GST 5% \u002B PST 6% (SK software, computer and telecom services)",
+        "GST 5% \u002B PST 6% (SK accommodation)",
+        "GST 5% \u002B LCT 10% (SK liquor)",
+        "GST 5% \u002B RST 7% (MB taxable services)",
+        "GST 5% \u002B RST 7% (MB software, streaming and telecom)",
+        "GST 5% \u002B RST 7% (MB accommodation)"
+      ],
+      "schemes": [
+        "Quick Method"
+      ],
+      "reverseCharge": false,
+      "cashBasis": false,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly",
+        "HalfYearly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "CH",
+      "name": "Switzerland",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 8.1%",
+        "VAT (reduced rate) 2.6%",
+        "VAT (accommodation rate) 3.8%"
+      ],
+      "partlyClaimable": [],
+      "schemes": [
+        "Net tax rate method",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "HalfYearly",
+        "Yearly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "CL",
+      "name": "Chile",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "IVA 19%"
+      ],
+      "partlyClaimable": [
+        "IVA 19% (vehicles, no credit)",
+        "IVA 19% (fuel, no credit)"
+      ],
+      "schemes": [],
+      "reverseCharge": false,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "CN",
+      "name": "China",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-01-15T00:00:00",
+      "parts": [
+        "VAT 13%",
+        "VAT 9%",
+        "VAT 6%",
+        "VAT (small-scale) 1%"
+      ],
+      "partlyClaimable": [
+        "VAT 6% (catering, not claimable)",
+        "VAT 6% (entertainment, not claimable)",
+        "VAT 13% (business gifts, not claimable)"
+      ],
+      "schemes": [
+        "Small-scale taxpayer simplified method"
+      ],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "CO",
+      "name": "Colombia",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "IVA 19%",
+        "IVA (5%) 5%",
+        "National consumption tax 8%"
+      ],
+      "partlyClaimable": [
+        "Consumption tax 8% (restaurants and bars)",
+        "Consumption tax 8% (restaurant meals, not claimable)",
+        "IVA 19% (fixed assets, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "TwoMonthly",
+        "FourMonthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "CY",
+      "name": "Cyprus",
+      "revision": 1,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-25T00:00:00",
+      "parts": [
+        "VAT 19%",
+        "VAT 9%",
+        "VAT 5%",
+        "VAT 3%"
+      ],
+      "partlyClaimable": [
+        "VAT 19% (saloon cars, not claimable)",
+        "VAT 19% (entertainment and hospitality, not claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "CZ",
+      "name": "Czechia",
+      "revision": 5,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-01-01T00:00:00",
+      "parts": [
+        "VAT 21%",
+        "VAT (reduced) 12%"
+      ],
+      "partlyClaimable": [
+        "VAT 12% (meals and refreshments, not claimable)",
+        "VAT 21% (entertainment, not claimable)",
+        "VAT 21% (gifts, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "DE",
+      "name": "Germany",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 19%",
+        "VAT 7%",
+        "VAT 7%",
+        "VAT (farm flat rate) 7.8%",
+        "VAT (forestry flat rate) 5.5%"
+      ],
+      "partlyClaimable": [
+        "VAT 19% (gifts above EUR 50, not claimable)"
+      ],
+      "schemes": [
+        "Average rate for non-profit bodies (\u00A7 23a UStG)",
+        "Average rates for farms and forestry (\u00A7 24 UStG)",
+        "Small business (Kleinunternehmer, \u00A7 19 UStG, no VAT charged or claimed)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "DK",
+      "name": "Denmark",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 25%"
+      ],
+      "partlyClaimable": [
+        "VAT 25% (restaurant meals, 25% claimable)",
+        "VAT 25% (entertainment, not claimable)",
+        "VAT 25% (gifts, not claimable)",
+        "VAT 25% (passenger car, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "HalfYearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "EE",
+      "name": "Estonia",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-01-01T00:00:00",
+      "parts": [
+        "K\u00E4ibemaks 24%",
+        "K\u00E4ibemaks 9%",
+        "K\u00E4ibemaks 9%",
+        "K\u00E4ibemaks 13%"
+      ],
+      "partlyClaimable": [
+        "K\u00E4ibemaks 24% (meals and guests, not claimable)",
+        "K\u00E4ibemaks 24% (guest entertainment, not claimable)",
+        "K\u00E4ibemaks 24% (passenger car, half claimable)",
+        "K\u00E4ibemaks 24% (passenger car fuel, half claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "ES",
+      "name": "Spain",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-01-01T00:00:00",
+      "parts": [
+        "IVA 21%",
+        "IVA 10%",
+        "IVA 4%",
+        "IVA 4%",
+        "IVA 10%",
+        "IVA 21%",
+        "IVA 21%",
+        "IVA 21%",
+        "IVA 21%",
+        "IVA 4%",
+        "IVA 10%",
+        "IVA 10%",
+        "IVA 4%",
+        "IGIC 7%",
+        "IGIC 0%",
+        "IGIC 1%",
+        "IGIC 3%",
+        "IGIC 5%",
+        "IGIC 9.5%",
+        "IGIC 15%",
+        "IGIC 20%",
+        "Recargo de equivalencia 5.2%",
+        "Recargo de equivalencia 1.4%",
+        "Recargo de equivalencia 0.5%",
+        "Recargo de equivalencia 1.75%",
+        "Recargo de equivalencia 0.5%",
+        "Recargo de equivalencia 1.4%",
+        "REAGP compensation 12%",
+        "REAGP compensation 10.5%"
+      ],
+      "partlyClaimable": [
+        "IVA 21% \u002B RE 5.2%",
+        "IVA 10% \u002B RE 1.4%",
+        "IVA 4% \u002B RE 0.5%",
+        "IVA 4% \u002B RE 0.5% (basic food)",
+        "IVA 10% \u002B RE 1.4% (seed oils and pasta)",
+        "IVA 21% \u002B RE 1.75% (tobacco)",
+        "IVA 21% (cars, 50% claimable)",
+        "IVA 21% (car fuel, 50% claimable)",
+        "IVA 21% (entertainment, not claimable)",
+        "IVA 21% (gifts, not claimable)"
+      ],
+      "schemes": [
+        "Equivalence surcharge (retailer)",
+        "Farm flat-rate scheme (REAGP)",
+        "Small business scheme (REPEP, no IGIC charged or claimed)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "EU",
+      "name": "European Union",
+      "revision": 2,
+      "checkedOn": "2026-12-21T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [],
+      "partlyClaimable": [],
+      "schemes": [],
+      "reverseCharge": false,
+      "cashBasis": false,
+      "pricesIncludeTax": false,
+      "frequencies": [],
+      "oss": true
+    },
+    {
+      "code": "FI",
+      "name": "Finland",
+      "revision": 5,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 25.5%",
+        "VAT 13.5%",
+        "VAT 10%"
+      ],
+      "partlyClaimable": [
+        "VAT 25.5% (entertainment, not claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "FR",
+      "name": "France",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-01-01T00:00:00",
+      "parts": [
+        "TVA 20%",
+        "TVA 10%",
+        "TVA 5.5%",
+        "TVA 2.1%",
+        "TVA 2.1%",
+        "TVA 13%",
+        "TVA 8.5%",
+        "TVA 2.1%",
+        "TVA 1.05%",
+        "TVA 0%"
+      ],
+      "partlyClaimable": [
+        "TVA 20% (passenger vehicles, not claimable)",
+        "TVA 20% (fuel, 80% claimable)",
+        "TVA 10% (travel, not claimable)",
+        "TVA 20% (gifts, not claimable)",
+        "TVA 2.1% (travel, Corsica, not claimable)",
+        "TVA 13% (fuel, Corsica, 80% claimable)",
+        "TVA 8.5% (passenger vehicles, Guadeloupe, not claimable)",
+        "TVA 8.5% (fuel, Guadeloupe, 80% claimable)",
+        "TVA 2.1% (travel, Guadeloupe, not claimable)",
+        "TVA 8.5% (gifts, Guadeloupe, not claimable)",
+        "TVA 8.5% (passenger vehicles, Martinique, not claimable)",
+        "TVA 8.5% (fuel, Martinique, 80% claimable)",
+        "TVA 2.1% (travel, Martinique, not claimable)",
+        "TVA 8.5% (gifts, Martinique, not claimable)",
+        "TVA 8.5% (passenger vehicles, La R\u00E9union, not claimable)",
+        "TVA 8.5% (fuel, La R\u00E9union, 80% claimable)",
+        "TVA 2.1% (travel, La R\u00E9union, not claimable)",
+        "TVA 8.5% (gifts, La R\u00E9union, not claimable)"
+      ],
+      "schemes": [
+        "Franchise en base de TVA (no TVA charged or claimed)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "GB",
+      "name": "United Kingdom",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-04-01T00:00:00",
+      "parts": [
+        "VAT 20%",
+        "VAT 5%",
+        "VAT 0%",
+        "VAT 0%"
+      ],
+      "partlyClaimable": [
+        "VAT 20% (business entertainment, not claimable)",
+        "VAT 20% (car purchase, not claimable)",
+        "VAT 20% (car lease, 50% claimable)"
+      ],
+      "schemes": [
+        "Flat Rate Scheme",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "GH",
+      "name": "Ghana",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-22T00:00:00",
+      "parts": [
+        "COVID-19 Health Recovery Levy 0%",
+        "VAT 15%",
+        "NHIL 2.5%",
+        "GETFund Levy 2.5%"
+      ],
+      "partlyClaimable": [
+        "VAT, NHIL and GETFund 20% (imported services not used for taxable sales, own return within 21 days)",
+        "VAT and levies 20% (meals, not claimable)",
+        "VAT and levies 20% (entertainment, not claimable)",
+        "VAT and levies 20% (vehicles, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "GR",
+      "name": "Greece",
+      "revision": 6,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-25T00:00:00",
+      "parts": [
+        "VAT 24%",
+        "VAT (reduced) 13%",
+        "VAT (super-reduced) 6%",
+        "VAT (islands) 17%",
+        "VAT (reduced, islands) 9%",
+        "VAT (super-reduced, islands) 4%",
+        "VAT (accessibility works) 4%",
+        "VAT (accessibility works, islands) 3%"
+      ],
+      "partlyClaimable": [],
+      "schemes": [
+        "Small business scheme (no VAT charged or claimed)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "HR",
+      "name": "Croatia",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-03-31T00:00:00",
+      "parts": [
+        "VAT 25%",
+        "VAT 13%",
+        "VAT 5%",
+        "VAT 5%",
+        "VAT 5%"
+      ],
+      "partlyClaimable": [
+        "VAT 25% (hosting business partners, no claim)",
+        "VAT 25% (entertainment, no claim)",
+        "VAT 25% (gifts to business partners, no claim)",
+        "VAT 25% (passenger cars, 50% claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "HU",
+      "name": "Hungary",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 27%",
+        "VAT 18%",
+        "VAT 5%",
+        "VAT 0%"
+      ],
+      "partlyClaimable": [
+        "VAT 5% (restaurant meals, not claimable)",
+        "VAT 27% (entertainment, not claimable)",
+        "VAT 27% (car fuel, not claimable)",
+        "VAT 27% (car running costs, 50% claimable)",
+        "VAT 27% (phone, 70% claimable)",
+        "VAT 27% (passenger car, not claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "ID",
+      "name": "Indonesia",
+      "revision": 1,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-01T00:00:00",
+      "parts": [
+        "PPN 11%",
+        "PPN (luxury goods) 12%"
+      ],
+      "partlyClaimable": [],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "IE",
+      "name": "Ireland",
+      "revision": 3,
+      "checkedOn": "2026-12-21T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 23%",
+        "VAT 13.5%",
+        "VAT 9%",
+        "VAT 4.8%",
+        "VAT 9%",
+        "VAT 13.5%"
+      ],
+      "partlyClaimable": [
+        "VAT 9% (food and drink, not claimable)",
+        "VAT 23% (entertainment, not claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "TwoMonthly",
+        "FourMonthly",
+        "HalfYearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "IL",
+      "name": "Israel",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-01-15T00:00:00",
+      "parts": [
+        "VAT 18%"
+      ],
+      "partlyClaimable": [
+        "VAT 18% (private car or van up to 3,500 kg, not claimable)",
+        "VAT 18% (hospitality and staff meals, not claimable)",
+        "VAT 18% (hospitality and staff benefits, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": false,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "TwoMonthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "IN",
+      "name": "India",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "CGST 2.5%",
+        "SGST/UTGST 2.5%",
+        "IGST 5%",
+        "CGST 9%",
+        "SGST/UTGST 9%",
+        "IGST 18%",
+        "CGST 20%",
+        "SGST/UTGST 20%",
+        "IGST 40%",
+        "CGST 1.5%",
+        "SGST/UTGST 1.5%",
+        "IGST 3%",
+        "CGST 0.125%",
+        "SGST/UTGST 0.125%",
+        "IGST 0.25%",
+        "CGST 0.75%",
+        "SGST/UTGST 0.75%",
+        "IGST 1.5%",
+        "CGST 2.5%",
+        "SGST/UTGST 2.5%",
+        "CGST 2.5%",
+        "SGST/UTGST 2.5%",
+        "IGST 5%",
+        "CGST 9%",
+        "SGST/UTGST 9%",
+        "IGST 18%",
+        "CGST 6%",
+        "SGST/UTGST 6%",
+        "IGST 12%",
+        "CGST 14%",
+        "SGST/UTGST 14%",
+        "IGST 28%",
+        "Composition levy 0%"
+      ],
+      "partlyClaimable": [
+        "CGST 2.5% \u002B SGST 2.5% (food and drink, not claimable)",
+        "IGST 5% (food and drink, not claimable)",
+        "CGST 9% \u002B SGST 9% (passenger vehicles, not claimable)",
+        "IGST 18% (passenger vehicles, not claimable)",
+        "CGST 9% \u002B SGST 9% (gifts and free samples, not claimable)",
+        "IGST 18% (gifts and free samples, not claimable)"
+      ],
+      "schemes": [
+        "Composition levy (CMP-08)"
+      ],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "IS",
+      "name": "Iceland",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VSK 24%",
+        "VSK 11%"
+      ],
+      "partlyClaimable": [
+        "VAT 11% (meals, not claimable)",
+        "VAT 24% (entertainment, not claimable)",
+        "VAT 24% (gifts, not claimable)",
+        "VAT 24% (cars, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "TwoMonthly",
+        "Monthly",
+        "Yearly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "IT",
+      "name": "Italy",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "IVA 22%",
+        "IVA 10%",
+        "IVA 5%",
+        "IVA 4%"
+      ],
+      "partlyClaimable": [
+        "IVA 22% (car not used only for the business, 40% claimable)",
+        "IVA 22% (fuel for a car not used only for the business, 40% claimable)",
+        "IVA 22% (entertainment, not claimable)",
+        "IVA 22% (gifts over EUR 50 each, not claimable)",
+        "IVA 10% (passenger transport, not claimable)"
+      ],
+      "schemes": [
+        "Flat-rate deduction (50%)",
+        "Flat-rate regime (regime forfettario, no IVA charged or claimed)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "JM",
+      "name": "Jamaica",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-04-01T00:00:00",
+      "parts": [
+        "GCT 15%",
+        "GCT (telephone) 25%",
+        "GCT (tourism) 10%",
+        "GCT (books) 2%"
+      ],
+      "partlyClaimable": [
+        "GCT 15% (meals, 50% claimable)",
+        "GCT 15% (entertainment, 50% claimable)",
+        "GCT 15% (motor vehicle expenses, 50% claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "JP",
+      "name": "Japan",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-01-01T00:00:00",
+      "parts": [
+        "Consumption tax 10%",
+        "Consumption tax (reduced rate) 8%",
+        "Consumption tax (food) 8%"
+      ],
+      "partlyClaimable": [
+        "Consumption tax 10% (supplier not invoice-registered, 80% claimable, purchases to 2026-09-30)",
+        "Consumption tax 8% (food, supplier not invoice-registered, 80% claimable, purchases to 2026-09-30)",
+        "Consumption tax 10% (supplier not invoice-registered, 70% claimable, purchases 2026-10-01 to 2028-09-30)",
+        "Consumption tax 8% (food, supplier not invoice-registered, 70% claimable, purchases 2026-10-01 to 2028-09-30)",
+        "Consumption tax 10% (supplier not invoice-registered, 50% claimable, purchases 2028-10-01 to 2030-09-30)",
+        "Consumption tax 8% (food, supplier not invoice-registered, 50% claimable, purchases 2028-10-01 to 2030-09-30)",
+        "Consumption tax 10% (supplier not invoice-registered, 30% claimable, purchases 2030-10-01 to 2031-09-30)",
+        "Consumption tax 8% (food, supplier not invoice-registered, 30% claimable, purchases 2030-10-01 to 2031-09-30)"
+      ],
+      "schemes": [
+        "Simplified tax (base-period taxable sales up to JPY 50,000,000)",
+        "Special rule for businesses that registered for invoices (owe 20% or 30% of sales tax)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Yearly",
+        "Quarterly",
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "KE",
+      "name": "Kenya",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 16%",
+        "VAT on petrol, kerosene and diesel 16%",
+        "Turnover Tax 0%"
+      ],
+      "partlyClaimable": [
+        "VAT 16% (passenger vehicles, not claimable)",
+        "VAT 16% (entertainment, not claimable)",
+        "VAT 16% (restaurant services, not claimable)"
+      ],
+      "schemes": [
+        "Turnover Tax (gross sales of KSh 1,000,000 to KSh 25,000,000, not VAT-registered)"
+      ],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "KR",
+      "name": "South Korea",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 10%"
+      ],
+      "partlyClaimable": [
+        "VAT 10% (business development expenses, not claimable)",
+        "VAT 10% (passenger vehicles, not claimable)"
+      ],
+      "schemes": [
+        "Simplified taxable person (sole proprietors under KRW 104,000,000 a year; before the 0.5% credit on invoiced purchases and the KRW 48,000,000 exemption)"
+      ],
+      "reverseCharge": false,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "HalfYearly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "LK",
+      "name": "Sri Lanka",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 18%"
+      ],
+      "partlyClaimable": [
+        "VAT 18% (vehicles, not claimable)"
+      ],
+      "schemes": [
+        "Social Security Contribution Levy (2.5% of liable turnover)"
+      ],
+      "reverseCharge": false,
+      "cashBasis": false,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "LT",
+      "name": "Lithuania",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 21%",
+        "VAT 12%",
+        "VAT 5%",
+        "VAT 5%"
+      ],
+      "partlyClaimable": [
+        "VAT 21% (meals, half claimable)",
+        "VAT 21% (entertainment, half claimable)",
+        "VAT 21% (cars, no claim)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "HalfYearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "LU",
+      "name": "Luxembourg",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-25T00:00:00",
+      "parts": [
+        "VAT 17%",
+        "VAT (intermediate rate) 14%",
+        "VAT (reduced rate) 8%",
+        "VAT (super-reduced rate) 3%",
+        "VAT (farm flat rate) 12%"
+      ],
+      "partlyClaimable": [
+        "VAT 17% (entertainment)"
+      ],
+      "schemes": [
+        "Small business franchise (no VAT charged or claimed)",
+        "Flat rate for farms and forestry (article 58)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "LV",
+      "name": "Latvia",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-06-30T00:00:00",
+      "parts": [
+        "VAT 21%",
+        "VAT (reduced) 12%",
+        "VAT (reduced) 5%",
+        "VAT (bread, milk, poultry and eggs) 12%"
+      ],
+      "partlyClaimable": [
+        "VAT 21% (meals, 40% claimable)",
+        "VAT 21% (entertainment, 40% claimable)",
+        "VAT 21% (passenger car, 50% claimable)",
+        "VAT 21% (car fuel, 50% claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "MT",
+      "name": "Malta",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-25T00:00:00",
+      "parts": [
+        "VAT 18%",
+        "VAT (5% rate) 5%",
+        "VAT (7% rate) 7%",
+        "VAT (12% rate) 12%"
+      ],
+      "partlyClaimable": [
+        "VAT 18% (entertainment)",
+        "VAT 18% (meals and hospitality)",
+        "VAT 18% (vehicles)",
+        "VAT 18% (vehicle fuel)"
+      ],
+      "schemes": [
+        "Small enterprise registered under Article 11 (no VAT charged or claimed)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "MX",
+      "name": "Mexico",
+      "revision": 2,
+      "checkedOn": "2026-12-21T00:00:00",
+      "reviewBy": "2027-01-01T00:00:00",
+      "parts": [
+        "IVA 16%",
+        "IVA (northern border region) 8%",
+        "IVA (southern border region) 8%"
+      ],
+      "partlyClaimable": [
+        "IVA 16% (restaurant meals, 8.5% claimable)",
+        "IVA 16% (entertainment, not claimable)",
+        "IVA 16% (gifts, not claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "MY",
+      "name": "Malaysia",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "Sales tax 10%",
+        "Sales tax 5%",
+        "Service tax 8%",
+        "Service tax 6%"
+      ],
+      "partlyClaimable": [
+        "Service tax 8%",
+        "Service tax 6% (food and drink, telecoms, parking, logistics, construction, private healthcare)",
+        "Sales tax 10%",
+        "Sales tax 5%",
+        "Imported service tax 8%"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "TwoMonthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "NG",
+      "name": "Nigeria",
+      "revision": 2,
+      "checkedOn": "2026-12-21T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 7.5%"
+      ],
+      "partlyClaimable": [],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "NL",
+      "name": "Netherlands",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "BTW 21%",
+        "BTW 9%",
+        "BTW 21%"
+      ],
+      "partlyClaimable": [
+        "BTW 9% (restaurant meals, not claimable)",
+        "BTW 21% (restaurant drinks and catering, not claimable)"
+      ],
+      "schemes": [
+        "Small business scheme (KOR, no BTW charged or claimed)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "NO",
+      "name": "Norway",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "MVA 25%",
+        "MVA 15%",
+        "MVA 12%",
+        "MVA 11.11%",
+        "MVA 15%"
+      ],
+      "partlyClaimable": [
+        "MVA 25% (serving, not claimable)",
+        "MVA 25% (representation, not claimable)",
+        "MVA 25% (gifts, not claimable)",
+        "MVA 25% (passenger car, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "TwoMonthly",
+        "Yearly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "NZ",
+      "name": "New Zealand",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "GST 15%"
+      ],
+      "partlyClaimable": [
+        "GST 15% (entertainment, 50% claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "TwoMonthly",
+        "HalfYearly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "PE",
+      "name": "Peru",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "IGV 15.5%",
+        "IPM 2.5%",
+        "IGV (restaurants, hotels and lodging) 8%"
+      ],
+      "partlyClaimable": [],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "PH",
+      "name": "Philippines",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 12%"
+      ],
+      "partlyClaimable": [],
+      "schemes": [
+        "Percentage tax (not VAT-registered)"
+      ],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "PK",
+      "name": "Pakistan",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "Sales tax 18%",
+        "Further tax 4%",
+        "Punjab sales tax on services 16%",
+        "Sindh sales tax on services 15%",
+        "Khyber Pakhtunkhwa sales tax on services 15%",
+        "Balochistan sales tax on services 15%",
+        "Islamabad sales tax on services 15%"
+      ],
+      "partlyClaimable": [
+        "Sales tax 18% (vehicles, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": false,
+      "cashBasis": false,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "PL",
+      "name": "Poland",
+      "revision": 5,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 23%",
+        "VAT 8%",
+        "VAT 5%"
+      ],
+      "partlyClaimable": [
+        "VAT 8% (meals, not claimable)",
+        "VAT 23% (vehicle, 50% claimable)",
+        "VAT 23% (vehicle fuel, 50% claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "PR",
+      "name": "Puerto Rico",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-25T00:00:00",
+      "parts": [
+        "State IVU 10.5%",
+        "Municipal IVU 1%",
+        "Special IVU (services to merchants) 4%",
+        "State IVU (prepared food, certified restaurants) 6%"
+      ],
+      "partlyClaimable": [
+        "IVU 11.5% (state 10.5% \u002B municipal 1%)",
+        "IVU 7% (prepared food from a restaurant with the Hacienda certificate SC 2995; not alcohol)",
+        "Special IVU 4% (services to merchants and designated professional services)"
+      ],
+      "schemes": [],
+      "reverseCharge": false,
+      "cashBasis": false,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "PT",
+      "name": "Portugal",
+      "revision": 5,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-01-01T00:00:00",
+      "parts": [
+        "IVA 23%",
+        "IVA 13%",
+        "IVA 6%",
+        "IVA (Azores) 16%",
+        "IVA (Azores) 9%",
+        "IVA (Azores) 4%",
+        "IVA (Madeira) 22%",
+        "IVA (Madeira) 12%",
+        "IVA (Madeira) 4%"
+      ],
+      "partlyClaimable": [
+        "IVA 13% (meals, not claimable)",
+        "IVA 23% (entertainment, not claimable)",
+        "IVA 23% (passenger cars, not claimable)",
+        "IVA 23% (fuel, not claimable)",
+        "IVA 23% (diesel and gas, 50% claimable)",
+        "IVA 6% (travel and lodging, not claimable)"
+      ],
+      "schemes": [
+        "Small business exemption (article 53 CIVA, no IVA charged or claimed)",
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "RO",
+      "name": "Romania",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 21%",
+        "VAT 11%",
+        "VAT 11%"
+      ],
+      "partlyClaimable": [
+        "VAT 21% (vehicles, half claimable)",
+        "VAT 21% (vehicle fuel and running costs, half claimable)",
+        "VAT 21% (alcohol and tobacco, no claim)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "SA",
+      "name": "Saudi Arabia",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 15%"
+      ],
+      "partlyClaimable": [
+        "VAT 15% (food and catering, not claimable)",
+        "VAT 15% (entertainment, not claimable)",
+        "VAT 15% (restricted vehicles, not claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "SE",
+      "name": "Sweden",
+      "revision": 4,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT standard rate 25%",
+        "VAT reduced rate (12% class) 12%",
+        "VAT lowest reduced rate (6% class) 6%",
+        "VAT on food 6%",
+        "VAT on dance admission 6%"
+      ],
+      "partlyClaimable": [
+        "VAT 12% (meals, claim limited per person)",
+        "VAT 6% (entertainment, claim limited per person)",
+        "VAT 25% (gifts, claim limited per person)",
+        "VAT 25% (passenger car, not claimable)",
+        "VAT 25% (passenger car rental, 50% claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "SG",
+      "name": "Singapore",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "GST 9%"
+      ],
+      "partlyClaimable": [
+        "GST 9% (motor car, not claimable)",
+        "GST 9% (motor car running costs, not claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "SI",
+      "name": "Slovenia",
+      "revision": 5,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 22%",
+        "VAT (reduced) 9.5%",
+        "VAT (reduced) 5%"
+      ],
+      "partlyClaimable": [
+        "VAT 9.5% (meals and lodging, not claimable)",
+        "VAT 22% (entertainment, not claimable)",
+        "VAT 22% (cars, not claimable)",
+        "VAT 22% (car fuel, not claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "SK",
+      "name": "Slovakia",
+      "revision": 5,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 23%",
+        "VAT (reduced) 19%",
+        "VAT (reduced) 5%"
+      ],
+      "partlyClaimable": [
+        "VAT 5% (meals, not claimable)",
+        "VAT 23% (entertainment, not claimable)",
+        "VAT 23% (cars, 50% claimable)",
+        "VAT 23% (car fuel, 50% claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": true
+    },
+    {
+      "code": "TH",
+      "name": "Thailand",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-09-01T00:00:00",
+      "parts": [
+        "VAT 7%"
+      ],
+      "partlyClaimable": [
+        "VAT 7% (entertainment, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "Monthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "TR",
+      "name": "Turkey",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "KDV 20%",
+        "KDV 10%",
+        "KDV 1%"
+      ],
+      "partlyClaimable": [
+        "KDV 20% (passenger car, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "TT",
+      "name": "Trinidad and Tobago",
+      "revision": 1,
+      "checkedOn": "2026-12-21T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 12.5%"
+      ],
+      "partlyClaimable": [],
+      "schemes": [],
+      "reverseCharge": false,
+      "cashBasis": false,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "TwoMonthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "TW",
+      "name": "Taiwan",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "Business tax 5%",
+        "Business tax (small business) 1%",
+        "Business tax (night clubs, restaurants with shows) 15%",
+        "Business tax (saloons, tea rooms, bars with companionship) 25%",
+        "Business tax (core financial business) 2%",
+        "Business tax (reinsurance premiums) 1%"
+      ],
+      "partlyClaimable": [
+        "Business tax 5% (gifts, not claimable)",
+        "Business tax 5% (entertainment, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "TwoMonthly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "UA",
+      "name": "Ukraine",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 20%",
+        "VAT 7%",
+        "VAT 14%"
+      ],
+      "partlyClaimable": [],
+      "schemes": [
+        "Single tax, group 3, with the military levy (VAT included)"
+      ],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "US",
+      "name": "United States",
+      "revision": 6,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-06-01T00:00:00",
+      "parts": [
+        "Alabama state sales tax 4%",
+        "Alabama state sales tax on food 2%",
+        "Arkansas state sales tax 6.5%",
+        "Arkansas state sales tax on food 0%",
+        "Arizona transaction privilege tax 5.6%",
+        "California state sales tax 7.25%",
+        "Colorado state sales tax 2.9%",
+        "Connecticut sales tax 6.35%",
+        "Connecticut additional sales tax on meals 1%",
+        "Connecticut room occupancy tax 15%",
+        "District of Columbia sales tax 6%",
+        "District of Columbia sales tax (restaurant meals) 10%",
+        "District of Columbia sales tax (alcohol to take away) 10.25%",
+        "Florida sales tax 6%",
+        "Georgia sales and use tax 4%",
+        "Georgia state sales tax on food 0%",
+        "Hawaii general excise tax 4%",
+        "Hawaii general excise tax passed on to customers 4.712%",
+        "Hawaii general excise tax and Honolulu county surcharge passed on to customers 4.712%",
+        "Hawaii general excise tax and Kauai county surcharge passed on to customers 4.712%",
+        "Hawaii general excise tax and Hawaii County surcharge passed on to customers 4.712%",
+        "Hawaii general excise tax and Maui county surcharge passed on to customers 4.712%",
+        "Iowa sales tax 6%",
+        "Idaho sales tax 6%",
+        "Illinois retailers\u0027 occupation tax 6.25%",
+        "Illinois sales tax on food 0%",
+        "Illinois sales tax on medicines and drugs 1%",
+        "Indiana sales tax 7%",
+        "Kansas retailers\u0027 sales tax 6.5%",
+        "Kansas state sales tax on food 0%",
+        "Kentucky sales tax 6%",
+        "Louisiana state sales tax 5%",
+        "Louisiana state sales tax on food for home consumption 0%",
+        "Louisiana state sales tax on prescription drugs 0%",
+        "Massachusetts sales tax 6.25%",
+        "Maryland sales and use tax 6%",
+        "Maine sales tax 5.5%",
+        "Maine sales tax on prepared food and liquor served in licensed establishments 8%",
+        "Maine sales tax on lodging 9%",
+        "Michigan sales tax 6%",
+        "Minnesota sales tax 6.875%",
+        "Missouri sales tax 4.225%",
+        "Missouri state sales tax on food 1.225%",
+        "Mississippi sales tax 7%",
+        "Mississippi sales tax on groceries 5%",
+        "North Carolina general state sales tax 4.75%",
+        "North Carolina local sales tax on qualifying food 2%",
+        "North Dakota sales tax 5%",
+        "Nebraska sales tax 5.5%",
+        "New Hampshire meals and rooms (rentals) tax 8.5%",
+        "New Jersey sales tax 6.625%",
+        "New Mexico gross receipts tax 4.875%",
+        "Nevada sales tax 6.85%",
+        "New York State sales tax 4%",
+        "New York State sales tax on clothing and footwear under $110 0%",
+        "Ohio sales tax 5.75%",
+        "Oklahoma sales tax 4.5%",
+        "Oklahoma state sales tax on food and food ingredients 0%",
+        "Pennsylvania sales tax 6%",
+        "Rhode Island sales tax 7%",
+        "South Carolina sales tax 6%",
+        "South Carolina sales tax on unprepared food 0%",
+        "South Dakota sales tax 4.2%",
+        "Tennessee sales tax 7%",
+        "Tennessee sales tax on food 4%",
+        "Texas state sales and use tax 6.25%",
+        "Utah state sales and use tax 4.85%",
+        "Utah state sales and use tax on food 1.75%",
+        "Utah local sales and use tax on food 1.25%",
+        "Virginia state sales and use tax 4.3%",
+        "Virginia state sales and use tax on food for home consumption 0%",
+        "Virginia local sales and use tax on food for home consumption 1%",
+        "Vermont sales and use tax 6%",
+        "Vermont meals tax 9%",
+        "Vermont alcoholic beverage tax 10%",
+        "Vermont rooms tax 9%",
+        "Washington state retail sales tax 6.5%",
+        "Wisconsin state sales and use tax 5%",
+        "West Virginia consumers sales and service tax 6%",
+        "Wyoming state sales and use tax 4%"
+      ],
+      "partlyClaimable": [
+        "Alabama 4%",
+        "Alabama groceries 2%",
+        "Arkansas 6.5%",
+        "Arkansas groceries 0%",
+        "Arizona 5.6%",
+        "California 7.25%",
+        "Colorado 2.9%",
+        "Connecticut 6.35%",
+        "Connecticut meals 7.35%",
+        "Connecticut hotel rooms 15%",
+        "District of Columbia 6%",
+        "District of Columbia 10% (restaurant meals)",
+        "District of Columbia 10.25% (alcohol to take away)",
+        "Florida 6%",
+        "Georgia 4%",
+        "Georgia groceries 0%",
+        "Hawaii 4.712%",
+        "Hawaii GET with Oahu (Honolulu) surcharge 4.712%",
+        "Hawaii GET with Kauai surcharge 4.712%",
+        "Hawaii GET with Hawaii County surcharge 4.712%",
+        "Hawaii GET with Maui surcharge 4.712%",
+        "Iowa 6%",
+        "Idaho 6%",
+        "Illinois 6.25%",
+        "Illinois groceries 0%",
+        "Illinois medicine 1%",
+        "Indiana 7%",
+        "Kansas 6.5%",
+        "Kansas groceries 0%",
+        "Kentucky 6%",
+        "Louisiana 5%",
+        "Louisiana groceries 0%",
+        "Louisiana medicine 0%",
+        "Massachusetts 6.25%",
+        "Massachusetts clothing over $175 6.25%",
+        "Massachusetts children\u0027s clothing over $175 6.25%",
+        "Maryland 6%",
+        "Maine 5.5%",
+        "Maine prepared food 8%",
+        "Maine liquor served in licensed establishments 8%",
+        "Maine lodging 9%",
+        "Michigan 6%",
+        "Minnesota 6.875%",
+        "Missouri 4.225%",
+        "Missouri food 1.225%",
+        "Mississippi 7%",
+        "Mississippi groceries 5%",
+        "North Carolina 4.75%",
+        "North Carolina food 2%",
+        "North Dakota 5%",
+        "Nebraska 5.5%",
+        "New Hampshire meals 8.5%",
+        "New Hampshire rooms 8.5%",
+        "New Jersey 6.625%",
+        "New Mexico 4.875%",
+        "Nevada 6.85%",
+        "New York 4%",
+        "New York clothing under $110 0%",
+        "New York children\u0027s clothing under $110 0%",
+        "Ohio 5.75%",
+        "Oklahoma 4.5%",
+        "Oklahoma groceries 0%",
+        "Pennsylvania 6%",
+        "Rhode Island 7%",
+        "Rhode Island clothing over $250 7%",
+        "Rhode Island children\u0027s clothing over $250 7%",
+        "South Carolina 6%",
+        "South Carolina groceries 0%",
+        "South Dakota 4.2%",
+        "Tennessee 7%",
+        "Tennessee food 4%",
+        "Texas 6.25%",
+        "Utah 4.85%",
+        "Utah groceries 3%",
+        "Virginia 4.3%",
+        "Virginia groceries 1%",
+        "Vermont 6%",
+        "Vermont meals 9%",
+        "Vermont alcoholic beverages served 10%",
+        "Vermont rooms 9%",
+        "Washington 6.5%",
+        "Wisconsin 5%",
+        "West Virginia 6%",
+        "Wyoming 4%"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": false,
+      "cashBasis": true,
+      "pricesIncludeTax": false,
+      "frequencies": [
+        "Monthly",
+        "Quarterly",
+        "Yearly",
+        "HalfYearly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "VN",
+      "name": "Vietnam",
+      "revision": 3,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-01-01T00:00:00",
+      "parts": [
+        "VAT 8%",
+        "VAT 5%",
+        "VAT 10%"
+      ],
+      "partlyClaimable": [],
+      "schemes": [
+        "Direct method on revenue"
+      ],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "Quarterly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "ZA",
+      "name": "South Africa",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-12-21T00:00:00",
+      "parts": [
+        "VAT 15%"
+      ],
+      "partlyClaimable": [
+        "VAT 15% (entertainment, not claimable)",
+        "VAT 15% (meals, not claimable)",
+        "VAT 15% (motor car, not claimable)"
+      ],
+      "schemes": [
+        "Cash basis"
+      ],
+      "reverseCharge": true,
+      "cashBasis": true,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "TwoMonthly",
+        "HalfYearly",
+        "Yearly"
+      ],
+      "oss": false
+    },
+    {
+      "code": "ZW",
+      "name": "Zimbabwe",
+      "revision": 2,
+      "checkedOn": "2026-12-25T00:00:00",
+      "reviewBy": "2027-03-21T00:00:00",
+      "parts": [
+        "VAT 15.5%"
+      ],
+      "partlyClaimable": [
+        "VAT 15.5% (meals, not claimable)",
+        "VAT 15.5% (entertainment, not claimable)"
+      ],
+      "schemes": [],
+      "reverseCharge": true,
+      "cashBasis": false,
+      "pricesIncludeTax": true,
+      "frequencies": [
+        "Monthly",
+        "TwoMonthly"
+      ],
+      "oss": false
+    }
+  ],
+  "dropped": []
+}

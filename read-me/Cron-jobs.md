@@ -170,7 +170,7 @@ Promotes refund requests from `cooling_off` to `processing` once their cooling-o
 
 ### What It Does
 
-Queries Stripe for refund requests stuck in `processing` for more than 30 minutes and updates their state based on the provider's response. Catches refunds where the provider succeeded but our callback never fired. A refund it finds succeeded is also written to the portal payment records, so it still syncs to the desktop app.
+Queries Stripe and Razorpay for refund requests stuck in `processing` for more than 30 minutes and updates their state based on the provider's response. Catches refunds where the provider succeeded but our callback never fired. A refund it finds succeeded is also written to the portal payment records, so it still syncs to the desktop app. Razorpay refunds are checked only for businesses in the cron's own environment, because a test-mode Razorpay connection does not work from the live site.
 
 ---
 
@@ -334,23 +334,29 @@ A lock file (`/cron/logs/portal_invoice_reminders.lock`) prevents overlapping ru
 
 ### What It Does
 
-Emails a reminder that CRA is about to publish new payroll deduction tables. CRA changes them twice a year, effective 1 January and 1 July, and Argo Books ships no tax numbers in the app, so a new rate file has to be prepared and uploaded before each changeover.
+Emails a reminder that CRA is about to publish new payroll deduction tables, and a separate one for the US payroll rates. CRA changes them twice a year, effective 1 January and 1 July, and Argo Books ships no tax numbers in the app, so a new rate file has to be prepared and uploaded before each changeover.
 
-Runs daily but does nothing outside the two windows: the 10th to the 20th of December, which warns about the January edition, and the same days in June for July's.
+Runs daily. The coming-edition emails go out only in the two windows: the 10th to the 20th of December, which warns about the January edition, and the same days in June for July's. The US edition in force is checked every month (below).
 
 ### Behaviour Worth Knowing
 
-Sends **once per window**, not once per day. It checks `cron_runs` for a successful send naming the same edition in the last 30 days, so a daily schedule produces one email rather than eleven.
+Sends **once per window**, not once per day. It checks `cron_runs` for a run in the last 30 days that recorded a send naming the same edition, counting a run that ended in error after that email went out, so a daily schedule produces one email rather than eleven and a failure in another step does not send it again.
 
 **Cannot be disabled.** There is no notification preference for it. The whole point is that it arrives in a month when payroll is not on anyone's mind, and missing a changeover means every pay run calculated afterwards uses the wrong rates.
 
 December warns about `YYYY+1-01`, June about `YYYY-07`.
 
+The US email runs in the same windows and reads `resources/downloads/payroll/us/{edition}.json.gz`. It names the file as missing, a file that says it is another edition, federal figures or deduction limits for another year, the states the file lacks (all 50 states and DC are expected), and the states and local files still carried forward from the previous half-year. It stops once the file is complete with nothing carried forward. Its dedupe key is `Sent {stage} reminder for US {edition}`. Metrics: `us_file_present`, `us_states_missing`, `us_email_sent`, `us_already_sent`.
+
+A state carried into an edition can publish its new rules after the changeover, so the US edition in force is also read every day, in every month. From the 10th, while it has any of the problems above, it sends one email a month naming them. Its dedupe key is `Sent monthly reminder for US {edition} in {YYYY-MM}`, so the month in it allows one email a month. Metrics: `us_states_carried` and `us_local_carried` (the carried-forward states and local files in the edition in force), `us_live_email_sent`, `us_live_already_sent`.
+
+The same cron checks the sales tax rules in `resources/downloads/sales-tax/` every day, in every month. From the 10th it emails once a month when `index.json` names a country with no `{CC}.json.gz`, when a file will not open, or when a country's `reviewBy` date is past or within 30 days. A missing folder or index is not a problem, and sends nothing. The fix is `dotnet run --project tools/ArgoBooks.SalesTaxRules -- build all --website ...`, since only `build all` writes `index.json`, then uploading the changed `{CC}.json.gz` files and `index.json`. Its dedupe key is `Sent sales tax reminder for {YYYY-MM}`, and like the payroll keys it also counts runs that ended in error, so a later payroll failure does not resend it. A failure in this check is recorded (`st_failed`) and the payroll emails still run. Metrics: `st_files`, `st_review_due`, `st_missing`, `st_failed`, `st_email_sent`, `st_already_sent`.
+
 ### Logs
 
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
 
-Full instructions for actually doing the update are in `docs/PayrollRateUpdates.md` in the desktop repository.
+Full instructions for actually doing the update are in `docs/PayrollRateUpdates.md` (Canada) and `docs/UsPayrollRateUpdates.md` (US) and `docs/SalesTaxRuleUpdates.md` (sales tax) in the desktop repository.
 
 ---
 
@@ -484,7 +490,10 @@ Deletes Argo Books public API objects that will never be used again, 30 days aft
 1. Objects a developer deleted, counted from when they were deleted
 2. Objects the merchant rejected in the app, counted from when they were rejected
 3. The line items of any expense or revenue deleted in steps 1 and 2
-4. Phone pairing codes in `mobile_sync_pairings` that have expired. A code works for 10 minutes and carries the company's name, so it is not kept once it can no longer be used. Creating a new code also clears expired ones, but that only happens when someone pairs, so this step makes sure none is left for more than a day.
+4. Invoice email keys in `portal_email_sends` older than 30 days. Each key stops a phone's invoice or reminder being emailed twice when the desktop retries it, and after 30 days no retry is coming.
+5. Phone pairing codes in `mobile_sync_pairings` that have expired. A code works for 10 minutes and carries the company's name, so it is not kept once it can no longer be used. Creating a new code also clears expired ones, but that only happens when someone pairs, so this step makes sure none is left for more than a day.
+6. Phone items in `mobile_sync_queue` sent more than 90 days ago, once no phone is paired with their company. While a phone stays paired, an item waits until the computer adds it, however long that takes.
+7. The copy of the books in `mobile_sync_snapshots` and the receiving file in `mobile_sync_receivers` of a company with no phone, nothing waiting and no pairing code in use, once neither has changed for 7 days. Unpairing the last phone, or the computer adding the last waiting item once no phone is paired, already deletes them; this step catches the ones left by a pairing that was never finished, or made up by a script.
 
 ### Behaviour Worth Knowing
 
@@ -496,7 +505,9 @@ Objects that point at others are processed first, refunds before revenue and rev
 
 What stops the API filling the server is the daily create limit (`RL_API_V1_CREATES_PER_DAY_*`), not this cron. The cron only keeps dead rows from piling up over time.
 
-Like API Webhook Delivery, it does not filter on `environment`. Only production runs crons, so filtering would leave dead sandbox rows in place forever.
+Like API Webhook Delivery, it does not filter on `environment`. Only production runs crons, so filtering would leave dead sandbox rows in place forever. Steps 6 and 7 run once for each environment, so a sandbox company's rows are judged only by sandbox phones and items.
+
+The phone sync endpoints have their own caps on what one address can store: 20 new copies of the books a day (`RL_SYNC_SNAPSHOT_NEW_*`), 1,000 pushed items a day (`RL_SYNC_PUSH_DAILY_*`) and 500 items waiting per company. This cron only removes what is left behind.
 
 ### Logs
 
@@ -636,18 +647,474 @@ No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log
 
 ### What It Does
 
-Emails a reminder to check the CRA's automobile allowance rates and the IRS standard mileage rates, which the desktop app uses to price trips and to pay staff back for driving their own car. The app reads them from `resources/downloads/mileage/mileage.json`, and only replaces its own copy with a file whose `revision` is higher.
+Reads `resources/downloads/mileage/mileage.json`, the rates the desktop app uses to price trips and to pay staff back for driving their own car, and emails the admin when any country's latest period ends within 30 days or has already ended. The email lists each such country with the end date of its latest period. Canada and the United States are read from their own `canada` and `unitedStates` lists, and every other country from `countries`; a country's latest period is the one with the last `to` date, so a country split by fuel type counts once.
 
-Runs daily but does nothing outside two windows. The year-end window runs from 15 December to the end of January, because the IRS and the Department of Finance announce the next year's rates late in December: for 2027 the Department of Finance announced on 22 December 2026 and the IRS on 28 December 2026. The June window, the 10th to the 20th, catches a mid-year IRS change.
+After a country's last period ends, the app has no rate for trips there, so the reminder is driven by the dates in the file rather than by a fixed month.
 
 ### Behaviour Worth Knowing
 
-In the year-end window it goes quiet only when the server's `mileage.json` has a CRA period and an IRS period that cover 1 January of the new year. A `reviewedOn` date alone does not stop it, since a review done before the announcements leaves the new year without a rate. Until then it sends **once a week**: it checks `cron_runs` for a successful send naming the same rate year in the last 7 days.
+Each country is mentioned **once per period end**. Every country in an email is recorded in `owner_reminders_sent` under `mileage:<country>:<end date>`, so the next email goes out only when another country comes due. Adding a later period moves the end date, which is what stops it for good; when a rate has not changed, extending the period's `to` date or adding a period with the same rate does the same.
 
-In the June window it goes quiet as soon as the file has a `reviewedOn` date that month, and sends **once**: it checks `cron_runs` for a successful send naming the same month in the last 30 days.
+Sends from production only, because the dev host shares the database. Elsewhere a run records "Not production, nothing sent".
+
+A missing or unreadable `mileage.json` is an error on `/admin/crons/`.
+
+### CLI Flags
+
+```bash
+php mileage_rate_reminder.php            # Normal run
+php mileage_rate_reminder.php --dry-run  # Work out what would be sent; send nothing, record nothing in owner_reminders_sent
+```
 
 ### Logs
 
 No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
 
 Full instructions are in `docs/MileageRateUpdates.md` in the desktop repository.
+
+---
+
+## 21. Shopify Sync
+
+**Script:** `cron/shopify_sync.php`
+**Frequency:** every 15 minutes, on each host
+
+```
+*/15 * * * * /usr/bin/php /home/argorobots/public_html/cron/shopify_sync.php
+```
+
+The dev site needs its own line with its own folder, the dev subdomain's document root as cPanel > Domains shows it, in place of `public_html`:
+
+```
+*/15 * * * * /usr/bin/php /home/argorobots/{dev folder}/cron/shopify_sync.php
+```
+
+Both hosts write to the same `cron_runs` table, so each records its runs under its own name: production's runs are the "Shopify sync" card on `/admin/crons/` and the dev site's are the "Shopify sync (dev)" card.
+
+### What It Does
+
+Keeps the Shopify app's data current for each store in this environment that has the app installed (read-me/Shopify-app.md):
+
+1. Reads again, from the Partner API, the plan of each store whose billing cycle ends within the hour, so a renewal moves the end date of its Premium row and a cancelled plan ends it.
+2. Reads again, from Shopify, the orders the webhooks queued, so the order index matches Shopify.
+3. Finishes a past-order backfill whose `bulk_operations/finish` webhook did not arrive.
+4. Starts a backfill when the order index does not reach back far enough: the merchant chose an earlier start date while another backfill ran, Shopify has since approved full order history, or the first backfill failed. A store without full order history is read from the first day Shopify allows, 59 days back in the store's own time zone.
+5. Reads the store's Shopify Payments deposits into `shopify_payouts` when they were last read over 14 minutes ago. A store never read before, or whose backfill has finished since, is read back to the first day of its order index; otherwise the last 60 days, and back to any payout still scheduled. A store without Shopify Payments is skipped.
+6. Deletes every row of a store uninstalled more than 30 days ago, in case Shopify's `shop/redact` never came.
+7. Deletes webhook ids older than 7 days, pairing codes that expired over a day ago and `shopify_data_access_log` rows over a year old.
+
+### Behaviour Worth Knowing
+
+One store failing is logged and counted under "Store errors" and never stops the others. The run is an error only when every store failed, every plan check failed or the run itself failed. Every plan check failing points at `SHOPIFY_PARTNER_TOKEN` or `SHOPIFY_APP_GID`, since the store reads use each store's own token and keep working.
+
+Shopify refuses every token of a store that uninstalled the app. When a token refresh is refused that way, the store is treated as uninstalled, as `app/uninstalled` would have done, so its data is still deleted 30 days later if that webhook was lost. A refusal can also mean this server's own app settings are wrong, so stores are marked uninstalled only when another store's token was renewed in the same run, or, when only one store was refused, when another store's token renews on a test. Otherwise, including when the refused store is the only one installed, no store is marked uninstalled, the run is an error and its note says to check the Shopify settings in `.env`. A store held back this way is deleted when Shopify's `shop/redact` arrives, if it was installed more than 49 hours before that request and holds no tokens. A store whose tokens are gone is counted under "Stores to reopen" and waits for the merchant to open the app again. When Shopify refuses this server's own client id or secret (`invalid_client`), every store keeps its tokens, the stores it stopped are counted under `shop_errors`, and the run is an error whose note says to check `SHOPIFY_API_KEY` and `SHOPIFY_API_SECRET`.
+
+A run starts no new store and no new payout read after 10 minutes. The stores left over are counted under "Stores deferred", and the next run picks them up.
+
+Overlap protection: an exclusive lock on `cron/logs/shopify_sync.lock`. A run that cannot take it is recorded in `cron_runs` as skipped.
+
+### Metrics
+
+`shop_errors` should stay at zero; it also counts plan checks that failed. `plans_rechecked` counts stores whose plan was read again near the end of a billing cycle. Plans are read before anything else in the run; `plans_deferred` counts plan checks left for the next run once the 10 minutes are spent, and should stay at zero. `backfills_failed` counts backfills given up, and `backfill_retries` result files that could not be read this time. `backfills_started` counts backfills the cron started to reach an earlier date. `shops_uninstalled` counts stores found uninstalled through a refused token; a steady number there means `app/uninstalled` webhooks are not arriving. `order_reads_failed` counts queued orders the run could not read. A read that failed because Shopify or the database was busy, or Shopify was out of reach, keeps its place and rests 10 minutes. `order_reads_dropped` counts orders taken off the queue after 5 failed reads for any other reason; such an order comes back only when it changes again in Shopify, so this should stay at zero.
+
+A backfill that failed, or that Shopify refused to start, is started again 6 hours after the read began (`bulk_started_at`), at most 3 times for the same days. A start that fails for a short reason, such as a token that could not be renewed, a network error or a Shopify 503, is not counted and is tried again on the next run. After 3 counted tries the cron leaves the read, and the app asks the merchant to contact support when they open Settings or choose those days again. `backfills_failed` counts only reads that started and then finished failed, so a start Shopify refused is not in it. Choosing an earlier date starts a new read with its own 3 tries. Support can give a store a fresh set of tries from the Shopify page of the admin (read-me/Shopify-app.md).
+
+### Logs
+
+No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 22. Onboarding Emails
+
+**Script:** `cron/onboarding_emails.php` **Schedule:** Daily at 10:00 AM
+
+```bash
+0 10 * * * /usr/bin/php /home/argorobots/public_html/cron/onboarding_emails.php
+```
+
+### What It Does
+
+Sends the setup series to people who typed their address into the optional Email field of the app's Create Company wizard. The app posts it to `api/onboarding/subscribe.php`, which adds a `marketing_subscribers` row with context `onboarding`, source `app` and status `confirmed`. Typing the address there is the consent, so there is no confirmation email.
+
+| Step | Day | Email |
+|---|---|---|
+| `day0` | 0 | Welcome, and the three quickest ways to get records in: QuickBooks import, a bank statement, receipt scanning |
+| `day2` | 2 | Sending the first invoice and taking payment online through the payment portal |
+| `day5` | 5 | Payroll for a company in Canada or the US; the dashboard and reports for any other country |
+| `day9` | 9 | Sales tax: for a country in `resources/downloads/sales-tax/index.json`, that its rates and due dates are built in; otherwise, adding your own tax codes |
+| `day14` | 14 | What Premium adds, read from `config/plans.json` and `config/pricing.php`, and the free 14-day trial |
+
+Days count from `confirmed_at`. Each run sends a person at most one email: the latest step they have reached, if it has not gone out. Each send is logged in `email_marketing_log` as `onboarding_<step>`, which is what stops a step going out twice.
+
+### Behaviour Worth Knowing
+
+- **A missed run passes steps over.** If the cron did not run for a few days, the person gets the step that is due now and the earlier ones are skipped, so nobody receives a welcome a week late. They count under "Steps skipped".
+- **The series stops for Premium.** Before sending, the run looks for any row in `premium_subscriptions` with that email in the current environment, active or not. If there is one, it logs `onboarding_stopped` and never looks at that address again.
+- **Unsubscribing stops it.** Every email links to `/unsubscribe/marketing.php?s=<token>` and carries a one-click `List-Unsubscribe` header. Only `confirmed` rows are read, and anyone suppressed under `onboarding` or `all_marketing` is left out. A repeat sign-up from the app never changes an existing row, so it cannot undo an unsubscribe.
+- **Environment is filtered.** Rows carry the `environment` of the app that signed them up, and the run reads only `current_environment()`.
+- **Window.** A subscriber whose sign-up is more than 30 days old is no longer read, so a long outage cannot send a two-week email months late.
+- **Cap.** 200 emails per run. Anyone left over is first in line on the next run, since rows are read oldest first.
+- **A failed send is not logged**, so the same step is tried again on the next run.
+- Emails are written in English whatever the app language; `language` is stored for later.
+- Links carry `?source=onboarding-<step>`. `/pricing/` records the visit, and `track_referral.php` adds the source to the referral links admin the first time it arrives.
+
+### CLI Flags
+
+```bash
+php onboarding_emails.php            # Normal run
+php onboarding_emails.php --dry-run  # Work out what would be sent; send nothing, log nothing to email_marketing_log
+```
+
+A dry run is still recorded on `/admin/crons/`, with a summary line beginning `[DRY RUN]` and no sent counts.
+
+### Logs
+
+`/cron/logs/onboarding_emails_YYYY-MM-DD.log`
+
+A lock file (`/cron/logs/onboarding_emails.lock`) prevents overlapping runs.
+
+---
+
+## 23. Year-End Forms Reminder
+
+**Script:** `cron/year_end_forms_reminder.php` **Schedule:** Daily at 8:10 AM
+
+```bash
+10 8 * * * /usr/bin/php /home/argorobots/public_html/cron/year_end_forms_reminder.php
+```
+
+### What It Does
+
+Once a year, on the first run on or after September 1, emails the admin a checklist of the year-end filing specs to check for that tax year, with the official pages and the desktop app files each one affects:
+
+1. SSA EFW2 and EFW2C, the W-2 and W-2c electronic files: `Efw2Writer.cs` and `Efw2cWriter.cs` in `ArgoBooks.Core/Services/Payroll/Us/Efw2/`.
+2. CRA's T4 and T4A XML schema: `T4XmlWriter.cs`, `T4AXmlWriter.cs` and `PayrollXml.cs` in `ArgoBooks.Core/Services/Payroll/`, and the schemas in `ArgoBooks.Tests/Schemas/Cra/`.
+3. Revenu Québec's RL-1 guide: `Rl1Service.cs` and `Rl1PdfRenderer.cs`, which produce worksheets rather than a filable RL-1.
+4. The IRS 941, 940, 944, W-2 and W-3 revisions: `UsFormFigures.cs`, `W2PdfRenderer.cs` and `W2cPdfRenderer.cs` in `ArgoBooks.Core/Services/Payroll/Us/`.
+
+Every other run does nothing.
+
+### Behaviour Worth Knowing
+
+Sends **once a year**, recorded in `owner_reminders_sent` under `year_end_forms:<year>`. From January to August it is idle. A first run late in the year, for example in December, still sends that year's checklist, since the returns are filed in January.
+
+Sends from production only, because the dev host shares the database.
+
+### CLI Flags
+
+```bash
+php year_end_forms_reminder.php            # Normal run
+php year_end_forms_reminder.php --dry-run  # Say whether it would send; send nothing, record nothing
+```
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 24. Expiry Reminders
+
+**Script:** `cron/expiry_reminders.php` **Schedule:** Daily at 8:15 AM
+
+```bash
+15 8 * * * /usr/bin/php /home/argorobots/public_html/cron/expiry_reminders.php
+```
+
+### What It Does
+
+Reads `config/expiry_reminders.php`, the certificates, provisioning profiles, domains and memberships that expire, each with its date and one line on what to do. Emails the admin 30 days before each date and again 7 days before, one email per entry.
+
+| Entry | Expires |
+|---|---|
+| Apple Developer ID Application certificate (Mac app signing; update the `MACOS_CERTIFICATE_*` GitHub secrets after renewing) | 2027-02-01 |
+| Apple Distribution certificate (iPhone apps) | 2027-11-28 |
+| The four Slow Sunday game iOS provisioning profiles | 2027-11-28 |
+| Domain argorobots.com | 2027-04-05 |
+| Domain slowsundaygames.com | 2027-12-11 |
+| Apple Developer Program membership | not known yet |
+
+### Behaviour Worth Knowing
+
+- **Each reminder goes once.** It is recorded in `owner_reminders_sent` under `expiry:<id>:<date>:<30 or 7>`. After renewing, put the new date in the config file: the date is part of the key, so the new one gets its own two reminders.
+- **A missed window is passed over.** If the cron first sees an entry 5 days out, only the 7 day reminder goes. A date already past still gets the 7 day reminder once.
+- **No date, no reminder.** An entry with a `null` date is skipped. The run's summary line and the "No date" metric say how many there are.
+- Sends from production only, because the dev host shares the database.
+
+### CLI Flags
+
+```bash
+php expiry_reminders.php            # Normal run
+php expiry_reminders.php --dry-run  # List what would be sent; send nothing, record nothing
+```
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 25. Cron Problem Alert
+
+**Script:** `cron/cron_problem_alert.php` **Schedule:** Daily at 11:00 AM
+
+```bash
+0 11 * * * /usr/bin/php /home/argorobots/public_html/cron/cron_problem_alert.php
+```
+
+### What It Does
+
+Reads `cron_runs` for every cron in `config/crons.php`, the same list the admin Crons page shows, and emails the admin one list of everything wrong:
+
+- **Failed:** the cron's latest run, skips aside, ended with `error`. The email includes the start of its message.
+- **Overdue:** the cron has not started for longer than its `expected_interval_hours`.
+- **Never ran:** there is no run of it at all, usually a missing line in cPanel > Cron Jobs.
+- **Never finished:** a run is still marked `running` after its expected interval (at least an hour). Each such run is reported for two days after that, then dropped.
+
+When nothing is wrong it sends nothing.
+
+### Behaviour Worth Knowing
+
+- **The same list waits 3 days.** The list is identified by which crons have which kind of problem, recorded in `owner_reminders_sent` under `cron_alert:<hash>`. The same list is sent again only after 3 days, while a list that changes, such as a new cron failing or one recovering, is sent at once. Keys older than 30 days are deleted.
+- **`expected_interval_hours`** in `config/crons.php` is the longest healthy gap: 1 for crons that run every few minutes, 2 for hourly ones, 36 for the nightly baseline recompute and 48 for daily ones. A new cron needs an entry there, or it is neither shown nor watched.
+- **The dev host's Shopify sync is watched too**, under `shopify_sync_sandbox`, so its line in cPanel must be in place or it reads as never ran.
+- It cannot report its own absence, but its own failures show on `/admin/crons/` like any other cron's.
+- Sends from production only, because the dev host shares the database.
+
+### CLI Flags
+
+```bash
+php cron_problem_alert.php            # Normal run
+php cron_problem_alert.php --dry-run  # Work out the problem list; send nothing, record nothing
+```
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 26. Catch-up Bookkeeping Purge
+
+**Script:** `cron/catchup_purge.php` **Schedule:** Daily at 3:15 AM
+
+```bash
+15 3 * * * /usr/bin/php /home/argorobots/public_html/cron/catchup_purge.php
+```
+
+### What It Does
+
+Deletes every `catchup_jobs` row whose `expires_at` has passed, with its `catchup_files` rows, in batches of 500. That removes what was read from the uploaded files and the books built from them. A preview expires 7 days after it starts and paid books 60 days after payment, which is what the catch-up pages promise.
+
+### Behaviour Worth Knowing
+
+- **Both environments are purged.** The dev host shares the database, so the production run deletes expired sandbox jobs too, each query filtered by its environment.
+- **Starting a job also purges.** `cu_create_job()` deletes up to 200 expired jobs of its own environment first. The cron is what keeps the promise on days when nobody starts one.
+- **A run fails when anything is left.** "Expired, still there" counts jobs that expired before the run started and are still in the table afterwards. It should be zero, and a run where it is not is marked `error` so the problem alert picks it up.
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 27. Refer a Friend Months
+
+**Script:** `cron/refer_friend_months.php` **Schedule:** Daily at 5:20 AM
+
+```bash
+20 5 * * * /usr/bin/php /home/argorobots/public_html/cron/refer_friend_months.php
+```
+
+### What It Does
+
+1. Marks a free month earned for each friend whose first payment has gone the affiliate hold period (`AFFILIATE_HOLD_DAYS`, 30 days) without a refund. A friend who used the sharer's own account, or whose key is used on the sharer's own computer, earns nothing and is marked `self`.
+2. Gives each sharer their earned months:
+   - **Paying through Stripe:** Stripe moves the next payment back one month per earned month. It does this by giving the subscription free days up to the new date (`trial_end`, with `proration_behavior` set to `none`), which is how Stripe changes a billing date. The plan and card stay the same, and `premium_subscriptions.end_date` moves with it.
+   - **On the Free plan, with free months already running:** the free Premium runs one month longer per earned month.
+   - **On the Free plan, with no free months yet:** nothing happens here. The months start the next time the person's app opens Refer a friend or starts up, because the key that switches Premium on is tied to their computer and only the app can say which computer that is.
+
+### Behaviour Worth Knowing
+
+- **Months wait rather than get lost.** A sharer whose Stripe subscription is set to cancel, is behind on a payment, or has a plan change waiting, and a sharer with Premium from somewhere else (a key, AppSumo, Shopify), keeps their months under "Months waiting". They are given once that settles, or once that Premium ends.
+- **A Stripe date is never moved twice.** The new date is saved on the months before Stripe is asked. A run that stops after Stripe moved the date finishes the bookkeeping on the next run instead of moving it again.
+- **Only this server's environment.** Moving a payment needs the environment's own Stripe key, so the production run handles production rows only. To test with sandbox rows, add the same line on the dev host.
+- `--dry-run` counts what is due and what would be given, and changes nothing.
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 28. Argo accountants
+
+**Script:** `cron/accountant_daily.php` **Schedule:** Daily at 3:30 AM
+
+```bash
+30 3 * * * /usr/bin/php /home/argorobots/public_html/cron/accountant_daily.php
+```
+
+### What It Does
+
+Deletes the client copies and changes files sent through Argo once `accountant_transfers.expires_at` has passed: 14 days after the upload finished, or 1 day after an upload started and never finished. The file in `storage/accountant-transfers/` goes and the row is marked `deleted`. It then sweeps files with no live row that are more than a day old, and works out every verified accountant's level from their clients on Premium (Silver at 5, Gold at 20), storing it when it changed.
+
+### Behaviour Worth Knowing
+
+- **Both environments are covered.** The transfers of both share one folder and one table, and the level pass runs once for each environment.
+- **Withdrawing also deletes.** A sender who withdraws a transfer deletes its file straight away; the cron keeps the 14-day promise for everything else.
+- **Levels also change on the spot.** The dashboard, the licence screen and the admin refresh a level whenever they read it. The cron is what keeps the directory order right for accountants nobody has looked at.
+- `--dry-run` counts what would go without deleting or changing anything, and shows "dry run" under Mode.
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 29. Partner Monthly Report
+
+**Script:** `cron/partner_monthly_report.php` **Schedule:** Daily at 8:20 AM
+
+```bash
+20 8 * * * /usr/bin/php /home/argorobots/public_html/cron/partner_monthly_report.php
+```
+
+### What It Does
+
+Emails each live partner's report contact the report for last month: its visits, claims, installs and new paying members, the totals since the partner's page went live with the share of the member list that has claimed, and the month's CSV attached. The CSV lists that month's claims by membership number, never by email. The email has one button to the partner dashboard.
+
+### Behaviour Worth Knowing
+
+- **It sends from the 1st to the 7th.** The cron runs daily, sends on the 1st, and a report that could not go out is tried again on each of the next six days. After the 7th a run does nothing and records "Past the 7th, nothing to do".
+- **Once per partner per month.** Each send is recorded in `partner_report_sends` before the email goes out, and released again if the email fails, so a second run never sends twice.
+- **Only partners with the report on.** A partner turns it off, or changes the name and email it goes to, on the dashboard's Settings tab. A partner whose page went live after the month ended is skipped and counted as "Not live yet".
+- **Each environment sends its own.** The run reads only the partners of its own environment, so the production host sends production partners' reports.
+
+### CLI Flags
+
+```bash
+php partner_monthly_report.php            # Normal run
+php partner_monthly_report.php --dry-run  # List which reports would go; send nothing, record nothing in partner_report_sends
+```
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 30. Checkout Code Reminders
+
+**Script:** `cron/checkout_discount_reminders.php` **Schedule:** Daily at 8:35 AM
+
+```bash
+35 8 * * * /usr/bin/php /home/argorobots/public_html/cron/checkout_discount_reminders.php
+```
+
+### What It Does
+
+Emails a buyer who started Premium with a checkout code's free months, such as a partner's "three months free, then 30% off the first year", a week before their first payment. The email gives the date and the amount, for example \$10.50 CAD a month, says sales tax is added where it applies, and links to the account page for anyone who wants to cancel before paying.
+
+### Behaviour Worth Knowing
+
+- **Only buyers who finished the checkout.** A use of a code counts once a Stripe subscription for the same account was created within a day of it, and that subscription is still active and renewing. A buyer who cancelled in the free months gets nothing.
+- **Once each.** `checkout_discount_uses.reminder_sent_at` records the send, on every use of that buyer's with the same first payment date, so a buyer who opened checkout twice gets one email.
+- **One day's window.** Each run covers first payments six to seven days away, so a day the cron misses is a day of reminders not sent.
+
+### CLI Flags
+
+```bash
+php checkout_discount_reminders.php            # Normal run
+php checkout_discount_reminders.php --dry-run  # Count the reminders due; send nothing, mark nothing
+```
+
+### Logs
+
+No daily log file. Activity is visible on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 31. Razorpay Token Renewal
+
+**Script:** `cron/razorpay_token_refresh.php`
+**Frequency:** daily at 3:40 AM, on each host
+
+```
+40 3 * * * /usr/bin/php /home/argorobots/public_html/cron/razorpay_token_refresh.php
+```
+
+The dev site needs its own line with its own folder, the dev subdomain's document root as cPanel > Domains shows it, in place of `public_html`:
+
+```
+40 3 * * * /usr/bin/php /home/argorobots/{dev folder}/cron/razorpay_token_refresh.php
+```
+
+Both hosts write to the same `cron_runs` table, so each records its runs under its own name: production's runs are the "Razorpay token renewal" card on `/admin/crons/` and the dev site's are the "Razorpay token renewal (dev)" card.
+
+### What It Does
+
+Keeps each business's Razorpay connection alive (read-me/setup/Payment-provider-setup.md). Razorpay's access token lasts 90 days and its refresh token 180 days, and every renewal replaces both. Each run renews, through `razorpay_refresh_company()`, every company in this environment that is connected in this site's Razorpay mode (test on dev, live on production) and whose access token runs out within 15 days (`RAZORPAY_REFRESH_WITHIN_DAYS`) or has no expiry recorded. The soonest to run out go first.
+
+### Behaviour Worth Knowing
+
+- **A failed renewal keeps the connection.** When Razorpay does not answer, or refuses while the access token still has time left, the business stays connected, the failure is counted under "Failed, still connected" and the next day's run tries again, so a business gets about 15 tries before its token runs out.
+- **A refusal after the token has run out disconnects.** The business's tokens are cleared and `razorpay_connect_error` is set to `disconnected`, so Argo Books tells the owner to connect again. A refusal while the token still works never disconnects anyone, so a wrong client secret in `.env` cannot end every connection at once.
+- **One lock per business.** Two renewals at once would leave one holding a retired refresh token, so each takes a MySQL lock named after the company, which checkout's own renewal of an expired token takes too.
+- **An error only when every renewal failed.** One business failing is counted and never stops the others; every one failing points at `RAZORPAY_TEST_CLIENT_ID` and `RAZORPAY_TEST_CLIENT_SECRET` on dev or the `RAZORPAY_LIVE_` pair on production, and the run's note says which.
+- **Switched off is not an error.** While `RAZORPAY_ENABLED` is not `true`, or this mode's client id or secret is empty, a run asks Razorpay nothing and records an ok run with "Runs with Razorpay off" or "Runs with no client keys" at 1.
+
+Overlap protection: an exclusive lock on `cron/logs/razorpay_token_refresh.lock`. A run that cannot take it is recorded in `cron_runs` as skipped.
+
+### CLI Flags
+
+```bash
+php razorpay_token_refresh.php            # Normal run
+php razorpay_token_refresh.php --dry-run  # Count the businesses due for renewal; ask Razorpay nothing, change nothing
+```
+
+### Logs
+
+No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.
+
+---
+
+## 32. Square and Qonto Feed Tokens
+
+**Script:** `cron/refresh_feed_tokens.php`
+**Frequency:** daily at 3:50 AM, on each host
+
+Add these lines on a host when `FEEDS_ENABLED` goes on there; until then the admin page and the problem alert leave the two cards out.
+
+```
+50 3 * * * /usr/bin/php /home/argorobots/public_html/cron/refresh_feed_tokens.php
+```
+
+The dev site needs its own line with its own folder, the dev subdomain's document root as cPanel > Domains shows it, in place of `public_html`:
+
+```
+50 3 * * * /usr/bin/php /home/argorobots/{dev folder}/cron/refresh_feed_tokens.php
+```
+
+Both hosts write to the same `cron_runs` table, so each records its runs under its own name: production's runs are the "Square and Qonto feed tokens" card on `/admin/crons/` and the dev site's are the "Square and Qonto feed tokens (dev)" card.
+
+### What It Does
+
+Keeps each Square sales sync connection alive ([Bank and sales feeds](Bank-and-sales-feeds.md)). Square's access token lasts 30 days and Square asks for a renewal at least every 7 days, so each run renews, through `feeds_refresh()`, every connected Square row in this environment whose token was last renewed more than 6 days ago, the oldest first. It also marks sign-ins still pending after 30 minutes as `expired`.
+
+Qonto's tokens are left alone: its access token lasts an hour and is renewed when the desktop reads, and a renewal without a read would keep a connection alive that Qonto expects to end after 90 days without a sync.
+
+### Behaviour Worth Knowing
+
+- **A failed renewal keeps the connection.** When Square does not answer, or refuses while the business's access token still works, the business stays connected and the failure is counted under "Failed, still connected". The next day's run tries again, and the token has over three weeks left.
+- **A refusal with a dead token removes.** When Square refuses the renewal and also refuses the access token itself, the business removed Argo Books, so the row is marked `revoked`, its tokens are wiped and the desktop shows the removed panel. A wrong client secret in `.env` is refused too but leaves the access token working, so it can never end every connection at once.
+- **One lock per connection.** Each renewal takes a row lock (`SELECT ... FOR UPDATE`), which the desktop's own reads take too, so a renewal and a read never renew the same token twice.
+- **An error only when every renewal failed.** That points at `SQUARE_FEED_SANDBOX_APP_ID` and `SQUARE_FEED_SANDBOX_APP_SECRET` on dev or the `SQUARE_FEED_LIVE_` pair on production, and the run's note says which.
+- **Switched off is not an error.** While `FEEDS_ENABLED` is not `true`, a run does nothing and records an ok run with "Runs with feeds off" at 1.
+
+Overlap protection: an exclusive lock on `cron/logs/refresh_feed_tokens.lock`. A run that cannot take it is recorded in `cron_runs` as skipped.
+
+### Logs
+
+No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log`.

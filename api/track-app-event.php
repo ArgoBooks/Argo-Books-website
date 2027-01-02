@@ -81,7 +81,7 @@ function survey_reject(string $error): void
  * bundled list, so the key is checked for shape only. Rejecting every answer would
  * silently lose survey responses for as long as the outage lasted.
  */
-function survey_read_choice(array $data, string $field, ?string $textField, string $list, bool $required): array
+function survey_read_choice(array $data, string $field, ?string $textField, string $list, bool $required, int $maxText = 200): array
 {
     $key = strtolower(trim((string)($data[$field] ?? '')));
     if ($key === '') {
@@ -104,7 +104,7 @@ function survey_read_choice(array $data, string $field, ?string $textField, stri
         return [$key, null];
     }
 
-    $text = survey_clean_text($data[$textField] ?? '', 200);
+    $text = survey_clean_text($data[$textField] ?? '', $maxText);
     if ($text === null) {
         survey_reject('Missing ' . $textField);
     }
@@ -152,7 +152,8 @@ if ($event_type === 'signup_survey' || $event_type === 'exit_survey') {
 
     if ($event_type === 'signup_survey') {
         // "Where did you hear about Argo Books?" and, from 2.0.20, "What did you come to do?". An older app sends only the first, a newer one only the second when the source is known.
-        [$answer, $other_text] = survey_read_choice($data, 'answer', 'other_text', 'options', false);
+        // The source text is longer because the AI choice asks for the question the person typed into the assistant.
+        [$answer, $other_text] = survey_read_choice($data, 'answer', 'other_text', 'options', false, 300);
         [$goal, $goal_text] = survey_read_choice($data, 'goal', 'goal_other_text', 'goals', false);
         if ($answer === null && $goal === null) {
             survey_reject('Invalid answer');

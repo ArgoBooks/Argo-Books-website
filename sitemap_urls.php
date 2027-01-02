@@ -18,6 +18,8 @@
 //   ]
 
 require_once __DIR__ . '/env_helper.php';
+require_once __DIR__ . '/resources/includes/i18n.php';
+require_once __DIR__ . '/api/feeds/lib/switch.php';
 
 /**
  * Queue one entry. <lastmod>/mtime are taken from $file's modification time
@@ -76,7 +78,23 @@ function sitemap_build_urls(): array
         sitemap_add_url($urls, site_url($path), $root . '/' . $file, $priority, $changefreq);
     }
 
-    sitemap_add_url($urls, site_url('/affiliates/accountants/'), $root . '/affiliates/accountants/index.php', '0.6', 'monthly');
+    foreach (array_keys(site_languages()) as $lang) {
+        if ($lang !== 'en') {
+            sitemap_add_url($urls, site_url('/' . $lang . '/'), $root . '/' . $lang . '/index.php', '0.9', 'weekly', $root . '/shared/lang/' . $lang . '.php');
+        }
+    }
+
+    foreach (site_translated_pages() as $page => $langs) {
+        foreach ($langs as $lang) {
+            sitemap_add_url($urls, site_url('/' . $lang . '/' . $page), $root . '/' . $lang . '/' . $page . 'index.php', '0.8', 'monthly', $root . '/shared/lang/' . basename($page) . '/' . $lang . '.php');
+        }
+    }
+
+    sitemap_add_url($urls, site_url('/accountants/'), $root . '/accountants/index.php', '0.7', 'monthly', $root . '/shared/lang/accountants/en.php');
+    sitemap_add_url($urls, site_url('/bookkeepers/'), $root . '/bookkeepers/index.php', '0.6', 'monthly', $root . '/shared/lang/accountant-audiences/en.php');
+    sitemap_add_url($urls, site_url('/tax-preparers/'), $root . '/tax-preparers/index.php', '0.6', 'monthly', $root . '/shared/lang/accountant-audiences/en.php');
+    sitemap_add_url($urls, site_url('/accountants/find/'), $root . '/accountants/find/index.php', '0.6', 'weekly');
+    sitemap_add_url($urls, site_url('/accountants/join/'), $root . '/accountants/join/index.php', '0.5', 'monthly');
 
     // --- Auto-discovered page clusters --- Each child directory with an index.php becomes one URL,
     // so adding a new feature / comparison page needs no sitemap edit.
@@ -103,11 +121,18 @@ function sitemap_build_urls(): array
     foreach (glob($root . '/documentation/pages/*/*.php') as $file) {
         $category = basename(dirname($file));
         $slug     = basename($file, '.php');
+        // The Square, Wise and Qonto guides answer 404 while the feeds are switched off.
+        if (in_array($slug, FEEDS_GUIDE_PAGES, true) && !feeds_enabled()) {
+            continue;
+        }
         sitemap_add_url($urls, site_url('/documentation/pages/' . $category . '/' . $slug . '.php'), $file, '0.6', 'monthly');
     }
 
+    // --- Security page, for partners and members checking how their data is kept ---
+    sitemap_add_url($urls, site_url('/security/'), $root . '/security/index.php', '0.5', 'yearly');
+
     // --- Legal pages (served as .php, change rarely) ---
-    foreach (['privacy', 'terms', 'eula', 'refund'] as $doc) {
+    foreach (['privacy', 'terms', 'eula', 'refund', 'dpa'] as $doc) {
         sitemap_add_url($urls, site_url('/legal/' . $doc . '.php'), $root . '/legal/' . $doc . '.php', '0.4', 'yearly');
     }
 
@@ -151,6 +176,8 @@ function sitemap_build_urls(): array
     }
 
     // --- Free profit analyzer tool ---
+    sitemap_add_url($urls, site_url('/catch-up-bookkeeping/'), $root . '/catch-up-bookkeeping/index.php', '0.9', 'monthly');
+    sitemap_add_url($urls, site_url('/catch-up-bookkeeping/for-accountants/'), $root . '/catch-up-bookkeeping/for-accountants/index.php', '0.7', 'monthly');
     sitemap_add_url($urls, site_url('/profit-analyzer/'), $root . '/profit-analyzer/index.php', '0.9', 'monthly');
     sitemap_add_url($urls, site_url('/profit-analyzer/for-accountants/'), $root . '/profit-analyzer/for-accountants/index.php', '0.7', 'monthly');
     sitemap_add_url($urls, site_url('/profit-analyzer/legal/privacy.php'), $root . '/profit-analyzer/legal/privacy.php', '0.3', 'yearly');

@@ -101,7 +101,7 @@ with_idempotency($pdo, (int)$company['id'], $raw, function() use ($pdo, $company
     audit_log($pdo, (int)$company['id'], 'code_verified', 'owner', null, $request_id, null, []);
 
     // ----- Velocity check -----
-    $velocity = refund_assess_velocity($pdo, $company, (int)$request['amount_cents']);
+    $velocity = refund_assess_velocity($pdo, $company, (int)$request['amount_cents'], (string)($request['currency'] ?? 'CAD'));
     audit_log($pdo, (int)$company['id'], 'velocity_tier_assigned', 'system', null, $request_id, null, $velocity);
 
     if ($velocity['tier'] === 'hard_block') {

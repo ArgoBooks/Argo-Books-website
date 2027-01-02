@@ -79,7 +79,7 @@ $title = $titles[$state];
 
           <?php if ($state === 'ready'): ?>
             <p class="success-message">
-              Thanks for buying Argo Books on AppSumo<?= $planName !== '' ? ' (' . htmlspecialchars($planName) . ')' : '' ?>. This key unlocks Premium for life.
+              Thanks for buying Argo Books on AppSumo<?= $planName !== '' ? ' (' . htmlspecialchars($planName) . ')' : '' ?>. This key unlocks Premium, with Canadian payroll, for life.
             </p>
 
             <div class="appsumo-key">

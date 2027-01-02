@@ -26,7 +26,7 @@ function marketing_contexts(): array
  */
 function marketing_subscriber_contexts(): array
 {
-    return ['newsletter'];
+    return ['newsletter', 'onboarding'];
 }
 
 /** StackSocial buyers who gave an email when redeeming, leaving out refunded keys and the other environment's redemptions. */
@@ -509,4 +509,65 @@ function marketing_unsubscribe_url_for(string $email, string $context): ?string
     }
 
     return null;
+}
+
+// --- Onboarding series (marketing_subscribers, context 'onboarding') ---
+// The app's Create Company wizard has an optional Email field, and typing an address there is the opt-in.
+
+const ONBOARDING_PLATFORMS = ['windows', 'macos', 'linux'];
+
+/**
+ * The details the app sends beside the address, each kept only when it has the expected shape.
+ *
+ * @return array{country: ?string, language: ?string, app_version: ?string, platform: ?string}
+ */
+function onboarding_subscriber_details(array $body): array
+{
+    $text = static fn(string $key): string => is_string($body[$key] ?? null) ? trim($body[$key]) : '';
+
+    $country = strtoupper($text('country'));
+    $language = strtolower(str_replace('_', '-', $text('language')));
+    $version = $text('appVersion');
+    $platform = strtolower($text('platform'));
+
+    return [
+        'country'     => preg_match('/^[A-Z]{2}$/', $country) ? $country : null,
+        'language'    => preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/', $language) ? $language : null,
+        'app_version' => preg_match('/^[0-9A-Za-z.+-]{1,30}$/', $version) ? $version : null,
+        'platform'    => in_array($platform, ONBOARDING_PLATFORMS, true) ? $platform : null,
+    ];
+}
+
+/**
+ * Add an address to the onboarding series as confirmed; one already there is left as it is, so a second company never undoes an unsubscribe.
+ *
+ * @param array{country: ?string, language: ?string, app_version: ?string, platform: ?string} $details
+ * @return string 'subscribed', 'already_subscribed' or 'invalid'
+ */
+function subscribe_onboarding(string $email, array $details): string
+{
+    global $pdo;
+
+    $email = strtolower(trim($email));
+    if ($email === '' || strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return 'invalid';
+    }
+
+    $stmt = $pdo->prepare(
+        "INSERT INTO marketing_subscribers
+            (email, context, environment, status, source, unsubscribe_token, country, language, app_version, platform, created_at, confirmed_at)
+         VALUES (?, 'onboarding', ?, 'confirmed', 'app', ?, ?, ?, ?, ?, NOW(), NOW())
+         ON DUPLICATE KEY UPDATE id = id"
+    );
+    $stmt->execute([
+        $email,
+        current_environment(),
+        bin2hex(random_bytes(24)),
+        $details['country'] ?? null,
+        $details['language'] ?? null,
+        $details['app_version'] ?? null,
+        $details['platform'] ?? null,
+    ]);
+
+    return $stmt->rowCount() > 0 ? 'subscribed' : 'already_subscribed';
 }

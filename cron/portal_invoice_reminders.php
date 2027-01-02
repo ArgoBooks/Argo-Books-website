@@ -174,6 +174,7 @@ try {
                 'stage' => $stage,
                 'daysOverdue' => $daysOverdue,
                 'replyToEmail' => $replyTo,
+                'freePlan' => portal_invoice_free_plan($pdo, $invoiceRowId),
             ]);
         } catch (Throwable $e) {
             $result = ['success' => false, 'message' => $e->getMessage()];

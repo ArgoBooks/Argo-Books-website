@@ -66,8 +66,8 @@ final class PairClaimTest extends DatabaseTestCase
     {
         $code = 'ABCD2345';
         $this->pdo->prepare(
-            "INSERT INTO mobile_sync_pairings (pairing_token, short_code, owner_identity_hash, company_uid, company_label, status, expires_at)
-             VALUES (?, ?, 'owner-hash-1', 'company-uid-1', 'Acme Co', 'pending', DATE_SUB(NOW(), INTERVAL 1 MINUTE))"
+            "INSERT INTO mobile_sync_pairings (environment, pairing_token, short_code, owner_identity_hash, company_uid, company_label, status, expires_at)
+             VALUES ('sandbox', ?, ?, 'owner-hash-1', 'company-uid-1', 'Acme Co', 'pending', DATE_SUB(NOW(), INTERVAL 1 MINUTE))"
         )->execute([bin2hex(random_bytes(16)), $code]);
 
         $result = claim_pairing_code($code, 'ZmFrZS1wdWJsaWMta2V5', 'Pixel 8');

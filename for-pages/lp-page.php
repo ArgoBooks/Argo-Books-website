@@ -46,6 +46,8 @@ if (!is_file($data_file)) {
 $plans         = get_plan_features();
 $pricing       = get_pricing_config();
 $argo_monthly  = (int) $pricing['premium_monthly_price'];
+$argo_payroll_monthly = (int) $pricing['premium_payroll_monthly_price'];
+$argo_payroll_yearly  = (int) $pricing['premium_payroll_yearly_price'];
 $free_invoices = (int) $pricing['free_invoice_monthly_limit'];
 
 /** @var array $d */

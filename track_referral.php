@@ -19,6 +19,7 @@ require_once __DIR__ . '/track_referral_event.php';
 // marketing-funnel channel classifier).
 require_once __DIR__ . '/referral_sources.php';
 require_once __DIR__ . '/referral_categories.php';
+require_once __DIR__ . '/made_with_argo.php';
 
 /**
  * Ensure a referral_links row exists for an auto-detected source.
@@ -145,12 +146,16 @@ if ($resolved_source === null && !empty($_SERVER['HTTP_REFERER'])) {
 }
 
 if ($resolved_source !== null) {
-    // Guide and invoice-generator sources register themselves so they appear in the referral admin without being set up by hand.
+    // Guide, onboarding email, invoice-generator and Made with Argo Books sources register themselves so they appear in the referral admin without being set up by hand.
     if ($resolved_source === 'guides-hub' || strncmp($resolved_source, 'guide-', 6) === 0) {
         $auto_name = $resolved_source === 'guides-hub'
             ? 'Guides hub'
             : 'Guide: ' . ucwords(str_replace('-', ' ', substr($resolved_source, 6)));
         ensure_auto_referral_link($resolved_source, $auto_name);
+    } elseif (strncmp($resolved_source, 'onboarding-', 11) === 0) {
+        ensure_auto_referral_link($resolved_source, 'Onboarding email: ' . ucwords(str_replace('-', ' ', substr($resolved_source, 11))));
+    } elseif ($resolved_source === MADE_WITH_ARGO_SOURCE && made_with_line_enabled()) {
+        ensure_auto_referral_link(MADE_WITH_ARGO_SOURCE, 'Made with Argo Books line');
     } elseif (strncmp($resolved_source, 'invgen-', 7) === 0) {
         $slug = substr($resolved_source, 7);
         $auto_name = $slug === 'tool'

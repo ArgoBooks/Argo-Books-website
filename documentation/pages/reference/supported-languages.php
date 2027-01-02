@@ -17,8 +17,9 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Select the "General" tab</li>
                 <li>Find the "Language" dropdown menu</li>
                 <li>Select your preferred language from the list</li>
+                <li>Click "Save"</li>
             </ol>
-            <p>The interface will update immediately after selecting a new language.</p>
+            <p>The interface switches to the new language as soon as you save.</p>
 
             <h2>Available Languages</h2>
             <p>The following languages are supported:</p>
@@ -86,9 +87,9 @@ include __DIR__ . '/../../docs-header.php';
             </div>
 
             <div class="page-navigation">
-                <a href="supported-currencies.php" class="nav-button prev">
+                <a href="supported-countries.php" class="nav-button prev">
                     <span class="nav-label">Previous</span>
-                    <span class="nav-title">&larr; Supported Currencies</span>
+                    <span class="nav-title">&larr; Supported Countries</span>
                 </a>
                 <a href="keyboard_shortcuts.php" class="nav-button next">
                     <span class="nav-label">Next</span>

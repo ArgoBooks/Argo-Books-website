@@ -76,6 +76,7 @@ if (!in_array($type, ['spreadsheet', 'bank'], true)) {
 require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../config/pricing.php';
 require_once __DIR__ . '/../../premium_entitlement.php';
+require_once __DIR__ . '/../../premium_trial.php';
 
 /**
  * Determine tier and validate identity.
@@ -140,9 +141,9 @@ function validateAndGetTier($pdo, $license_key, $device_id) {
     }
 
     if (!empty($device_id)) {
-        // Free tier via device ID
-        $identifier = 'device_' . hash('sha256', $device_id);
-        return ['tier' => 'free', 'limit' => $limit, 'identifier' => $identifier];
+        $deviceHash = hash('sha256', $device_id);
+        $tier = premium_trial_active($pdo, $deviceHash) ? 'premium' : 'free';
+        return ['tier' => $tier, 'limit' => $limit, 'identifier' => 'device_' . $deviceHash];
     }
 
     return null;

@@ -7,6 +7,7 @@
  */
 
 require_once __DIR__ . '/../../smtp_mailer.php';
+require_once __DIR__ . '/../../made_with_argo.php';
 
 class InvoiceEmailSender
 {
@@ -43,7 +44,10 @@ class InvoiceEmailSender
             $subject = $data['subject'];
             $htmlBody = $data['html'];
             $textBody = $data['text'] ?? strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>'], "\n", $htmlBody));
-            [$htmlBody, $textBody] = $this->withLoopFooter($htmlBody, $textBody);
+            // Only Premium sends invoices this way, and Premium documents carry no Argo Books line once the Made with Argo Books line is switched on.
+            if (!made_with_line_enabled()) {
+                [$htmlBody, $textBody] = $this->withLoopFooter($htmlBody, $textBody);
+            }
 
             // Strips CR/LF and control bytes from every value that reaches an email header, because the client supplies them and could inject Bcc through the mail() fallback.
             $headerSafe = static fn($v) => preg_replace('/[\r\n\x00-\x1f]+/', ' ', (string) $v);
@@ -154,18 +158,8 @@ class InvoiceEmailSender
             $mailer->addBCC($data['bcc']);
         }
 
-        // Handle PDF attachment
-        if (!empty($data['pdfAttachment'])) {
-            $pdfContent = base64_decode($data['pdfAttachment'], true);
-            if ($pdfContent === false) {
-                throw new \Exception('Invalid base64 PDF content');
-            }
-            // Sanitize filename to prevent header injection or path traversal
-            $filename = preg_replace('/[^a-zA-Z0-9._-]/', '_', $data['pdfFilename'] ?? 'invoice.pdf');
-            if ($filename === null || $filename === '' || !str_ends_with(strtolower($filename), '.pdf')) {
-                $filename = 'invoice.pdf';
-            }
-            $mailer->addStringAttachment($pdfContent, $filename, 'base64', 'application/pdf');
+        foreach (self::attachments($data) as $attachment) {
+            $mailer->addStringAttachment($attachment['content'], $attachment['name'], 'base64', $attachment['type']);
         }
 
         $mailer->send();
@@ -195,22 +189,43 @@ class InvoiceEmailSender
 
         $to = $this->formatAddress($toEmail, $toName);
 
-        if (!empty($data['pdfAttachment'])) {
-            // Sanitize filename to prevent header injection or path traversal
-            $safe_filename = preg_replace('/[^a-zA-Z0-9._-]/', '_', $data['pdfFilename'] ?? 'invoice.pdf');
-            if ($safe_filename === null || $safe_filename === '' || !str_ends_with(strtolower($safe_filename), '.pdf')) {
-                $safe_filename = 'invoice.pdf';
-            }
-            return $this->sendWithAttachment($to, $subject, $htmlBody, $textBody, $headers, $data['pdfAttachment'], $safe_filename);
+        $attachments = self::attachments($data);
+        if ($attachments) {
+            return $this->sendWithAttachments($to, $subject, $htmlBody, $headers, $attachments);
         }
 
         return mail($to, $subject, $htmlBody, implode("\r\n", $headers));
     }
 
-    /**
-     * Send email with PDF attachment using multipart MIME (mail() fallback only)
-     */
-    private function sendWithAttachment(string $to, string $subject, string $htmlBody, string $textBody, array $baseHeaders, string $pdfBase64, string $filename): bool
+    /** The invoice PDF and an e-invoice's XML file sent with the email, each named safely so a client can't inject a header or a path. */
+    public static function attachments(array $data): array
+    {
+        $kinds = [
+            ['pdfAttachment', 'pdfFilename', 'invoice.pdf', ['.pdf'], 'application/pdf', 'PDF'],
+            // Czech accounting programs recognise an ISDOC e-invoice by its .isdoc ending.
+            ['xmlAttachment', 'xmlFilename', 'invoice.xml', ['.xml', '.isdoc'], 'application/xml', 'XML'],
+        ];
+        $attachments = [];
+        foreach ($kinds as [$field, $nameField, $defaultName, $extensions, $type, $label]) {
+            if (empty($data[$field])) {
+                continue;
+            }
+            $content = base64_decode((string) $data[$field], true);
+            if ($content === false) {
+                throw new \Exception("Invalid base64 {$label} content");
+            }
+            $name = preg_replace('/[^a-zA-Z0-9._-]/', '_', (string) ($data[$nameField] ?? $defaultName));
+            $endsRight = $name !== null && array_filter($extensions, fn($extension) => str_ends_with(strtolower($name), $extension)) !== [];
+            if ($name === null || $name === '' || !$endsRight) {
+                $name = $defaultName;
+            }
+            $attachments[] = ['content' => $content, 'name' => $name, 'type' => $type];
+        }
+        return $attachments;
+    }
+
+    /** Sends the email with its attachments as multipart MIME, for the mail() fallback only. */
+    private function sendWithAttachments(string $to, string $subject, string $htmlBody, array $baseHeaders, array $attachments): bool
     {
         $boundary = bin2hex(random_bytes(16));
 
@@ -218,23 +233,18 @@ class InvoiceEmailSender
         $headers = array_filter($baseHeaders, fn($h) => !str_starts_with($h, 'Content-Type:'));
         $headers[] = 'Content-Type: multipart/mixed; boundary="' . $boundary . '"';
 
-        // Decode PDF
-        $pdfContent = base64_decode($pdfBase64, true);
-        if ($pdfContent === false) {
-            throw new \Exception('Invalid base64 PDF content');
-        }
-
-        // Build multipart message
         $body = "--{$boundary}\r\n";
         $body .= "Content-Type: text/html; charset=UTF-8\r\n";
         $body .= "Content-Transfer-Encoding: 8bit\r\n\r\n";
         $body .= $htmlBody . "\r\n\r\n";
 
-        $body .= "--{$boundary}\r\n";
-        $body .= "Content-Type: application/pdf; name=\"{$filename}\"\r\n";
-        $body .= "Content-Transfer-Encoding: base64\r\n";
-        $body .= "Content-Disposition: attachment; filename=\"{$filename}\"\r\n\r\n";
-        $body .= chunk_split(base64_encode($pdfContent)) . "\r\n";
+        foreach ($attachments as $attachment) {
+            $body .= "--{$boundary}\r\n";
+            $body .= "Content-Type: {$attachment['type']}; name=\"{$attachment['name']}\"\r\n";
+            $body .= "Content-Transfer-Encoding: base64\r\n";
+            $body .= "Content-Disposition: attachment; filename=\"{$attachment['name']}\"\r\n\r\n";
+            $body .= chunk_split(base64_encode($attachment['content'])) . "\r\n";
+        }
 
         $body .= "--{$boundary}--";
 

@@ -6,10 +6,11 @@
  * DELETE /api/portal/connect/{provider} - Disconnect a payment provider
  *
  * Requires API key authentication (Argo Books -> Server).
- * Provider must be one of: stripe, paypal, square.
+ * Provider must be one of: stripe, paypal, square, razorpay.
  */
 
 require_once __DIR__ . '/portal-helper.php';
+require_once __DIR__ . '/_razorpay_connect.php';
 require_once __DIR__ . '/../../vendor/autoload.php';
 
 set_portal_headers();
@@ -22,8 +23,8 @@ if (!$company) {
 
 // Get provider from URL (set by .htaccess rewrite rule)
 $provider = $_GET['provider'] ?? '';
-if (!in_array($provider, ['stripe', 'paypal', 'square'])) {
-    send_error_response(400, 'Invalid provider. Must be one of: stripe, paypal, square.', 'INVALID_PROVIDER');
+if (!in_array($provider, ['stripe', 'paypal', 'square', 'razorpay'])) {
+    send_error_response(400, 'Invalid provider. Must be one of: stripe, paypal, square, razorpay.', 'INVALID_PROVIDER');
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'DELETE') {
@@ -41,6 +42,15 @@ function initiate_connect(array $company, string $provider): void
     $is_production = ($_ENV['APP_ENV'] ?? 'sandbox') === 'production';
     $callbackBase = rtrim(env('SITE_URL', 'https://argorobots.com'), '/');
     $callbackUrl = "$callbackBase/api/portal/connect/callback/$provider";
+
+    if ($provider === 'razorpay') {
+        if (!razorpay_enabled()) {
+            send_error_response(503, 'Razorpay is not available yet.', 'PROVIDER_UNSUPPORTED');
+        }
+        if (!razorpay_configured()) {
+            send_error_response(500, 'Razorpay is not configured on the server.', 'PROVIDER_NOT_CONFIGURED');
+        }
+    }
 
     // Generate CSRF state token
     $state = bin2hex(random_bytes(32));
@@ -166,6 +176,11 @@ function initiate_connect(array $company, string $provider): void
             }
             $authUrl = "$squareBase/oauth2/authorize?" . http_build_query($squareParams, '', '&', PHP_QUERY_RFC3986);
             break;
+
+        case 'razorpay':
+            razorpay_set_connect_error($pdo, (int) $company['id'], null);
+            $authUrl = razorpay_authorize_url($state);
+            break;
     }
 
     send_json_response(200, [
@@ -199,10 +214,17 @@ function disconnect_provider(array $company, string $provider): void
                 'UPDATE portal_companies SET square_merchant_id = NULL, square_access_token = NULL, square_location_id = NULL, square_email = NULL, updated_at = NOW() WHERE id = ?'
             );
             break;
+        case 'razorpay':
+            $stmt = null;
+            break;
     }
 
     try {
-        $stmt->execute([$company['id']]);
+        if ($stmt === null) {
+            razorpay_disconnect($pdo, (int) $company['id']);
+        } else {
+            $stmt->execute([$company['id']]);
+        }
     } catch (\PDOException $e) {
         error_log('Portal disconnect DB error (' . $provider . '): ' . $e->getMessage());
         send_error_response(500, 'Failed to disconnect ' . $provider . '. Please try again.', 'DISCONNECT_FAILED');
@@ -211,11 +233,12 @@ function disconnect_provider(array $company, string $provider): void
     // Re-fetch company to return the updated connected providers state
     $stmtRefresh = $pdo->prepare(
         'SELECT stripe_account_id, stripe_email, paypal_merchant_id, paypal_email,
-                square_merchant_id, square_email
+                square_merchant_id, square_email,
+                razorpay_account_id, razorpay_mode, razorpay_connect_error
          FROM portal_companies WHERE id = ? LIMIT 1'
     );
     $stmtRefresh->execute([$company['id']]);
-    $updated = $stmtRefresh->fetch();
+    $updated = $stmtRefresh->fetch() ?: [];
 
     $connectedProviders = [
         'stripeConnected' => !empty($updated['stripe_account_id']),
@@ -224,7 +247,7 @@ function disconnect_provider(array $company, string $provider): void
         'paypalEmail' => $updated['paypal_email'] ?? null,
         'squareConnected' => !empty($updated['square_merchant_id']),
         'squareEmail' => $updated['square_email'] ?? null,
-    ];
+    ] + razorpay_connected_provider_fields($updated);
 
     send_json_response(200, [
         'success' => true,
@@ -234,6 +257,7 @@ function disconnect_provider(array $company, string $provider): void
             !empty($updated['stripe_account_id']) ? 'stripe' : null,
             !empty($updated['paypal_merchant_id']) ? 'paypal' : null,
             !empty($updated['square_merchant_id']) ? 'square' : null,
+            razorpay_enabled() && razorpay_is_connected($updated) ? 'razorpay' : null,
         ])),
         'timestamp' => date('c')
     ]);

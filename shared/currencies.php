@@ -34,6 +34,7 @@ function argo_currencies_all(): array
         'BDT' => ['name' => 'Bangladeshi Taka',          'symbol' => 'Tk',   'locale' => 'en-BD', 'decimals' => 2],
         'BGN' => ['name' => 'Bulgarian Lev',             'symbol' => 'лв',   'locale' => 'bg-BG', 'decimals' => 2],
         'BRL' => ['name' => 'Brazilian Real',            'symbol' => 'R$',   'locale' => 'pt-BR', 'decimals' => 2],
+        'BWP' => ['name' => 'Botswana Pula',             'symbol' => 'P',    'locale' => 'en-BW', 'decimals' => 2],
         'BYN' => ['name' => 'Belarusian Ruble',          'symbol' => 'Br',   'locale' => 'be-BY', 'decimals' => 2],
         'CAD' => ['name' => 'Canadian Dollar',           'symbol' => '$',    'locale' => 'en-CA', 'decimals' => 2],
         'CHF' => ['name' => 'Swiss Franc',               'symbol' => 'CHF',  'locale' => 'de-CH', 'decimals' => 2],
@@ -52,6 +53,7 @@ function argo_currencies_all(): array
         'ILS' => ['name' => 'Israeli Shekel',            'symbol' => '₪',    'locale' => 'he-IL', 'decimals' => 2],
         'INR' => ['name' => 'Indian Rupee',              'symbol' => '₹',    'locale' => 'en-IN', 'decimals' => 2],
         'ISK' => ['name' => 'Icelandic Króna',           'symbol' => 'kr',   'locale' => 'is-IS', 'decimals' => 0],
+        'JMD' => ['name' => 'Jamaican Dollar',           'symbol' => 'J$',   'locale' => 'en-JM', 'decimals' => 2],
         'JPY' => ['name' => 'Japanese Yen',              'symbol' => '¥',    'locale' => 'ja-JP', 'decimals' => 0],
         'KES' => ['name' => 'Kenyan Shilling',           'symbol' => 'KSh',  'locale' => 'en-KE', 'decimals' => 2],
         'KRW' => ['name' => 'South Korean Won',          'symbol' => '₩',    'locale' => 'ko-KR', 'decimals' => 0],
@@ -76,11 +78,13 @@ function argo_currencies_all(): array
         'SGD' => ['name' => 'Singapore Dollar',          'symbol' => 'S$',   'locale' => 'en-SG', 'decimals' => 2],
         'THB' => ['name' => 'Thai Baht',                 'symbol' => 'THB',  'locale' => 'th-TH', 'decimals' => 2],
         'TRY' => ['name' => 'Turkish Lira',              'symbol' => '₺',    'locale' => 'tr-TR', 'decimals' => 2],
+        'TTD' => ['name' => 'Trinidad and Tobago Dollar', 'symbol' => 'TT$', 'locale' => 'en-TT', 'decimals' => 2],
         'TWD' => ['name' => 'Taiwan Dollar',             'symbol' => 'NT$',  'locale' => 'zh-TW', 'decimals' => 2],
         'UAH' => ['name' => 'Ukrainian Hryvnia',         'symbol' => '₴',    'locale' => 'uk-UA', 'decimals' => 2],
         'USD' => ['name' => 'US Dollar',                 'symbol' => '$',    'locale' => 'en-US', 'decimals' => 2],
         'VND' => ['name' => 'Vietnamese Dong',           'symbol' => '₫',    'locale' => 'vi-VN', 'decimals' => 0],
         'ZAR' => ['name' => 'South African Rand',        'symbol' => 'R',    'locale' => 'en-ZA', 'decimals' => 2],
+        'ZWG' => ['name' => 'Zimbabwe Gold',             'symbol' => 'ZiG',  'locale' => 'en-ZW', 'decimals' => 2],
     ];
     return $all;
 }
@@ -123,6 +127,28 @@ function argo_currency_display_symbol(string $code): string
 }
 
 /**
+ * The digits of an amount, to two decimals, grouped the way the currency's readers expect.
+ *
+ * Rupees use lakh and crore grouping, so 125000 reads 1,25,000.00 and 12345678.9 reads
+ * 1,23,45,678.90. Every other currency gets number_format()'s 125,000.00.
+ */
+function argo_currency_number_format(float $amount, string $code): string
+{
+    $formatted = number_format($amount, 2);
+    if ($code !== 'INR') {
+        return $formatted;
+    }
+
+    $sign = str_starts_with($formatted, '-') ? '-' : '';
+    [$whole, $fraction] = explode('.', number_format(abs($amount), 2, '.', ''));
+    if (strlen($whole) > 3) {
+        $whole = preg_replace('/\B(?=(\d{2})+$)/', ',', substr($whole, 0, -3)) . ',' . substr($whole, -3);
+    }
+
+    return $sign . $whole . '.' . $fraction;
+}
+
+/**
  * Render the standard <option> set: a "Common" optgroup, then all currencies.
  *
  * No option carries `selected`. USD leads the Common group, so the browser's
@@ -144,4 +170,26 @@ function argo_currency_options(): string
         $html .= $option($code);
     }
     return $html . '</optgroup>';
+}
+
+/** The currency a country uses, keyed by its two-letter code; it mirrors CurrencyCountryMatcher.cs in the desktop app. */
+function argo_country_currency(string $countryCode): ?string
+{
+    static $map = [
+        'US' => 'USD', 'PR' => 'USD', 'CA' => 'CAD', 'GB' => 'GBP', 'AU' => 'AUD', 'CH' => 'CHF',
+        'LI' => 'CHF', 'CN' => 'CNY', 'JP' => 'JPY', 'KR' => 'KRW', 'TW' => 'TWD', 'BR' => 'BRL',
+        'RU' => 'RUB', 'UA' => 'UAH', 'TR' => 'TRY', 'PL' => 'PLN', 'CZ' => 'CZK', 'HU' => 'HUF',
+        'RO' => 'RON', 'RS' => 'RSD', 'BA' => 'BAM', 'MK' => 'MKD', 'BY' => 'BYN', 'AL' => 'ALL',
+        'IS' => 'ISK', 'NO' => 'NOK', 'SE' => 'SEK', 'DK' => 'DKK', 'IN' => 'INR', 'AE' => 'AED',
+        'AR' => 'ARS', 'BD' => 'BDT', 'BW' => 'BWP', 'JM' => 'JMD', 'TT' => 'TTD', 'CL' => 'CLP',
+        'CO' => 'COP', 'EG' => 'EGP', 'GH' => 'GHS', 'HK' => 'HKD', 'ID' => 'IDR', 'IL' => 'ILS',
+        'KE' => 'KES', 'LK' => 'LKR', 'MA' => 'MAD', 'MX' => 'MXN', 'MY' => 'MYR', 'NG' => 'NGN',
+        'NZ' => 'NZD', 'PE' => 'PEN', 'PH' => 'PHP', 'PK' => 'PKR', 'QA' => 'QAR', 'SA' => 'SAR',
+        'SG' => 'SGD', 'TH' => 'THB', 'VN' => 'VND', 'ZA' => 'ZAR', 'AT' => 'EUR', 'BE' => 'EUR',
+        'BG' => 'EUR', 'HR' => 'EUR', 'CY' => 'EUR', 'EE' => 'EUR', 'FI' => 'EUR', 'FR' => 'EUR',
+        'DE' => 'EUR', 'GR' => 'EUR', 'IE' => 'EUR', 'IT' => 'EUR', 'LV' => 'EUR', 'LT' => 'EUR',
+        'LU' => 'EUR', 'MT' => 'EUR', 'NL' => 'EUR', 'PT' => 'EUR', 'SK' => 'EUR', 'SI' => 'EUR',
+        'ES' => 'EUR', 'AD' => 'EUR', 'MC' => 'EUR', 'SM' => 'EUR', 'ME' => 'EUR', 'ZW' => 'ZWG',
+    ];
+    return $map[strtoupper($countryCode)] ?? null;
 }

@@ -2,7 +2,7 @@
 // compare/mockups/quickbooks-payroll-alternatives.php
 //
 // Decorative cost chart for the QuickBooks Payroll comparison, included by
-// compare/compare-page.php inside .diff-mockup. Reads $argo_monthly and the
+// compare/compare-page.php inside .diff-mockup. Reads $argo_payroll_monthly and the
 // $qbo_/$qbp_ variables declared in the matching data file; both are included
 // at global scope by the template.
 //
@@ -16,7 +16,7 @@ $scale = 380 / max($stack, 1); // Widest bar fills the usable width.
 
 $w_payroll = $qbp_base * $scale;
 $w_heads   = $per_total * $scale;
-$w_argo    = max(4, $argo_monthly * $scale);
+$w_argo    = max(4, $argo_payroll_monthly * $scale);
 ?>
 <!-- Decorative cost comparison. aria-hidden so it adds no
                              indexable text (no duplicate-content/SEO impact). -->
@@ -35,9 +35,9 @@ $w_argo    = max(4, $argo_monthly * $scale);
                                 <text x="40" y="80" font-size="14" fill="#0f172a">Cheapest bundle with payroll, then a fee for every person.</text>
 
                                 <!-- Argo Books -->
-                                <text x="40" y="150" font-size="13" font-weight="600" fill="#0f172a">Argo Books Premium</text>
+                                <text x="40" y="150" font-size="13" font-weight="600" fill="#0f172a">Argo Books Premium with payroll</text>
                                 <rect x="40" y="162" width="<?= $w_argo ?>" height="34" rx="5" fill="#3f63e8"/>
-                                <text x="<?= 40 + $w_argo + 12 ?>" y="184" font-size="14" font-weight="700" fill="#0f172a">$<?= $argo_monthly ?></text>
+                                <text x="<?= 40 + $w_argo + 12 ?>" y="184" font-size="14" font-weight="700" fill="#0f172a">$<?= $argo_payroll_monthly ?></text>
                                 <text x="40" y="218" font-size="12" fill="#64748b">Books and Canadian payroll, one charge</text>
 
                                 <!-- QuickBooks stack -->

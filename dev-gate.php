@@ -11,7 +11,16 @@
  * remembers the credentials for the rest of the browser session.
  */
 
-if (($_SERVER['HTTP_HOST'] ?? '') === 'dev.argorobots.com') {
+// The Shopify app and the Square and Qonto feeds check their own session token, HMAC, OAuth state or bearer token, and neither the providers nor the desktop can answer a password prompt.
+$devGateScript = (string) ($_SERVER['SCRIPT_NAME'] ?? '');
+$devGateSelfAuthenticated = str_starts_with($devGateScript, '/shopify/')
+    || $devGateScript === '/webhooks/shopify.php'
+    || str_starts_with($devGateScript, '/api/shopify/')
+    || str_starts_with($devGateScript, '/api/feeds/')
+    || $devGateScript === '/webhooks/square-feed.php'
+    || $devGateScript === '/webhooks/qonto-feed.php';
+
+if (($_SERVER['HTTP_HOST'] ?? '') === 'dev.argorobots.com' && !$devGateSelfAuthenticated) {
 
     $expected_user = 'Admin';
     // bcrypt hash of the staging password (verified, never stored as plaintext).
@@ -44,3 +53,5 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'dev.argorobots.com') {
         exit;
     }
 }
+
+unset($devGateScript, $devGateSelfAuthenticated);

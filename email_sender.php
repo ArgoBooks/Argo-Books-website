@@ -2,6 +2,8 @@
 
 require_once __DIR__ . '/smtp_mailer.php';
 require_once __DIR__ . '/config/pricing.php';
+require_once __DIR__ . '/premium_entitlement.php';
+require_once __DIR__ . '/resources/includes/i18n.php';
 
 /**
  * Strip CR/LF and the rest of the ASCII control range from any value that
@@ -115,9 +117,10 @@ function _premium_feature_list_items($prefix = '')
  * @param array       $extra_headers Optional associative array of additional headers (added to the SMTP message via addCustomHeader, and to the mail() fallback's header block)
  * @param string|null $preheader     Optional inbox-preview snippet; rendered as a hidden element so it appears next to the subject in most mail clients without being visible in the body.
  * @param string|null &$message_id   Out-parameter: receives the RFC 822 Message-ID of the sent email (with angle brackets), or null if the send failed. Pass an existing variable to capture; ignore otherwise. Used by the outreach follow-up sender so a follow-up can thread to the original via In-Reply-To / References.
+ * @param string|null $text_body     Optional plain-text alternative, sent beside the HTML on the SMTP path only, as argo_send_html_email() does.
  * @return bool                      True if successful, false otherwise
  */
-function send_styled_email($to_email, $subject, $body_content, $header_style = '', $from_email = null, $from_name = null, $reply_to = null, $extra_headers = [], $preheader = null, &$message_id = null)
+function send_styled_email($to_email, $subject, $body_content, $header_style = '', $from_email = null, $from_name = null, $reply_to = null, $extra_headers = [], $preheader = null, &$message_id = null, $text_body = null)
 {
     // sanitize_header_value() strips CR/LF and ASCII control chars so user-controlled fields can't inject Bcc/Cc/etc into the mail() fallback's concatenated header string.
     $to_email = sanitize_header_value($to_email);
@@ -184,6 +187,9 @@ function send_styled_email($to_email, $subject, $body_content, $header_style = '
             $mailer->addReplyTo($reply_to ?? 'support@argorobots.com');
             $mailer->Subject = $subject;
             $mailer->Body = $email_body;
+            if ($text_body !== null && trim((string) $text_body) !== '') {
+                $mailer->AltBody = (string) $text_body;
+            }
             $mailer->MessageID = $generated_message_id;
             if (!empty($extra_headers) && is_array($extra_headers)) {
                 foreach ($extra_headers as $name => $value) {
@@ -806,20 +812,26 @@ function send_new_report_notification($email, $report_id, $content_type, $violat
 /**
  * Welcome a new Premium subscriber with their license key; Stripe sends the payment receipt itself.
  */
-function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate)
+function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate, string $plan = 'premium')
 {
     $billingText = $billing === 'yearly' ? 'Yearly' : 'Monthly';
     $renewalDate = date('F j, Y', strtotime($endDate));
     $site_url = site_url();
+    $planName = premium_plan_name($plan);
     $featureList = _premium_feature_list_items('✓ ');
+    if (premium_plan_tier($plan) === 'premium_payroll') {
+        foreach (get_plan_features()['premium_payroll']['features'] as $feature) {
+            $featureList .= '<li>✓ ' . render_feature_label($feature) . '</li>';
+        }
+    }
 
     $body = <<<HTML
-        <h1>Welcome to Argo Books Premium</h1>
+        <h1>Welcome to Argo Books {$planName}</h1>
         <p>Thank you for subscribing! Here is your license key:</p>
 
         <div class="license-key">{$subscriptionId}</div>
 
-        <h2>How to turn on Premium</h2>
+        <h2>How to turn on {$planName}</h2>
         <ol>
             <li>Open Argo Books on your computer</li>
             <li>Click the blue <strong>Upgrade</strong> button in the top right corner</li>
@@ -830,7 +842,7 @@ function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate)
         <table class="details-table">
             <tr>
                 <td><strong>Plan</strong></td>
-                <td>{$billingText}</td>
+                <td>{$planName}, {$billingText}</td>
             </tr>
             <tr>
                 <td><strong>Next renewal</strong></td>
@@ -848,7 +860,7 @@ function send_premium_welcome_email($email, $subscriptionId, $billing, $endDate)
         <p>Have a question or some feedback? Just reply to this email or reach me at <a href="mailto:contact@argorobots.com">contact@argorobots.com</a>. I read every message, and I'm always looking for ways to make Argo Books better.</p>
         HTML;
 
-    return send_styled_email($email, 'Your Argo Books Premium License Key', $body, 'premium');
+    return send_styled_email($email, "Your Argo Books {$planName} License Key", $body, 'premium');
 }
 
 /**
@@ -1100,23 +1112,25 @@ function send_free_subscription_key_email($email, $subscriptionKey, $durationMon
     return send_styled_email($email, 'Your Free Argo Books Premium Key', $body, 'premium');
 }
 
-/** Emails a phone visitor the download page link so they can open it on their computer. */
-function send_download_link_email(string $email, string $link): bool
+/** Emails a phone visitor the download page link, in the language of the page they asked from, so they can open it on their computer. */
+function send_download_link_email(string $email, string $link, string $lang = 'en'): bool
 {
     $safeLink = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');
+    $say = fn(string $key): string => htmlspecialchars(t_in($lang, $key), ENT_QUOTES, 'UTF-8');
+    $subject = t_in($lang, 'email.download_link_subject');
 
     $body = <<<HTML
-        <h1>Your Argo Books download link</h1>
-        <p>You asked for this link on your phone. Open this email on your computer and download Argo Books from there. It runs on Windows, Mac and Linux, and it's free to start.</p>
+        <h1>{$say('email.download_link_subject')}</h1>
+        <p>{$say('email.download_link_text')}</p>
 
         <div class="button-container">
-            <a href="{$safeLink}" class="button">Download Argo Books</a>
+            <a href="{$safeLink}" class="button">{$say('email.download_link_button')}</a>
         </div>
 
-        <p class="text-muted">If you didn't ask for this, you can ignore this email. We won't email you again.</p>
+        <p class="text-muted">{$say('email.download_link_ignore')}</p>
         HTML;
 
-    return send_styled_email($email, 'Your Argo Books download link', $body, '', null, null, null, [], 'Open this on your computer to download Argo Books.');
+    return send_styled_email($email, $subject, $body, '', null, null, null, [], t_in($lang, 'email.download_link_preheader'));
 }
 
 /**

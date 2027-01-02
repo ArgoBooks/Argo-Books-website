@@ -284,6 +284,13 @@ body {
   transform: translateX(4px);
 }
 
+/* A tile that leads to two places lists both links on one row. */
+.feature-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
 /* The /features/ grid only. Twelve tiles two-across made the page mostly
    scrolling, so it goes three-across on desktop with a tighter tile. The same
    classes are used on About, Integrations and the subscription page, which

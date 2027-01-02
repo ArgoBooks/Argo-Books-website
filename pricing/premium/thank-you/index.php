@@ -57,7 +57,8 @@ $hide_offer_bar = true;
         </div>
 
         <?php if ($subscription !== null): ?>
-            <h1>Premium is active</h1>
+            <?php $planName = premium_plan_name((string) ($subscription['plan_tier'] ?? 'premium')); ?>
+            <h1><?= htmlspecialchars($planName) ?> is active</h1>
             <p class="subtitle">Enter the license key below in Argo Books to turn on Premium features. We've also emailed it to you.</p>
 
             <div class="subscription-details">
@@ -75,7 +76,7 @@ $hide_offer_bar = true;
                 </div>
                 <div class="detail-row">
                     <span class="detail-label">Plan</span>
-                    <span class="detail-value"><?= $subscription['billing_cycle'] === 'yearly' ? 'Yearly' : 'Monthly' ?></span>
+                    <span class="detail-value"><?= htmlspecialchars($planName) ?>, <?= $subscription['billing_cycle'] === 'yearly' ? 'Yearly' : 'Monthly' ?></span>
                 </div>
                 <div class="detail-row">
                     <span class="detail-label">Status</span>

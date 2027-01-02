@@ -14,6 +14,8 @@ require_once __DIR__ . '/../../config/pricing.php';
 require_once __DIR__ . '/../../premium_entitlement.php';
 require_once __DIR__ . '/../../shared/currencies.php';
 require_once __DIR__ . '/_provider_amounts.php';
+require_once __DIR__ . '/_razorpay.php';
+require_once __DIR__ . '/../../made_with_argo.php';
 
 /**
  * Generate a cryptographically secure token (48-character hex string = 192 bits of entropy)
@@ -180,6 +182,24 @@ function enforce_payment_rate_limit(): void
     }
 }
 
+/** The plan the business was on when it last published the invoice, read only while the line is switched on; null when the app named none. */
+function portal_invoice_free_plan(PDO $pdo, int $invoiceRowId): ?bool
+{
+    if (!made_with_line_enabled()) {
+        return null;
+    }
+    try {
+        $stmt = $pdo->prepare('SELECT free_plan FROM portal_invoices WHERE id = ? LIMIT 1');
+        $stmt->execute([$invoiceRowId]);
+        $row = $stmt->fetch();
+    } catch (PDOException $e) {
+        // An email still goes out with its usual footer when the plan cannot be read.
+        error_log('portal_invoice_free_plan: ' . $e->getMessage());
+        return null;
+    }
+    return $row ? made_with_line_stored_plan($row) : null;
+}
+
 /**
  * Get invoice data by invoice token (for customer-facing page)
  *
@@ -196,7 +216,7 @@ function get_invoice_by_token(string $token): ?array
     $stmt = $pdo->prepare(
         'SELECT pi.*, pc.company_name, pc.company_logo_url,
                 pc.stripe_account_id, pc.paypal_merchant_id,
-                pc.square_merchant_id
+                pc.square_merchant_id, pc.razorpay_account_id, pc.razorpay_mode
          FROM portal_invoices pi
          JOIN portal_companies pc ON pi.company_id = pc.id
          WHERE pi.invoice_token = ?
@@ -230,7 +250,7 @@ function get_invoices_by_customer_token(string $customerToken): array
     $stmt = $pdo->prepare(
         'SELECT pi.company_id, pc.company_name, pc.company_logo_url,
                 pc.stripe_account_id, pc.paypal_merchant_id,
-                pc.square_merchant_id
+                pc.square_merchant_id, pc.razorpay_account_id, pc.razorpay_mode
          FROM portal_invoices pi
          JOIN portal_companies pc ON pi.company_id = pc.id
          WHERE pi.customer_token = ?
@@ -478,6 +498,9 @@ function get_available_payment_methods(array $company): array
     if (!empty($company['square_merchant_id'])) {
         $methods[] = 'square';
     }
+    if (razorpay_enabled() && razorpay_is_connected($company)) {
+        $methods[] = 'razorpay';
+    }
 
     return $methods;
 }
@@ -590,6 +613,7 @@ function set_portal_headers(): void
  *   - invoiceUrl: Full URL to view/pay the invoice
  *   - portalUrl: Full URL to the customer's portal (optional)
  *   - canPay: bool, whether a provider is connected, which decides the button's wording
+ *   - freePlan: ?bool, whether the business is on the free plan, which ends the email with the "Made with Argo Books" line
  * @return array Result with 'success' and 'message'
  */
 function send_invoice_notification(array $params): array
@@ -627,7 +651,7 @@ function send_invoice_notification(array $params): array
         : 0.0;
     $headlineAmount = $balanceFloat + $processingFee;
     $headlineLabel = $processingFee > 0 ? 'Amount to Pay' : 'Amount Due';
-    $formattedAmount = $currencySymbol . number_format($headlineAmount, 2) . ' ' . $currency;
+    $formattedAmount = $currencySymbol . argo_currency_number_format($headlineAmount, $currency) . ' ' . $currency;
     $formattedDueDate = $dueDate ? date('F j, Y', strtotime($dueDate)) : '';
     $subject = "Invoice {$invoiceId} from {$companyName}";
 
@@ -648,6 +672,7 @@ function send_invoice_notification(array $params): array
         'detailRows' => $detailRows,
         'ctaButton' => ['url' => $invoiceUrl, 'text' => $canPay ? 'View & Pay Invoice' : 'View Invoice', 'color' => '#2563eb'],
         'closingHtml' => 'If you have any questions about this invoice, please contact ' . $safeCompany . ' directly.',
+        'madeWithLine' => made_with_line_for($params['freePlan'] ?? null),
     ]);
 
     try {
@@ -688,6 +713,7 @@ function send_invoice_notification(array $params): array
  *   - daysOverdue: int, shown as a detail row
  *   - replyToEmail: optional verified owner address, so "I already paid"
  *     replies reach the merchant instead of the noreply mailbox
+ *   - freePlan: ?bool, the plan stored with the invoice, which ends the email with the "Made with Argo Books" line on the free plan
  * @return array Result with 'success' and 'message'
  */
 function send_invoice_reminder(array $params): array
@@ -727,7 +753,7 @@ function send_invoice_reminder(array $params): array
         : 0.0;
     $headlineAmount = $balanceFloat + $processingFee;
     $headlineLabel = $processingFee > 0 ? 'Amount to Pay' : 'Amount Due';
-    $formattedAmount = $currencySymbol . number_format($headlineAmount, 2) . ' ' . $currency;
+    $formattedAmount = $currencySymbol . argo_currency_number_format($headlineAmount, $currency) . ' ' . $currency;
     $formattedDueDate = $dueDate ? date('F j, Y', strtotime($dueDate)) : '';
 
     $subjects = [
@@ -766,6 +792,7 @@ function send_invoice_reminder(array $params): array
         'detailRows' => $detailRows,
         'ctaButton' => ['url' => $invoiceUrl, 'text' => $canPay ? 'View & Pay Invoice' : 'View Invoice', 'color' => '#d97706'],
         'closingHtml' => $closing,
+        'madeWithLine' => made_with_line_for($params['freePlan'] ?? null),
     ]);
 
     try {
@@ -806,6 +833,7 @@ function send_invoice_reminder(array $params): array
  *   - currency: Currency code (USD, CAD, etc.)
  *   - referenceNumber: Payment reference number
  *   - paymentMethod: Payment method used (stripe, paypal, square)
+ *   - freePlan: ?bool, the plan stored with the invoice, which ends the email with the "Made with Argo Books" line on the free plan
  * @return array Result with 'success' and 'message'
  */
 function send_payment_confirmation(array $params): array
@@ -829,7 +857,7 @@ function send_payment_confirmation(array $params): array
     $companyName = preg_replace('/[\r\n\x00-\x1F]/', '', $companyName);
 
     $currencySymbol = argo_currency_display_symbol($currency);
-    $formattedAmount = $currencySymbol . number_format(floatval($amount), 2) . ' ' . $currency;
+    $formattedAmount = $currencySymbol . argo_currency_number_format(floatval($amount), $currency) . ' ' . $currency;
     $subject = "Payment Confirmation - Invoice {$invoiceId}";
 
     $methodLabels = [
@@ -856,6 +884,7 @@ function send_payment_confirmation(array $params): array
         'detailRows' => $detailRows,
         'ctaButton' => null,
         'closingHtml' => 'If you have any questions about this payment, please contact ' . $safeCompany . ' directly.',
+        'madeWithLine' => made_with_line_for($params['freePlan'] ?? null),
     ]);
 
     try {
@@ -950,7 +979,7 @@ function send_owner_payment_notification(array $params): array
     // The invoice is credited with the payment minus the processing fee, the same split record_portal_payment applies to balance_due.
     $invoiceAmount = max(0, $amount - $processingFee);
 
-    $amountSafe = htmlspecialchars($currencySymbol . number_format($invoiceAmount, 2) . ' ' . $currency);
+    $amountSafe = htmlspecialchars($currencySymbol . argo_currency_number_format($invoiceAmount, $currency) . ' ' . $currency);
     $invoiceSafe = htmlspecialchars($invoiceId);
     $customerSafe = $customerName !== '' ? htmlspecialchars($customerName) : 'A customer';
     $referenceSafe = htmlspecialchars($referenceNumber);
@@ -958,7 +987,7 @@ function send_owner_payment_notification(array $params): array
 
     $feeLine = '';
     if ($processingFee > 0) {
-        $feeSafe = htmlspecialchars($currencySymbol . number_format($processingFee, 2));
+        $feeSafe = htmlspecialchars($currencySymbol . argo_currency_number_format($processingFee, $currency));
         $feeLine = "<p>A processing fee of <strong>$feeSafe</strong> was collected on top of this and is not applied to the invoice balance.</p>";
     }
 
@@ -992,6 +1021,7 @@ HTML;
  *   - detailRows:     array   List of [label, valueHtml, valueStyle?] rows
  *   - ctaButton:      array|null  ['url' => ..., 'text' => ..., 'color' => ...]
  *   - closingHtml:    string  Closing paragraph HTML (above footer)
+ *   - madeWithLine:   bool    Ends the email with the "Made with Argo Books" line in place of "Powered by Argo Books"
  */
 function build_portal_email_html(array $params): string
 {
@@ -1041,6 +1071,10 @@ function build_portal_email_html(array $params): string
 
     $greeting = 'Hi' . ($greetingName !== '' ? ' ' . $greetingName : '') . ',';
 
+    $footerHtml = !empty($params['madeWithLine'])
+        ? made_with_line_email_html()
+        : 'Powered by <a href="' . site_url('downloads/?source=loop-portal-email') . '" style="color: #2563eb; text-decoration: none;">Argo Books</a>';
+
     return '<!DOCTYPE html>
 <html>
 <head>
@@ -1083,7 +1117,7 @@ function build_portal_email_html(array $params): string
                     <tr>
                         <td style="padding: 20px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
                             <p style="margin: 0; font-size: 12px; color: #9ca3af;">
-                                Powered by <a href="' . site_url() . '" style="color: #2563eb; text-decoration: none;">Argo Books</a>
+                                ' . $footerHtml . '
                             </p>
                         </td>
                     </tr>

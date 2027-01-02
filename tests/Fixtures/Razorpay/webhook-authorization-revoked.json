@@ -1,0 +1,6 @@
+{
+  "event": "account.app.authorization_revoked",
+  "account_id": "acc_Dhk2qDbmu6FwZH",
+  "contains": [],
+  "created_at": 1678282666
+}

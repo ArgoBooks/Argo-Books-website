@@ -52,6 +52,7 @@ $action = $input['action'];
 require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../../config/pricing.php';
 require_once __DIR__ . '/../../premium_entitlement.php';
+require_once __DIR__ . '/../../premium_trial.php';
 
 /**
  * Determine tier and validate identity.
@@ -99,9 +100,11 @@ function validateAndGetTier($pdo, $license_key, $device_id) {
     }
 
     if (!empty($device_id)) {
-        // Free tier via device ID
-        $identifier = 'device_' . hash('sha256', $device_id);
-        return ['tier' => 'free', 'limit' => $free_limit, 'identifier' => $identifier];
+        $deviceHash = hash('sha256', $device_id);
+        if (premium_trial_active($pdo, $deviceHash)) {
+            return ['tier' => 'premium', 'limit' => PHP_INT_MAX, 'identifier' => 'device_' . $deviceHash];
+        }
+        return ['tier' => 'free', 'limit' => $free_limit, 'identifier' => 'device_' . $deviceHash];
     }
 
     return null;

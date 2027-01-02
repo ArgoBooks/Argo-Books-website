@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/site-base-path.php';
+require_once __DIR__ . '/../includes/i18n.php';
 $base = site_base_path();
 
 // Pages that are themselves the download destination set $hide_header_cta = true.
@@ -7,18 +8,21 @@ $show_header_cta = empty($hide_header_cta);
 
 // The visitor's referral lives in the session, so pages without one skip the offer bar, as do pages that set $hide_offer_bar and visitors who closed it.
 $header_offer_days = 0;
+$header_offer_text = null;
 if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_status() === PHP_SESSION_ACTIVE) {
   require_once __DIR__ . '/../../premium_referral_offer.php';
   $header_offer_days = premium_referral_trial_days();
+  $header_offer_text = $header_offer_days > 0 ? premium_referral_offer_text($header_offer_days)['bar']
+    : (premium_referral_half_price() !== null ? premium_referral_half_price_text()['bar'] : null);
 }
 ?>
-<?php if ($header_offer_days > 0): ?>
+<?php if ($header_offer_text !== null): ?>
 <div class="offer-bar" id="offer-bar">
   <p class="offer-bar-text">
-    <span><?= htmlspecialchars(premium_referral_offer_text($header_offer_days)['bar']) ?></span>
-    <a class="offer-bar-link" href="<?= $base ?>pricing/">See Premium</a>
+    <span><?= htmlspecialchars($header_offer_text) ?></span>
+    <a class="offer-bar-link" href="<?= $base . site_page_path('pricing/') ?>"><?= t('offer.see_premium') ?></a>
   </p>
-  <button type="button" class="offer-bar-close" aria-label="Close">
+  <button type="button" class="offer-bar-close" aria-label="<?= t('offer.close') ?>">
     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
   </button>
 </div>
@@ -29,16 +33,16 @@ if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_statu
 
 <div class="header-inner">
   <!-- LOGO -->
-  <a href="<?= $base ?>">
-    <img class="logo" id="logo" alt="Argo Books Logo" src="<?= $base ?>resources/images/argo-logo/argo-logo-white.png">
+  <a href="<?= $base . site_home_path() ?>">
+    <img class="logo" id="logo" alt="<?= t('site.logo_alt') ?>" src="<?= $base ?>resources/images/argo-logo/argo-logo-white.png">
   </a>
 
   <div class="menu-container" id="menu-container">
     <!-- MENU -->
-    <nav aria-label="Main navigation">
+    <nav aria-label="<?= t('nav.main') ?>">
       <ul class="menu">
         <li class="has-dropdown">
-          <a class="features" href="<?= $base ?>features/">Features
+          <a class="features" href="<?= $base ?>features/"><?= t('nav.features') ?>
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6,9 12,15 18,9"/></svg>
           </a>
           <div class="dropdown-menu">
@@ -46,28 +50,28 @@ if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_statu
               <div class="dropdown-side">
                 <div class="dropdown-columns">
                   <div class="dropdown-col">
-                    <span class="dropdown-col-header">Automation</span>
-                    <a class="dropdown-item" href="<?= $base ?>features/receipt-scanning/">Receipt Scanning</a>
-                    <a class="dropdown-item" href="<?= $base ?>features/bank-statement-import/">Bank Statement Import</a>
-                    <a class="dropdown-item" href="<?= $base ?>features/spreadsheet-import/">Spreadsheet Import</a>
-                    <a class="dropdown-item" href="<?= $base ?>features/predictive-analytics/">Predictive Analytics</a>
+                    <span class="dropdown-col-header"><?= t('nav.automation') ?></span>
+                    <a class="dropdown-item" href="<?= $base ?>features/receipt-scanning/"><?= t('feature.receipt_scanning') ?></a>
+                    <a class="dropdown-item" href="<?= $base ?>features/bank-statement-import/"><?= t('feature.bank_import') ?></a>
+                    <a class="dropdown-item" href="<?= $base ?>features/spreadsheet-import/"><?= t('feature.spreadsheet_import') ?></a>
+                    <a class="dropdown-item" href="<?= $base ?>features/predictive-analytics/"><?= t('feature.predictive') ?></a>
                   </div>
                   <div class="dropdown-col">
-                    <span class="dropdown-col-header">Financial Tools</span>
-                    <a class="dropdown-item" href="<?= $base ?>features/expense-revenue-tracking/">Expense & Revenue Tracking</a>
-                    <a class="dropdown-item" href="<?= $base ?>features/invoicing/">Invoicing</a>
-                    <a class="dropdown-item" href="<?= $base ?>features/payroll/">Payroll</a>
-                    <a class="dropdown-item" href="<?= $base ?>features/report-builder/">Report Builder</a>
+                    <span class="dropdown-col-header"><?= t('nav.financial_tools') ?></span>
+                    <a class="dropdown-item" href="<?= $base ?>features/expense-revenue-tracking/"><?= t('feature.expense_revenue') ?></a>
+                    <a class="dropdown-item" href="<?= $base ?>features/invoicing/"><?= t('feature.invoicing') ?></a>
+                    <a class="dropdown-item" href="<?= $base ?>features/payroll/"><?= t('feature.payroll') ?></a>
+                    <a class="dropdown-item" href="<?= $base ?>features/report-builder/"><?= t('feature.report_builder') ?></a>
                   </div>
                   <div class="dropdown-col">
-                    <span class="dropdown-col-header">Operations</span>
-                    <a class="dropdown-item" href="<?= $base ?>features/inventory-management/">Inventory Management</a>
-                    <a class="dropdown-item" href="<?= $base ?>features/rental-management/">Rental Management</a>
-                    <a class="dropdown-item" href="<?= $base ?>features/customer-management/">Customer Management</a>
+                    <span class="dropdown-col-header"><?= t('nav.operations') ?></span>
+                    <a class="dropdown-item" href="<?= $base ?>features/inventory-management/"><?= t('feature.inventory') ?></a>
+                    <a class="dropdown-item" href="<?= $base ?>features/rental-management/"><?= t('feature.rental') ?></a>
+                    <a class="dropdown-item" href="<?= $base ?>features/customer-management/"><?= t('feature.customers') ?></a>
                   </div>
                 </div>
                 <a class="dropdown-all-features" href="<?= $base ?>features/">
-                  View all features
+                  <?= t('nav.all_features') ?>
                   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                 </a>
               </div>
@@ -75,24 +79,24 @@ if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_statu
               <div class="dropdown-side">
                 <div class="dropdown-columns">
                   <div class="dropdown-col">
-                    <span class="dropdown-col-header">Integrations</span>
+                    <span class="dropdown-col-header"><?= t('nav.integrations') ?></span>
                     <a class="dropdown-item" href="<?= $base ?>integrations/stripe/">Stripe</a>
-                    <a class="dropdown-item" href="<?= $base ?>integrations/argo-books-api/">Argo Books API</a>
+                    <a class="dropdown-item" href="<?= $base ?>integrations/argo-books-api/"><?= t('nav.api') ?></a>
                   </div>
                 </div>
                 <a class="dropdown-all-features" href="<?= $base ?>integrations/">
-                  View all integrations
+                  <?= t('nav.all_integrations') ?>
                   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                 </a>
               </div>
             </div>
           </div>
         </li>
-        <li><a class="pricing" href="<?= $base ?>pricing/">Pricing</a></li>
-        <li><a class="whats-new" href="<?= $base ?>whats-new/">What's new</a></li>
-        <li><a class="about-us" href="<?= $base ?>about-us/">About us</a></li>
-        <li><a class="documentation" href="<?= $base ?>documentation/">Documentation</a></li>
-        <li><a class="contact-us" href="<?= $base ?>contact-us/">Contact us</a></li>
+        <li><a class="pricing" href="<?= $base . site_page_path('pricing/') ?>"><?= t('nav.pricing') ?></a></li>
+        <li><a class="whats-new" href="<?= $base ?>whats-new/"><?= t('nav.whats_new') ?></a></li>
+        <li><a class="about-us" href="<?= $base ?>about-us/"><?= t('nav.about') ?></a></li>
+        <li><a class="documentation" href="<?= $base ?>documentation/"><?= t('nav.documentation') ?></a></li>
+        <li><a class="contact-us" href="<?= $base ?>contact-us/"><?= t('nav.contact') ?></a></li>
       </ul>
     </nav>
   </div>
@@ -100,7 +104,7 @@ if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_statu
   <!-- Account Button -->
   <div class="right-container">
     <?php if ($show_header_cta): ?>
-    <a class="header-cta" href="<?= $base ?>downloads/">Download</a>
+    <a class="header-cta" href="<?= $base . site_page_path('downloads/') ?>"><?= t('nav.download') ?></a>
     <?php endif; ?>
     <a id="account-button" class="account-button" href="<?= $base ?>community/users/profile.php">
       <div class="account-avatar">
@@ -115,15 +119,15 @@ if (empty($hide_offer_bar) && empty($_COOKIE['argo_offer_bar']) && session_statu
 </div>
 
 <div id="menu" class="hamburger-nav-menu">
-  <nav aria-label="Mobile navigation">
+  <nav aria-label="<?= t('nav.mobile') ?>">
     <ul>
-      <li><a href="<?= $base ?>features/">Features</a></li>
-      <li><a href="<?= $base ?>pricing/">Pricing</a></li>
-      <li><a href="<?= $base ?>whats-new/">What's new</a></li>
-      <li><a href="<?= $base ?>about-us/">About us</a></li>
-      <li><a href="<?= $base ?>documentation/">Documentation</a></li>
-      <li><a href="<?= $base ?>contact-us/">Contact Us</a></li>
-      <li><a href="<?= $base ?>community/users/login.php" id="mobile-account-link">My Account</a></li>
+      <li><a href="<?= $base ?>features/"><?= t('nav.features') ?></a></li>
+      <li><a href="<?= $base . site_page_path('pricing/') ?>"><?= t('nav.pricing') ?></a></li>
+      <li><a href="<?= $base ?>whats-new/"><?= t('nav.whats_new') ?></a></li>
+      <li><a href="<?= $base ?>about-us/"><?= t('nav.about') ?></a></li>
+      <li><a href="<?= $base ?>documentation/"><?= t('nav.documentation') ?></a></li>
+      <li><a href="<?= $base ?>contact-us/"><?= t('nav.contact_mobile') ?></a></li>
+      <li><a href="<?= $base ?>community/users/login.php" id="mobile-account-link"><?= t('nav.account') ?></a></li>
     </ul>
   </nav>
 </div>

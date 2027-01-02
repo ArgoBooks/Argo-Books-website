@@ -4,6 +4,12 @@ require_once __DIR__ . '/../resources/format.php';
 require_once __DIR__ . '/../track_referral.php';
 require_once __DIR__ . '/../partials/fonts.php';
 require_once __DIR__ . '/../resources/includes/release-files.php';
+require_once __DIR__ . '/../resources/includes/i18n.php';
+
+// The translated download pages in fr/ and es/ set their language and then render this page.
+set_site_page('downloads/');
+$lang = site_lang();
+$base = site_base_path();
 
 // A visit from the emailed link is marked so the funnel can count the phone visitors who came back on a computer.
 track_referral_event('downloads_page', ($_GET['via'] ?? '') === 'email-link' ? ['event_data' => ['via' => 'email-link']] : []);
@@ -48,7 +54,7 @@ function visitorIsPhone(): bool
 // Load system requirements from JSON
 function getSystemRequirements()
 {
-    $jsonPath = '../resources/data/system-requirements.json';
+    $jsonPath = __DIR__ . '/../resources/data/system-requirements.json';
     if (file_exists($jsonPath)) {
         $json = file_get_contents($jsonPath);
         return json_decode($json, true);
@@ -115,11 +121,14 @@ function getLatestVersion()
 
 $latestVersion = getLatestVersion();
 $systemRequirements = getSystemRequirements();
+$bold = ['{b}' => '<strong>', '{/b}' => '</strong>'];
+$guideLink = ['{link}' => '<a href="' . $base . 'documentation/pages/getting-started/installation.php">', '{/link}' => '</a>'];
+$fileSize = fn(int $bytes) => htmlspecialchars(t_text(str_replace('.', t_raw('downloads.decimal_point'), formatFileSize($bytes))));
 
 // The guide's config, detection and markup live in resources/smartscreen-guide/guide.php, which the paid landing pages share too.
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= $lang ?>">
 
 <head>
     <meta charset="UTF-8">
@@ -133,24 +142,24 @@ $systemRequirements = getSystemRequirements();
          arriving from search has to find the download the snippet promised. Which of the two
          Mac builds to take is the card's job, not the snippet's. -->
     <meta name="description"
-        content="Download Argo Books free for Windows, macOS, and Linux. Simple bookkeeping software for small businesses, with easy invoicing, expense tracking, and financial reports.">
+        content="<?= t('downloads.description') ?>">
     <meta name="keywords"
-        content="argo books download, bookkeeping software, Windows, macOS, Mac, Linux, free accounting software, small business software, invoice software">
+        content="<?= t('downloads.keywords') ?>">
 
     <!-- Open Graph Meta Tags -->
-    <meta property="og:title" content="Download Argo Books | Windows, macOS & Linux">
+    <meta property="og:title" content="<?= t('downloads.title') ?>">
     <meta property="og:description"
-        content="Download Argo Books for your platform. Free bookkeeping software with invoicing, expense tracking, and financial reports.">
-    <meta property="og:url" content="https://argorobots.com/downloads/">
+        content="<?= t('downloads.share_description') ?>">
+    <meta property="og:url" content="<?= site_page_url('downloads/', $lang) ?>">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Argo Books">
-    <meta property="og:locale" content="en_CA">
+    <meta property="og:locale" content="<?= t('meta.og_locale') ?>">
 
     <!-- Twitter Meta Tags -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Download Argo Books | Windows, macOS & Linux">
+    <meta name="twitter:title" content="<?= t('downloads.title') ?>">
     <meta name="twitter:description"
-        content="Download Argo Books for your platform. Free bookkeeping software with invoicing, expense tracking, and financial reports.">
+        content="<?= t('downloads.share_description') ?>">
     <meta property="og:image" content="https://argorobots.com/resources/images/og/og-home.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -163,23 +172,24 @@ $systemRequirements = getSystemRequirements();
     <meta name="ICBM" content="52.1579, -106.6702">
 
     <!-- Canonical URL -->
-    <link rel="canonical" href="https://argorobots.com/downloads/">
+    <link rel="canonical" href="<?= site_page_url('downloads/', $lang) ?>">
+<?= site_alternate_links('downloads/') ?>
 
-    <link rel="shortcut icon" type="image/x-icon" href="../resources/images/argo-logo/argo-icon.ico">
-    <title>Download Argo Books | Windows, macOS & Linux</title>
+    <link rel="shortcut icon" type="image/x-icon" href="<?= $base ?>resources/images/argo-logo/argo-icon.ico">
+    <title><?= t('downloads.title') ?></title>
 
-    <script src="../resources/scripts/main.js"></script>
+    <script src="<?= $base ?>resources/scripts/main.js"></script>
 
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="../resources/styles/smartscreen-guide.css">
-    <link rel="stylesheet" href="../resources/styles/custom-colors.css">
-    <link rel="stylesheet" href="../resources/styles/button.css">
-    <link rel="stylesheet" href="../resources/styles/link.css">
-    <link rel="stylesheet" href="../resources/header/style.css">
-    <link rel="stylesheet" href="../resources/footer/style.css">
+    <link rel="stylesheet" href="<?= $base ?>downloads/style.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/styles/smartscreen-guide.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/styles/custom-colors.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/styles/button.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/styles/link.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/header/style.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/footer/style.css">
     <!-- Brand typefaces (Fraunces display + IBM Plex Sans body), matched to the rest of the site -->
     <?= argo_font_links('default', '    ') ?>
-    <link rel="stylesheet" href="../resources/styles/typography.css">
+    <link rel="stylesheet" href="<?= $base ?>resources/styles/typography.css">
 </head>
 
 <body>
@@ -190,27 +200,27 @@ $systemRequirements = getSystemRequirements();
 
     <section class="hero">
         <div class="hero-content">
-            <h1>Download Argo Books</h1>
-            <p>Get started for free. No account required.</p>
+            <h1><?= t('downloads.hero_title') ?></h1>
+            <p><?= t('downloads.hero_text') ?></p>
         </div>
     </section>
 
     <div class="container">
         <div class="phone-link" id="phoneLink"<?= visitorIsPhone() ? '' : ' hidden' ?>>
             <div class="phone-link-text">
-                <h2>On your phone?</h2>
-                <p>Argo Books runs on Windows, Mac and Linux computers. Send yourself the link and download it there.</p>
+                <h2><?= t('downloads.phone_title') ?></h2>
+                <p><?= t('downloads.phone_text') ?></p>
             </div>
             <form class="phone-link-form" id="phoneLinkForm" novalidate>
-                <label class="phone-link-label" for="phoneLinkEmail">Your email address</label>
+                <label class="phone-link-label" for="phoneLinkEmail"><?= t('downloads.phone_label') ?></label>
                 <div class="phone-link-row">
                     <input type="email" id="phoneLinkEmail" name="email" autocomplete="email" inputmode="email"
                            placeholder="you@example.com" maxlength="254" required>
-                    <button type="submit" class="btn btn-blue" id="phoneLinkButton">Email me the link</button>
+                    <button type="submit" class="btn btn-blue" id="phoneLinkButton"><?= t('downloads.phone_button') ?></button>
                 </div>
                 <input type="text" name="website" class="phone-link-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
                 <p class="phone-link-status" id="phoneLinkStatus" role="status" aria-live="polite"></p>
-                <p class="phone-link-note">We only use your email to send this one link.</p>
+                <p class="phone-link-note"><?= t('downloads.phone_note') ?></p>
             </form>
         </div>
 
@@ -220,35 +230,35 @@ $systemRequirements = getSystemRequirements();
             [
                 'class' => 'platform-windows',
                 'name'  => 'Windows',
-                'desc'  => 'For Windows 10 and later',
+                'desc'  => t('downloads.windows_desc'),
                 'icon'  => svg_icon('windows'),
                 'builds' => [
-                    ['key' => 'windows', 'slug' => 'win', 'label' => 'Download for Windows'],
+                    ['key' => 'windows', 'slug' => 'win', 'label' => t('downloads.windows_button')],
                 ],
                 'help' => null,
             ],
             [
                 'class' => 'platform-macos',
                 'name'  => 'macOS',
-                'desc'  => 'For macOS 14 Sonoma and later',
+                'desc'  => t('downloads.mac_desc'),
                 'icon'  => svg_icon('apple'),
                 'builds' => [
-                    ['key' => 'macos-arm64', 'slug' => 'mac-arm64', 'label' => 'Apple Silicon'],
-                    ['key' => 'macos-x64',   'slug' => 'mac-intel', 'label' => 'Intel'],
+                    ['key' => 'macos-arm64', 'slug' => 'mac-arm64', 'label' => t('downloads.apple_silicon')],
+                    ['key' => 'macos-x64',   'slug' => 'mac-intel', 'label' => t('downloads.intel')],
                 ],
                 // Only worth asking when there are two answers. The browser cannot tell them
                 // apart: Safari and Chrome both report an Intel user agent on Apple Silicon.
-                'help' => ['id' => 'macInstallHelp', 'text' => 'Which one do I need?', 'min_builds' => 2],
+                'help' => ['id' => 'macInstallHelp', 'text' => t('downloads.mac_help'), 'min_builds' => 2],
             ],
             [
                 'class' => 'platform-linux',
                 'name'  => 'Linux',
-                'desc'  => 'Ubuntu, Debian, Fedora &amp; more (AppImage)',
+                'desc'  => t('downloads.linux_desc'),
                 'icon'  => '<svg viewBox="0 0 24 24" fill="currentColor"><path d="' . getPlatformIconPath('linux') . '"/></svg>',
                 'builds' => [
-                    ['key' => 'linux', 'slug' => 'linux', 'label' => 'Download for Linux'],
+                    ['key' => 'linux', 'slug' => 'linux', 'label' => t('downloads.linux_button')],
                 ],
-                'help' => ['id' => 'linuxInstallHelp', 'text' => 'Installation instructions', 'min_builds' => 1],
+                'help' => ['id' => 'linuxInstallHelp', 'text' => t('downloads.linux_help'), 'min_builds' => 1],
             ],
         ];
         ?>
@@ -275,16 +285,16 @@ $systemRequirements = getSystemRequirements();
                         <?php foreach ($card['builds'] as $build): ?>
                             <?php $file = $latestVersion['platforms'][$build['key']] ?? null; ?>
                             <?php if ($file): ?>
-                                <a href="../download/avalonia/<?php echo $build['slug']; ?>"
+                                <a href="<?= $base ?>download/avalonia/<?php echo $build['slug']; ?>"
                                    class="btn btn-blue download-btn"
                                    data-platform="<?php echo $build['key']; ?>">
                                     <?= svg_icon('download', null, 'btn-icon') ?>
-                                    <?php echo $build['label']; ?> &middot; <?php echo formatFileSize($file['filesize']); ?>
+                                    <?php echo $build['label']; ?> &middot; <?php echo $fileSize($file['filesize']); ?>
                                 </a>
                             <?php else: ?>
                                 <span class="btn btn-blue download-btn disabled" aria-disabled="true">
                                     <?= svg_icon('download', null, 'btn-icon') ?>
-                                    <?php echo $build['label']; ?> &middot; Not available
+                                    <?php echo $build['label']; ?> &middot; <?= t('downloads.not_available') ?>
                                 </span>
                             <?php endif; ?>
                         <?php endforeach; ?>
@@ -302,40 +312,40 @@ $systemRequirements = getSystemRequirements();
             [
                 'enabled' => true,
                 'url'     => 'https://apps.microsoft.com/detail/xpdmdvrxj0xs0m?referrer=appbadge&cid=argorobots-downloads',
-                'img'     => '../resources/images/badges/microsoft-store-badge-dark.svg',
+                'img'     => $base . 'resources/images/badges/microsoft-store-badge-dark.svg',
                 'w'       => 200,
                 'h'       => 55,
-                'alt'     => 'Download Argo Books from the Microsoft Store',
+                'alt'     => t_raw('downloads.ms_store_alt'),
                 'key'     => 'microsoft-store',
                 'os'      => 'windows',
             ],
             [
                 'enabled' => false,
                 'url'     => '',
-                'img'     => '../resources/images/badges/mac-app-store-badge.svg',
+                'img'     => $base . 'resources/images/badges/mac-app-store-badge.svg',
                 'w'       => 200,
                 'h'       => 55,
-                'alt'     => 'Download Argo Books on the Mac App Store',
+                'alt'     => t_raw('downloads.mac_store_alt'),
                 'key'     => 'mac-app-store',
                 'os'      => 'macos',
             ],
             [
                 'enabled' => false,
                 'url'     => 'https://flathub.org/apps/com.argorobots.ArgoBooks',
-                'img'     => '../resources/images/badges/flathub-badge.svg',
+                'img'     => $base . 'resources/images/badges/flathub-badge.svg',
                 'w'       => 165,
                 'h'       => 55,
-                'alt'     => 'Get Argo Books on Flathub',
+                'alt'     => t_raw('downloads.flathub_alt'),
                 'key'     => 'flathub',
                 'os'      => 'linux',
             ],
             [
                 'enabled' => false,
                 'url'     => 'https://snapcraft.io/argo-books',
-                'img'     => '../resources/images/badges/snapcraft-badge.svg',
+                'img'     => $base . 'resources/images/badges/snapcraft-badge.svg',
                 'w'       => 179,
                 'h'       => 55,
-                'alt'     => 'Get Argo Books from the Snap Store',
+                'alt'     => t_raw('downloads.snap_alt'),
                 'key'     => 'snap-store',
                 'os'      => 'linux',
             ],
@@ -351,7 +361,7 @@ $systemRequirements = getSystemRequirements();
         $package_commands = array_values(array_filter([
             [
                 'enabled' => true,
-                'label'   => 'macOS, with Homebrew',
+                'label'   => t_raw('downloads.brew_label'),
                 'command' => 'brew install --cask argo-books',
                 'os'      => 'macos',
             ],
@@ -360,13 +370,13 @@ $systemRequirements = getSystemRequirements();
         ?>
         <?php if ($store_badges || $package_commands): ?>
         <div class="store-badges">
-            <p class="store-badges-label">Also available from</p>
+            <p class="store-badges-label"><?= t('downloads.also_from') ?></p>
             <div class="store-badges-row">
                 <?php foreach ($store_badges as $badge): ?>
                 <a href="<?= htmlspecialchars($badge['url']) ?>" target="_blank" rel="noopener" data-store="<?= htmlspecialchars($badge['key']) ?>">
                     <img src="<?= htmlspecialchars($badge['img']) ?>"
                          width="<?= (int) $badge['w'] ?>" height="<?= (int) $badge['h'] ?>"
-                         alt="<?= htmlspecialchars($badge['alt']) ?>, opens in a new tab"
+                         alt="<?= t('downloads.new_tab', ['{label}' => htmlspecialchars($badge['alt'])]) ?>"
                          loading="lazy" decoding="async">
                 </a>
                 <?php endforeach; ?>
@@ -378,7 +388,7 @@ $systemRequirements = getSystemRequirements();
                     <span class="store-command-label"><?= htmlspecialchars($pc['label']) ?></span>
                     <button type="button" class="store-command-copy"
                             data-command="<?= htmlspecialchars($pc['command']) ?>"
-                            aria-label="Copy the install command">
+                            aria-label="<?= t('downloads.copy_command') ?>">
                         <code><?= htmlspecialchars($pc['command']) ?></code>
                         <span class="store-command-feedback" aria-hidden="true"><?= svg_icon('clipboard-check', 13) ?></span>
                     </button>
@@ -392,28 +402,28 @@ $systemRequirements = getSystemRequirements();
         <!-- Post-download walkthrough: the browser's "keep" steps (when the browser
              warns) followed by a final Windows launch step, as one continuous
              numbered list. Revealed after a Windows download click. -->
-        <?php include __DIR__ . '/../resources/smartscreen-guide/guide.php'; ?>
+        <?php $guide_asset_base = $base; include __DIR__ . '/../resources/smartscreen-guide/guide.php'; ?>
 
         <!-- What you get after installing. Sits between the download buttons and the
              requirements because this is where the "should I run an unknown installer"
              hesitation lands, and the page had nothing but text to answer it. -->
         <div class="preview-section">
             <img class="preview-image"
-                 src="../resources/images/laptop-coffee-800.webp"
-                 srcset="../resources/images/laptop-coffee-800.webp 800w, ../resources/images/laptop-coffee-1200.webp 1200w, ../resources/images/laptop-coffee-1600.webp 1600w"
+                 src="<?= $base ?>resources/images/laptop-coffee-800.webp"
+                 srcset="<?= $base ?>resources/images/laptop-coffee-800.webp 800w, <?= $base ?>resources/images/laptop-coffee-1200.webp 1200w, <?= $base ?>resources/images/laptop-coffee-1600.webp 1600w"
                  sizes="(max-width: 900px) 100vw, 560px"
                  width="1200" height="900"
-                 alt="Argo Books running on a laptop, showing the dashboard with total revenue, expenses, outstanding invoices and recent transactions"
+                 alt="<?= t('downloads.preview_alt') ?>"
                  loading="lazy" decoding="async">
             <div class="preview-copy">
-                <h2>What you get</h2>
-                <p>Argo Books opens straight onto your dashboard: revenue, expenses, profit and everything still outstanding, in one place. There is no account to create and no trial clock. Install it, open it, and your books stay on your computer.</p>
+                <h2><?= t('downloads.preview_title') ?></h2>
+                <p><?= t('downloads.preview_text') ?></p>
             </div>
         </div>
 
         <!-- System Requirements -->
         <div class="requirements-section">
-            <h2>System Requirements</h2>
+            <h2><?= t('downloads.requirements_title') ?></h2>
             <div class="requirements-grid">
                 <?php foreach ($systemRequirements as $platform => $data): ?>
                 <div class="requirement-card">
@@ -425,7 +435,7 @@ $systemRequirements = getSystemRequirements();
                     </h3>
                     <ul>
                         <?php foreach ($data['requirements'] as $req): ?>
-                        <li><?php echo htmlspecialchars($req); ?></li>
+                        <li><?php echo htmlspecialchars(t_text($req)); ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
@@ -440,10 +450,10 @@ $systemRequirements = getSystemRequirements();
                     <?= svg_icon('clock') ?>
                 </div>
                 <div class="additional-content">
-                    <h3>Looking for older versions?</h3>
-                    <p>Access previous releases of Argo Books for compatibility or testing purposes.</p>
-                    <a href="../older-versions/" class="link-arrow">
-                        View older versions
+                    <h3><?= t('downloads.older_title') ?></h3>
+                    <p><?= t('downloads.older_text') ?></p>
+                    <a href="<?= $base ?>older-versions/" class="link-arrow">
+                        <?= t('downloads.older_link') ?>
                         <?= svg_icon('arrow-right-sm') ?>
                     </a>
                 </div>
@@ -453,10 +463,10 @@ $systemRequirements = getSystemRequirements();
                     <?= svg_icon('document-lines') ?>
                 </div>
                 <div class="additional-content">
-                    <h3>Need help getting started?</h3>
-                    <p>Check out our documentation for installation guides and tutorials.</p>
-                    <a href="../documentation/" class="link-arrow">
-                        View documentation
+                    <h3><?= t('downloads.help_title') ?></h3>
+                    <p><?= t('downloads.help_text') ?></p>
+                    <a href="<?= $base ?>documentation/" class="link-arrow">
+                        <?= t('downloads.help_link') ?>
                         <?= svg_icon('arrow-right-sm') ?>
                     </a>
                 </div>
@@ -471,16 +481,16 @@ $systemRequirements = getSystemRequirements();
     <div class="install-modal" id="macInstallModal">
         <div class="install-modal-backdrop"></div>
         <div class="install-modal-content" role="dialog" aria-modal="true" aria-labelledby="macInstallModalTitle">
-            <button class="install-modal-close" aria-label="Close">&times;</button>
-            <h2 id="macInstallModalTitle">Apple Silicon or Intel?</h2>
+            <button class="install-modal-close" aria-label="<?= t('downloads.close') ?>">&times;</button>
+            <h2 id="macInstallModalTitle"><?= t('downloads.mac_modal_title') ?></h2>
             <ol class="install-modal-steps">
-                <li>Open the <strong>Apple menu</strong> in the top-left corner of your screen.</li>
-                <li>Choose <strong>About This Mac</strong>.</li>
-                <li>Look at the <strong>Chip</strong> or <strong>Processor</strong> line.</li>
-                <li>A chip starting with <strong>Apple</strong> (M1, M2, M3, M4) means Apple Silicon. Anything listing an <strong>Intel</strong> processor means Intel.</li>
+                <li><?= t('downloads.mac_step1', $bold) ?></li>
+                <li><?= t('downloads.mac_step2', $bold) ?></li>
+                <li><?= t('downloads.mac_step3', $bold) ?></li>
+                <li><?= t('downloads.mac_step4', $bold) ?></li>
             </ol>
-            <p class="install-modal-alt">Every Mac sold since late 2020 is Apple Silicon.</p>
-            <p class="install-modal-note">Downloaded the wrong one? It simply won't open, and nothing is installed. Grab the other build instead. See the <a href="../documentation/pages/getting-started/installation.php">full installation guide</a> for more.</p>
+            <p class="install-modal-alt"><?= t('downloads.mac_alt') ?></p>
+            <p class="install-modal-note"><?= t('downloads.mac_note', $guideLink) ?></p>
         </div>
     </div>
 
@@ -488,16 +498,16 @@ $systemRequirements = getSystemRequirements();
     <div class="install-modal" id="linuxInstallModal">
         <div class="install-modal-backdrop"></div>
         <div class="install-modal-content" role="dialog" aria-modal="true" aria-labelledby="linuxInstallModalTitle">
-            <button class="install-modal-close" aria-label="Close">&times;</button>
-            <h2 id="linuxInstallModalTitle">Installing on Linux</h2>
+            <button class="install-modal-close" aria-label="<?= t('downloads.close') ?>">&times;</button>
+            <h2 id="linuxInstallModalTitle"><?= t('downloads.linux_modal_title') ?></h2>
             <ol class="install-modal-steps">
-                <li>Download the AppImage file.</li>
-                <li>Right-click the downloaded file and choose <strong>Properties</strong>.</li>
-                <li>In the <strong>Permissions</strong> tab, check <strong>"Allow executing file as program"</strong> (the wording varies slightly between distros).</li>
-                <li>Double-click the file to launch Argo Books.</li>
+                <li><?= t('downloads.linux_step1') ?></li>
+                <li><?= t('downloads.linux_step2', $bold) ?></li>
+                <li><?= t('downloads.linux_step3', $bold) ?></li>
+                <li><?= t('downloads.linux_step4') ?></li>
             </ol>
-            <p class="install-modal-alt">Prefer the terminal? Run <code>chmod +x ArgoBooks-<?php echo isset($latestVersion['platforms']['linux']) ? htmlspecialchars($latestVersion['platforms']['linux']['version']) : 'X.X.X'; ?>-linux-x64.AppImage</code> instead.</p>
-            <p class="install-modal-note">AppImages are self-contained: there's nothing else to install, and you can keep the file anywhere you like. See the <a href="../documentation/pages/getting-started/installation.php">full installation guide</a> for more.</p>
+            <p class="install-modal-alt"><?= t('downloads.linux_alt', ['{code}' => '<code>chmod +x ArgoBooks-' . (isset($latestVersion['platforms']['linux']) ? htmlspecialchars($latestVersion['platforms']['linux']['version']) : 'X.X.X') . '-linux-x64.AppImage</code>']) ?></p>
+            <p class="install-modal-note"><?= t('downloads.linux_note', $guideLink) ?></p>
         </div>
     </div>
 
@@ -578,7 +588,7 @@ $systemRequirements = getSystemRequirements();
         document.querySelectorAll('.store-badges a[data-store]').forEach(function(link) {
             link.addEventListener('click', function() {
                 try {
-                    const url = '../api/referral/store-click.php';
+                    const url = <?= json_encode($base . 'api/referral/store-click.php', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;
                     const body = JSON.stringify({ store: link.dataset.store });
                     if (navigator.sendBeacon) {
                         navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }));
@@ -601,7 +611,12 @@ $systemRequirements = getSystemRequirements();
             const emailInput = document.getElementById('phoneLinkEmail');
             const sendButton = document.getElementById('phoneLinkButton');
             const status = document.getElementById('phoneLinkStatus');
-            const failed = "We couldn't send the email just now. Please try again in a few minutes.";
+            const text = <?= json_encode([
+                'sending' => t_raw('downloads.phone_sending'),
+                'sent'    => t_raw('downloads.phone_sent'),
+                'invalid' => t_raw('downloads.phone_invalid'),
+                'failed'  => t_raw('downloads.phone_failed'),
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS) ?>;
 
             function showStatus(text, kind) {
                 status.textContent = text;
@@ -612,18 +627,18 @@ $systemRequirements = getSystemRequirements();
                 e.preventDefault();
                 const email = emailInput.value.trim();
                 if (email === '' || !emailInput.checkValidity()) {
-                    showStatus('Please enter a valid email address.', 'error');
+                    showStatus(text.invalid, 'error');
                     emailInput.focus();
                     return;
                 }
 
                 sendButton.disabled = true;
-                showStatus('Sending\u2026', '');
-                fetch('../api/referral/email-link.php', {
+                showStatus(text.sending, '');
+                fetch(<?= json_encode($base . 'api/referral/email-link.php', JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>, {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: email, website: phoneLinkForm.elements.website.value })
+                    body: JSON.stringify({ email: email, website: phoneLinkForm.elements.website.value, lang: <?= json_encode($lang) ?> })
                 })
                     .then(function(response) {
                         return response.json()
@@ -632,13 +647,13 @@ $systemRequirements = getSystemRequirements();
                     })
                     .then(function(result) {
                         if (result.ok) {
-                            showStatus('Sent. Open the email on your computer to download Argo Books.', 'success');
+                            showStatus(text.sent, 'success');
                             phoneLinkForm.reset();
                         } else {
-                            showStatus(result.error || failed, 'error');
+                            showStatus(result.error || text.failed, 'error');
                         }
                     })
-                    .catch(function() { showStatus(failed, 'error'); })
+                    .catch(function() { showStatus(text.failed, 'error'); })
                     .finally(function() { sendButton.disabled = false; });
             });
         }

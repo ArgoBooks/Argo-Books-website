@@ -64,8 +64,13 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
     <main>
 
     <?php
+        // The app sends people who bought Argo Books on AppSumo here with from=appsumo, because only buyers can review it there.
+        $from_appsumo = ($_GET['from'] ?? '') === 'appsumo';
+        $review_site = $from_appsumo ? 'AppSumo' : 'G2';
         // G2 owns Capterra and collects its reviews, so this one review form covers G2, Capterra, Software Advice and GetApp.
-        $review_url = 'https://www.g2.com/products/argo-books/take_survey';
+        $review_url = $from_appsumo
+            ? 'https://appsumo.com/products/argo-books/reviews/'
+            : 'https://www.g2.com/products/argo-books/take_survey';
     ?>
 
     <!-- =============================================
@@ -73,10 +78,17 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
          ============================================= -->
     <section class="hero hero--rise">
         <div class="container">
+            <?php if ($from_appsumo): ?>
+            <h1>Review Argo Books on AppSumo</h1>
+            <p class="hero-subtitle">
+                You got Argo Books through AppSumo, and the reviews there are what other buyers read before they decide. If Argo Books has saved you time or simplified your books, a few honest lines on AppSumo help other small businesses find out whether it fits them.
+            </p>
+            <?php else: ?>
             <h1>Help others discover Argo Books</h1>
             <p class="hero-subtitle">
                 If Argo Books has saved you time or simplified your books, a review on G2 is one of the most useful ways to give back. One review counts on G2, Capterra, Software Advice and GetApp, and it helps small businesses find software that fits the way they actually work.
             </p>
+            <?php endif; ?>
             <div class="review-prefer-contact">
                 <?= svg_icon('message-circle', 18) ?>
                 <span>
@@ -85,7 +97,7 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
             </div>
             <div class="hero-ctas">
                 <a href="<?= htmlspecialchars($review_url) ?>" target="_blank" rel="noopener" class="btn-cta btn-cta-primary">
-                    <span>Leave a Review on G2</span>
+                    <span>Leave a Review on <?= $review_site ?></span>
                     <?= svg_icon('arrow-top-right', 18) ?>
                 </a>
                 <a href="#what-to-expect" class="btn-cta btn-cta-outline">
@@ -96,12 +108,30 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
     </section>
 
     <!-- =============================================
-         WHAT IS G2?
+         WHAT IS G2? / WHY AN APPSUMO REVIEW MATTERS
          ============================================= -->
     <section class="feature-detail-section rise-section">
         <div class="container">
             <div class="rise-sheet">
             <div class="feature-detail">
+                <?php if ($from_appsumo): ?>
+                <div class="feature-detail-text">
+                    <h2>Why your review matters</h2>
+                    <p>
+                        AppSumo buyers read the reviews on a product before they buy. A review from someone who runs their own books in Argo Books tells them more than anything we can write about it.
+                    </p>
+                    <ul class="feature-checklist">
+                        <li>
+                            <?= svg_icon('check', 20) ?>
+                            <span>AppSumo only takes reviews from people who bought the product, so yours comes from a real customer</span>
+                        </li>
+                        <li>
+                            <?= svg_icon('check', 20) ?>
+                            <span>Honest, balanced reviews help us improve and tell us what's working</span>
+                        </li>
+                    </ul>
+                </div>
+                <?php else: ?>
                 <div class="feature-detail-text">
                     <h2>What G2 is</h2>
                     <p>
@@ -118,6 +148,7 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
                         </li>
                     </ul>
                 </div>
+                <?php endif; ?>
                 <div class="feature-detail-visual">
                     <div class="review-note">
                         <p>I build Argo Books on my own, so reviews are one of the few ways I hear how it holds up in someone else's business. Please be honest, including about what's missing or annoying. Critical reviews tell me what to fix next.</p>
@@ -129,6 +160,35 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
         </div>
     </section>
 
+    <?php if ($from_appsumo): ?>
+    <!-- =============================================
+         HOW TO REVIEW ON APPSUMO: 3 steps
+         ============================================= -->
+    <section id="what-to-expect" class="how-it-works">
+        <div class="container">
+            <div class="section-header">
+                <h2 class="section-title">How to leave your review</h2>
+            </div>
+            <div class="steps-grid">
+                <div class="step-card">
+                    <div class="step-number">1</div>
+                    <h3>Sign in to AppSumo</h3>
+                    <p>Use the AppSumo account you bought Argo Books with. AppSumo only opens the review form to buyers.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-number">2</div>
+                    <h3>Give your rating</h3>
+                    <p>Choose Write a review, then rate Argo Books from one to five tacos, which is how AppSumo does stars.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-number">3</div>
+                    <h3>Say what you think</h3>
+                    <p>Write how you use Argo Books, what works and what could be better. Other buyers see it on the Argo Books page on AppSumo.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    <?php else: ?>
     <!-- =============================================
          WHAT YOU'LL SEE
          ============================================= -->
@@ -167,6 +227,7 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
             </div>
         </div>
     </section>
+    <?php endif; ?>
 
     <!-- =============================================
          TIPS FOR A GREAT REVIEW
@@ -190,7 +251,7 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
                         <?= svg_icon('user', 22) ?>
                     </div>
                     <h3>Be authentic</h3>
-                    <p>Write in your own words about your genuine experience. G2 can turn down a review that reads as if AI wrote it.</p>
+                    <p>Write in your own words about your genuine experience.<?php if (!$from_appsumo): ?> G2 can turn down a review that reads as if AI wrote it.<?php endif; ?></p>
                 </div>
                 <div class="benefit-card">
                     <div class="benefit-card-icon">
@@ -203,6 +264,7 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
         </div>
     </section>
 
+    <?php if (!$from_appsumo): ?>
     <!-- =============================================
          WHAT'S PUBLISHED VS PRIVATE
          ============================================= -->
@@ -268,6 +330,7 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
             </div>
         </div>
     </section>
+    <?php endif; ?>
 
     </main>
 
@@ -278,11 +341,11 @@ require_once __DIR__ . '/../partials/fonts.php'; ?>
         <section class="cta-section">
             <div class="container">
                 <div class="cta-card">
-                    <h2>Leave a review on G2</h2>
+                    <h2>Leave a review on <?= $review_site ?></h2>
                     <p>Your review helps other small business owners decide whether Argo Books fits them. Thank you for taking the time.</p>
                     <div class="cta-buttons">
                         <a href="<?= htmlspecialchars($review_url) ?>" target="_blank" rel="noopener" class="btn-cta btn-cta-primary">
-                            <span>Leave a Review on G2</span>
+                            <span>Leave a Review on <?= $review_site ?></span>
                             <?= svg_icon('arrow-top-right', 18) ?>
                         </a>
                         <a href="../contact-us/" class="btn-cta btn-cta-ghost">

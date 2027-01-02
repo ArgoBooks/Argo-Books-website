@@ -3,8 +3,13 @@
         { "key": "google",      "label": "Google" },
         { "key": "bing",        "label": "Bing" },
         { "key": "youtube",     "label": "YouTube" },
+        { "key": "ai",          "label": "An AI assistant like ChatGPT", "freeform": true, "placeholder": "Which one, and what did you ask it?" },
         { "key": "reddit",      "label": "Reddit" },
         { "key": "friend",      "label": "A friend" },
+        { "key": "accountant",  "label": "My accountant or bookkeeper" },
+        { "key": "association", "label": "An association or chamber of commerce" },
+        { "key": "professional_body", "label": "A professional body I belong to" },
+        { "key": "bank",        "label": "My bank" },
         { "key": "email",       "label": "Email" },
         { "key": "capterra",    "label": "Capterra" },
         { "key": "producthunt", "label": "Product Hunt" },
@@ -19,6 +24,7 @@
         { "key": "switch",     "label": "Move from QuickBooks or a spreadsheet" },
         { "key": "inventory",  "label": "Manage stock or rentals" },
         { "key": "payroll",    "label": "Run payroll" },
+        { "key": "clients",    "label": "Keep books for my clients as an accountant or bookkeeper" },
         { "key": "looking",    "label": "Just looking around" },
         { "key": "other",      "label": "Something else", "freeform": true }
     ]

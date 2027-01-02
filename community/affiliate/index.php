@@ -26,17 +26,31 @@ if (isset($_SESSION['affiliate_success'])) {
 }
 
 $affiliate = get_affiliate_for_user($user_id, $env);
+if ($affiliate !== null && ($affiliate['kind'] ?? 'creator') === 'accountant') {
+    require __DIR__ . '/accountant_dashboard.php';
+    exit;
+}
 
 // Handle the application submission.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $posted_token = $_POST['csrf_token'] ?? '';
     if (!is_string($posted_token) || !hash_equals($_SESSION['csrf_token'] ?? '', $posted_token)) {
         $error_message = 'Invalid request. Please try again.';
+    } elseif (($_POST['action'] ?? '') === 'payout' && $affiliate) {
+        [$payout_choice, $payout_error] = payout_validate($_POST, $affiliate);
+        if ($payout_error !== null) {
+            $error_message = $payout_error;
+        } else {
+            payout_save($affiliate, $payout_choice);
+            $_SESSION['affiliate_success'] = 'Saved. Your next payout goes by ' . ($payout_choice['payout_method'] === 'wise' ? 'Wise' : 'PayPal') . '.';
+            header('Location: index.php');
+            exit;
+        }
     } elseif (($_POST['action'] ?? '') === 'apply') {
         if ($affiliate) {
             $error_message = 'You have already applied.';
         } else {
-            $payout_email = trim($_POST['payout_email'] ?? '');
+            [$payout_choice, $payout_error] = payout_validate($_POST, ['payout_email' => $user['email']]);
             $reason = trim($_POST['application_reason'] ?? '');
             $promo_url = trim($_POST['promo_url'] ?? '');
 
@@ -44,8 +58,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $desired_tail = affiliate_normalize_code($_POST['desired_code'] ?? '');
             $source_code = null;
 
-            if (!filter_var($payout_email, FILTER_VALIDATE_EMAIL)) {
-                $error_message = 'Enter a valid PayPal email so we can pay your commission.';
+            if ($payout_error !== null) {
+                $error_message = $payout_error;
             } elseif ($reason === '') {
                 $error_message = 'Tell us a little about how you plan to promote Argo Books.';
             } elseif ($promo_url !== '' && !filter_var($promo_url, FILTER_VALIDATE_URL)) {
@@ -60,8 +74,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Reserve the source_code now; the referral_links row is created on approval so the link stays dead until then.
                 $source_code = $desired_tail !== '' ? 'aff-' . $desired_tail : generate_affiliate_source_code($user['username']);
                 try {
-                    $stmt = $pdo->prepare('INSERT INTO affiliates (user_id, source_code, status, payout_method, payout_email, application_reason, promo_url, commission_rate, commission_window_months, environment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-                    $stmt->execute([$user_id, $source_code, 'pending', 'paypal', $payout_email, $reason, $promo_url, affiliate_commission_rate(), affiliate_commission_months(), $env]);
+                    $stmt = $pdo->prepare('INSERT INTO affiliates (user_id, source_code, status, payout_method, payout_email, payout_currency, payout_details, payout_details_last4, application_reason, promo_url, commission_rate, commission_window_months, environment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                    $stmt->execute([$user_id, $source_code, 'pending', ...payout_columns($payout_choice), $reason, $promo_url, affiliate_commission_rate(), affiliate_commission_months(), $env]);
                     send_affiliate_application_received_email($user['email'], $user['username']);
                     // Let the admin know there's an application to review.
                     send_affiliate_admin_notification_email($user['username'], $user['email'], $promo_url, $reason);
@@ -93,6 +107,7 @@ if ($status === 'approved') {
     $hold_days = affiliate_hold_days();
     $available = max(0.0, $money['owed']); // seasoned commission not yet paid out
 }
+$payout_state = payout_form_state($affiliate, $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : [], (string) $user['email']);
 
 $hide_offer_bar = true;
 ?>
@@ -148,17 +163,14 @@ $hide_offer_bar = true;
                 <!-- ================= APPLY ================= -->
                 <section class="aff-card">
                     <h2 class="aff-card-title">Apply to join</h2>
+                    <p class="aff-card-note">Accountant, bookkeeper or tax preparer? <a href="../../accountants/join/" class="link">Join Argo accountants</a> instead, for a free licence and a directory listing.</p>
                     <p class="aff-card-note">You'll earn <?php echo $terms_pct; ?>% of every payment your referrals make, for the first <?php echo $terms_months; ?> of each subscription.<?php echo htmlspecialchars($customer_offer_sentence); ?> We review every application by hand, usually within a day or two, and your unique link appears right here once you're in.</p>
 
                     <form method="POST">
                         <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
                         <input type="hidden" name="action" value="apply">
 
-                        <div class="aff-field">
-                            <label for="payout_email">PayPal email for payouts</label>
-                            <input type="email" name="payout_email" id="payout_email" required value="<?php echo htmlspecialchars($_POST['payout_email'] ?? $user['email']); ?>">
-                            <small>Where we'll send your commission.</small>
-                        </div>
+                        <?php include __DIR__ . '/payout_form.php'; ?>
 
                         <div class="aff-field">
                             <label for="promo_url">Where will you promote? <span class="aff-optional">(optional)</span></label>
@@ -238,7 +250,21 @@ $hide_offer_bar = true;
                     </div>
                 </div>
 
-                <p class="aff-fineprint">You've earned <strong>$<?php echo number_format($money['earned'], 2); ?></strong> in total. Figures are in CAD: <?php echo $terms_pct; ?>% of the subscription price, before sales tax, for the first <?php echo $terms_months; ?> of each referred subscription. New commission is held for <?php echo (int) $hold_days; ?> days (the refund window) before it can be paid, and commission on a payment that's later refunded is not paid. Payouts are sent by PayPal to <strong><?php echo htmlspecialchars($affiliate['payout_email'] ?: $user['email']); ?></strong>. If your PayPal account receives money in a different currency or country, PayPal's currency-conversion and cross-border fees apply and are taken out of the amount you receive, they are not covered by Argo Books. Receiving in CAD avoids these fees. See the <a href="../../legal/affiliate-terms.php" target="_blank" rel="noopener" class="link">Affiliate Program Terms</a>. Questions? <a href="../../contact-us/" class="link">Contact us</a>.</p>
+                <section class="aff-card aff-pay-card">
+                    <h2 class="aff-card-title">How you're paid</h2>
+                    <p class="aff-card-note">Payouts go by <strong><?php echo htmlspecialchars(payout_summary(['payout_email' => $affiliate['payout_email'] ?: $user['email']] + $affiliate)); ?></strong>.</p>
+                    <details class="aff-pay-edit" <?php echo $error_message !== '' && ($_POST['action'] ?? '') === 'payout' ? 'open' : ''; ?>>
+                        <summary>Change how you're paid</summary>
+                        <form method="POST">
+                            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
+                            <input type="hidden" name="action" value="payout">
+                            <?php include __DIR__ . '/payout_form.php'; ?>
+                            <button type="submit" class="btn btn-blue">Save</button>
+                        </form>
+                    </details>
+                </section>
+
+                <p class="aff-fineprint">You've earned <strong>$<?php echo number_format($money['earned'], 2); ?></strong> in total. Figures are in CAD: <?php echo $terms_pct; ?>% of the subscription price, before sales tax, for the first <?php echo $terms_months; ?> of each referred subscription. New commission is held for <?php echo (int) $hold_days; ?> days (the refund window) before it can be paid, and commission on a payment that's later refunded is not paid. <?php if (payout_is_wise($affiliate)): ?>Wise converts each payout from CAD to <?php echo htmlspecialchars((string) $affiliate['payout_currency']); ?>, and its conversion and transfer fees are taken out of the amount you receive.<?php else: ?>If your PayPal account receives money in a different currency or country, PayPal's currency-conversion and cross-border fees are taken out of the amount you receive. Receiving in CAD avoids these fees.<?php endif; ?> See the <a href="../../legal/affiliate-terms.php" target="_blank" rel="noopener" class="link">Affiliate Program Terms</a>. Questions? <a href="../../contact-us/" class="link">Contact us</a>.</p>
 
             <?php else: // pending / rejected / suspended ?>
                 <section class="aff-card aff-status">

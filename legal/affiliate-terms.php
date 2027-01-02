@@ -110,12 +110,12 @@
                 <li>Commission is held for <?php echo (int) affiliate_hold_days(); ?> days after each payment before
                     it becomes payable. This covers the refund and chargeback window, so commission is only paid on
                     payments that have settled. Your dashboard shows held amounts as "Pending" until they clear.</li>
-                <li>Payouts are made in Canadian dollars (CAD) by PayPal to the email address on your affiliate
-                    account. Keep that address accurate.</li>
+                <li>Payouts are worked out in Canadian dollars (CAD) and sent by PayPal, or by Wise in the
+                    currency you choose, to the details on your affiliate account. Keep those details accurate.</li>
                 <li>We may set a minimum balance before a payout is issued.</li>
-                <li>Any fees charged by PayPal, including currency-conversion and cross-border fees when you
-                    receive money in a currency or country other than CAD, come out of the amount you receive and
-                    are your responsibility. Receiving in CAD avoids these fees.</li>
+                <li>Any fees charged by PayPal or Wise, including currency-conversion and cross-border fees when
+                    you receive money in a currency or country other than CAD, come out of the amount you receive
+                    and are your responsibility. Receiving in CAD by PayPal avoids PayPal's conversion fees.</li>
                 <li>You are responsible for any taxes on the commission you earn. We may ask you to provide tax
                     information before issuing payouts where required by law.</li>
             </ul>
@@ -200,7 +200,7 @@
             </ul>
             <p>Please don't send unsolicited sales or marketing emails to this address.</p>
 
-            <p class="last-updated">Last updated: December 13, 2026</p>
+            <p class="last-updated">Last updated: December 31, 2026</p>
         </div>
     </div>
 

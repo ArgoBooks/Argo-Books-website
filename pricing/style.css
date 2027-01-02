@@ -154,7 +154,7 @@ a.benefit-card:focus-visible {
 
 .plan-compare-table td,
 .plan-compare-table thead th:not(:first-child) {
-  width: 24%;
+  width: 19%;
   text-align: center;
 }
 
@@ -198,7 +198,7 @@ a.benefit-card:focus-visible {
 
   .plan-compare-table td,
   .plan-compare-table thead th:not(:first-child) {
-    width: 28%;
+    width: 22%;
   }
 }
 

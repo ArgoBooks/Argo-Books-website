@@ -37,7 +37,8 @@ $companyName = trim($data['companyName']);
 // A blank name is only allowed while no payment provider is connected
 $hasConnectedProvider = !empty($company['stripe_account_id'])
     || !empty($company['paypal_merchant_id'])
-    || !empty($company['square_merchant_id']);
+    || !empty($company['square_merchant_id'])
+    || !empty($company['razorpay_account_id']);
 if ($companyName === '' && $hasConnectedProvider) {
     send_error_response(400, 'Company name cannot be blank while a payment provider is connected.', 'INVALID_NAME');
 }

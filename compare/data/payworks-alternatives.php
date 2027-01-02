@@ -49,28 +49,29 @@ return [
 
     'breadcrumb' => 'Payworks alternatives',
     'title' => 'Payworks Alternatives & Pricing: Wagepoint, Knit, Wave',
-    'meta_description' => 'Payworks costs $' . number_format($pw['per_run']) . ' a pay run plus $' . $pw_run_per . ' per employee. Compare Wagepoint, Knit, Wave Payroll, QuickBooks Payroll and Argo Books at $' . $argo_monthly . ' CAD a month flat.',
+    'meta_description' => 'Payworks costs $' . number_format($pw['per_run']) . ' a pay run plus $' . $pw_run_per . ' per employee. Compare Wagepoint, Knit, Wave Payroll, QuickBooks Payroll and Argo Books Premium with payroll at $' . $argo_payroll_monthly . ' CAD a month flat.',
     'meta_keywords' => 'Payworks alternatives, Payworks alternative, Payworks pricing, how much does Payworks cost, Payworks cost per pay run, Payworks vs Wagepoint, Wagepoint alternatives, Canadian payroll software small business, flat rate payroll Canada, T4 software',
     'og_title' => 'Payworks alternatives, and what Payworks costs',
     'og_description' => 'Payworks bills $' . $pw_run . ' a pay run plus $' . $pw_run_per . ' per employee. Here is how Wagepoint, Knit, Wave Payroll, QuickBooks Payroll and Argo Books compare for a small Canadian payroll.',
 
     'hero_h1' => 'Payworks alternatives',
-    'hero_subtitle' => 'Payworks charges $' . $pw_run . ' for every pay run plus $' . $pw_run_per . ' per employee on it, about $' . number_format($pw_five) . ' a month for five people paid every two weeks. Wagepoint, Knit, Wave Payroll and QuickBooks Payroll price by the month instead, and Argo Books runs Canadian payroll, T4s and Quebec included, for $' . $argo_monthly . ' CAD a month flat.',
+    'hero_subtitle' => 'Payworks charges $' . $pw_run . ' for every pay run plus $' . $pw_run_per . ' per employee on it, about $' . number_format($pw_five) . ' a month for five people paid every two weeks. Wagepoint, Knit, Wave Payroll and QuickBooks Payroll price by the month instead, and Argo Books Premium with payroll runs Canadian payroll, T4s and Quebec included, for $' . $argo_payroll_monthly . ' CAD a month flat.',
 
     'differences_h2' => 'How much does Payworks cost?',
-    'differences_desc' => 'Payworks charges $' . $pw_run . ' for every pay run plus $' . $pw_run_per . ' for each employee paid on that run, according to the instant quote on its own website, before a one-time setup fee and tax. Paid every two weeks, that works out to about $' . number_format($pw_base) . ' a month plus $' . $pw_per . ' per employee, or $' . number_format($pw_five) . ' a month for five people. Argo Books is software rather than a service: $' . $argo_monthly . ' CAD a month however many people you pay and however often you run payroll, with the filing and the remittance left to you.',
+    'differences_desc' => 'Payworks charges $' . $pw_run . ' for every pay run plus $' . $pw_run_per . ' for each employee paid on that run, according to the instant quote on its own website, before a one-time setup fee and tax. Paid every two weeks, that works out to about $' . number_format($pw_base) . ' a month plus $' . $pw_per . ' per employee, or $' . number_format($pw_five) . ' a month for five people. Argo Books is software rather than a service: Premium with payroll is $' . $argo_payroll_monthly . ' CAD a month however many people you pay and however often you run payroll, with the filing and the remittance left to you.',
     'why_h3' => 'Why look at Argo Books instead?',
     'why_list' => [
-        '<strong>No charge per pay run.</strong> Paying weekly, every two weeks or running a one-off bonus costs the same $' . $argo_monthly . ' CAD a month. Payworks charges its run fee and its per-employee fee every time payroll runs.',
+        '<strong>No charge per pay run.</strong> Paying weekly, every two weeks or running a one-off bonus costs the same $' . $argo_payroll_monthly . ' CAD a month. Payworks charges its run fee and its per-employee fee every time payroll runs.',
         '<strong>No headcount component.</strong> Hiring a fifth or a fifteenth person does not change the bill.',
         '<strong>No setup fee and no onboarding.</strong> Download it, add your people, run a period. There is no sales process between you and finding out whether it works.',
         '<strong>Payroll is not a separate service.</strong> The same price covers invoicing, expenses, receipt scanning, reports and inventory, so payday and the books are one system.',
-        '<strong>Right-sized for a very small payroll.</strong> For two people, Payworks\' run fee is about ' . $pw_two_share . '% of what each run costs, which is where a flat software price makes the most difference.',
+        '<strong>Right-sized for a very small payroll.</strong> For two people, Payworks\' run fee is about ' . $pw_two_share . '% of what each run costs, so most of the bill pays for the run rather than for your staff.',
         '<strong>Staff records stay on your machine</strong>, rather than being held by a payroll provider.',
     ],
 
-    // Feature, Argo Free, Argo Premium, Payworks.
-    'table_argo_sub' => '$' . $argo_monthly . ' CAD/month, unlimited employees',
+    // Feature, Argo Free, Argo Premium with payroll, Payworks.
+    'table_argo_label' => 'Argo Books Premium with payroll',
+    'table_argo_sub' => '$' . $argo_payroll_monthly . ' CAD/month, unlimited employees',
     'table_competitor_sub' => '$' . $pw_run . ' a pay run + $' . $pw_run_per . '/employee',
     'table_rows' => [
         ['CPP, EI &amp; income tax from CRA tables', 'no', 'yes', 'yes'],
@@ -95,7 +96,7 @@ return [
 
     'pros_cons_h2' => 'Argo Books vs Payworks: pros &amp; cons',
     'argo_pros' => [
-        '<strong>One flat price</strong>, $' . $argo_monthly . ' CAD a month, whatever your headcount or pay schedule',
+        '<strong>One flat price</strong>, $' . $argo_payroll_monthly . ' CAD a month, whatever your headcount or pay schedule',
         '<strong>No sales process</strong>, so you can test it against a period you have already run before speaking to anyone',
         '<strong>Payroll and accounting together</strong>, rather than a payroll service alongside separate books',
         '<strong>Sized for two or three staff</strong>, where a run fee charged every payday dominates the bill',
@@ -106,7 +107,7 @@ return [
         'No direct deposit, time tracking, scheduling or HR administration',
         'No account manager to call, which established employers often want',
         'Desktop only, with no mobile app for running payroll away from your computer',
-        'Payroll covers Canada only',
+        'A Canadian company\'s payroll covers Canadian staff only',
     ],
     'competitor_cons' => [
         '<strong>Charged on every pay run</strong>, so paying weekly costs twice as much as paying every two weeks',
@@ -122,9 +123,9 @@ return [
     ],
 
     'key_h2' => 'Two very different purchases',
-    'key_desc' => 'This is less a feature comparison than a choice about what you are buying. A managed payroll service costs more and takes the work away. Software costs less and leaves the filing with you. Neither is the right answer in general, and the deciding factors are usually headcount and how often you pay.',
+    'key_desc' => 'This is less a feature comparison than a choice about what you are buying. A managed payroll service takes the work away. Software leaves the filing with you, and it costs less for most teams, though a very small team paid once a month can pay less on a per-run service. Neither is the right answer in general, and the deciding factors are usually headcount and how often you pay.',
     'key_cards' => [
-        ['icon' => 'users', 'h3' => 'Where the run fee bites', 'p' => 'For two people, Payworks\' $' . $pw_run . ' run fee is about ' . $pw_two_share . '% of each run\'s cost. That is the size where a flat software price makes the clearest difference.'],
+        ['icon' => 'users', 'h3' => 'Where the run fee bites', 'p' => 'For two people, Payworks\' $' . $pw_run . ' run fee is about ' . $pw_two_share . '% of each run\'s cost. Paid every two weeks, two people come to about $' . number_format($pw_two) . ' a month on Payworks, against $' . $argo_payroll_monthly . ' for Argo Books Premium with payroll.'],
         ['icon' => 'calendar', 'h3' => 'Pay as often as you like', 'p' => 'Payworks charges for every run, so weekly pay costs twice as much as every two weeks, and a bonus run costs the same as a regular one. Argo Books charges nothing per run.'],
         ['icon' => 'map-pin', 'h3' => 'Quebec done properly', 'p' => 'QPP, QPIP, Quebec income tax and the federal abatement calculated separately, and the RL-1 figures worked out at year end.'],
     ],
@@ -150,9 +151,9 @@ return [
                             <li><strong>Wave Payroll:</strong> $' . $wave_base . ' a month plus $' . $wave_per . ' per employee. Best if you already keep your books in Wave. Not available in Quebec.</li>
                             <li><strong>QuickBooks Payroll:</strong> Core is $' . $qbp_core . ' a month plus $' . $qbp_per . ' per employee, added to a QuickBooks Online plan. Best if your books are already in QuickBooks. See <a href="../quickbooks-payroll-alternatives/">QuickBooks Payroll alternatives</a>.</li>
                             <li><strong>ADP Canada:</strong> priced by quote. Best for larger employers that want a full service.</li>
-                            <li><strong>Argo Books:</strong> $' . $argo_monthly . ' a month flat for accounting and payroll, however many people you pay. The free plan covers the books but not payroll. Best for a small team whose owner is happy to upload the T4 file and make the remittance.</li>
+                            <li><strong>Argo Books:</strong> Premium with payroll is $' . $argo_payroll_monthly . ' a month flat for accounting and payroll, however many people you pay. The free plan covers the books but not payroll. Best for a small team whose owner is happy to upload the T4 file and make the remittance.</li>
                             </ul>
-                            <p>For five employees paid every two weeks, that is $' . number_format($pw_five) . ' a month for Payworks, $' . number_format($wp_core_five) . ' for Wagepoint Core, $' . number_format($knit_five) . ' for Knit Lite, $' . number_format($wave_five) . ' for Wave Payroll and $' . $argo_monthly . ' for Argo Books. Our <a href="../../payroll/">payroll page</a> has a calculator for your own headcount.</p>'],
+                            <p>For five employees paid every two weeks, that is $' . number_format($pw_five) . ' a month for Payworks, $' . number_format($wp_core_five) . ' for Wagepoint Core, $' . number_format($knit_five) . ' for Knit Lite, $' . number_format($wave_five) . ' for Wave Payroll and $' . $argo_payroll_monthly . ' for Argo Books Premium with payroll. Our <a href="../../payroll/">payroll page</a> has a calculator for your own headcount.</p>'],
         ['q_html' => 'How much does Payworks cost if I pay weekly or monthly?', 'a_html' => '<p>Payworks charges per pay run, so how often you pay matters as much as how many people you pay. For five employees, one run is $' . $pw_run . ' plus 5 &times; $' . $pw_run_per . ', or $' . number_format($pw_run_five, 2) . ', which comes to:</p>
                             <ul>
                             <li><strong>Monthly (12 runs a year):</strong> about $' . number_format($pw_run_five) . ' a month.</li>
@@ -160,7 +161,7 @@ return [
                             <li><strong>Every two weeks (26 runs):</strong> about $' . number_format($pw_run_five * 26 / 12) . ' a month.</li>
                             <li><strong>Weekly (52 runs):</strong> about $' . number_format($pw_run_five * 52 / 12) . ' a month.</li>
                             </ul>
-                            <p>Those are the rates its online quote shows, before a one-time setup fee and tax, and Payworks says prices are subject to approval. Time tracking, HR and absence management are add-ons charged per employee on each run. CFIB members get 35% off the run fee and 40% off the per-employee fee. Argo Books Premium is $' . $argo_monthly . ' CAD a month on any schedule.</p>'],
+                            <p>Those are the rates its online quote shows, before a one-time setup fee and tax, and Payworks says prices are subject to approval. Time tracking, HR and absence management are add-ons charged per employee on each run. CFIB members get 35% off the run fee and 40% off the per-employee fee. Argo Books Premium with payroll is $' . $argo_payroll_monthly . ' CAD a month on any schedule.</p>'],
         ['q_html' => 'Is Wagepoint cheaper than Payworks?', 'a_html' => '<p>If you pay every two weeks or weekly, yes for a small payroll. Wagepoint Core is $' . $wp_core_base . ' a month plus $' . $wp_core_per . ' per employee with unlimited runs, so five people cost $' . number_format($wp_core_five) . ' a month on any schedule. Payworks charges per run, so the same five people cost about $' . number_format($pw_five) . ' a month paid every two weeks and about $' . number_format($pw_run_five * 52 / 12) . ' paid weekly.</p>
                             <p>Paid once a month the order flips: Payworks is about $' . number_format($pw_run_five) . ', against $' . number_format($wp_lite_five) . ' on Wagepoint Lite. If you are looking for alternatives to Wagepoint itself, we compare it line by line in <a href="../argo-books-vs-wagepoint/">Argo Books vs Wagepoint</a>.</p>'],
         ['q_html' => 'Is Argo Books a payroll service or payroll software?', 'a_html' => '<p>Software. It calculates CPP, EI and income tax from the CRA\'s own tables on your computer, produces pay stubs, posts the wages to your books, and prepares T4 slips with the XML file the CRA accepts. You upload that file and make the remittance yourself.</p>

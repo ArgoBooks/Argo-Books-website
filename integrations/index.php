@@ -15,14 +15,14 @@ require_once __DIR__ . '/../partials/fonts.php';
 
     <!-- SEO Meta Tags -->
     <meta name="description"
-        content="Connect Argo Books to the tools you already use. Import your Stripe sales, fees, and customers automatically, or send data from your own systems through the Argo Books API.">
+        content="Connect Argo Books to the tools you already use. Import your Stripe and Shopify sales, fees, and customers automatically, or send data from your own systems through the Argo Books API.">
     <meta name="keywords"
         content="Argo Books integrations, Stripe integration, Square integration, PayPal integration, Shopify integration, Etsy integration, WooCommerce integration, Gumroad integration, Argo Books API, accounting software integrations, connect Stripe to accounting software">
 
     <!-- Open Graph Meta Tags -->
     <meta property="og:title" content="Integrations | Argo Books">
     <meta property="og:description"
-        content="Connect Argo Books to the tools you already use. Import your Stripe sales, fees, and customers automatically, or send data from your own systems through the Argo Books API.">
+        content="Connect Argo Books to the tools you already use. Import your Stripe and Shopify sales, fees, and customers automatically, or send data from your own systems through the Argo Books API.">
     <meta property="og:url" content="https://argorobots.com/integrations/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Argo Books">
@@ -35,7 +35,7 @@ require_once __DIR__ . '/../partials/fonts.php';
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Integrations | Argo Books">
     <meta name="twitter:description"
-        content="Connect Argo Books to the tools you already use. Import your Stripe sales, fees, and customers automatically, or send data from your own systems through the Argo Books API.">
+        content="Connect Argo Books to the tools you already use. Import your Stripe and Shopify sales, fees, and customers automatically, or send data from your own systems through the Argo Books API.">
     <meta name="twitter:image" content="https://argorobots.com/resources/images/og/og-home.png">
 
     <!-- Additional SEO Meta Tags -->
@@ -92,7 +92,7 @@ require_once __DIR__ . '/../partials/fonts.php';
             <div class="rise-sheet">
             <div class="section-header">
                 <h2 class="section-title">What you can connect</h2>
-                <p class="section-desc">Stripe and the Argo Books API are live today.</p>
+                <p class="section-desc">Stripe, Shopify and the Argo Books API are live today.</p>
             </div>
             <div class="features-grid">
                 <!-- Stripe (live) -->
@@ -105,6 +105,19 @@ require_once __DIR__ . '/../partials/fonts.php';
                     <span class="feature-card-link">Learn more <?= svg_icon('arrow-right', 16) ?></span>
                 </a>
 
+                <!-- Shopify (live): two destinations, so the card is not itself a link -->
+                <div class="feature-card">
+                    <div class="feature-card-icon blue">
+                        <?= svg_icon('shopping-bag', 24) ?>
+                    </div>
+                    <h3>Shopify</h3>
+                    <p>Bring your Shopify orders, refunds, fees, and payouts into your books, with sales tax split by agency.</p>
+                    <div class="feature-card-links">
+                        <a href="<?= $base ?>documentation/pages/integrations/shopify-integration.php" class="feature-card-link">Read the guide <?= svg_icon('arrow-right', 16) ?></a>
+                        <a href="https://apps.shopify.com/argo-books" class="feature-card-link" target="_blank" rel="noopener">Shopify App Store <?= svg_icon('arrow-right', 16) ?></a>
+                    </div>
+                </div>
+
                 <!-- Argo Books API (live) -->
                 <a href="<?= $base ?>integrations/argo-books-api/" class="feature-card">
                     <div class="feature-card-icon green">
@@ -116,7 +129,7 @@ require_once __DIR__ . '/../partials/fonts.php';
                 </a>
             </div>
 
-            <p class="section-desc" style="text-align: center; margin-top: 28px;">Next up: Square, PayPal, Shopify, Etsy, WooCommerce and Gumroad.</p>
+            <p class="section-desc" style="text-align: center; margin-top: 28px;">Next up: Square, PayPal, Etsy, WooCommerce and Gumroad.</p>
             </div>
         </div>
     </section>
@@ -142,14 +155,14 @@ require_once __DIR__ . '/../partials/fonts.php';
                         <?= svg_icon('shield', 28) ?>
                     </div>
                     <h3>Limited by design</h3>
-                    <p>Stripe connects with a restricted, read-only key. The API can only add to a review list you approve. Neither can move money or change records you already have.</p>
+                    <p>Stripe connects with a restricted, read-only key, and the Shopify app only reads your store. The API can only add to a review list you approve. None of them can move money or change records you already have.</p>
                 </div>
                 <div class="why-card animate-on-scroll">
                     <div class="why-card-icon">
                         <?= svg_icon('dollar', 28) ?>
                     </div>
                     <h3>Free to connect</h3>
-                    <p>Integrations are included on every plan. Connect as many as you like at no extra cost.</p>
+                    <p>Stripe and the API are included on every plan, and the Shopify app has a free plan. Connect as many as you like.</p>
                 </div>
             </div>
         </div>
@@ -164,7 +177,7 @@ require_once __DIR__ . '/../partials/fonts.php';
             <div class="container">
                 <div class="cta-card animate-on-scroll">
                     <h2>Ready to connect your tools?</h2>
-                    <p>Download Argo Books for free and connect Stripe, or your own systems, in a few minutes.</p>
+                    <p>Download Argo Books for free and connect Stripe, Shopify, or your own systems, in a few minutes.</p>
                     <div class="cta-buttons">
                         <a href="../downloads/" class="btn-cta btn-cta-primary">
                             <span>Download for Free</span>

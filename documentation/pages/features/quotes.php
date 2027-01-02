@@ -27,6 +27,8 @@ include __DIR__ . '/../../docs-header.php';
                     longer on offer</li>
                 <li>Click <strong>Preview</strong>, then <strong>Send quote</strong></li>
             </ol>
+            <p>Each line gets a tax code and the totals show one line for each tax, just as on an invoice.
+            See <a class="link" href="invoicing.php#sales-tax">Sales Tax on Invoices</a>.</p>
 
             <h2>Templates</h2>
             <p>Quotes and invoices share one set of templates, so both arrive looking the same. Choose which
@@ -55,7 +57,7 @@ include __DIR__ . '/../../docs-header.php';
             row to record it yourself. Nothing is emailed when you do; it only saves the answer here.</p>
 
             <h2>Resending and Revising</h2>
-            <p>The send button on a quote you have already sent becomes <strong>Resend</strong>, which asks
+            <p>The send button on a quote you have already sent becomes <strong>Resend Quote</strong>, which asks
             you to confirm and then sends the same quote again.</p>
             <p>To change the price, edit the quote and send it again. If your customer had already answered,
             Argo Books warns you first: sending a revised quote clears their answer and asks them again.</p>
@@ -69,6 +71,8 @@ include __DIR__ . '/../../docs-header.php';
             <p>Click the invoice icon on an accepted quote. Argo Books copies the customer, the lines and the
             totals into a <strong>draft</strong> invoice and opens it for you to check. Nothing is sent, no
             revenue is recorded, and no payment is requested until you send that invoice yourself.</p>
+            <p>The invoice keeps each line's tax code, and its tax is worked out at the rates in force on the
+            invoice's date, so a quote accepted after a rate change is invoiced at the new rate.</p>
             <p>The quote is then marked Converted, and the invoice button on its row takes you to the invoice
             it became.</p>
 

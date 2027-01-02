@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../resources/includes/i18n.php';
+
 /** The Avalonia Port Challenge award, as a small linked badge for a dark hero. Pass extra classes such as an animation. */
 function argo_award_badge(string $extraClasses = ''): string
 {
@@ -15,7 +17,7 @@ function argo_award_badge(string $extraClasses = ''): string
             </g>
         </svg>
         <span class="hero-award-text">
-            <span class="hero-award-title">Grand Prize Winner</span>
+            <span class="hero-award-title"><?= t('award.title') ?></span>
             <span class="hero-award-event">Avalonia Port Challenge 2026</span>
         </span>
         <svg class="hero-award-laurel hero-award-laurel-right" viewBox="4.7 3 48.1 89.7" aria-hidden="true">

@@ -33,6 +33,8 @@ Reads bank statements and suggests what each line is.
 - **Map unknown columns:** for a CSV or Excel file whose headers aren't recognized, the same column mapping call as the spreadsheet import.
 - **Categorize lines:** one call per 40 lines, suggesting a product, category and supplier or customer for each.
 
+PDF and photo reads without a Premium license, trials included, are capped at 50 a day per IP and 300 a day site-wide, since the free monthly allowance is checked by the app and not by `/api/bank/extract.php`. Reads with a Premium license have only the per-license limit of 30 every 15 minutes.
+
 ### Free receipt scanner (website)
 
 Reads a receipt for a website visitor at `/free-receipt-scanner/`, one call per scan, capped per visitor, per IP and site-wide per day.
@@ -40,6 +42,17 @@ Reads a receipt for a website visitor at `/free-receipt-scanner/`, one call per 
 ### Profit Analyzer (website)
 
 Reads a visitor's spreadsheet at `/profit-analyzer/`, with the same find tables, map columns, process rows and categorize calls as the spreadsheet import. Limited to 5 a day per IP.
+
+### Catch-up bookkeeping (website)
+
+Builds a visitor's books from their statements, receipts and spreadsheets at `/catch-up-bookkeeping/`. Everything is read for the free preview, so the cost falls before anyone pays. All calls use `GEMINI_MODEL_EXTRACTION`.
+
+- **Read a PDF or photo:** one call per file, which also decides whether it is a statement, a receipt or neither. A PDF over 10 pages is read six pages per call.
+- **Read it again:** one more call for a statement whose transactions don't add up to its closing balance.
+- **Map unknown columns:** one call for a CSV or Excel file whose columns can't be recognised. The usual bank exports need none.
+- **Sort the lines:** one call per 50 distinct wordings, so a year of 500 transactions is usually three or four calls.
+
+A typical year (24 statements and a handful of receipts) is estimated at about \$1 USD, worked out from token prices and not yet measured on real files. Capped at 4 jobs and 80 files a day per IP and 600 files a day site-wide. See `read-me/Catch-up-bookkeeping.md`.
 
 ### Outreach
 
@@ -84,6 +97,10 @@ Signs the Windows build for each release, $9.99 a month on the Basic plan.
 
 Stripe and Square charge per transaction, not per API call. Premium subscriptions and renewals go through Stripe Managed Payments, which takes the standard Stripe rate plus 3.5% from each sale and in return collects and files the sales tax. Invoice payments through the portal are charged to the business's own Stripe or Square account.
 
+## Square and Qonto feeds
+
+Free to call. The Square sales sync and the Qonto bank feed read each business's own account with that business's consent, and neither Square nor Qonto charges for API calls. Square does not publish its rate limits; Qonto allows each organization 15 requests a second on average. See [Bank and sales feeds](Bank-and-sales-feeds.md).
+
 ## Free plans
 
 These cost nothing while usage stays within each service's free plan.
@@ -101,11 +118,11 @@ Sends every email the website sends.
 
 ### Open Exchange Rates
 
-Fills in exchange rates the free sources don't have, within 1,000 requests a month, capped at 900 by `OER_MONTHLY_BUDGET`. Each date is fetched once and kept. See [Exchange rates](Exchange-rates.md).
+Fills in exchange rates the free sources don't have, within 1,000 requests a month, capped at 900 by `OER_MONTHLY_BUDGET`, which counts every request, answered or not. Each date is fetched once and kept, and a date it could not price is not asked for again for a day. See [Exchange rates](Exchange-rates.md).
 
 ### ipinfo
 
-Looks up the country of a visitor's IP for website statistics, referrals and app telemetry. Each IP is looked up once and kept. The desktop app also calls ipinfo.io, ipapi.co and ip-api.com directly, without keys.
+Looks up the country of a visitor's IP for website statistics, referrals, app telemetry and the currency Premium prices are shown in, on the website and through `api/pricing/plans.php` for the app. Each website visitor's IP is looked up once and kept. The plans API keeps nothing, so every time the app opens its upgrade window it costs one ipinfo lookup, of a public address only. That is free with `IPINFO_TOKEN` set, since IPinfo Lite has no lookup limit; without the token the keyless address refuses many lookups and the app falls back to CAD. The desktop app also calls ipinfo.io, ipapi.co and ip-api.com directly, without keys.
 
 ### YouTube Data API
 

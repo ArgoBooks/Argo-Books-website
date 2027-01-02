@@ -4,6 +4,8 @@ require_once __DIR__ . '/../../db_connect.php';
 require_once __DIR__ . '/../community_functions.php';
 require_once __DIR__ . '/user_functions.php';
 require_once __DIR__ . '/../affiliate/affiliate_functions.php';
+require_once __DIR__ . '/../../premium_entitlement.php';
+require_once __DIR__ . '/../../refer_friend.php';
 
 require_once __DIR__ . '/../../resources/icons.php';
 
@@ -86,6 +88,15 @@ if ($has_applied_affiliate) {
         'detail' => 'Your referral link, earnings and payouts',
     ];
 }
+
+// The card shows once the app has tied a friend's link to this account, which happens when the person has Premium.
+try {
+    $refer_link = refer_link_for_user($pdo, $user_id);
+    $refer = $refer_link !== null ? refer_summary($pdo, $refer_link) : null;
+} catch (PDOException $e) {
+    error_log('My Account: could not load Refer a friend: ' . $e->getMessage());
+    $refer = null;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -135,13 +146,13 @@ if ($has_applied_affiliate) {
         <section class="account-card account-plan <?php echo $has_premium ? 'is-premium' : 'is-free'; ?>">
             <div class="account-plan-text">
                 <div class="account-plan-name">
-                    <h2><?php echo $has_premium ? 'Argo Books Premium' : 'Free plan'; ?></h2>
+                    <h2><?php echo $has_premium ? htmlspecialchars(premium_plan_name($subscription['plan_tier'] ?? 'premium')) : 'Free plan'; ?></h2>
                     <?php if ($has_premium): ?>
                         <span class="account-badge status-<?php echo htmlspecialchars($status); ?>"><?php echo htmlspecialchars($status_labels[$status]); ?></span>
                     <?php endif; ?>
                 </div>
                 <?php if ($has_premium): ?>
-                    <p class="account-plan-cycle"><?php echo $subscription['billing_cycle'] === 'yearly' ? 'Yearly' : 'Monthly'; ?>, $<?php echo number_format((float) $subscription['amount'], 2); ?> <?php echo htmlspecialchars($subscription['currency']); ?></p>
+                    <p class="account-plan-cycle"><?php echo $subscription['billing_cycle'] === 'yearly' ? 'Yearly' : 'Monthly'; ?>, <?= htmlspecialchars(premium_subscription_price_text($subscription)) ?></p>
                 <?php endif; ?>
                 <p class="account-plan-note"><?php echo htmlspecialchars($plan_note); ?></p>
             </div>
@@ -151,6 +162,8 @@ if ($has_applied_affiliate) {
                 <a href="../../pricing/" class="btn btn-blue">Get Premium</a>
             <?php endif; ?>
         </section>
+
+        <?php if ($refer !== null) { include __DIR__ . '/refer_card.php'; } ?>
 
         <section class="account-card account-settings">
             <h2>Settings</h2>

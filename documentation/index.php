@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../resources/icons.php';
 require_once __DIR__ . '/../partials/fonts.php';
 require_once __DIR__ . '/../shared/currencies.php';
+require_once __DIR__ . '/../api/feeds/lib/switch.php';
 $pageTitle = 'Documentation & User Guide';
 $pageDescription = 'Complete Argo Books documentation and user guide. Learn installation, expense and revenue tracking, invoicing, payroll, analytics, imports and exports, and security settings.';
 $currentPage = 'index';
@@ -226,6 +227,41 @@ $isDocsLanding = true;
                     <h3>Sales Tax</h3>
                     <p>See what you owe each period and record your returns</p>
                 </a>
+                <a href="pages/features/tax-codes.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('tag', 20) ?>
+                    </div>
+                    <h3>Tax Codes</h3>
+                    <p>The taxes on each sale, purchase and invoice line</p>
+                </a>
+                <a href="pages/features/tax-registrations.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('flag', 20) ?>
+                    </div>
+                    <h3>Tax Registrations</h3>
+                    <p>The agencies you file with and how often</p>
+                </a>
+                <a href="pages/features/simplified-tax-schemes.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('pie-chart', 20) ?>
+                    </div>
+                    <h3>Simplified Tax Schemes</h3>
+                    <p>Quick Method, Flat Rate Scheme and cash basis</p>
+                </a>
+                <a href="pages/features/reverse-charge-and-partly-claimable.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('refresh', 20) ?>
+                    </div>
+                    <h3>Reverse Charge &amp; Partly Claimable</h3>
+                    <p>Meals, entertainment and services from abroad</p>
+                </a>
+                <a href="pages/features/prices-include-tax.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('receipt', 20) ?>
+                    </div>
+                    <h3>Prices That Include Tax</h3>
+                    <p>Work out the tax inside a price</p>
+                </a>
                 <a href="pages/features/payment-portal.php" class="doc-card">
                     <div class="card-icon">
                         <?= svg_icon('dollar', 20) ?>
@@ -252,28 +288,28 @@ $isDocsLanding = true;
                         <?= svg_icon('users', 20) ?>
                     </div>
                     <h3>Payroll</h3>
-                    <p>Run Canadian payroll and post net pay to your books</p>
+                    <p>Run payroll in Canada, the US, India, Ireland, Singapore or South Africa and post net pay to your books</p>
                 </a>
                 <a href="pages/features/payroll-year-end.php" class="doc-card">
                     <div class="card-icon">
                         <?= svg_icon('clipboard-check', 20) ?>
                     </div>
                     <h3>Payroll Year-End</h3>
-                    <p>T4 slips, RL-1, ROE, and what you owe CRA</p>
+                    <p>T4s and RL-1 in Canada, W-2s and quarterly returns in the US</p>
                 </a>
                 <a href="pages/features/contractor-slips.php" class="doc-card">
                     <div class="card-icon">
                         <?= svg_icon('clipboard-check', 20) ?>
                     </div>
                     <h3>Contractor Slips</h3>
-                    <p>Make T4A and 1099-NEC slips for contractors</p>
+                    <p>T4A and 1099-NEC slips, and Australia's taxable payments report</p>
                 </a>
                 <a href="pages/features/tax-return-summary.php" class="doc-card">
                     <div class="card-icon">
                         <?= svg_icon('clipboard-check', 20) ?>
                     </div>
                     <h3>Tax Return Summary</h3>
-                    <p>Your year on the lines of form T2125 or Schedule C</p>
+                    <p>Your year on the lines of your self-employment tax form</p>
                 </a>
                 <a href="pages/features/mileage-log.php" class="doc-card">
                     <div class="card-icon">
@@ -444,6 +480,36 @@ $isDocsLanding = true;
                     <h3>Stripe Integration</h3>
                     <p>Import your Stripe revenue, fees, tax, and customers</p>
                 </a>
+                <a href="pages/integrations/shopify-integration.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('shopping-bag', 20) ?>
+                    </div>
+                    <h3>Shopify Integration</h3>
+                    <p>Bring your Shopify orders, refunds, fees, and payouts into your books</p>
+                </a>
+                <?php if (feeds_enabled()): ?>
+                <a href="pages/integrations/square-integration.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('credit-card', 20) ?>
+                    </div>
+                    <h3>Square Integration</h3>
+                    <p>Bring each day's Square sales, tips, refunds, and card fees into your books</p>
+                </a>
+                <a href="pages/integrations/wise-integration.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('credit-card', 20) ?>
+                    </div>
+                    <h3>Wise Integration</h3>
+                    <p>Import your Wise statements, one account for each currency</p>
+                </a>
+                <a href="pages/integrations/qonto-integration.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('credit-card', 20) ?>
+                    </div>
+                    <h3>Qonto Integration</h3>
+                    <p>Bring your Qonto transactions and receipts into bank matching</p>
+                </a>
+                <?php endif; ?>
             </div>
         </section>
 
@@ -529,6 +595,13 @@ $isDocsLanding = true;
                     </div>
                     <h3>Supported Currencies</h3>
                     <p><?= count(argo_currencies_all()) ?> currencies available</p>
+                </a>
+                <a href="pages/reference/supported-countries.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('globe', 20) ?>
+                    </div>
+                    <h3>Supported Countries</h3>
+                    <p>Sales tax, payroll and mileage rates by country</p>
                 </a>
                 <a href="pages/reference/supported-languages.php" class="doc-card">
                     <div class="card-icon">

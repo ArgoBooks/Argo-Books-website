@@ -10,6 +10,12 @@
 
 require_once __DIR__ . '/currency.php'; // pa_currency_canon for number-format currency detection
 
+// A small upload can unpack to gigabytes, so the unpacked parts and the cells read from them are capped well above any real workbook.
+const PA_XLSX_ENTRY_MAX_BYTES = 24 * 1024 * 1024;
+const PA_XLSX_TOTAL_MAX_BYTES = 48 * 1024 * 1024;
+const PA_XLSX_MAX_ROWS = 10000;
+const PA_XLSX_MAX_COLS = 100;
+
 /**
  * Unzip an in-memory .xlsx into a map of entry-name => uncompressed bytes.
  * Reads the zip central directory, then each local header, inflating DEFLATE
@@ -45,6 +51,7 @@ function pa_zip_entries(string $bytes): ?array
     }
 
     $entries = [];
+    $total = 0;
     $p = $cdOffset;
     for ($n = 0; $n < $cdCount; $n++) {
         if (substr($bytes, $p, 4) !== "PK\x01\x02") {
@@ -52,6 +59,7 @@ function pa_zip_entries(string $bytes): ?array
         }
         $method = unpack('v', substr($bytes, $p + 10, 2))[1];
         $compSize = unpack('V', substr($bytes, $p + 20, 4))[1];
+        $size = unpack('V', substr($bytes, $p + 24, 4))[1];
         $nameLen = unpack('v', substr($bytes, $p + 28, 2))[1];
         $extraLen = unpack('v', substr($bytes, $p + 30, 2))[1];
         $commentLen = unpack('v', substr($bytes, $p + 32, 2))[1];
@@ -66,14 +74,20 @@ function pa_zip_entries(string $bytes): ?array
         $lNameLen = unpack('v', substr($bytes, $localOffset + 26, 2))[1];
         $lExtraLen = unpack('v', substr($bytes, $localOffset + 28, 2))[1];
         $dataStart = $localOffset + 30 + $lNameLen + $lExtraLen;
+        if ($size > PA_XLSX_ENTRY_MAX_BYTES || $total + $size > PA_XLSX_TOTAL_MAX_BYTES) {
+            $entries[$name] = '';
+            continue;
+        }
         $raw = substr($bytes, $dataStart, $compSize);
 
         if ($method === 0) {
             $entries[$name] = $raw;
         } elseif ($method === 8) {
-            $inflated = @gzinflate($raw);
+            // The size a zip declares can be false, so the unpacking itself stops at the cap too.
+            $inflated = @gzinflate($raw, min(PA_XLSX_ENTRY_MAX_BYTES, PA_XLSX_TOTAL_MAX_BYTES - $total));
             $entries[$name] = $inflated === false ? '' : $inflated;
         }
+        $total += strlen($entries[$name] ?? '');
         // Other methods are ignored (xlsx only ever uses stored/deflate).
     }
 
@@ -326,6 +340,9 @@ function pa_xlsx_parse_sheet(string $xml, array $sharedStrings, array $dateStyle
     // other <row>. read() descends into the (ignored) <c> children harmlessly.
     while ($reader->read()) {
         if ($reader->nodeType === XMLReader::ELEMENT && $reader->localName === 'row') {
+            if (count($rows) >= PA_XLSX_MAX_ROWS) {
+                break;
+            }
             $rowXml = $reader->readOuterXml();
             $parsed = pa_xlsx_parse_row($rowXml, $sharedStrings, $dateStyles, $currencyStyles, $date1904);
             $rows[] = $parsed['cells'];
@@ -375,6 +392,9 @@ function pa_xlsx_parse_row(string $rowXml, array $sharedStrings, array $dateStyl
             $col = $autoCol;
         }
         $autoCol = $col + 1;
+        if ($col >= PA_XLSX_MAX_COLS) {
+            continue;
+        }
 
         $type = preg_match('/t="([^"]+)"/', $attrs, $tm) ? $tm[1] : '';
         $style = preg_match('/s="(\d+)"/', $attrs, $sm) ? (int)$sm[1] : -1;

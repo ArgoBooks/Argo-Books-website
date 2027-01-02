@@ -78,11 +78,11 @@ include __DIR__ . '/../../docs-header.php';
                 <li>Enter how much of the deposit to refund. The whole deposit is filled in; enter less to keep part of it.</li>
                 <li>Tick "Mark as Paid" if the customer has paid</li>
                 <li>Click "Confirm Return". The units go back into stock automatically.</li>
-                <li>If the rental was invoiced and the invoice was paid online, the refund window opens with the deposit ready, so it goes back to the customer through Stripe or Square</li>
+                <li>If the rental was invoiced and the invoice was paid online, the refund window opens with the deposit ready, so it goes back to the customer through Stripe or Square. If you close it before refunding, click "Refund Deposit" on the rental's row to open it again</li>
             </ol>
 
             <div class="info-box">
-                <p><strong>Tip:</strong> A rental marked paid without an invoice is recorded in your revenue. Marking it unpaid removes that revenue again. If you create an invoice from the rental instead, the invoice records it, with one line for each item and one for any extra charges.</p>
+                <p><strong>Tip:</strong> A rental marked paid without an invoice is recorded in your revenue. Marking it unpaid removes that revenue again. If you click "Create Invoice" on the rental's row instead, the invoice records it, with one line for each item and one for any extra charges.</p>
             </div>
 
             <h2>Maintenance Mode</h2>

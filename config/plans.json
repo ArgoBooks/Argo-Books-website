@@ -14,7 +14,10 @@
         "",
         "Labels are translation keys in the desktop app (PlanFeature.DisplayText",
         "calls .Translate()), so changing one means re-running the translation",
-        "generator, which pulls these strings from /api/pricing/plans.php."
+        "generator, which pulls these strings from /api/pricing/plans.php.",
+        "",
+        "A feature with a 'setting' is listed only while that .env setting is true,",
+        "for a benefit whose feature is built but not yet switched on."
     ],
     "free": {
         "features": [
@@ -34,11 +37,21 @@
             {"label": "Scan {receipt_scan_monthly_limit} receipts a month, no typing"},
             {"label": "Import {premium_ai_import_monthly_limit} spreadsheets a month"},
             {"label": "Import {premium_bank_import_monthly_limit} bank statements a month"},
-            {"label": "Run Canadian payroll and produce T4s"},
             {"label": "Connect your store and apps to the API"},
             {"label": "Forecast revenue and spot trends early"},
             {"label": "Sign in with your fingerprint or face"},
+            {"label": "No “Made with Argo Books” line", "setting": "MADE_WITH_LINE_ENABLED"},
+            {"label": "Franchise royalty reports and roll-up", "setting": "FRANCHISE_ENABLED"},
             {"label": "Priority support when you need it"}
+        ]
+    },
+    "premium_payroll": {
+        "features": [
+            {"label": "Payroll built for your country's tax rules"},
+            {"label": "Any number of employees, no per-head fees"},
+            {"label": "Pay stubs and remittances worked out"},
+            {"label": "Year-end slips and tax forms ready to file"},
+            {"label": "Wages recorded in your books for you"}
         ]
     }
 }
