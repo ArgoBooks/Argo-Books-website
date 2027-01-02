@@ -235,6 +235,7 @@ Documents users send to other businesses carry a tracked link to Argo Books. The
 - **Invoices** (built 2026-09-16): on the portal after paying, in the portal footer, at the bottom of the invoice email, and in the invoice generator's PDF, Word and Excel downloads.
 - **Accountant pack** (built 2026-09-17): the year-end pack emailed from the app, and the readme inside it. Accountants see many small businesses, so one install can recommend it to others.
 - **Purchase orders** (built 2026-09-17): the footer of the PO email and the PO PDF. Suppliers keep books of their own.
+- **Made with Argo Books line** (built 2027-01-01, off until `MADE_WITH_LINE_ENABLED=true` in `.env` and the app's `MadeWithLineRelease.Ready` are both on): one small `made-with-argo` link at the foot of every free-plan invoice, quote, receipt, purchase order, customer statement and portal email, in place of the document `loop-*` links. Premium removes it, and the pricing pages list that as a Premium benefit while the setting is on. Run the `free_plan` ALTER noted in `mysql_schema.sql` before switching it on.
 
 Sources are `loop-*`, grouped as "Growth loops (documents users send)" on `/admin/referral-links/`. Check installs per source after 30 days before investing more, or deciding whether Premium removes the branding.
 

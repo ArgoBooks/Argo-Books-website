@@ -15,6 +15,7 @@ require_once __DIR__ . '/../../premium_entitlement.php';
 require_once __DIR__ . '/../../shared/currencies.php';
 require_once __DIR__ . '/_provider_amounts.php';
 require_once __DIR__ . '/_razorpay.php';
+require_once __DIR__ . '/../../made_with_argo.php';
 
 /**
  * Generate a cryptographically secure token (48-character hex string = 192 bits of entropy)
@@ -179,6 +180,24 @@ function enforce_payment_rate_limit(): void
             'Too many payment attempts. Please try again in ' . rate_limit_wait_phrase('payment') . '.'
         );
     }
+}
+
+/** The plan the business was on when it last published the invoice, read only while the line is switched on; null when the app named none. */
+function portal_invoice_free_plan(PDO $pdo, int $invoiceRowId): ?bool
+{
+    if (!made_with_line_enabled()) {
+        return null;
+    }
+    try {
+        $stmt = $pdo->prepare('SELECT free_plan FROM portal_invoices WHERE id = ? LIMIT 1');
+        $stmt->execute([$invoiceRowId]);
+        $row = $stmt->fetch();
+    } catch (PDOException $e) {
+        // An email still goes out with its usual footer when the plan cannot be read.
+        error_log('portal_invoice_free_plan: ' . $e->getMessage());
+        return null;
+    }
+    return $row ? made_with_line_stored_plan($row) : null;
 }
 
 /**
@@ -594,6 +613,7 @@ function set_portal_headers(): void
  *   - invoiceUrl: Full URL to view/pay the invoice
  *   - portalUrl: Full URL to the customer's portal (optional)
  *   - canPay: bool, whether a provider is connected, which decides the button's wording
+ *   - freePlan: ?bool, whether the business is on the free plan, which ends the email with the "Made with Argo Books" line
  * @return array Result with 'success' and 'message'
  */
 function send_invoice_notification(array $params): array
@@ -652,6 +672,7 @@ function send_invoice_notification(array $params): array
         'detailRows' => $detailRows,
         'ctaButton' => ['url' => $invoiceUrl, 'text' => $canPay ? 'View & Pay Invoice' : 'View Invoice', 'color' => '#2563eb'],
         'closingHtml' => 'If you have any questions about this invoice, please contact ' . $safeCompany . ' directly.',
+        'madeWithLine' => made_with_line_for($params['freePlan'] ?? null),
     ]);
 
     try {
@@ -692,6 +713,7 @@ function send_invoice_notification(array $params): array
  *   - daysOverdue: int, shown as a detail row
  *   - replyToEmail: optional verified owner address, so "I already paid"
  *     replies reach the merchant instead of the noreply mailbox
+ *   - freePlan: ?bool, the plan stored with the invoice, which ends the email with the "Made with Argo Books" line on the free plan
  * @return array Result with 'success' and 'message'
  */
 function send_invoice_reminder(array $params): array
@@ -770,6 +792,7 @@ function send_invoice_reminder(array $params): array
         'detailRows' => $detailRows,
         'ctaButton' => ['url' => $invoiceUrl, 'text' => $canPay ? 'View & Pay Invoice' : 'View Invoice', 'color' => '#d97706'],
         'closingHtml' => $closing,
+        'madeWithLine' => made_with_line_for($params['freePlan'] ?? null),
     ]);
 
     try {
@@ -810,6 +833,7 @@ function send_invoice_reminder(array $params): array
  *   - currency: Currency code (USD, CAD, etc.)
  *   - referenceNumber: Payment reference number
  *   - paymentMethod: Payment method used (stripe, paypal, square)
+ *   - freePlan: ?bool, the plan stored with the invoice, which ends the email with the "Made with Argo Books" line on the free plan
  * @return array Result with 'success' and 'message'
  */
 function send_payment_confirmation(array $params): array
@@ -860,6 +884,7 @@ function send_payment_confirmation(array $params): array
         'detailRows' => $detailRows,
         'ctaButton' => null,
         'closingHtml' => 'If you have any questions about this payment, please contact ' . $safeCompany . ' directly.',
+        'madeWithLine' => made_with_line_for($params['freePlan'] ?? null),
     ]);
 
     try {
@@ -996,6 +1021,7 @@ HTML;
  *   - detailRows:     array   List of [label, valueHtml, valueStyle?] rows
  *   - ctaButton:      array|null  ['url' => ..., 'text' => ..., 'color' => ...]
  *   - closingHtml:    string  Closing paragraph HTML (above footer)
+ *   - madeWithLine:   bool    Ends the email with the "Made with Argo Books" line in place of "Powered by Argo Books"
  */
 function build_portal_email_html(array $params): string
 {
@@ -1045,6 +1071,10 @@ function build_portal_email_html(array $params): string
 
     $greeting = 'Hi' . ($greetingName !== '' ? ' ' . $greetingName : '') . ',';
 
+    $footerHtml = !empty($params['madeWithLine'])
+        ? made_with_line_email_html()
+        : 'Powered by <a href="' . site_url('downloads/?source=loop-portal-email') . '" style="color: #2563eb; text-decoration: none;">Argo Books</a>';
+
     return '<!DOCTYPE html>
 <html>
 <head>
@@ -1087,7 +1117,7 @@ function build_portal_email_html(array $params): string
                     <tr>
                         <td style="padding: 20px 32px; border-top: 1px solid #e5e7eb; text-align: center;">
                             <p style="margin: 0; font-size: 12px; color: #9ca3af;">
-                                Powered by <a href="' . site_url('downloads/?source=loop-portal-email') . '" style="color: #2563eb; text-decoration: none;">Argo Books</a>
+                                ' . $footerHtml . '
                             </p>
                         </td>
                     </tr>

@@ -181,10 +181,13 @@ function send_quote_notification(array $params): array
             . htmlspecialchars($replyTo, ENT_QUOTES, 'UTF-8') . '.';
     }
 
-    // The people who receive quotes send their own, so quote emails carry a loop link of their own as well as the shared footer's.
-    $closingHtml .= '</p><p style="margin: 24px 0 0; font-size: 12px; color: #8a8a8a;">'
-        . 'Sent with <a href="https://argorobots.com/downloads/?source=loop-quote-email" '
-        . 'style="color: #8a8a8a;">Argo Books</a>, free quoting and invoicing software';
+    // The people who receive quotes send their own, so quote emails carry a loop link of their own, which the Made with Argo Books line replaces once it is switched on and the app names the plan.
+    $freePlan = $params['freePlan'] ?? null;
+    if ($freePlan === null || !made_with_line_enabled()) {
+        $closingHtml .= '</p><p style="margin: 24px 0 0; font-size: 12px; color: #8a8a8a;">'
+            . 'Sent with <a href="https://argorobots.com/downloads/?source=loop-quote-email" '
+            . 'style="color: #8a8a8a;">Argo Books</a>, free quoting and invoicing software';
+    }
 
     $html = build_portal_email_html([
         'headerGradient' => 'linear-gradient(135deg, #2563eb, #1e40af)',
@@ -194,6 +197,7 @@ function send_quote_notification(array $params): array
         'detailRows' => $detailRows,
         'ctaButton' => ['url' => $quoteUrl, 'text' => 'View Quote', 'color' => '#2563eb'],
         'closingHtml' => $closingHtml,
+        'madeWithLine' => made_with_line_for($freePlan),
     ]);
 
     try {

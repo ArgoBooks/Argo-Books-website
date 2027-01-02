@@ -197,6 +197,7 @@ function process_stripe_payment(array $invoice, array $data, float $amount, stri
             'currency' => strtoupper($invoice['currency'] ?: 'usd'),
             'referenceNumber' => $result['reference_number'],
             'paymentMethod' => 'stripe',
+            'freePlan' => made_with_line_stored_plan($invoice),
         ]);
     }
 

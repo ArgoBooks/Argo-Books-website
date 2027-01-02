@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../env_helper.php';
 require_once __DIR__ . '/../shared/currencies.php';
 require_once __DIR__ . '/local_prices.php';
 /**
@@ -492,7 +493,27 @@ function get_plan_features() {
     $plans = json_decode($json, true);
     // plans.json keeps its editing rules in a "_comment" key because JSON has no comments, so it is dropped before any caller sees it.
     unset($plans['_comment']);
+    foreach ($plans as $name => $plan) {
+        $plans[$name]['features'] = plan_features_switched_on($plan['features'] ?? []);
+    }
     return $plans;
+}
+
+/** The features whose .env setting, if they name one, is true, without the setting itself. */
+function plan_features_switched_on(array $features): array
+{
+    $shown = [];
+    foreach ($features as $feature) {
+        $setting = is_array($feature) ? ($feature['setting'] ?? null) : null;
+        if ($setting !== null && !filter_var(env($setting, 'false'), FILTER_VALIDATE_BOOLEAN)) {
+            continue;
+        }
+        if (is_array($feature)) {
+            unset($feature['setting']);
+        }
+        $shown[] = $feature;
+    }
+    return $shown;
 }
 
 /**

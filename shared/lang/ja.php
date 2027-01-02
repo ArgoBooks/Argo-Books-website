@@ -389,6 +389,7 @@ return [
         'Connect your store and apps to the API' => 'APIでオンラインストアやアプリと連携',
         'Forecast revenue and spot trends early' => '収益を予測し、傾向をいち早く把握',
         'Sign in with your fingerprint or face' => '指紋や顔認証でサインイン',
+        'No “Made with Argo Books” line' => '「Made with Argo Books」の表記なし',
         'Priority support when you need it' => '必要なときに優先サポート',
         'Payroll built for your country\'s tax rules' => '自国の税制に沿った給与計算',
         'Any number of employees, no per-head fees' => '従業員数は無制限、1人ごとの料金なし',

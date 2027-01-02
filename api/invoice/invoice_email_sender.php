@@ -7,6 +7,7 @@
  */
 
 require_once __DIR__ . '/../../smtp_mailer.php';
+require_once __DIR__ . '/../../made_with_argo.php';
 
 class InvoiceEmailSender
 {
@@ -43,7 +44,10 @@ class InvoiceEmailSender
             $subject = $data['subject'];
             $htmlBody = $data['html'];
             $textBody = $data['text'] ?? strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>'], "\n", $htmlBody));
-            [$htmlBody, $textBody] = $this->withLoopFooter($htmlBody, $textBody);
+            // Only Premium sends invoices this way, and Premium documents carry no Argo Books line once the Made with Argo Books line is switched on.
+            if (!made_with_line_enabled()) {
+                [$htmlBody, $textBody] = $this->withLoopFooter($htmlBody, $textBody);
+            }
 
             // Strips CR/LF and control bytes from every value that reaches an email header, because the client supplies them and could inject Bcc through the mail() fallback.
             $headerSafe = static fn($v) => preg_replace('/[\r\n\x00-\x1f]+/', ' ', (string) $v);

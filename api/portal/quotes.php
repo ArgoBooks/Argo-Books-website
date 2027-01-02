@@ -168,6 +168,7 @@ function handle_publish_quote(): void
                 'quoteUrl' => $quoteUrl,
                 'message' => $data['message'] ?? '',
                 'replyTo' => $data['replyTo'] ?? '',
+                'freePlan' => made_with_line_plan_from($data),
             ]);
             $emailSent = $result['success'];
         } catch (\Throwable $e) {

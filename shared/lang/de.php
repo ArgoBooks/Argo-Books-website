@@ -389,6 +389,7 @@ return [
         'Connect your store and apps to the API' => 'Verbinde deinen Store und deine Apps mit der API',
         'Forecast revenue and spot trends early' => 'Prognostiziere deinen Umsatz und erkenne Trends früh',
         'Sign in with your fingerprint or face' => 'Melde dich mit Fingerabdruck oder Gesicht an',
+        'No “Made with Argo Books” line' => 'Keine „Made with Argo Books“-Zeile',
         'Priority support when you need it' => 'Bevorzugter Support, wenn du ihn brauchst',
         'Payroll built for your country\'s tax rules' => 'Lohnabrechnung nach den Steuerregeln deines Landes',
         'Any number of employees, no per-head fees' => 'Beliebig viele Mitarbeiter, keine Gebühren pro Kopf',

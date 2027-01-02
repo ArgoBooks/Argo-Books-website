@@ -203,7 +203,7 @@ require_once __DIR__ . '/purchase_order_email_sender.php';
 
 try {
     $sender = new PurchaseOrderEmailSender();
-    $result = $sender->send($data);
+    $result = $sender->send($data, (bool) $license);
 
     http_response_code($result['success'] ? 200 : 500);
     echo json_encode($result);

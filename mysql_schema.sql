@@ -657,6 +657,7 @@ CREATE TABLE IF NOT EXISTS portal_invoices (
     currency VARCHAR(3) NOT NULL DEFAULT 'USD',
     due_date DATE DEFAULT NULL,
     pass_processing_fee TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Whether to add processing fee to online payments',
+    free_plan TINYINT(1) DEFAULT NULL COMMENT 'Whether the business was on the free plan when it last published the invoice, which ends the portal emails about it with the Made with Argo Books line. NULL when the app named no plan. Written only while MADE_WITH_LINE_ENABLED is on',
     external_paid DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT 'Total paid against this invoice OUTSIDE the portal (cash/cheque/bank, recorded in Argo Books). As last sent to POST /api/portal/invoices/balance, which works balance_due out from it and the portal payments',
     environment VARCHAR(10) DEFAULT 'sandbox' COMMENT 'sandbox or production',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -797,6 +798,10 @@ CREATE TABLE IF NOT EXISTS portal_invoice_reminders (
 -- reconciliation endpoint needs, then create the table above:
 --   ALTER TABLE portal_invoices
 --     ADD COLUMN external_paid DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER pass_processing_fee;
+
+-- For existing installs, add the plan column the Made with Argo Books line reads, before switching MADE_WITH_LINE_ENABLED on:
+--   ALTER TABLE portal_invoices
+--     ADD COLUMN free_plan TINYINT(1) DEFAULT NULL AFTER pass_processing_fee;
 
 -- ============================================
 -- Refund Flow Tables

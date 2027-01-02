@@ -100,6 +100,7 @@ function handle_publish_invoice(): void
     // Prevent callers from directly setting status to 'paid': that should only happen through payment processing.
     if ($status === 'paid') { $status = $existing['status'] ?? 'pending'; }
     $passProcessingFee = filter_var($data['passProcessingFee'] ?? true, FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+    $freePlan = made_with_line_plan_from($data);
 
     if ($existing) {
         // Update existing invoice
@@ -143,6 +144,16 @@ function handle_publish_invoice(): void
         send_error_response(500, 'Failed to save invoice. Please try again.', 'DB_ERROR');
     }
 
+    // The plan is kept with the invoice so the reminders and payment confirmation sent later end the way this email does.
+    if (made_with_line_enabled()) {
+        try {
+            $pdo->prepare('UPDATE portal_invoices SET free_plan = ? WHERE company_id = ? AND invoice_id = ?')
+                ->execute([$freePlan === null ? null : (int) $freePlan, $companyId, $invoiceId]);
+        } catch (\PDOException $e) {
+            error_log('Portal invoice plan not saved: ' . $e->getMessage());
+        }
+    }
+
     $invoiceUrl = site_url('/invoice/' . $invoiceToken);
     $portalUrl = site_url('/portal/' . $customerToken);
 
@@ -164,6 +175,7 @@ function handle_publish_invoice(): void
                 'portalUrl' => $portalUrl,
                 'passProcessingFee' => (bool)$passProcessingFee,
                 'canPay' => count(get_available_payment_methods($company)) > 0,
+                'freePlan' => $freePlan,
             ])['success']);
         if ($once['emailSent'] === null) {
             send_error_response(409, 'This email is still being sent. Please try again in a minute.', 'EMAIL_IN_PROGRESS');
