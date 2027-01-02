@@ -99,8 +99,11 @@ function feeds_qonto_read_request(string $op, array $params): array
                 throw new FeedsBadRequest('page must be a whole number from 1 to ' . FEEDS_QONTO_MAX_PAGE . '.');
             }
             $pairs[] = ['status[]', 'completed'];
+            // A pending line the app shows can later be declined or reversed, so those are read too and the app removes the line.
             if ($includePending) {
                 $pairs[] = ['status[]', 'pending'];
+                $pairs[] = ['status[]', 'declined'];
+                $pairs[] = ['status[]', 'reversed'];
             }
             $pairs[] = ['includes[]', 'attachments'];
             $pairs[] = ['includes[]', 'vat_details'];

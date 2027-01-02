@@ -63,7 +63,7 @@ final class ReadRequestTest extends TestCase
         $this->assertSame('GET', $request['method']);
         $this->assertSame(
             '/v2/transactions?bank_account_id=018f71cf-5ed1-7b5c-9d6b-1a2b3c4d5e6f&updated_at_from=2026-12-01T00%3A00%3A00.000Z'
-            . '&status[]=completed&status[]=pending&includes[]=attachments&includes[]=vat_details&sort_by=updated_at%3Aasc&per_page=100&page=2',
+            . '&status[]=completed&status[]=pending&status[]=declined&status[]=reversed&includes[]=attachments&includes[]=vat_details&sort_by=updated_at%3Aasc&per_page=100&page=2',
             $request['path']
         );
 
