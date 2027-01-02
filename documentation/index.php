@@ -3,6 +3,7 @@ require_once __DIR__ . '/../resources/icons.php';
 require_once __DIR__ . '/../partials/fonts.php';
 require_once __DIR__ . '/../shared/currencies.php';
 require_once __DIR__ . '/../api/feeds/lib/switch.php';
+require_once __DIR__ . '/../salla/lib/switch.php';
 $pageTitle = 'Documentation & User Guide';
 $pageDescription = 'Complete Argo Books documentation and user guide. Learn installation, expense and revenue tracking, invoicing, payroll, analytics, imports and exports, and security settings.';
 $currentPage = 'index';
@@ -487,6 +488,15 @@ $isDocsLanding = true;
                     <h3>Shopify Integration</h3>
                     <p>Bring your Shopify orders, refunds, fees, and payouts into your books</p>
                 </a>
+                <?php if (salla_enabled()): ?>
+                <a href="pages/integrations/salla-integration.php" class="doc-card">
+                    <div class="card-icon">
+                        <?= svg_icon('shopping-bag', 20) ?>
+                    </div>
+                    <h3>Salla Integration</h3>
+                    <p>Bring your Salla orders, refunds, and fees into your books</p>
+                </a>
+                <?php endif; ?>
                 <?php if (feeds_enabled()): ?>
                 <a href="pages/integrations/square-integration.php" class="doc-card">
                     <div class="card-icon">

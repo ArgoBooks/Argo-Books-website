@@ -197,6 +197,10 @@ function rate_limits(): array
         'shopify_desktop' => [_rl_env('RL_SHOPIFY_DESKTOP_MAX', 3000), _rl_env('RL_SHOPIFY_DESKTOP_WINDOW', 3600)],
         'shopify_session' => [_rl_env('RL_SHOPIFY_SESSION_MAX', 600), _rl_env('RL_SHOPIFY_SESSION_WINDOW', 900)],
 
+        // Salla app (read-me/Salla-app.md). Only failed pairing claims count, as for Shopify.
+        'salla_pair_claim' => [_rl_env('RL_SALLA_PAIR_CLAIM_MAX', 10), _rl_env('RL_SALLA_PAIR_CLAIM_WINDOW', 900)],
+        'salla_desktop' => [_rl_env('RL_SALLA_DESKTOP_MAX', 1000), _rl_env('RL_SALLA_DESKTOP_WINDOW', 3600)],
+
         // Square and Qonto connections (read-me/Bank-and-sales-feeds.md). The desktop polls a sign-in every 3 seconds for up to 30 minutes, which is 600 polls.
         'feeds_connect_ip' => [_rl_env('RL_FEEDS_CONNECT_IP_MAX', 30), _rl_env('RL_FEEDS_CONNECT_IP_WINDOW', 3600)],
         'feeds_poll' => [_rl_env('RL_FEEDS_POLL_MAX', 900), _rl_env('RL_FEEDS_POLL_WINDOW', 1800)],

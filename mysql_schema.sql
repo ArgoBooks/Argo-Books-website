@@ -2829,6 +2829,121 @@ CREATE TABLE IF NOT EXISTS shopify_books_summaries (
     PRIMARY KEY (shop_id, environment)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Salla app (read-me/Salla-app.md). The server keeps each order's id, date, status and total, never customer names or addresses, which it reads from Salla only while the desktop syncs.
+CREATE TABLE IF NOT EXISTS salla_stores (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    merchant_id BIGINT NOT NULL COMMENT 'Salla''s store id, sent as merchant in every event.',
+    store_name VARCHAR(255) DEFAULT NULL,
+    store_domain VARCHAR(255) DEFAULT NULL,
+    email VARCHAR(255) DEFAULT NULL COMMENT 'The store''s email from /store/info, where the pairing code goes.',
+    access_token_enc TEXT NULL COMMENT 'portal_encrypt() of the access token from app.store.authorize or the last refresh.',
+    access_expires_at DATETIME NULL COMMENT 'UTC.',
+    refresh_token_enc TEXT NULL COMMENT 'portal_encrypt() of the single-use refresh token.',
+    refresh_expires_at DATETIME NULL COMMENT 'UTC.',
+    scopes VARCHAR(500) DEFAULT NULL,
+    import_from DATE NOT NULL COMMENT 'The first day of orders offered to the desktop: the first of the month the app was installed.',
+    backfill_done TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 once the orders from before the install are indexed; webhooks index the rest.',
+    backfill_page INT NOT NULL DEFAULT 0,
+    backfill_started_at DATETIME NULL COMMENT 'Salla caches a run of order pages for 15 minutes, so a backfill older than that starts again.',
+    installed_at DATETIME DEFAULT NULL,
+    uninstalled_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_sls_merchant_env (merchant_id, environment)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS salla_connections (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    store_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the connection token the desktop holds.',
+    owner_identity_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the desktop''s raw X-Device-Id, as authenticate_device_request() returns it.',
+    company_uid VARCHAR(64) NOT NULL,
+    company_label VARCHAR(255) NOT NULL DEFAULT '',
+    device_id VARCHAR(255) NOT NULL,
+    app_version VARCHAR(20) DEFAULT NULL,
+    last_seen_at DATETIME DEFAULT NULL,
+    ended_at DATETIME NULL,
+    ended_reason ENUM('replaced','disconnected','uninstalled') NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_slc_token (token_hash),
+    INDEX idx_slc_store_ended (store_id, ended_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS salla_pairing_codes (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    store_id INT NOT NULL,
+    code CHAR(6) NOT NULL COMMENT 'Without its dash, from 23456789ABCDEFGHJKMNPQRSTVWXYZ.',
+    expires_at DATETIME NOT NULL COMMENT 'UTC, 72 hours after the code is emailed.',
+    claimed_at DATETIME NULL,
+    connection_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_slpc_code_env (code, environment),
+    INDEX idx_slpc_store (store_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS salla_orders (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    store_id INT NOT NULL,
+    order_id VARCHAR(32) NOT NULL COMMENT 'Salla''s order id.',
+    reference_id VARCHAR(40) NOT NULL DEFAULT '' COMMENT 'The order number the merchant sees.',
+    order_date DATETIME NOT NULL COMMENT 'In Saudi time, as the store keeps it.',
+    status_slug VARCHAR(40) NOT NULL DEFAULT '' COMMENT 'Salla''s own status behind any custom one.',
+    counts TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 once the order is completed, when Salla issues its ZATCA invoice, and it is offered to the desktop.',
+    total BIGINT NOT NULL DEFAULT 0 COMMENT 'Halalas.',
+    import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
+    import_batch_id INT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_slo_order (environment, store_id, order_id),
+    INDEX idx_slo_store_pending (store_id, environment, counts, import_status),
+    INDEX idx_slo_store_batch (store_id, import_batch_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS salla_refunds (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    store_id INT NOT NULL,
+    refund_key VARCHAR(64) NOT NULL COMMENT 'The order id and the total refunded once this refund was made, so a repeated order.refunded adds nothing.',
+    order_id VARCHAR(32) NOT NULL,
+    reference_id VARCHAR(40) NOT NULL DEFAULT '',
+    amount BIGINT NOT NULL COMMENT 'Halalas refunded by this refund alone.',
+    refunded_at DATETIME NOT NULL COMMENT 'UTC.',
+    import_status ENUM('pending','imported') NOT NULL DEFAULT 'pending',
+    import_batch_id INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_slr_key (environment, store_id, refund_key),
+    INDEX idx_slr_store_pending (store_id, environment, import_status),
+    INDEX idx_slr_store_batch (store_id, import_batch_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS salla_import_batches (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    environment ENUM('production','sandbox') NOT NULL,
+    store_id INT NOT NULL,
+    connection_id INT NOT NULL,
+    public_id VARCHAR(40) NOT NULL COMMENT 'slb_ and 24 hex characters, the id the desktop sees.',
+    idempotency_key VARCHAR(64) NOT NULL,
+    status ENUM('completed','reverted') NOT NULL DEFAULT 'completed',
+    object_counts JSON NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_slib_public (public_id),
+    UNIQUE KEY uq_slib_idempotency (connection_id, idempotency_key),
+    INDEX idx_slib_store (store_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS salla_webhook_events (
+    environment ENUM('production','sandbox') NOT NULL,
+    event_hash CHAR(64) NOT NULL COMMENT 'SHA-256 of the raw body, which Salla sends unchanged on each retry.',
+    event VARCHAR(60) NOT NULL,
+    merchant_id BIGINT NOT NULL,
+    received_at DATETIME NOT NULL,
+    PRIMARY KEY (environment, event_hash),
+    INDEX idx_slwe_received (environment, received_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS slowsunday_itch_keys (
     id INT PRIMARY KEY AUTO_INCREMENT,
     environment ENUM('production','sandbox') NOT NULL DEFAULT 'production',

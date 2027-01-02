@@ -78,6 +78,8 @@ Deny from all
     RewriteRule ^partners/lib/ - [F,L]
     # The Square and Qonto feed library runs only when an endpoint includes it.
     RewriteRule ^api/feeds/lib/ - [F,L]
+    # The Salla app's library runs only when an endpoint includes it.
+    RewriteRule ^salla/lib/ - [F,L]
 </IfModule>
 
 # Prevent directory listing

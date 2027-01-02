@@ -117,6 +117,12 @@ if (feeds_enabled()) {
     ];
 }
 
+// The Salla guide answers 404 while the Salla app is switched off, so it is listed only when it is on.
+require_once __DIR__ . '/../salla/lib/switch.php';
+if (salla_enabled()) {
+    $sidebarSections['Integrations']['pages'] += [SALLA_GUIDE_PAGE => ['title' => 'Salla Integration']];
+}
+
 // Determine base path based on current file location
 $docBasePath = isset($pageCategory) ? '../../' : '';
 
