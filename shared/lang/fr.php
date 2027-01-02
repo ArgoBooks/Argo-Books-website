@@ -390,6 +390,7 @@ return [
         'Forecast revenue and spot trends early' => 'Prévoyez vos revenus et repérez les tendances tôt',
         'Sign in with your fingerprint or face' => 'Connectez-vous avec votre empreinte digitale ou votre visage',
         'No “Made with Argo Books” line' => 'Sans la mention « Made with Argo Books »',
+        'Franchise royalty reports and roll-up' => 'Rapports de redevances et tableau récapitulatif pour franchises',
         'Priority support when you need it' => 'Assistance prioritaire quand vous en avez besoin',
         'Payroll built for your country\'s tax rules' => 'Une paie adaptée aux règles fiscales de votre pays',
         'Any number of employees, no per-head fees' => 'Autant d\'employés que vous voulez, sans frais par employé',

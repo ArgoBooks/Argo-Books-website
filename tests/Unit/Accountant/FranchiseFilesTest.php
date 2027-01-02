@@ -52,6 +52,21 @@ final class FranchiseFilesTest extends TestCase
         $this->assertSame('Shah & Co 2027-01-05.argocopy', accountant_transfer_file_name('Shah & Co', 'copy', '2027-01-05'));
     }
 
+    public function testOnlyFilesThatStartLikeTheirKindAreKept(): void
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'frn');
+        try {
+            file_put_contents($path, "ARGOFRN1\x02" . str_repeat("\0", 40));
+            $this->assertTrue(franchise_file_looks_right($path, 'report'));
+            $this->assertFalse(franchise_file_looks_right($path, 'template'));
+            $this->assertFalse(franchise_file_looks_right($path, 'copy'));
+            file_put_contents($path, "PK\x03\x04 a zip, not a franchise file");
+            $this->assertFalse(franchise_file_looks_right($path, 'report'));
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function testOnlyRealAddressesAreKept(): void
     {
         $this->assertSame('reports@kestrelsmoothies.ca', franchise_email(' Reports@KestrelSmoothies.ca '));

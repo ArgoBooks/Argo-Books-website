@@ -3,21 +3,24 @@
 
 require_once __DIR__ . '/../../../accountant_transfers.php';
 require_once __DIR__ . '/../../../rate_limit_helper.php';
+require_once __DIR__ . '/../../../franchise_functions.php';
 
 $token = (string) ($_GET['token'] ?? '');
 if (!preg_match('/^[a-f0-9]{48}$/', $token) || $pdo === null) {
     http_response_code(404);
     exit('This link is not valid.');
 }
-if (rate_limit_hit('accountant_download', get_client_ip())) {
-    http_response_code(429);
-    header('Retry-After: ' . rate_limit_window('accountant_download'));
-    exit('Too many downloads. Please try again in ' . rate_limit_wait_phrase('accountant_download') . '.');
-}
-
 $stmt = $pdo->prepare("SELECT * FROM accountant_transfers WHERE download_token = ? AND environment = ? AND state = 'ready'");
 $stmt->execute([$token, current_environment()]);
 $transfer = $stmt->fetch();
+
+// Head office picks up every location's report at once, so those downloads have their own, larger allowance.
+$limit = $transfer && $transfer['kind'] === 'report' && franchise_enabled() ? 'franchise_report_download' : 'accountant_download';
+if (rate_limit_hit($limit, get_client_ip())) {
+    http_response_code(429);
+    header('Retry-After: ' . rate_limit_window($limit));
+    exit('Too many downloads. Please try again in ' . rate_limit_wait_phrase($limit) . '.');
+}
 $path = $transfer ? accountant_transfer_path($transfer['stored_name']) : null;
 if (!$transfer || strtotime((string) $transfer['expires_at']) <= time() || !is_file($path)) {
     http_response_code(410);

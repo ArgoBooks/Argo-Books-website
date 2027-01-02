@@ -64,8 +64,9 @@ if ($licence === null) {
     accountant_api_fail(401, 'UNAUTHORIZED', 'Sending books through Argo needs Premium on this computer.');
 }
 $kind = $body['kind'] ?? '';
+$franchise = franchise_enabled() && franchise_kind((string) $kind);
 // Head office hands a template to every location at once, so franchise files have their own, larger daily allowance.
-accountant_api_limit(franchise_kind((string) $kind) ? 'franchise_transfer_start' : 'accountant_transfer_start', $key);
+accountant_api_limit($franchise ? 'franchise_transfer_start' : 'accountant_transfer_start', $key);
 $companyId = accountant_api_string($body, 'company_id', 100);
 $hash = $companyId !== '' ? accountant_company_hash($companyId) : strtolower(accountant_api_string($body, 'company_hash', 64));
 $meta = [
@@ -118,7 +119,7 @@ if ($kind === 'copy') {
         'client_email' => filter_var($clientEmail, FILTER_VALIDATE_EMAIL) ? $clientEmail : ($copy['client_email'] ?? null),
         'client_subscription_id' => $copy['client_subscription_id'] ?? null,
     ];
-} elseif (franchise_enabled() && franchise_kind($kind)) {
+} elseif ($franchise) {
     // Head office sends a template to a location's email and a location sends its report to head office's reports address; both go out under the sender's own Premium.
     if ($licence['is_accountant']) {
         accountant_api_fail(403, 'NOT_A_CLIENT', 'Franchise files are sent from the business\'s own Premium.');
@@ -126,6 +127,12 @@ if ($kind === 'copy') {
     $to = franchise_email(accountant_api_string($body, $kind === 'template' ? 'client_email' : 'accountant_email', 255));
     if ($to === null) {
         accountant_api_fail(400, 'INVALID', $kind === 'template' ? 'Enter the location\'s email address.' : 'Head office\'s reports address is missing from the template.');
+    }
+    if ($kind === 'report' && !franchise_reports_address_known($hash, $to)) {
+        accountant_api_fail(403, 'NOT_A_LOCATION', 'Head office hasn\'t handed out its template through Argo, so reports can\'t reach it that way yet.');
+    }
+    if ($kind === 'template' && rate_limit_hit('franchise_email_to', $to)) {
+        accountant_api_fail(429, 'RATE_LIMITED', 'This location has had several emails from Argo today.');
     }
     $other = franchise_email(accountant_api_string($body, $kind === 'template' ? 'accountant_email' : 'client_email', 255));
     $meta['note'] = '';

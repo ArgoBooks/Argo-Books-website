@@ -395,6 +395,7 @@ return [
         'Forecast revenue and spot trends early' => 'Forecast revenue and spot trends early',
         'Sign in with your fingerprint or face' => 'Sign in with your fingerprint or face',
         'No “Made with Argo Books” line' => 'No “Made with Argo Books” line',
+        'Franchise royalty reports and roll-up' => 'Franchise royalty reports and roll-up',
         'Priority support when you need it' => 'Priority support when you need it',
         'Payroll built for your country\'s tax rules' => 'Payroll built for your country\'s tax rules',
         'Any number of employees, no per-head fees' => 'Any number of employees, no per-head fees',

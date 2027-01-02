@@ -6,6 +6,13 @@ require_once __DIR__ . '/email_sender.php';
 
 const FRANCHISE_KINDS = ['template', 'report'];
 
+// Every franchise file starts with these eight bytes and then one byte for its kind, as the app writes them.
+const FRANCHISE_FILE_MAGIC = 'ARGOFRN1';
+const FRANCHISE_FILE_KIND_BYTES = ['template' => 1, 'report' => 2];
+
+// A template or a month's report is a few kilobytes, so anything near this size is not one.
+const FRANCHISE_TRANSFER_MAX_BYTES = 5 * 1024 * 1024;
+
 /** Whether the franchise pack is switched on for this site, from FRANCHISE_ENABLED in .env. */
 function franchise_enabled(): bool
 {
@@ -16,6 +23,51 @@ function franchise_enabled(): bool
 function franchise_kind(string $kind): bool
 {
     return in_array($kind, FRANCHISE_KINDS, true);
+}
+
+/** Whether the file starts the way the app writes a franchise file of this kind. */
+function franchise_file_looks_right(string $path, string $kind): bool
+{
+    if (!isset(FRANCHISE_FILE_KIND_BYTES[$kind])) {
+        return false;
+    }
+    $handle = @fopen($path, 'rb');
+    if ($handle === false) {
+        return false;
+    }
+    $start = fread($handle, strlen(FRANCHISE_FILE_MAGIC) + 1);
+    fclose($handle);
+    return $start === FRANCHISE_FILE_MAGIC . chr(FRANCHISE_FILE_KIND_BYTES[$kind]);
+}
+
+/** Whether this subscription handed out a template for the company through Argo, which makes it that company's head office here. */
+function franchise_head_office_owns(string $hash, string $subscriptionId): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare("SELECT 1 FROM accountant_transfers WHERE kind = 'template' AND company_hash = ? AND client_subscription_id = ?
+        AND completed_at IS NOT NULL AND environment = ? LIMIT 1");
+    $stmt->execute([$hash, $subscriptionId, current_environment()]);
+    return (bool) $stmt->fetchColumn();
+}
+
+/** The location addresses this subscription handed a template to through Argo, the only ones Argo emails for it. */
+function franchise_location_emails(string $subscriptionId): array
+{
+    global $pdo;
+    $stmt = $pdo->prepare("SELECT DISTINCT client_email FROM accountant_transfers WHERE kind = 'template' AND client_subscription_id = ?
+        AND completed_at IS NOT NULL AND client_email IS NOT NULL AND environment = ?");
+    $stmt->execute([$subscriptionId, current_environment()]);
+    return array_map('strtolower', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/** Whether head office named this reports address in a template for the company that it handed out through Argo. */
+function franchise_reports_address_known(string $hash, string $email): bool
+{
+    global $pdo;
+    $stmt = $pdo->prepare("SELECT 1 FROM accountant_transfers WHERE kind = 'template' AND company_hash = ? AND accountant_email = ?
+        AND completed_at IS NOT NULL AND environment = ? LIMIT 1");
+    $stmt->execute([$hash, $email, current_environment()]);
+    return (bool) $stmt->fetchColumn();
 }
 
 function franchise_h(?string $text): string

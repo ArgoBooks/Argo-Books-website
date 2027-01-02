@@ -21,6 +21,9 @@ function accountant_transfer_start(array $meta): array
     if ($size <= 0 || $size > ACCOUNTANT_TRANSFER_MAX_BYTES) {
         return ['error' => 'Files sent through Argo can be up to 500 MB.'];
     }
+    if (franchise_kind($meta['kind']) && $size > FRANCHISE_TRANSFER_MAX_BYTES) {
+        return ['error' => 'Franchise files sent through Argo can be up to 5 MB.'];
+    }
     if (!preg_match('/^[a-f0-9]{64}$/', $sha)) {
         return ['error' => 'The file\'s SHA-256 is missing.'];
     }
@@ -40,16 +43,32 @@ function accountant_transfer_start(array $meta): array
     $dividing = preg_match('/^\d{4}-\d{2}-\d{2}$/', substr($dividing, 0, 10)) ? substr($dividing, 0, 10) : null;
     $fileName = accountant_transfer_file_name((string) ($meta['company_name'] ?? ''), $meta['kind'], date('Y-m-d'));
 
-    $pdo->prepare('INSERT INTO accountant_transfers (public_id, kind, affiliate_id, accountant_email, company_hash, company_name, owner_name,
-            client_email, client_subscription_id, copy_id, dividing_date, file_name, stored_name, size_bytes, sha256, upload_token_hash, note, expires_at, environment)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW() + INTERVAL 1 DAY, ?)')
-        ->execute([
-            $publicId, $meta['kind'], $meta['affiliate_id'] ?? null, $meta['accountant_email'] ?? null, $meta['company_hash'],
-            ($meta['company_name'] ?? '') ?: null, ($meta['owner_name'] ?? '') ?: null, ($meta['client_email'] ?? '') ?: null,
-            ($meta['client_subscription_id'] ?? '') ?: null, ($meta['copy_id'] ?? '') ?: null, $dividing, $fileName, $storedName,
-            $size, $sha, hash('sha256', $uploadToken), ($meta['note'] ?? '') ?: null, current_environment(),
-        ]);
-    return ['transfer' => accountant_transfer_by_public_id($publicId), 'upload_token' => $uploadToken];
+    $unavailable = ['error' => 'Sending franchise files through Argo is not available yet. Save the file instead.'];
+    try {
+        $pdo->prepare('INSERT INTO accountant_transfers (public_id, kind, affiliate_id, accountant_email, company_hash, company_name, owner_name,
+                client_email, client_subscription_id, copy_id, dividing_date, file_name, stored_name, size_bytes, sha256, upload_token_hash, note, expires_at, environment)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW() + INTERVAL 1 DAY, ?)')
+            ->execute([
+                $publicId, $meta['kind'], $meta['affiliate_id'] ?? null, $meta['accountant_email'] ?? null, $meta['company_hash'],
+                ($meta['company_name'] ?? '') ?: null, ($meta['owner_name'] ?? '') ?: null, ($meta['client_email'] ?? '') ?: null,
+                ($meta['client_subscription_id'] ?? '') ?: null, ($meta['copy_id'] ?? '') ?: null, $dividing, $fileName, $storedName,
+                $size, $sha, hash('sha256', $uploadToken), ($meta['note'] ?? '') ?: null, current_environment(),
+            ]);
+    } catch (PDOException $e) {
+        if (!franchise_kind($meta['kind'])) {
+            throw $e;
+        }
+        error_log('accountant_transfer_start: the ' . $meta['kind'] . ' kind was refused, so the franchise ALTER has not been run: ' . $e->getMessage());
+        return $unavailable;
+    }
+    $transfer = accountant_transfer_by_public_id($publicId);
+    // A database without the franchise kinds in its column stores a blank kind, which no one could list or download.
+    if ($transfer === null || $transfer['kind'] !== $meta['kind']) {
+        $pdo->prepare('DELETE FROM accountant_transfers WHERE public_id = ?')->execute([$publicId]);
+        error_log('accountant_transfer_start: the ' . $meta['kind'] . ' kind did not stick, so the franchise ALTER has not been run.');
+        return $unavailable;
+    }
+    return ['transfer' => $transfer, 'upload_token' => $uploadToken];
 }
 
 /** The upload a chunk or finish belongs to, when the token matches and it is still open. */
@@ -120,6 +139,11 @@ function accountant_transfer_finish(array $transfer): array
         @unlink($part);
         $pdo->prepare("UPDATE accountant_transfers SET state = 'deleted', deleted_at = NOW() WHERE id = ?")->execute([$transfer['id']]);
         return ['error' => 'The file did not arrive whole. Please send it again.'];
+    }
+    if (franchise_kind((string) $transfer['kind']) && !franchise_file_looks_right($part, (string) $transfer['kind'])) {
+        @unlink($part);
+        $pdo->prepare("UPDATE accountant_transfers SET state = 'deleted', deleted_at = NOW() WHERE id = ?")->execute([$transfer['id']]);
+        return ['error' => 'This is not a franchise file from Argo Books.'];
     }
     rename($part, accountant_transfer_path($transfer['stored_name']));
     $token = bin2hex(random_bytes(24));

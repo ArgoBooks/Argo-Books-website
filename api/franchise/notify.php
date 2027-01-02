@@ -22,14 +22,22 @@ if ($licence === null || $licence['is_accountant']) {
 $system = accountant_api_string($body, 'system_name', 200) ?: 'Your franchise system';
 $replyTo = franchise_email(accountant_api_string($body, 'reply_to', 255));
 $action = $body['action'] ?? '';
+// Argo emails only the locations this head office handed a template to through Argo, so the address can't be used to mail anyone else.
+$known = array_flip(franchise_location_emails((string) $licence['subscription']['subscription_id']));
 
 if ($action === 'reminder') {
-    accountant_api_limit('franchise_reminder', $key);
     $to = franchise_email(accountant_api_string($body, 'to_email', 255));
     $month = accountant_api_string($body, 'month', 7);
     $due = accountant_api_string($body, 'due', 10);
     if ($to === null || !preg_match('/^\d{4}-\d{2}$/', $month) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $due)) {
         accountant_api_fail(400, 'INVALID', 'The location\'s email address or the month is missing.');
+    }
+    if (!isset($known[$to])) {
+        accountant_api_fail(403, 'NOT_A_LOCATION', 'Argo can email only locations you handed a template to through Argo.');
+    }
+    accountant_api_limit('franchise_reminder', $key);
+    if (rate_limit_hit('franchise_email_to', $to)) {
+        accountant_api_fail(429, 'RATE_LIMITED', 'This location has had several emails from Argo today.');
     }
     if (!send_franchise_reminder_email($to, $system, accountant_api_string($body, 'location', 200), $month, $due, $replyTo)) {
         accountant_api_fail(502, 'NOT_SENT', 'The email could not be sent. Please try again later.');
@@ -38,7 +46,6 @@ if ($action === 'reminder') {
 }
 
 if ($action === 'brand_fund') {
-    accountant_api_limit('franchise_brand_fund', $key);
     $year = (int) ($body['year'] ?? 0);
     $locations = is_array($body['locations'] ?? null) ? array_slice($body['locations'], 0, 250) : [];
     $spending = [];
@@ -56,9 +63,23 @@ if ($action === 'brand_fund') {
         'closing' => (float) ($body['closing'] ?? 0),
     ];
     $sent = 0;
+    $skipped = 0;
+    $seen = [];
+    $limited = false;
     foreach ($locations as $location) {
         $to = is_array($location) ? franchise_email((string) ($location['email'] ?? '')) : null;
-        if ($to === null) {
+        if ($to === null || isset($seen[$to]) || !isset($known[$to])) {
+            $skipped++;
+            continue;
+        }
+        $seen[$to] = true;
+        // Each email counts against the day's allowance, so one call can't send more than a day's worth.
+        if (rate_limit_hit('franchise_brand_fund', $key)) {
+            $limited = true;
+            break;
+        }
+        if (rate_limit_hit('franchise_email_to', $to)) {
+            $skipped++;
             continue;
         }
         $name = mb_substr((string) ($location['location'] ?? ''), 0, 200);
@@ -66,10 +87,15 @@ if ($action === 'brand_fund') {
             $sent++;
         }
     }
-    if ($sent === 0) {
-        accountant_api_fail(502, 'NOT_SENT', 'The emails could not be sent. Please try again later.');
+    if ($sent === 0 && $limited) {
+        accountant_api_fail(429, 'RATE_LIMITED', 'Too many emails today. Please try again in ' . rate_limit_wait_phrase('franchise_brand_fund') . '.');
     }
-    accountant_api_ok(['sent' => $sent]);
+    if ($sent === 0) {
+        accountant_api_fail($seen === [] ? 403 : 502, 'NOT_SENT', $seen === []
+            ? 'Argo can email only locations you handed a template to through Argo.'
+            : 'The emails could not be sent. Please try again later.');
+    }
+    accountant_api_ok(['sent' => $sent, 'skipped' => $skipped]);
 }
 
 accountant_api_fail(400, 'INVALID', 'The action must be reminder or brand_fund.');
