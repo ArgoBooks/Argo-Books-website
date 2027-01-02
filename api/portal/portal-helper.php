@@ -685,6 +685,7 @@ function send_invoice_notification(array $params): array
             'fromName' => $fromName,
             'replyTo' => $fromEmail,
             'replyToName' => $fromName,
+            'attachments' => !empty($params['pdfAttachment']) ? [$params['pdfAttachment']] : [],
         ]);
         return $sent['success']
             ? ['success' => true, 'message' => 'Email sent']

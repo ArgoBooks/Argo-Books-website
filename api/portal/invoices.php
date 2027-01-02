@@ -88,6 +88,10 @@ function handle_publish_invoice(): void
         $customerToken = generate_portal_token();
     }
 
+    // The PDF is only for the email, so it is taken out before the request is stored as the invoice.
+    $pdfAttachment = portal_invoice_pdf_attachment($data);
+    unset($data['pdfAttachment'], $data['pdfFilename']);
+
     // Prepare invoice_data JSON
     $invoiceData = json_encode($data['invoiceData'] ?? $data);
     $customerName = $data['customerName'];
@@ -176,6 +180,7 @@ function handle_publish_invoice(): void
                 'passProcessingFee' => (bool)$passProcessingFee,
                 'canPay' => count(get_available_payment_methods($company)) > 0,
                 'freePlan' => $freePlan,
+                'pdfAttachment' => $pdfAttachment,
             ])['success']);
         if ($once['emailSent'] === null) {
             send_error_response(409, 'This email is still being sent. Please try again in a minute.', 'EMAIL_IN_PROGRESS');
@@ -199,4 +204,21 @@ function handle_publish_invoice(): void
         'message' => $existing ? 'Invoice updated' : 'Invoice published',
         'timestamp' => date('c')
     ]);
+}
+
+/** Reads the optional invoice PDF the app sends with a Gulf invoice, or null when there is none or it is not a PDF. */
+function portal_invoice_pdf_attachment(array $data): ?array
+{
+    if (empty($data['pdfAttachment']) || !is_string($data['pdfAttachment'])) {
+        return null;
+    }
+    $content = base64_decode($data['pdfAttachment'], true);
+    if ($content === false || strlen($content) > 5 * 1024 * 1024 || !str_starts_with($content, '%PDF-')) {
+        return null;
+    }
+    $name = preg_replace('/[^a-zA-Z0-9._-]/', '_', (string) ($data['pdfFilename'] ?? ''));
+    if ($name === null || strlen($name) > 120 || !str_ends_with(strtolower($name), '.pdf')) {
+        $name = 'invoice.pdf';
+    }
+    return ['data' => $content, 'name' => $name, 'mime' => 'application/pdf'];
 }
