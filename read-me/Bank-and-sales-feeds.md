@@ -113,6 +113,8 @@ CREATE TABLE IF NOT EXISTS feed_connections (
 
 `cron/refresh_feed_tokens.php`, daily on each host: renews Square tokens at least every 7 days and expires abandoned sign-ins. See section 32 of [Cron jobs](Cron-jobs.md).
 
+Add its cPanel lines on a host when `FEEDS_ENABLED` goes on there. Until then `/admin/crons/` and the problem alert leave both cards out, so a cron that was never scheduled is not reported as never run.
+
 ## What to check once real accounts exist
 
 Everything here was written from the providers' public docs without an account, so the first sandbox run should confirm:

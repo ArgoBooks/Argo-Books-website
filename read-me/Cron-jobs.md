@@ -1085,6 +1085,8 @@ No daily log file. Metrics are on `/admin/crons/`, and failures go to `error_log
 **Script:** `cron/refresh_feed_tokens.php`
 **Frequency:** daily at 3:50 AM, on each host
 
+Add these lines on a host when `FEEDS_ENABLED` goes on there; until then the admin page and the problem alert leave the two cards out.
+
 ```
 50 3 * * * /usr/bin/php /home/argorobots/public_html/cron/refresh_feed_tokens.php
 ```
