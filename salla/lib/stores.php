@@ -28,10 +28,17 @@ function salla_store_by_merchant(PDO $pdo, int $merchantId): ?array
 function salla_store_authorize(PDO $pdo, int $merchantId, array $tokens): int
 {
     $env = current_environment();
+    // MySQL applies these in order, so uninstalled_at is cleared last and a reinstall starts its import afresh.
     $pdo->prepare(
         'INSERT INTO salla_stores (environment, merchant_id, import_from, installed_at, created_at)
          VALUES (?, ?, DATE_FORMAT(UTC_TIMESTAMP(), \'%Y-%m-01\'), UTC_TIMESTAMP(), UTC_TIMESTAMP())
-         ON DUPLICATE KEY UPDATE uninstalled_at = NULL, installed_at = IF(uninstalled_at IS NULL, installed_at, UTC_TIMESTAMP())'
+         ON DUPLICATE KEY UPDATE
+             installed_at = IF(uninstalled_at IS NULL, installed_at, UTC_TIMESTAMP()),
+             import_from = IF(uninstalled_at IS NULL, import_from, DATE_FORMAT(UTC_TIMESTAMP(), \'%Y-%m-01\')),
+             backfill_done = IF(uninstalled_at IS NULL, backfill_done, 0),
+             backfill_page = IF(uninstalled_at IS NULL, backfill_page, 0),
+             backfill_started_at = IF(uninstalled_at IS NULL, backfill_started_at, NULL),
+             uninstalled_at = NULL'
     )->execute([$env, $merchantId]);
     $store = salla_store_by_merchant($pdo, $merchantId);
     if ($store === null) {

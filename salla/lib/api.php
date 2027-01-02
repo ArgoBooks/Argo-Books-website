@@ -119,10 +119,11 @@ function salla_store_tokens(PDO $pdo, int $storeId, array $pair): void
 /**
  * An access token for the store, refreshed under a lock a day before it runs out, since Salla's refresh tokens work only once.
  *
+ * @param string|null $refused a token Salla just refused, which is renewed rather than returned again
  * @throws SallaReauthNeeded when the store has no live refresh token or Salla refuses it
  * @throws SallaUnavailable when another request holds the lock too long or Salla can't be reached
  */
-function salla_access_token(PDO $pdo, int $storeId): string
+function salla_access_token(PDO $pdo, int $storeId, ?string $refused = null): string
 {
     $fresh = static function () use ($pdo, $storeId): ?array {
         $stmt = $pdo->prepare(
@@ -134,12 +135,14 @@ function salla_access_token(PDO $pdo, int $storeId): string
         $row = $stmt->fetch();
         return $row === false ? null : $row;
     };
+    $usable = static fn (?array $state): bool => $state !== null && (int) $state['access_fresh'] === 1
+        && ($refused === null || portal_decrypt($state['access_token_enc']) !== $refused);
 
     $state = $fresh();
     if ($state === null || $state['uninstalled_at'] !== null) {
         throw new SallaReauthNeeded('Salla store ' . $storeId . ' is not installed');
     }
-    if ((int) $state['access_fresh'] === 1) {
+    if ($usable($state)) {
         return portal_decrypt($state['access_token_enc']);
     }
     if ($pdo->inTransaction()) {
@@ -155,12 +158,12 @@ function salla_access_token(PDO $pdo, int $storeId): string
     try {
         // Another request may have renewed the token while this one waited for the lock.
         $state = $fresh();
-        if ($state !== null && (int) $state['access_fresh'] === 1) {
+        if ($usable($state)) {
             return portal_decrypt($state['access_token_enc']);
         }
         if ($state === null || (int) $state['refresh_live'] !== 1) {
             // A token that has not run out yet still works while the refresh token is gone.
-            if ($state !== null && $state['access_token_enc'] !== null && strtotime($state['access_expires_at'] . ' UTC') > time()) {
+            if ($refused === null && $state !== null && $state['access_token_enc'] !== null && strtotime($state['access_expires_at'] . ' UTC') > time()) {
                 return portal_decrypt($state['access_token_enc']);
             }
             throw new SallaReauthNeeded('No live Salla refresh token for store ' . $storeId);
@@ -199,8 +202,13 @@ function salla_access_token(PDO $pdo, int $storeId): string
 function salla_get(PDO $pdo, int $storeId, string $path, array $query = []): array
 {
     $url = SALLA_API_BASE . $path . ($query === [] ? '' : '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986));
+    $headers = static fn (string $token): array => ['Authorization: Bearer ' . $token, 'Accept: application/json', 'Accept-Language: ar'];
     $token = salla_access_token($pdo, $storeId);
-    $response = salla_http('GET', $url, ['Authorization: Bearer ' . $token, 'Accept: application/json', 'Accept-Language: ar']);
+    $response = salla_http('GET', $url, $headers($token));
+    if ($response['status'] === 401) {
+        // Salla can end a token before its expiry time, so a refused one is renewed once before the store counts as removed.
+        $response = salla_http('GET', $url, $headers(salla_access_token($pdo, $storeId, $token)));
+    }
     if ($response['status'] === 401) {
         error_log('salla_get: 401 for store ' . $storeId . ' on ' . $path);
         throw new SallaReauthNeeded('Salla refused the token for store ' . $storeId);
