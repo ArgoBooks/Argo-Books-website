@@ -76,6 +76,11 @@ function rate_limits(): array
         'accountant_api_auth' => [_rl_env('RL_ACCOUNTANT_API_AUTH_MAX', 30), _rl_env('RL_ACCOUNTANT_API_AUTH_WINDOW', 600)],
         'accountant_transfer_start' => [_rl_env('RL_ACCOUNTANT_TRANSFER_START_MAX', 20), _rl_env('RL_ACCOUNTANT_TRANSFER_START_WINDOW', 86400)],
         'accountant_transfer_ip' => [_rl_env('RL_ACCOUNTANT_TRANSFER_IP_MAX', 400), _rl_env('RL_ACCOUNTANT_TRANSFER_IP_WINDOW', 3600)],
+        'franchise_transfer_start' => [_rl_env('RL_FRANCHISE_TRANSFER_START_MAX', 150), _rl_env('RL_FRANCHISE_TRANSFER_START_WINDOW', 86400)],
+        'franchise_reminder' => [_rl_env('RL_FRANCHISE_REMINDER_MAX', 100), _rl_env('RL_FRANCHISE_REMINDER_WINDOW', 86400)],
+        'franchise_brand_fund' => [_rl_env('RL_FRANCHISE_BRAND_FUND_MAX', 300), _rl_env('RL_FRANCHISE_BRAND_FUND_WINDOW', 86400)],
+        'franchise_email_to' => [_rl_env('RL_FRANCHISE_EMAIL_TO_MAX', 5), _rl_env('RL_FRANCHISE_EMAIL_TO_WINDOW', 86400)],
+        'franchise_report_download' => [_rl_env('RL_FRANCHISE_REPORT_DOWNLOAD_MAX', 300), _rl_env('RL_FRANCHISE_REPORT_DOWNLOAD_WINDOW', 3600)],
         'accountant_download' => [_rl_env('RL_ACCOUNTANT_DOWNLOAD_MAX', 30), _rl_env('RL_ACCOUNTANT_DOWNLOAD_WINDOW', 3600)],
 
         // Sized for the largest honest import: a spreadsheet sends up to 100 rows a call and the rescue path can reach about 500 calls.

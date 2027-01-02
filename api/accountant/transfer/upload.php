@@ -1,9 +1,10 @@
 <?php
-// Sends a locked accountant's copy (from a Premium client) or changes file (from an accountant) through Argo, in chunks of up to 8 MB: start, chunk, finish.
+// Sends a locked accountant's copy (from a Premium client), changes file (from an accountant) or franchise template or report through Argo, in chunks of up to 8 MB: start, chunk, finish.
 
 require_once __DIR__ . '/../_accountant_api.php';
 require_once __DIR__ . '/../../../accountant_transfers.php';
 require_once __DIR__ . '/../../../accountant_emails.php';
+require_once __DIR__ . '/../../../franchise_functions.php';
 
 accountant_api_require_post();
 
@@ -39,6 +40,10 @@ if ($action === 'finish' || $action === 'cancel') {
         accountant_api_fail(409, 'INCOMPLETE', $finished['error'], ['received_bytes' => (int) $transfer['received_bytes']]);
     }
     $ready = $finished['transfer'];
+    if (franchise_kind((string) $ready['kind'])) {
+        $emailed = $ready['kind'] === 'template' ? send_franchise_template_email($ready) : send_franchise_report_email($ready);
+        accountant_api_ok(['transfer' => accountant_transfer_public($ready), 'emailed' => $emailed]);
+    }
     $sender = $ready['kind'] === 'copy' ? ($ready['owner_name'] ?: $ready['company_name'] ?: 'Your client') : null;
     if ($ready['kind'] === 'copy' && $ready['accountant_email']) {
         send_accountant_transfer_email($ready, (string) $ready['accountant_email'], (string) $sender);
@@ -58,9 +63,10 @@ $licence = accountant_api_licence($key, $device);
 if ($licence === null) {
     accountant_api_fail(401, 'UNAUTHORIZED', 'Sending books through Argo needs Premium on this computer.');
 }
-accountant_api_limit('accountant_transfer_start', $key);
-
 $kind = $body['kind'] ?? '';
+$franchise = franchise_enabled() && franchise_kind((string) $kind);
+// Head office hands a template to every location at once, so franchise files have their own, larger daily allowance.
+accountant_api_limit($franchise ? 'franchise_transfer_start' : 'accountant_transfer_start', $key);
 $companyId = accountant_api_string($body, 'company_id', 100);
 $hash = $companyId !== '' ? accountant_company_hash($companyId) : strtolower(accountant_api_string($body, 'company_hash', 64));
 $meta = [
@@ -112,6 +118,28 @@ if ($kind === 'copy') {
         'accountant_email' => accountant_account_email($affiliate),
         'client_email' => filter_var($clientEmail, FILTER_VALIDATE_EMAIL) ? $clientEmail : ($copy['client_email'] ?? null),
         'client_subscription_id' => $copy['client_subscription_id'] ?? null,
+    ];
+} elseif ($franchise) {
+    // Head office sends a template to a location's email and a location sends its report to head office's reports address; both go out under the sender's own Premium.
+    if ($licence['is_accountant']) {
+        accountant_api_fail(403, 'NOT_A_CLIENT', 'Franchise files are sent from the business\'s own Premium.');
+    }
+    $to = franchise_email(accountant_api_string($body, $kind === 'template' ? 'client_email' : 'accountant_email', 255));
+    if ($to === null) {
+        accountant_api_fail(400, 'INVALID', $kind === 'template' ? 'Enter the location\'s email address.' : 'Head office\'s reports address is missing from the template.');
+    }
+    if ($kind === 'report' && !franchise_reports_address_known($hash, $to)) {
+        accountant_api_fail(403, 'NOT_A_LOCATION', 'Head office hasn\'t handed out its template through Argo, so reports can\'t reach it that way yet.');
+    }
+    if ($kind === 'template' && rate_limit_hit('franchise_email_to', $to)) {
+        accountant_api_fail(429, 'RATE_LIMITED', 'This location has had several emails from Argo today.');
+    }
+    $other = franchise_email(accountant_api_string($body, $kind === 'template' ? 'accountant_email' : 'client_email', 255));
+    $meta['note'] = '';
+    $meta += [
+        'accountant_email' => $kind === 'template' ? $other : $to,
+        'client_email' => $kind === 'template' ? $to : $other,
+        'client_subscription_id' => $licence['subscription']['subscription_id'],
     ];
 }
 

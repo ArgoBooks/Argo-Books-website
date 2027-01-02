@@ -1214,7 +1214,13 @@ function accountant_transfer_file_name(string $companyName, string $kind, string
 {
     $name = trim(preg_replace('/[^\p{L}\p{N} &.,()\'-]+/u', ' ', $companyName) ?? '');
     $name = trim(preg_replace('/\s+/', ' ', $name) ?? '') ?: 'Argo Books';
-    return mb_substr($name, 0, 80) . ' ' . $date . ($kind === 'changes' ? '.argochanges' : '.argocopy');
+    $extension = match ($kind) {
+        'changes' => '.argochanges',
+        'template' => '.argotemplate',
+        'report' => '.argoreport',
+        default => '.argocopy',
+    };
+    return mb_substr($name, 0, 80) . ' ' . $date . $extension;
 }
 
 function accountant_transfer_by_public_id(string $publicId): ?array
