@@ -6,11 +6,7 @@ require_once __DIR__ . '/feeds.php';
 
 const FEEDS_BODY_MAX_BYTES = 16384;
 
-/**
- * Answer 404 while the switch is off, otherwise send the headers every feed endpoint sends and return the database handle.
- *
- * @param list<string> $methods
- */
+/** Answer 404 while the switch is off, otherwise send the headers every feed endpoint sends and return the database handle. */
 function feeds_endpoint(array $methods): PDO
 {
     if (!feeds_enabled()) {

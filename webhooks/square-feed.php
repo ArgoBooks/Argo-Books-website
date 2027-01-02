@@ -36,8 +36,10 @@ if (($event['type'] ?? '') === 'oauth.authorization.revoked' && $merchantId !== 
         http_response_code(500);
         exit;
     }
+    // Square can deliver the event late, so a connection made after the removal stays.
+    $revokedAt = strtotime((string) ($event['data']['object']['revocation']['revoked_at'] ?? $event['created_at'] ?? '')) ?: time();
     try {
-        feeds_square_revoked($pdo, $merchantId);
+        feeds_square_revoked($pdo, $merchantId, $revokedAt);
     } catch (Throwable $e) {
         error_log('feeds square webhook: ending the connections of merchant ' . $merchantId . ' failed: ' . $e->getMessage());
         http_response_code(500);

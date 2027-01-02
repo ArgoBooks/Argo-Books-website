@@ -7,9 +7,7 @@ const FEEDS_SQUARE_SCOPES = 'MERCHANT_PROFILE_READ ORDERS_READ PAYMENTS_READ PAY
 // Square's access tokens last 30 days when the token answer leaves out its expiry.
 const FEEDS_SQUARE_ACCESS_SECONDS = 2592000;
 
-/**
- * The Square sign-in page the desktop opens in the browser.
- */
+/** The Square sign-in page the desktop opens in the browser. */
 function feeds_square_authorize_url(array $config, string $state): string
 {
     $params = [
@@ -24,9 +22,7 @@ function feeds_square_authorize_url(array $config, string $state): string
     return $config['authorize_url'] . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 }
 
-/**
- * @return list<string>
- */
+/** The header lines every Square call sends. */
 function feeds_square_headers(?string $accessToken): array
 {
     $headers = ['Square-Version: ' . FEEDS_SQUARE_VERSION, 'Content-Type: application/json'];
@@ -36,12 +32,7 @@ function feeds_square_headers(?string $accessToken): array
     return $headers;
 }
 
-/**
- * Exchange a code or a refresh token at Square's token endpoint.
- *
- * @param array $grant grant_type plus code or refresh_token
- * @return array{access_token: string, refresh_token: string, expires_in: int, refresh_expires_in: ?int, account_id: ?string, scopes: string}
- */
+/** Exchange a code or a refresh token at Square's token endpoint. */
 function feeds_square_token(array $config, array $grant): array
 {
     $body = ['client_id' => $config['client_id'], 'client_secret' => $config['client_secret']] + $grant;
@@ -70,20 +61,14 @@ function feeds_square_token(array $config, array $grant): array
     ];
 }
 
-/**
- * One Square API call with the business's access token; the caller decides what a failed status means.
- */
+/** One Square API call with the business's access token; the caller decides what a failed status means. */
 function feeds_square_call(array $config, string $accessToken, string $method, string $path, ?array $json = null): array
 {
     $body = $json === null ? null : json_encode($json, JSON_UNESCAPED_SLASHES);
     return feeds_http($method, $config['api_base'] . $path, feeds_square_headers($accessToken), $body);
 }
 
-/**
- * The merchant's id and business name, or nulls when Square does not answer.
- *
- * @return array{id: ?string, name: ?string}
- */
+/** The merchant's id and business name, or nulls when Square does not answer. */
 function feeds_square_account(array $config, string $accessToken): array
 {
     $response = feeds_square_call($config, $accessToken, 'GET', '/v2/merchants/me');
@@ -98,9 +83,7 @@ function feeds_square_account(array $config, string $accessToken): array
     ];
 }
 
-/**
- * Revoke at Square; with $onlyAccessToken the merchant's other company files on the same account keep working.
- */
+/** Revoke at Square; with $onlyAccessToken the merchant's other company files on the same account keep working. */
 function feeds_square_revoke(array $config, string $accessToken, bool $onlyAccessToken): void
 {
     $body = ['client_id' => $config['client_id'], 'access_token' => $accessToken];
@@ -115,9 +98,7 @@ function feeds_square_revoke(array $config, string $accessToken, bool $onlyAcces
     feeds_expect_ok(feeds_http('POST', $config['revoke_url'], $headers, json_encode($body, JSON_UNESCAPED_SLASHES)), 'Square revoke');
 }
 
-/**
- * Whether the signature Square sent is the HMAC-SHA256 of the notification URL and the raw body, keyed with the subscription's signature key.
- */
+/** Whether the signature Square sent is the HMAC-SHA256 of the notification URL and the raw body, keyed with the subscription's signature key. */
 function feeds_square_signature_valid(string $notificationUrl, string $rawBody, string $signatureKey, string $signature): bool
 {
     if ($signatureKey === '' || $signature === '') {

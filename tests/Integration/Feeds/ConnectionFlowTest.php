@@ -161,10 +161,21 @@ final class ConnectionFlowTest extends DatabaseTestCase
         $second = $this->squareConnection('MLR3');
         $other = $this->squareConnection('MLR4');
 
-        $this->assertSame(2, feeds_square_revoked($this->pdo, 'MLR3'));
+        $this->assertSame(2, feeds_square_revoked($this->pdo, 'MLR3', time()));
         $this->assertSame('revoked', feeds_row($this->pdo, (int) $first['id'])['status']);
         $this->assertSame('revoked', feeds_row($this->pdo, (int) $second['id'])['status']);
         $this->assertSame('connected', feeds_row($this->pdo, (int) $other['id'])['status']);
+    }
+
+    public function testALateSquareWebhookLeavesAConnectionMadeAfterTheRemoval(): void
+    {
+        $old = $this->squareConnection('MLR6');
+        $this->pdo->prepare('UPDATE feed_connections SET created_at = DATE_SUB(NOW(), INTERVAL 2 HOUR) WHERE id = ?')->execute([$old['id']]);
+        $new = $this->squareConnection('MLR6');
+
+        $this->assertSame(1, feeds_square_revoked($this->pdo, 'MLR6', time() - 3600));
+        $this->assertSame('revoked', feeds_row($this->pdo, (int) $old['id'])['status']);
+        $this->assertSame('connected', feeds_row($this->pdo, (int) $new['id'])['status']);
     }
 
     public function testSquareDisconnectRevokesOnlyItsOwnTokenWhileAnotherCompanyUsesTheAccount(): void

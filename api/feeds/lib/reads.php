@@ -7,11 +7,7 @@ const FEEDS_QONTO_PER_PAGE = 100;
 // Qonto refuses a page past 10,000 results, which is page 100 at 100 a page.
 const FEEDS_QONTO_MAX_PAGE = 100;
 
-/**
- * The provider request for one op, or FeedsBadRequest naming what is wrong.
- *
- * @return array{method: string, path: string, json: ?array}
- */
+/** The provider request for one op, or FeedsBadRequest naming what is wrong. */
 function feeds_read_request(string $provider, string $op, array $params): array
 {
     return $provider === 'square' ? feeds_square_read_request($op, $params) : feeds_qonto_read_request($op, $params);

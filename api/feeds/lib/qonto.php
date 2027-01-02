@@ -7,9 +7,7 @@ const FEEDS_QONTO_REFRESH_SECONDS = 7776000;
 const FEEDS_QONTO_WEBHOOK_TYPE = 'v1/consent-revocations';
 const FEEDS_QONTO_SIGNATURE_TOLERANCE = 300;
 
-/**
- * The Qonto sign-in page the desktop opens in the browser.
- */
+/** The Qonto sign-in page the desktop opens in the browser. */
 function feeds_qonto_authorize_url(array $config, string $state): string
 {
     $params = [
@@ -22,9 +20,7 @@ function feeds_qonto_authorize_url(array $config, string $state): string
     return $config['authorize_url'] . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 }
 
-/**
- * @return list<string>
- */
+/** The header lines every Qonto call sends, with the staging token on the sandbox. */
 function feeds_qonto_headers(array $config, ?string $accessToken): array
 {
     $headers = [];
@@ -37,12 +33,7 @@ function feeds_qonto_headers(array $config, ?string $accessToken): array
     return $headers;
 }
 
-/**
- * Exchange a code or a refresh token at Qonto's token endpoint, which takes a form body and never a Basic header.
- *
- * @param array $grant grant_type plus code and redirect_uri, or refresh_token
- * @return array{access_token: string, refresh_token: string, expires_in: int, refresh_expires_in: ?int, account_id: ?string, scopes: string}
- */
+/** Exchange a code or a refresh token at Qonto's token endpoint, which takes a form body and never a Basic header. */
 function feeds_qonto_token(array $config, array $grant): array
 {
     $body = http_build_query(['client_id' => $config['client_id'], 'client_secret' => $config['client_secret']] + $grant, '', '&', PHP_QUERY_RFC3986);
@@ -67,9 +58,7 @@ function feeds_qonto_token(array $config, array $grant): array
     ];
 }
 
-/**
- * One Qonto API call with the business's access token; the caller decides what a failed status means.
- */
+/** One Qonto API call with the business's access token; the caller decides what a failed status means. */
 function feeds_qonto_call(array $config, string $accessToken, string $method, string $path, ?array $json = null): array
 {
     $headers = feeds_qonto_headers($config, $accessToken);
@@ -81,11 +70,7 @@ function feeds_qonto_call(array $config, string $accessToken, string $method, st
     return feeds_http($method, $config['api_base'] . $path, $headers, $body);
 }
 
-/**
- * The organization's id and name, or nulls when Qonto does not answer.
- *
- * @return array{id: ?string, name: ?string}
- */
+/** The organization's id and name, or nulls when Qonto does not answer. */
 function feeds_qonto_account(array $config, string $accessToken): array
 {
     $response = feeds_qonto_call($config, $accessToken, 'GET', '/v2/organization');
@@ -101,11 +86,7 @@ function feeds_qonto_account(array $config, string $accessToken): array
     ];
 }
 
-/**
- * Subscribe this connection to Qonto's consent revocations, or null when Qonto refuses.
- *
- * @return ?array{id: string, secret: string}
- */
+/** Subscribe this connection to Qonto's consent revocations, or null when Qonto refuses. */
 function feeds_qonto_create_webhook(array $config, string $accessToken): ?array
 {
     // Qonto shows a subscription's secret only once, so this site picks it rather than relying on reading it back.
@@ -135,17 +116,13 @@ function feeds_qonto_delete_webhook(array $config, string $accessToken, string $
     );
 }
 
-/**
- * Revoke the consent the business gave, which Qonto applies to every consent of the member who signed in.
- */
+/** Revoke the consent the business gave, which Qonto applies to every consent of the member who signed in. */
 function feeds_qonto_revoke(array $config, string $accessToken): void
 {
     feeds_expect_ok(feeds_qonto_call($config, $accessToken, 'DELETE', '/v2/oauth2/consents'), 'Qonto consent revoke');
 }
 
-/**
- * Whether X-Qonto-Signature (t=<timestamp>,v1=<hex HMAC-SHA256 of "<timestamp>.<raw body>">) is valid and no more than five minutes from now.
- */
+/** Whether X-Qonto-Signature (t=<timestamp>,v1=<hex HMAC-SHA256 of "<timestamp>.<raw body>">) is valid and no more than five minutes from now. */
 function feeds_qonto_signature_valid(string $header, string $rawBody, string $secret, ?int $now = null): bool
 {
     if ($secret === '' || $header === '') {

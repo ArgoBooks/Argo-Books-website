@@ -23,9 +23,7 @@ function feeds_provider_name(string $provider): string
     };
 }
 
-/**
- * This environment's credentials and addresses for a provider: sandbox on the dev site, live on production.
- */
+/** This environment's credentials and addresses for a provider: sandbox on the dev site, live on production. */
 function feeds_config(string $provider): array
 {
     $live = current_environment() === 'production';
@@ -84,9 +82,7 @@ function feeds_new_token(string $prefix): string
     return $prefix . bin2hex(random_bytes(24));
 }
 
-/**
- * Run $work in one transaction, joining the caller's when one is already open, and return what it returns.
- */
+/** Run $work in one transaction, joining the caller's when one is already open, and return what it returns. */
 function feeds_atomically(PDO $pdo, callable $work): mixed
 {
     if ($pdo->inTransaction()) {
@@ -103,9 +99,7 @@ function feeds_atomically(PDO $pdo, callable $work): mixed
     }
 }
 
-/**
- * The SELECT every lookup starts from, with the time left on each token worked out by MySQL so PHP's clock never has to agree with it.
- */
+/** The SELECT every lookup starts from, with the time left on each token worked out by MySQL so PHP's clock never has to agree with it. */
 function feeds_select_sql(): string
 {
     return 'SELECT *,
@@ -145,11 +139,7 @@ function feeds_row_by_connection_token(PDO $pdo, string $connectionToken): ?arra
     return $row === false ? null : $row;
 }
 
-/**
- * Start a sign-in: a pending row, and the provider page and poll token the desktop gets.
- *
- * @return array{authorize_url: string, poll_token: string, expires_in: int}
- */
+/** Start a sign-in: a pending row, and the provider page and poll token the desktop gets. */
 function feeds_start(PDO $pdo, string $provider, ?string $deviceHash): array
 {
     $state = bin2hex(random_bytes(32));
@@ -167,9 +157,7 @@ function feeds_start(PDO $pdo, string $provider, ?string $deviceHash): array
     ];
 }
 
-/**
- * Finish the sign-in the provider sent the browser back from, and say whether the business is now connected.
- */
+/** Finish the sign-in the provider sent the browser back from, and say whether the business is now connected. */
 function feeds_callback(PDO $pdo, string $provider, array $query): bool
 {
     $state = is_string($query['state'] ?? null) ? $query['state'] : '';
@@ -261,11 +249,7 @@ function feeds_set_pending_outcome(PDO $pdo, int $id, string $status, ?string $e
     )->execute([$status, $errorCode, $id, current_environment()]);
 }
 
-/**
- * What status.php tells the polling desktop; the connection token is in the first connected answer only, and is then wiped from the row.
- *
- * @return array{status: string, connection_token?: string}
- */
+/** What status.php tells the polling desktop; the connection token is in the first connected answer only, and is then wiped from the row. */
 function feeds_poll_status(PDO $pdo, int $id): array
 {
     return feeds_atomically($pdo, static function () use ($pdo, $id): array {
@@ -308,9 +292,7 @@ function feeds_expire_pending(PDO $pdo): int
     return $stmt->rowCount();
 }
 
-/**
- * End a connected row as revoked, expired or disconnected and wipe its tokens; false when it had already ended.
- */
+/** End a connected row as revoked, expired or disconnected and wipe its tokens; false when it had already ended. */
 function feeds_end(PDO $pdo, int $id, string $status): bool
 {
     if (!in_array($status, FEEDS_ENDED_STATUSES, true)) {
@@ -333,13 +315,7 @@ function feeds_ended_reason(array $row): string
     return in_array($row['status'], FEEDS_ENDED_STATUSES, true) ? $row['status'] : 'disconnected';
 }
 
-/**
- * Renew a connection's access token under a row lock, since Qonto's refresh tokens work once and a second use ends the whole consent.
- * With $seenRefreshedAt the caller renews only if nobody has since it read the row; without it, only when the token runs out within five minutes.
- *
- * @return array{outcome: string, token: ?string, reason: ?string, error: ?FeedsProviderError}
- *   outcome is refreshed, current (someone else renewed, or no renewal was due), failed (token is the old one while it still works) or ended (reason set)
- */
+/** Renew the access token under a row lock, since a Qonto refresh token works once; with $seenRefreshedAt only if nobody renewed since, otherwise only within five minutes of running out. */
 function feeds_refresh(PDO $pdo, int $id, ?string $seenRefreshedAt = null, bool $accessRefused = false): array
 {
     $result = static fn (string $outcome, ?string $token = null, ?string $reason = null, ?FeedsProviderError $error = null): array =>
@@ -412,11 +388,7 @@ function feeds_square_access_refused(array $config, string $accessToken): bool
     return $accessToken === '' || feeds_square_call($config, $accessToken, 'GET', '/v2/merchants/me')['status'] === 401;
 }
 
-/**
- * The access token to read with, renewed first when it runs out within five minutes, or when $accessRefused because the provider just refused it.
- *
- * @throws FeedsConnectionEnded|FeedsProviderError
- */
+/** The access token to read with, renewed first when it runs out within five minutes, or when $accessRefused because the provider just refused it. */
 function feeds_access_token(PDO $pdo, array $row, bool $accessRefused = false): string
 {
     if (!$accessRefused && $row['access_token_enc'] !== null && (int) $row['access_seconds_left'] > FEEDS_REFRESH_MARGIN_SECONDS) {
@@ -433,11 +405,7 @@ function feeds_access_token(PDO $pdo, array $row, bool $accessRefused = false): 
     throw $renewal['error'] ?? new FeedsProviderError(0, 'The access token could not be renewed.');
 }
 
-/**
- * Run one read for the desktop and return the provider's JSON body exactly as it came.
- *
- * @throws FeedsBadRequest|FeedsConnectionEnded|FeedsProviderError
- */
+/** Run one read for the desktop and return the provider's JSON body exactly as it came. */
 function feeds_read(PDO $pdo, array $row, string $op, array $params): string
 {
     $provider = $row['provider'];
@@ -462,9 +430,7 @@ function feeds_read(PDO $pdo, array $row, string $op, array $params): string
     return $response['raw'];
 }
 
-/**
- * Revoke at the provider, then wipe the tokens and mark the row disconnected; a provider that fails is logged and the row still ends.
- */
+/** Revoke at the provider, then wipe the tokens and mark the row disconnected; a provider that fails is logged and the row still ends. */
 function feeds_disconnect(PDO $pdo, array $row): void
 {
     if ($row['status'] !== 'connected') {
@@ -503,13 +469,14 @@ function feeds_disconnect(PDO $pdo, array $row): void
     feeds_end($pdo, $id, 'disconnected');
 }
 
-/** End every connected Square row for the merchant that removed Argo Books; returns how many ended. */
-function feeds_square_revoked(PDO $pdo, string $merchantId): int
+/** End the connected Square rows made before the merchant removed Argo Books at $revokedAt (a Unix time); returns how many ended. */
+function feeds_square_revoked(PDO $pdo, string $merchantId, int $revokedAt): int
 {
     $stmt = $pdo->prepare(
-        "SELECT id FROM feed_connections WHERE environment = ? AND provider = 'square' AND account_id = ? AND status = 'connected'"
+        "SELECT id FROM feed_connections WHERE environment = ? AND provider = 'square' AND account_id = ? AND status = 'connected'
+           AND created_at <= FROM_UNIXTIME(?)"
     );
-    $stmt->execute([current_environment(), $merchantId]);
+    $stmt->execute([current_environment(), $merchantId, $revokedAt]);
     $ended = 0;
     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
         $ended += feeds_end($pdo, (int) $id, 'revoked') ? 1 : 0;

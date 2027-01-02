@@ -6,9 +6,7 @@ const FEEDS_USER_AGENT = 'ArgoBooks/1.0 (+https://argorobots.com)';
 const FEEDS_HTTP_CONNECT_TIMEOUT = 10;
 const FEEDS_HTTP_TIMEOUT = 25;
 
-/**
- * A provider call that did not succeed: $httpStatus is the provider's status, or 0 when it could not be reached.
- */
+/** A provider call that did not succeed: $httpStatus is the provider's status, or 0 when it could not be reached. */
 class FeedsProviderError extends RuntimeException
 {
     public function __construct(
@@ -21,9 +19,7 @@ class FeedsProviderError extends RuntimeException
     }
 }
 
-/**
- * The connection has ended, with $reason one of revoked, expired or disconnected.
- */
+/** The connection has ended, with $reason one of revoked, expired or disconnected. */
 class FeedsConnectionEnded extends RuntimeException
 {
     public function __construct(public readonly string $reason)
@@ -32,19 +28,12 @@ class FeedsConnectionEnded extends RuntimeException
     }
 }
 
-/**
- * A read whose op or params the desktop sent wrong.
- */
+/** A read whose op or params the desktop sent wrong. */
 class FeedsBadRequest extends InvalidArgumentException
 {
 }
 
-/**
- * Send one request and return the status, the raw body, the body decoded when it is JSON, and any Retry-After.
- *
- * @param list<string> $headers full header lines, such as "Authorization: Bearer x"
- * @return array{status: int, raw: string, body: ?array, retry_after: ?string}
- */
+/** Send one request and return its status, raw body, body decoded when it is JSON, and any Retry-After. */
 function feeds_http(string $method, string $url, array $headers = [], ?string $body = null): array
 {
     $headers[] = 'User-Agent: ' . FEEDS_USER_AGENT;
@@ -95,9 +84,7 @@ function feeds_http(string $method, string $url, array $headers = [], ?string $b
     return ['status' => $status, 'raw' => (string) $raw, 'body' => is_array($decoded) ? $decoded : null, 'retry_after' => $retryAfter];
 }
 
-/**
- * The first error detail in a Square, Qonto or OAuth error body, for the message the desktop shows.
- */
+/** The first error detail in a Square, Qonto or OAuth error body, for the message the desktop shows. */
 function feeds_error_detail(?array $body, string $fallback): string
 {
     $first = $body['errors'][0] ?? null;
@@ -115,9 +102,7 @@ function feeds_error_detail(?array $body, string $fallback): string
     return $fallback;
 }
 
-/**
- * The error code in a Square, Qonto or OAuth error body, such as ACCESS_TOKEN_REVOKED or invalid_grant.
- */
+/** The error code in a Square, Qonto or OAuth error body, such as ACCESS_TOKEN_REVOKED or invalid_grant. */
 function feeds_error_code(?array $body): ?string
 {
     $first = $body['errors'][0] ?? null;
@@ -127,9 +112,7 @@ function feeds_error_code(?array $body): ?string
     return isset($body['error']) && is_string($body['error']) ? $body['error'] : null;
 }
 
-/**
- * The response when it is a 2xx, otherwise a FeedsProviderError carrying the provider's status and first error detail.
- */
+/** The response when it is a 2xx, otherwise a FeedsProviderError carrying the provider's status and first error detail. */
 function feeds_expect_ok(array $response, string $what): array
 {
     if ($response['status'] >= 200 && $response['status'] < 300) {
