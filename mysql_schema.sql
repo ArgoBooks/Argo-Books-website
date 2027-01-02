@@ -1640,7 +1640,7 @@ CREATE TABLE IF NOT EXISTS accountant_invites (
 CREATE TABLE IF NOT EXISTS accountant_transfers (
     id INT PRIMARY KEY AUTO_INCREMENT,
     public_id CHAR(32) NOT NULL COMMENT 'The transfer ID the app uses',
-    kind ENUM('copy', 'changes') NOT NULL,
+    kind ENUM('copy', 'changes', 'template', 'report') NOT NULL COMMENT 'template and report are the franchise pack''s files, used while FRANCHISE_ENABLED is on',
     affiliate_id INT DEFAULT NULL COMMENT 'The accountant, once known',
     accountant_email VARCHAR(255) DEFAULT NULL COMMENT 'Where a copy goes, which may be someone not yet in Argo accountants',
     company_hash CHAR(64) NOT NULL,

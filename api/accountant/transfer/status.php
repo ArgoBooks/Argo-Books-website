@@ -3,6 +3,7 @@
 
 require_once __DIR__ . '/../_accountant_api.php';
 require_once __DIR__ . '/../../../accountant_transfers.php';
+require_once __DIR__ . '/../../../franchise_functions.php';
 
 accountant_api_require_post();
 $body = accountant_api_body();
@@ -26,7 +27,8 @@ if ($action === 'accept' || $action === 'withdraw') {
     $isSender = $transfer !== null && ($transfer['kind'] === 'copy'
         ? !$licence['is_accountant'] && $transfer['client_subscription_id'] === $licence['subscription']['subscription_id']
         : $licence['is_accountant'] && (int) $transfer['affiliate_id'] === (int) ($licence['affiliate']['id'] ?? 0));
-    $isClient = $transfer !== null && $transfer['kind'] === 'changes' && !$licence['is_accountant'] && $transfer['company_hash'] === $hash;
+    $isClient = $transfer !== null && ($transfer['kind'] === 'changes' || $transfer['kind'] === 'report' && franchise_enabled())
+        && !$licence['is_accountant'] && $transfer['company_hash'] === $hash;
 
     if ($action === 'accept' && $isClient) {
         $pdo->prepare('UPDATE accountant_transfers SET accepted_at = COALESCE(accepted_at, NOW()), accepted_by = COALESCE(accepted_by, ?) WHERE id = ?')
@@ -54,8 +56,10 @@ if ($licence['is_accountant']) {
 if (!accountant_company_hash_valid($hash)) {
     accountant_api_fail(400, 'INVALID', 'The company is missing.');
 }
+// Head office lists the reports its locations sent for its company; each is locked with that location's key, which only head office holds.
+$reports = franchise_enabled() ? " OR kind = 'report'" : '';
 $stmt = $pdo->prepare("SELECT * FROM accountant_transfers WHERE environment = ? AND company_hash = ? AND state <> 'uploading'
-    AND (kind = 'changes' OR client_subscription_id = ?) ORDER BY id DESC LIMIT 50");
+    AND (kind = 'changes' OR client_subscription_id = ?{$reports}) ORDER BY id DESC LIMIT 100");
 $stmt->execute([$env, $hash, $licence['subscription']['subscription_id']]);
 $transfers = $stmt->fetchAll();
 $names = [];

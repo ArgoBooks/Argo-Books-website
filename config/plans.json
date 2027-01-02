@@ -41,6 +41,7 @@
             {"label": "Forecast revenue and spot trends early"},
             {"label": "Sign in with your fingerprint or face"},
             {"label": "No “Made with Argo Books” line", "setting": "MADE_WITH_LINE_ENABLED"},
+            {"label": "Franchise royalty reports and roll-up", "setting": "FRANCHISE_ENABLED"},
             {"label": "Priority support when you need it"}
         ]
     },

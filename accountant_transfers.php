@@ -2,6 +2,7 @@
 // Copies and changes files sent through Argo: uploaded in chunks, kept locked for 14 days, then deleted by cron/accountant_daily.php.
 
 require_once __DIR__ . '/accountant_functions.php';
+require_once __DIR__ . '/franchise_functions.php';
 
 /**
  * Opens an upload. The caller has already checked who is sending.
@@ -13,7 +14,8 @@ function accountant_transfer_start(array $meta): array
     global $pdo;
     $size = (int) ($meta['size_bytes'] ?? 0);
     $sha = strtolower((string) ($meta['sha256'] ?? ''));
-    if (!in_array($meta['kind'] ?? '', ['copy', 'changes'], true)) {
+    $kinds = franchise_enabled() ? array_merge(['copy', 'changes'], FRANCHISE_KINDS) : ['copy', 'changes'];
+    if (!in_array($meta['kind'] ?? '', $kinds, true)) {
         return ['error' => 'The kind must be copy or changes.'];
     }
     if ($size <= 0 || $size > ACCOUNTANT_TRANSFER_MAX_BYTES) {
