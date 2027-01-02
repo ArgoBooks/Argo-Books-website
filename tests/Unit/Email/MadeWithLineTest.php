@@ -16,9 +16,23 @@ final class MadeWithLineTest extends TestCase
 {
     private const HOME_PAGE_LINK = 'https://argorobots.com/?source=made-with-argo';
 
+    private ?string $previousSetting = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Each test starts switched off whatever the local .env says, since the bootstrap loads it too.
+        $this->previousSetting = $_ENV['MADE_WITH_LINE_ENABLED'] ?? null;
+        $_ENV['MADE_WITH_LINE_ENABLED'] = 'false';
+    }
+
     protected function tearDown(): void
     {
-        unset($_ENV['MADE_WITH_LINE_ENABLED']);
+        if ($this->previousSetting === null) {
+            unset($_ENV['MADE_WITH_LINE_ENABLED']);
+        } else {
+            $_ENV['MADE_WITH_LINE_ENABLED'] = $this->previousSetting;
+        }
         parent::tearDown();
     }
 
