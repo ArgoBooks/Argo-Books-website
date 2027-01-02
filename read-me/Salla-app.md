@@ -12,9 +12,9 @@ Everything is behind `SALLA_ENABLED`, which is off unless set to `true`. While i
 4. The desktop reads `api/salla/pending.php`. Each order on a page is read from Salla right then (`/orders/{id}`, `/orders/items`, `/orders/invoices`, and `/transactions` for Apple Pay and Google Pay), so customer names and cities pass through and are never stored.
 5. After importing, the desktop claims the orders and refunds as one batch with `claim.php`. An undo in Argo Books calls `release.php`, which returns them to pending.
 
-An order counts once its status is `completed`, `delivered`, `restoring` or `restored`, since Salla issues its ZATCA invoice at completion. Orders count from the first day of the month the app was installed. Salla's invoice number and UUID go on each sale in Argo Books, which never reports those sales to ZATCA again.
+An order counts once its status is `completed`, `delivered`, `restoring` or `restored`, since Salla issues its ZATCA invoice at completion. Orders count from the first day of the month the app was installed. A store that removes the app and installs it again starts from the first day of the month it came back, and its earlier orders are indexed again. Salla's invoice number and UUID go on each sale in Argo Books, which never reports those sales to ZATCA again.
 
-Refresh tokens work only once, so every refresh runs under `GET_LOCK('salla_token_<env>_<store>')` and never inside a transaction. A token is refreshed a day before it runs out. Salla gives `expires` as a unix time in some places and as seconds in others, and `salla_token_expiry()` reads both.
+Refresh tokens work only once, so every refresh runs under `GET_LOCK('salla_token_<env>_<store>')` and never inside a transaction. A token is refreshed a day before it runs out. Salla gives `expires` as a unix time in some places and as seconds in others, and `salla_token_expiry()` reads both. When Salla refuses an access token, the server renews it once and tries again; only a second refusal, or a refused refresh token, marks the store as removed.
 
 ## Endpoints
 
